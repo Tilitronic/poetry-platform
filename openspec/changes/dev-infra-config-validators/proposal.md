@@ -2,7 +2,7 @@
 
 > **Status:** proposed · **Scope:** dev-infra (`scripts/`, `Makefile`, bats test scaffolding) + AI-tooling config cross-reference integrity (4 agent-name sources + `HANDOFF.md` prognosis schema). No application code touched.
 > **Escalation:** none — change stays within existing module boundaries. Per AGENTS.md §2.4 (dev-infra within existing boundaries → spec chain + `@reviewer`), no `@architector` dispatch is required.
-> **Source tickets:** `docs/dev-infra-audit/tickets/DIA-045.md` (audit-gaps 1–3: agent-name cross-ref validator + HANDOFF schema validator + fragmented agent-name sources) and `DIA-050` (new tracking note — the `.mise.toml` ↔ `Dockerfile.dev` pin-sync gap carried as F15 of DIA-045). All decisions below trace to owner-confirmed interview rulings (Q1, Q2 × 7, Q4, Q5).
+> **Source tickets:** `docs/dev-infra-audit/tickets/archive/DIA-045-opencode-config-drift-backlog.md` (audit-gaps 1–3: agent-name cross-ref validator + HANDOFF schema validator + fragmented agent-name sources) and `DIA-050` (new tracking note — the `.mise.toml` ↔ `Dockerfile.dev` pin-sync gap carried as F15 of DIA-045). All decisions below trace to owner-confirmed interview rulings (Q1, Q2 × 7, Q4, Q5).
 
 ## Motivation
 
@@ -26,7 +26,7 @@ The DIA-045 fix sweep addressed the _current_ drift instances. This change addre
 
 ### In scope (two validators + one tracking note + Makefile wiring)
 
-1. **T1 — DIA-050/F15 tracking note.** Create `docs/dev-infra-audit/tickets/DIA-050.md` as a cross-ref bookkeeping placeholder carrying the `.mise.toml` ↔ `Dockerfile.dev` pin-sync gap (DIA-045 F15) as its body. Non-code deliverable; no Makefile target, no tests. The new ticket is referenced by this change's proposal for traceability but its remediation is out of scope here.
+1. **T1 — DIA-050/F15 tracking note.** Create `docs/dev-infra-audit/tickets/archive/DIA-050-mise-dockerfile-pin-sync.md` as a cross-ref bookkeeping placeholder carrying the `.mise.toml` ↔ `Dockerfile.dev` pin-sync gap (DIA-045 F15) as its body. Non-code deliverable; no Makefile target, no tests. The new ticket is referenced by this change's proposal for traceability but its remediation is out of scope here.
 2. **T2 — `scripts/validate-agent-names.sh` + `scripts/__tests__/validate-agent-names.bats`.** Cross-reference validator for the 4 agent-name sources listed above. Exit-code contract + stream contract per §Design. bats coverage per §Testing Decisions. **Contract (owner ruling row 420, supersedes strict 4-way lockstep + row-415 amendment):** declared-⊆-resolved containment semantics — (a) every §9 name must resolve in S2∪S3∪S4-or-exempt; (b) every S2∪S3 name must appear in §9. Council KEY-only read (the top-level `council` block makes the name `council` S3-valid; its model-seat members are NOT extracted). S4-exemption retained for the 6 built-ins/native-aliases (`explore`, `general`, `oracle`, `fixer`, `explorer`, `librarian`).
 3. **T3 — `scripts/validate-handoff.sh` + `scripts/__tests__/validate-handoff.bats`.** HANDOFF.md prognosis-schema validator. Takes a HANDOFF file path as argument (exact-name only — no glob, per Q2 ruling). Asserts the `## Prognosis for next cycle` heading plus the 5 required `###` subsections (strict literal match, per Q2 ruling). Extra `###` subsections are a SOFT warning (do not flip exit code, join the soft-warnings bucket, per Q5 ruling).
 4. **T4 — Makefile wiring.** Both validators wired into the existing `make test-config` target (alongside the pre-existing `validate-skills.sh` and `validate-opencode-config.sh`). No new `test-dev-infra` target (per Q4 ruling). Both scripts are make-callable and have a standalone exit-code contract so they can be invoked outside Make too.
@@ -106,7 +106,7 @@ We do NOT test by:
 | `scripts/__tests__/test-helper.bash` (extended)           | bats helper additions                   | `make test-shell` |
 | `scripts/__tests__/bats-wrapper.sh` (extended)            | `bash -n` syntax-check loop additions   | `make test-shell` |
 | `Makefile` (`test-config` target)                         | wiring regression bats test (new, `S3`) | `make test-shell` |
-| `docs/dev-infra-audit/tickets/DIA-050.md` (new, non-code) | visual review (no automated test)       | n/a               |
+| `docs/dev-infra-audit/tickets/archive/DIA-050-mise-dockerfile-pin-sync.md` (new, non-code) | visual review (no automated test)       | n/a               |
 
 ### Fixture matrix
 

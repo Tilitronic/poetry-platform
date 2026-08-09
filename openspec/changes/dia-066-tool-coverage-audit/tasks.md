@@ -2,7 +2,7 @@
 
 > **Proposal:** `openspec/changes/dia-066-tool-coverage-audit/proposal.md`
 > **Design:** `openspec/changes/dia-066-tool-coverage-audit/design.md`
-> **Source ticket:** `docs/dev-infra-audit/tickets/DIA-066.md` (tool-coverage audit script — surface unlisted default-allow tools).
+> **Source ticket:** `docs/dev-infra-audit/tickets/archive/DIA-066-tool-coverage-audit-script.md` (tool-coverage audit script — surface unlisted default-allow tools).
 > **Workflow:** per `openspec/config.yaml`, each task is a vertical slice invoked via the `tdd-craftsman` skill. Write the failing test BEFORE production code. Work one slice at a time.
 > **Routing:** AGENTS.md §2.4 (dev-infra within existing boundaries → `@reviewer`, two-axis: Standards + Spec fidelity). No §10 AI-tooling routing — the auditor only READS opencode config; it does not modify it.
 

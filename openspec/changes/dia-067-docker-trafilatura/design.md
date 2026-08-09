@@ -262,7 +262,7 @@ If Option C (`uv tool install`) fails at build time:
 
 ## References
 
-- **Source ticket:** `docs/dev-infra-audit/tickets/DIA-067.md`
+- **Source ticket:** `docs/dev-infra-audit/tickets/archive/DIA-067-docker-trafilatura-access.md`
 - **Strategy analysis:** `knowledge/ana001-docker-trafilatura-strategy/ana001-docker-trafilatura-strategy-report.md` (Option C recommended, 9.0/10)
 - **Immediate prior art (Dockerfile pattern):** `Dockerfile.dev` lines 174-189 (playwright/crawl4ai install via uv pip)
 - **Immediate prior art (smoke-test pattern):** `scripts/test-docker-smoke.sh` lines 118-128 (openspec version probe)

@@ -2,7 +2,7 @@
 
 > **Status:** proposed · **Scope:** dev-infra (`Dockerfile.dev`, `scripts/test-docker-smoke.sh`). No application code touched.
 > **Escalation:** none — change stays within existing module boundaries (Docker tooling layer). Per AGENTS.md §2.4 (dev-infra within existing boundaries → spec chain + `@reviewer`), no `@architector` dispatch is required.
-> **Source ticket:** `docs/dev-infra-audit/tickets/DIA-067.md` (agents inside docker dev environment cannot invoke `trafilatura`). Strategy decision: ana001 analysis report (`knowledge/ana001-docker-trafilatura-strategy/ana001-docker-trafilatura-strategy-report.md`), developer-approved Option C (uv tool install, 9.0/10).
+> **Source ticket:** `docs/dev-infra-audit/tickets/archive/DIA-067-docker-trafilatura-access.md` (agents inside docker dev environment cannot invoke `trafilatura`). Strategy decision: ana001 analysis report (`knowledge/ana001-docker-trafilatura-strategy/ana001-docker-trafilatura-strategy-report.md`), developer-approved Option C (uv tool install, 9.0/10).
 
 ## Why
 
@@ -113,7 +113,7 @@ No application code is touched. No config files are modified. No entrypoint or c
 
 ## References
 
-- **Source ticket:** `docs/dev-infra-audit/tickets/DIA-067.md`
+- **Source ticket:** `docs/dev-infra-audit/tickets/archive/DIA-067-docker-trafilatura-access.md`
 - **Strategy analysis:** `knowledge/ana001-docker-trafilatura-strategy/ana001-docker-trafilatura-strategy-report.md` (Option C recommended, 9.0/10; Option A fallback, 8.7/10)
 - **Immediate prior art (Dockerfile pattern):** `Dockerfile.dev` lines 174-189 (playwright/crawl4ai install via uv pip)
 - **Immediate prior art (smoke-test pattern):** `scripts/test-docker-smoke.sh` lines 118-128 (openspec version probe)

@@ -271,7 +271,7 @@ None. All design decisions have been resolved via the interview (Q1–Q7).
 
 ## References
 
-- **Source ticket:** `docs/dev-infra-audit/tickets/DIA-066.md`
+- **Source ticket:** `docs/dev-infra-audit/tickets/archive/DIA-066-tool-coverage-audit-script.md`
 - **Tool enumeration research:** `knowledge/res003-tool-enumeration/sources/` (res-2 findings)
 - **Immediate prior art:** `scripts/validate-agent-names.sh`, `scripts/__tests__/validate-agent-names.bats`
 - **OpenSpec change pattern:** `openspec/changes/dev-infra-config-validators/` (same shape)

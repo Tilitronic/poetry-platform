@@ -1,7 +1,7 @@
 # Proposal: dev-infra-pin-sync
 
 > **Status:** proposed · **Scope:** dev-infra (standalone validator + bats suite + Makefile wiring)
-> **Predecessor ticket:** `docs/dev-infra-audit/tickets/DIA-050.md` (OPEN since 2026-08-05 — this change CLOSES it)
+> **Predecessor ticket:** `docs/dev-infra-audit/tickets/archive/DIA-050-mise-dockerfile-pin-sync.md` (OPEN since 2026-08-05 — this change CLOSES it)
 > **Companion to:** `openspec/changes/volta-to-mise/` (established the `.mise.toml`-as-source-of-truth contract in §2.1)
 > **Escalation:** none — change is within existing dev-infra module boundaries (per AGENTS.md §2.4). §10 (AI Devtools Modernization Workflow) is N/A: the validator is a pure dev-infra artifact (bash script + bats + Makefile), not AI-tooling config.
 
@@ -53,7 +53,7 @@ The script is wired into `make test-shell` as a prerequisite (same shape as `che
    - New `check-pin-sync` target (standalone invocation).
    - `test-shell:` prereq chain: insert `check-pin-sync` before `check-host-jq` (the validator runs before any bats, failing fast on pin drift).
 4. **bats-wrapper allowlist — `scripts/__tests__/bats-wrapper.sh`**: add `scripts/check-pin-sync.sh` to the `bash -n` syntax-check loop, adjacent to `check-tools.sh`.
-5. **DIA-050 ticket — `docs/dev-infra-audit/tickets/DIA-050.md`**: status → CLOSED, `Fix` / `Re-verify` sections populated, `updated` date set to closure date.
+5. **DIA-050 ticket — `docs/dev-infra-audit/tickets/archive/DIA-050-mise-dockerfile-pin-sync.md`**: status → CLOSED, `Fix` / `Re-verify` sections populated, `updated` date set to closure date.
 
 ### Out of scope (by ruling)
 
@@ -86,7 +86,7 @@ Every artifact added by this change is independently revertable. The validator +
 | `scripts/__tests__/test-helper.bash` (helper promotions)                       | `git checkout` to prior version |
 | Makefile `.PHONY` / `check-pin-sync` target / `test-shell:` prereq edit        | `git checkout` to prior version |
 | `scripts/__tests__/bats-wrapper.sh` allowlist edit                             | `git checkout` to prior version |
-| `docs/dev-infra-audit/tickets/DIA-050.md` (reopened)                           | `git checkout` to prior version |
+| `docs/dev-infra-audit/tickets/archive/DIA-050-mise-dockerfile-pin-sync.md` (reopened)                           | `git checkout` to prior version |
 
 All rollbacks are file deletions or `git checkout` to prior versions. No existing production code, Dockerfile.dev, or `.mise.toml` content is modified. Rollback restores prior `test-shell` behavior (validator absent, prereq absent, DIA-050 re-OPEN) — the pre-change live-state. No data migrations. No side effects on running services.
 

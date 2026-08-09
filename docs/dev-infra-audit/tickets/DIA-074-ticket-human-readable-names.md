@@ -17,7 +17,7 @@ id: DIA-074
 title: "Ticket filenames lack human-readable descriptors — orchestrator ticket references are opaque to the developer"
 area: docs
 severity: Medium
-status: OPEN
+status: CLOSED
 blocked_by: []
 discovered: 2026-08-09
 source: owner-reported
@@ -34,7 +34,7 @@ model: "deepseek-v4-flash"
 parent_session_id: ""
 attempts: 0
 lease_expires_at: ""
-files_touched: ["docs/dev-infra-audit/tickets/DIA-074.md", "docs/dev-infra-audit/tickets/README.md"]
+files_touched: ["docs/dev-infra-audit/tickets/DIA-074-ticket-human-readable-names.md", "docs/dev-infra-audit/tickets/README.md"]
 artifacts: []
 evidence: []
 
@@ -108,8 +108,51 @@ this ledger workflow); changing orchestrator reference behavior = §10-routed
 if it touches agent instructions/AGENTS.md; README-index resolution could be
 enforced by a validation script (`scripts/`) without §10.
 
-> To be filled at fix time.
+**Implemented (2026-08-09, direction (a) + (b) hybrid):**
+
+- **(a) Descriptive filenames applied to ALL tickets.** Every ticket file
+  renamed `DIA-<NNN>.md` → `DIA-<NNN>-<slug>.md` via `git mv` (25 files):
+  - 6 stay in the main ledger (`tickets/`): DIA-052, DIA-053, DIA-054,
+    DIA-063, DIA-071, DIA-074 — statuses DONE/OPEN, not yet eligible for
+    the archive rule.
+  - 19 completed tickets (VERIFIED/CLOSED) moved to `tickets/archive/` with
+    their descriptive names: DIA-045, DIA-050, DIA-051, DIA-055, DIA-056,
+    DIA-057, DIA-058, DIA-059, DIA-060, DIA-061, DIA-062, DIA-064, DIA-066,
+    DIA-067, DIA-068, DIA-069, DIA-070, DIA-072, DIA-073.
+- **Archive rule formalized + executed.** README.md archive-policy note
+  replaced with the numbered RULE block (effective 2026-08-09): VERIFIED /
+  CLOSED tickets move to `tickets/archive/` renamed `DIA-<NNN>-<slug>.md`,
+  kept forever; OPEN/DONE/BLOCKED/DEFERRED stay. `archive/README.md` process
+  updated to match (index rows are kept, links re-pointed to `archive/`).
+- **DIA-063 index gap fixed.** DIA-063 (OPEN, Blocker — ticket-creation gate
+  not enforced) existed on disk but was missing from the README index; row
+  added with correct status/title/link.
+- **Index/counts reconciled with frontmatter.** README statuses corrected for
+  DIA-055 (was VERIFIED, actually CLOSED), DIA-056 (was VERIFIED, actually
+  CLOSED), DIA-069 (was OPEN, actually CLOSED); counts recomputed across all
+  25 ledger files (OPEN 2, DONE 3, VERIFIED 10, CLOSED 10).
+- **(b) Reference discipline adopted operationally.** References now quote
+  ID + descriptive slug ("DIA-074-ticket-human-readable-names"); a future
+  §10 change may harden this in AGENTS.md/orchestrator instructions.
+- **DIA-074 self-archive exemption.** Per rule this ticket (now CLOSED) would
+  move to `tickets/archive/`; it is kept in the main ledger this cycle so the
+  developer can inspect the executed change at the known path. It is eligible
+  for the next archive cycle.
 
 ## Re-verify
 
-> To be filled at re-verify time.
+**Evidence (2026-08-09):**
+
+1. **README index links verified against actual filenames.** Every index row
+   points to an existing file: main-ledger rows → `tickets/DIA-<NNN>-<slug>.md`;
+   archived rows → `tickets/archive/DIA-<NNN>-<slug>.md`. Verified by
+   `ls docs/dev-infra-audit/tickets/` and `ls docs/dev-infra-audit/tickets/archive/`
+   after the renames — all 25 referenced files present, no stale
+   `DIA-<NNN>.md` names remain in the ledger.
+2. **Counts match frontmatter.** Status summary recomputed from each file's
+   `status:` field: OPEN 2 (DIA-063, DIA-071), DONE 3 (DIA-052/053/054),
+   VERIFIED 10, CLOSED 10 (incl. DIA-074). Severity rollup verified per-file
+   (Blocker 6, Critical 1, Major 3, Medium 11, Low 4).
+3. **DIA-063 row present** in the index with correct OPEN/Blocker status.
+4. **`make test-config` exit 0** — no ledger/config validation regression.
+5. **`git log` shows renames** via `git mv` (history preserved, no delete+add).

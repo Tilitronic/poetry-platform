@@ -2,7 +2,7 @@
 
 > **Proposal:** `openspec/changes/dev-infra-pin-sync/proposal.md`
 > **Design:** `openspec/changes/dev-infra-pin-sync/design.md`
-> **Predecessor ticket:** `docs/dev-infra-audit/tickets/DIA-050.md` (CLOSED by this change)
+> **Predecessor ticket:** `docs/dev-infra-audit/tickets/archive/DIA-050-mise-dockerfile-pin-sync.md` (CLOSED by this change)
 > **Companion to:** `openspec/changes/volta-to-mise/` (§2.1 contract)
 > **Workflow:** per `openspec/config.yaml`, each task is a vertical slice invoked via the `tdd-craftsman` skill. Write the failing test BEFORE production code. Work one slice at a time.
 > **Routing:** AGENTS.md §2.4 → `@reviewer` (two-axis: Standards + Spec fidelity). §10 is N/A (validator is pure dev-infra, not AI-tooling config).
@@ -38,7 +38,7 @@ T2 — bats suite T1-T10 + test-helper.bash promotion
 T3 — Makefile wiring + bats-wrapper + DIA-050 close
     edits Makefile: .PHONY, new check-pin-sync target, test-shell prereq chain
     edits scripts/__tests__/bats-wrapper.sh: bash -n allowlist
-    edits docs/dev-infra-audit/tickets/DIA-050.md: OPEN → CLOSED + Fix/Re-verify
+    edits docs/dev-infra-audit/tickets/archive/DIA-050-mise-dockerfile-pin-sync.md: OPEN → CLOSED + Fix/Re-verify
     
     verification: make check-pin-sync (exit 0; real-host)
                   make test-shell (exit 0; validator runs as prereq + 10 bats cases)
@@ -46,7 +46,7 @@ T3 — Makefile wiring + bats-wrapper + DIA-050 close
                   make test-config (exit 0; unaffected)
                   make test-skills (exit 0; unaffected)
                   openspec validate dev-infra-pin-sync (exit 0; coder lane)
-                  DIA-050.md status == CLOSED
+                  DIA-050-mise-dockerfile-pin-sync.md status == CLOSED
 ```
 
 **Critical path:** T1 → T2 → T3 (linear). Each slice is sized for one fresh context window. T1 is the narrowest (just the script + minimal verification); T2 adds the behavioral coverage; T3 adds the wiring that makes the validator a CI gate.
@@ -268,7 +268,7 @@ The coder runs:
 
 **Sub-step (c): Close DIA-050**
 
-- Edit `docs/dev-infra-audit/tickets/DIA-050.md`:
+- Edit `docs/dev-infra-audit/tickets/archive/DIA-050-mise-dockerfile-pin-sync.md`:
   - `status: OPEN` → `status: CLOSED`
   - `updated: 2026-08-05` → `updated: 2026-08-07` (today's date; adjust to actual closure date).
   - `Fix` section: populate with:
@@ -297,7 +297,7 @@ The coder runs the following checks and reports the results in the handoff evide
 1. `make check-pin-sync` runs `scripts/check-pin-sync.sh` as a standalone target and exits 0 on the current repo.
 2. `make test-shell` runs `check-pin-sync` as a prereq BEFORE any bats run; bats auto-discovery runs `check-pin-sync.bats` with 13 cases. Post-change: all pass.
 3. `scripts/__tests__/bats-wrapper.sh` syntax-checks `scripts/check-pin-sync.sh` via `bash -n` as part of its normal flow.
-4. `docs/dev-infra-audit/tickets/DIA-050.md` status is `CLOSED` with populated `Fix` / `Re-verify` sections.
+4. `docs/dev-infra-audit/tickets/archive/DIA-050-mise-dockerfile-pin-sync.md` status is `CLOSED` with populated `Fix` / `Re-verify` sections.
 5. `make test-infra` passes end-to-end post-change (validator + bats + Docker smoke + Python tests).
 6. `make test-config` and `make test-skills` are unaffected (no regressions).
 7. `openspec validate dev-infra-pin-sync` passes (coder lane).
@@ -318,7 +318,7 @@ The coder runs the following checks and reports the results in the handoff evide
 - `make test-skills` exit code (expected: 0, unaffected).
 - `openspec validate dev-infra-pin-sync` exit code (coder lane — expected: 0).
 - Bash-3 compliance grep result (no matches).
-- Confirmation that `docs/dev-infra-audit/tickets/DIA-050.md` status == `CLOSED` + Fix/Re-verify sections populated (coder's visual inspection; one-line grep confirmation per section).
+- Confirmation that `docs/dev-infra-audit/tickets/archive/DIA-050-mise-dockerfile-pin-sync.md` status == `CLOSED` + Fix/Re-verify sections populated (coder's visual inspection; one-line grep confirmation per section).
 
 ---
 
@@ -348,4 +348,4 @@ The coder runs the following checks and reports the results in the handoff evide
 | `make test-config`                         | T3 sub-step d | Exit 0 (unaffected)                                                                        |
 | `make test-skills`                         | T3 sub-step d | Exit 0 (unaffected)                                                                        |
 | `openspec validate dev-infra-pin-sync`     | T3 sub-step d | Exit 0 (coder lane — openspec CLI blocked in @openspec-plan's lane)                        |
-| Visual: DIA-050.md status                  | T3 sub-step d | `status: CLOSED` + Fix/Re-verify populated + `updated` date matches closure date           |
+| Visual: DIA-050-mise-dockerfile-pin-sync.md status | T3 sub-step d | `status: CLOSED` + Fix/Re-verify populated + `updated` date matches closure date           |

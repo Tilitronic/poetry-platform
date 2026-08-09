@@ -2,7 +2,7 @@
 
 > **Proposal:** `openspec/changes/dia-067-docker-trafilatura/proposal.md`
 > **Design:** `openspec/changes/dia-067-docker-trafilatura/design.md`
-> **Source ticket:** `docs/dev-infra-audit/tickets/DIA-067.md` (agents inside docker dev environment cannot invoke `trafilatura`).
+> **Source ticket:** `docs/dev-infra-audit/tickets/archive/DIA-067-docker-trafilatura-access.md` (agents inside docker dev environment cannot invoke `trafilatura`).
 > **Strategy analysis:** `knowledge/ana001-docker-trafilatura-strategy/ana001-docker-trafilatura-strategy-report.md` (Option C recommended, 9.0/10).
 > **Workflow:** per `openspec/config.yaml`, each task is a vertical slice invoked via the `tdd-craftsman` skill. Write the failing test BEFORE production code. Work one slice at a time.
 > **Routing:** AGENTS.md §2.4 (dev-infra within existing boundaries → `@reviewer`, two-axis: Standards + Spec fidelity). No §10 AI-tooling routing — the change only READS Dockerfile + smoke-test; it does not modify opencode config.

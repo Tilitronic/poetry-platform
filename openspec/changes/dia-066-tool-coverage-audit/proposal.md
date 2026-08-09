@@ -2,7 +2,7 @@
 
 > **Status:** proposed · **Scope:** dev-infra (`scripts/`, `scripts/__tests__/`, `Makefile`). No application code touched.
 > **Escalation:** none — change stays within existing module boundaries. Per AGENTS.md §2.4 (dev-infra within existing boundaries → spec chain + `@reviewer`), no `@architector` dispatch is required.
-> **Source ticket:** `docs/dev-infra-audit/tickets/DIA-066.md` (tool-coverage audit script — surface unlisted default-allow tools). All decisions below trace to owner-confirmed interview rulings (Q1–Q7).
+> **Source ticket:** `docs/dev-infra-audit/tickets/archive/DIA-066-tool-coverage-audit-script.md` (tool-coverage audit script — surface unlisted default-allow tools). All decisions below trace to owner-confirmed interview rulings (Q1–Q7).
 
 ## Why
 
@@ -109,7 +109,7 @@ No application code is touched. No config files are modified. The change is pure
 
 ## References
 
-- **Source ticket:** `docs/dev-infra-audit/tickets/DIA-066.md`
+- **Source ticket:** `docs/dev-infra-audit/tickets/archive/DIA-066-tool-coverage-audit-script.md`
 - **DIA-055 R2 finding:** `.opencode/learnings/external-patterns/2026-08-08-dia055-token-permission-closure.md` (R2 section)
 - **Tool enumeration research:** `knowledge/res003-tool-enumeration/sources/` (res-2 findings)
 - **Immediate prior art:** `scripts/validate-agent-names.sh`, `scripts/__tests__/validate-agent-names.bats`

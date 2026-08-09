@@ -1,8 +1,9 @@
 # Ticket Archive
 
 Completed tickets move here instead of being deleted. The active ledger in
-`docs/dev-infra-audit/tickets/README.md` lists only open, deferred, monitored,
-and in-flight tickets; the archive keeps finished work browsable.
+`docs/dev-infra-audit/tickets/README.md` lists every ticket; archived rows point
+into this directory via `archive/DIA-<NNN>-<slug>.md` links, so finished work
+stays browsable and discoverable.
 
 ## Archive triggers
 
@@ -15,8 +16,8 @@ A ticket qualifies for archiving when **all** hold:
 
 ## Process
 
-1. `git mv DIA-NNN.md archive/DIA-NNN.md`
-2. Remove the index row from `tickets/README.md`
+1. `git mv DIA-<NNN>-<slug>.md archive/DIA-<NNN>-<slug>.md`
+2. Update the index row link in `tickets/README.md` to `archive/DIA-<NNN>-<slug>.md`
 3. Update the status rollup counts in `tickets/README.md`
 4. Commit
 

@@ -1,6 +1,8 @@
 # DIA-XXX — <Title>
 
-<!-- Copy this template to a new file `DIA-<NNN>.md` and replace placeholders.
+<!-- Copy this template to a new file `DIA-<NNN>-<slug>.md` (human-readable
+     kebab-case slug, e.g. `DIA-072-source-archival-fallback.md` — per the
+     DIA-074 naming rule) and replace placeholders.
      Keep the YAML frontmatter block intact. Statuses VALIDATE and E2E (added
      2026-08-04, ticket-vocabulary drift fix) are audit-phase statuses — used
      while the gate-matrix validation / Docker+browser end-to-end runs are

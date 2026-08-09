@@ -2,7 +2,7 @@
 
 > **Proposal:** `openspec/changes/dev-infra-config-validators/proposal.md`
 > **Design:** `openspec/changes/dev-infra-config-validators/design.md`
-> **Source tickets:** `docs/dev-infra-audit/tickets/DIA-045.md` (audit-gaps 1–3) + `docs/dev-infra-audit/tickets/DIA-050.md` (F15 tracking note, created by T1).
+> **Source tickets:** `docs/dev-infra-audit/tickets/archive/DIA-045-opencode-config-drift-backlog.md` (audit-gaps 1–3) + `docs/dev-infra-audit/tickets/archive/DIA-050-mise-dockerfile-pin-sync.md` (F15 tracking note, created by T1).
 > **Workflow:** per `openspec/config.yaml`, each task is a vertical slice invoked via the `tdd-craftsman` skill. Write the failing test BEFORE production code. Work one slice at a time.
 > **Routing:** AGENTS.md §2.4 (dev-infra within existing boundaries → `@reviewer`, two-axis: Standards + Spec fidelity). No §10 AI-tooling routing — neither validator modifies opencode config; both only READ it.
 
@@ -35,13 +35,13 @@ T1 (DIA-050 tracking note — non-code)
 ## T1 — DIA-050 tracking note (DIA-045 F15)
 
 **Blockers:** none
-**Vertical slice:** create `docs/dev-infra-audit/tickets/DIA-050.md` as a cross-ref bookkeeping placeholder for the `.mise.toml` ↔ `Dockerfile.dev` pin-sync gap (DIA-045 F15). Non-code deliverable. No Makefile target, no tests.
+**Vertical slice:** create `docs/dev-infra-audit/tickets/archive/DIA-050-mise-dockerfile-pin-sync.md` as a cross-ref bookkeeping placeholder for the `.mise.toml` ↔ `Dockerfile.dev` pin-sync gap (DIA-045 F15). Non-code deliverable. No Makefile target, no tests.
 
 **Non-code deliverable — no make target.** This task produces a single markdown file. The `make test-config` / `make test-shell` gates do not exercise it. Verification is visual review + grep.
 
 ### What changes
 
-1. **`docs/dev-infra-audit/tickets/DIA-050.md`** (new file). Use the existing ticket template at `docs/dev-infra-audit/tickets/_TEMPLATE.md` for shape. Fields:
+1. **`docs/dev-infra-audit/tickets/archive/DIA-050-mise-dockerfile-pin-sync.md`** (new file). Use the existing ticket template at `docs/dev-infra-audit/tickets/_TEMPLATE.md` for shape. Fields:
    - `id: DIA-050`
    - `title: ".mise.toml ↔ Dockerfile.dev pin-sync gap (DIA-045 F15)"`
    - `area: dev-infra`
@@ -57,7 +57,7 @@ T1 (DIA-050 tracking note — non-code)
 
 ### Acceptance criteria (user perspective)
 
-- The file exists at `docs/dev-infra-audit/tickets/DIA-050.md`.
+- The file exists at `docs/dev-infra-audit/tickets/archive/DIA-050-mise-dockerfile-pin-sync.md`.
 - The file parses as valid markdown (no broken frontmatter).
 - The frontmatter includes all the required fields per `_TEMPLATE.md`.
 - The body references DIA-045 F15 and the volta-to-mise manual-sync contract explicitly.
@@ -65,9 +65,9 @@ T1 (DIA-050 tracking note — non-code)
 
 ### Verification procedure
 
-1. `cat docs/dev-infra-audit/tickets/DIA-050.md` — visual check: frontmatter well-formed, body references DIA-045 F15 and volta-to-mise.
-2. `grep -c '^id: DIA-050' docs/dev-infra-audit/tickets/DIA-050.md` — returns `1`.
-3. `grep -c 'DIA-045' docs/dev-infra-audit/tickets/DIA-050.md` — returns ≥1 (the F15 reference).
+1. `cat docs/dev-infra-audit/tickets/archive/DIA-050-mise-dockerfile-pin-sync.md` — visual check: frontmatter well-formed, body references DIA-045 F15 and volta-to-mise.
+2. `grep -c '^id: DIA-050' docs/dev-infra-audit/tickets/archive/DIA-050-mise-dockerfile-pin-sync.md` — returns `1`.
+3. `grep -c 'DIA-045' docs/dev-infra-audit/tickets/archive/DIA-050-mise-dockerfile-pin-sync.md` — returns ≥1 (the F15 reference).
 
 ### Testing
 
@@ -243,7 +243,7 @@ No automated test. This is a tracking-ticket creation task, not code.
 
 | File                                                          | Action | Task                       |
 | ------------------------------------------------------------- | ------ | -------------------------- |
-| `docs/dev-infra-audit/tickets/DIA-050.md`                     | create | T1                         |
+| `docs/dev-infra-audit/tickets/archive/DIA-050-mise-dockerfile-pin-sync.md`                     | create | T1                         |
 | `scripts/validate-agent-names.sh`                             | create | T2                         |
 | `scripts/__tests__/validate-agent-names.bats`                 | create | T2                         |
 | `scripts/validate-handoff.sh`                                 | create | T3                         |
@@ -290,7 +290,7 @@ No automated test. This is a tracking-ticket creation task, not code.
 
 Per AGENTS.md §2.3 and §2.3.1, the coder's handoff to `@reviewer` must include verification evidence (exit codes + summary lines) for each task. For this change specifically:
 
-- **T1 handoff:** `cat docs/dev-infra-audit/tickets/DIA-050.md` (file exists, well-formed).
+- **T1 handoff:** `cat docs/dev-infra-audit/tickets/archive/DIA-050-mise-dockerfile-pin-sync.md` (file exists, well-formed).
 - **T2 handoff:** `make test-shell` exit code + summary line (e.g., `101 tests, 0 failures`); `bash scripts/validate-agent-names.sh` exit code + summary output (expected `21 passed, 0 failed, 0 warnings`).
 - **T3 handoff:** `make test-shell` exit code + summary line; `bash scripts/validate-handoff.sh openspec/templates/HANDOFF.md` exit code + summary output.
 - **T4 handoff:** `make test-config` exit code + output (should show both validators being invoked, exit 0); `grep -c 'validate-agent-names.sh\|validate-handoff.sh' Makefile` output (both return ≥1); `make test-shell` exit code + summary line showing 110/110.
