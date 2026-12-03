@@ -1,0 +1,83 @@
+# DIA-261203-uwmi - ADR 16 lines 166-167 cancelled surfaces remain implemented and untracked: capability.ts, mint_capability, isMetaTaskBypass, lane-0 checksum exemption, weak/keyword correlation, and the routing gate's tickets-directory half
+
+---
+
+id: DIA-261203-uwmi
+title: "ADR 16 lines 166-167 cancelled surfaces remain implemented and untracked: capability.ts, mint_capability, isMetaTaskBypass, lane-0 checksum exemption, weak/keyword correlation, and the routing gate's tickets-directory half"
+area: scripts
+severity: Medium
+status: OPEN
+blocked_by: [] # DIA-NNN refs, or empty
+parent_epic: ""
+gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
+gate_triggers: [] # new-module | cross-boundary | schema-state | new-public-api | cross-cutting | hard-to-reverse | new-ui-component
+gate_waivers: [] # hotfix | incremental-to-grilled-module | spike-poc | refactor-no-behavior-change
+gate_override: "" # free-text: developer signal + reason; empty = no override
+discovered: 2026-12-03
+source: inventory
+date: 2026-12-03
+created: 2026-12-03
+updated: 2026-12-03
+
+# --- Session Attribution (v2 schema, optional) ---
+
+session_id: ""
+lane_id: ""
+agent: ""
+model: ""
+parent_session_id: ""
+attempts: 0
+lease_expires_at: "" # ISO-8601; set on DISPATCHED, cleared on COMPLETE
+files_touched: []
+artifacts: []
+evidence: []
+
+---
+
+## Description
+
+ADR 16 (`.sdd/dev-infra/architecture.md`, lines 158-185) defines the OpenCode V2 clean-core end state. Group 6 of the migration (DIA-261112-exon) implemented the journal-retirement half. Eight of the ADR's cancellations and amendments are still live in the tree and have NO open ticket owning them, so the end state can be lost by attrition.
+
+A re-run of the ledger search at creation time (2026-12-03) confirms no OPEN ticket owns any item: `scripts/tickets search` for capability / mint_capability / bypass / routing-gate / "ticket gate" / "ADR 16" / migration returns only CLOSED tickets (DIA-260902-eqgg, DIA-260825-n5x4, DIA-260901-s4ij) plus one OPEN ticket, DIA-261112-exon, which merely records these items in its own "2026-12-03 - OPEN items from ADR 16 not yet ticketed (P6)" section. One related OPEN ticket exists: DIA-261126-q9r9 (the ADR 16 authoring/policy ticket) whose binding decision 1 cancels the DIA-061 handoff checksum and the DIA-093 lane-0 _handoff_ dispatch - adjacent to, but not the same as, the ticket-gate lane-0 checksum exemption in item 6 below. `scripts/tickets list --status OPEN` shows no ticket for the capability surface, the bypass paths, the weak-correlation branch, or the routing-gate tickets-directory half.
+
+## Untracked items (all anchors re-verified 2026-12-03)
+
+| #   | ADR line | required end state                                                                                                                            | current state                                                                                                                                               | anchor                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| --- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | :166     | `lib/capability.ts` and the capability-token bypass DELETED                                                                                   | 136-line file still present, still imported                                                                                                                 | `.opencode/plugins/lib/capability.ts` (136 lines, confirmed); imported at `.opencode/plugins/delegation-observer.ts:58`                                                                                                                                                                                                                                                                                                             |
+| 2   | :166     | `mint_capability` tool CANCELLED                                                                                                              | tool still registered                                                                                                                                       | `.opencode/plugins/delegation-observer.ts:2267` (tool registration; block starts at :2261, token instruction at :2282)                                                                                                                                                                                                                                                                                                              |
+| 3   | :166     | `AGENTS.md:36` capability-token bypass path retired                                                                                           | bypass path still documented, at `AGENTS.md:29` (section 2.3 bullet; the ADR's `:36` reference is stale)                                                    | `AGENTS.md:29`                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| 4   | :167     | ticket gate SIMPLIFIED to a ~40-line execute.before check requiring an explicit DIA id resolving to an OPEN / IN-PROGRESS / DISPATCHED ticket | `lib/ticket-gate.ts` (383 lines) still implements the full correlation engine                                                                               | `.opencode/plugins/lib/ticket-gate.ts:279` (`isMetaTaskBypass`), called at `.opencode/plugins/delegation-observer.ts:1341`                                                                                                                                                                                                                                                                                                          |
+| 5   | :167     | BOTH bypass paths CANCELLED: `[CAPABILITY: CAP-...]` and `isMetaTaskBypass` (`scripts/tickets new` carve-out)                                 | both still active                                                                                                                                           | `[CAPABILITY:]` parsing at `.opencode/plugins/delegation-observer.ts:703` and `:1288` (NOT in `lib/ticket-gate.ts`, which has no CAPABILITY literal); `isMetaTaskBypass` at `.opencode/plugins/lib/ticket-gate.ts:279`, used at `:310`, called at `.opencode/plugins/delegation-observer.ts:1341`                                                                                                                                   |
+| 6   | :167     | lane-0 checksum exemption CANCELLED                                                                                                           | exemption still live in code                                                                                                                                | `.opencode/plugins/delegation-observer.ts:692-700` (`isScopeExempt`: `checksum.*verif` / `handoff integrit` skips routing gates) and `:1643-1660` (mechanical boot-gate checksum exemption in the section-10 ticket-gate path). The orchestrator/AGENTS prompt text no longer advertises a lane-0 step (`orchestrator.md:3`, `orchestrator_append.md:244`, `AGENTS.md:229`), so the live surface is the plugin code, not the prompt |
+| 7   | :167     | no-ID weak/keyword correlation CANCELLED                                                                                                      | the `ticket_gate_weak_correlation` warn-and-allow branch is live and pinned by a regression test                                                            | `.opencode/plugins/lib/ticket-gate.ts:325` and `:337` (both warn-and-allow returns); pinned by `scripts/test-ticket-gate.sh` check 4 (`:98-108`)                                                                                                                                                                                                                                                                                    |
+| 8   | :167     | routing-order gate reads `docs/dev-infra-audit/tickets/` AND `.opencode/learnings/external-patterns/`                                         | reads learnings only; the tickets-directory half is INTENTIONALLY not implemented (a ticket file existing does not prove the section-2.5 gate research ran) | `.opencode/plugins/lib/routing-gate.ts` (246 lines; no `docs/dev-infra-audit/tickets` read - the gate takes `learningsDir` + `learningsIndexPath` only)                                                                                                                                                                                                                                                                             |
+
+Item 8 is a deliberate divergence, not an oversight: the code and the ADR must be reconciled one way or the other, either by implementing the tickets-directory check or by amending ADR 16 line 167 to say the routing gate verifies learnings evidence only.
+
+## Spot-check corrections (applied at ticket creation, 2026-12-03)
+
+1. Item 3: the ADR's `AGENTS.md:36` anchor is stale; the two-escape-hatch capability paragraph is at `AGENTS.md:29`. The claim itself (bypass path still documented) holds.
+2. Item 5: the `[CAPABILITY: CAP-...]` parse does not live in `lib/ticket-gate.ts` (no CAPABILITY literal there). It lives in `.opencode/plugins/delegation-observer.ts:703` and `:1288`; the gate module only carries `isMetaTaskBypass`. "Same anchors as 2 and 4" was therefore half wrong.
+3. Item 6: the draft's anchor (campaign ticket open-items list + orchestrator prompt bypass paragraph) is wrong about the live surface. The prompt text has already been retired (`orchestrator.md:3`, `orchestrator_append.md:244`, `AGENTS.md:229` say there is no checksum/lane-0 step); the exemption itself is still live in plugin code at `delegation-observer.ts:692-700` and `:1643-1660`. The item is still open, with corrected anchors.
+4. Items 1, 2, 4, 7, 8 re-verified exactly as claimed (line counts 136 / 383 / 246; `isMetaTaskBypass` at `:279` and called at `:1341`; both weak-correlation returns present; routing-gate ticket-free).
+5. Item 8's ADR text says the routing gate is "152 lines"; the file is 246 lines today. Behavioural claim (learnings only) holds; the size figure is stale.
+6. No item was found already resolved, so none is marked resolved. The "dead parameter removed rather than implemented" detail for item 8 is consistent with the current signature but was not re-verified against git history at creation time.
+
+## Why this matters
+
+Items 1-7 describe narrower, simpler governance code than what runs today. Leaving them unowned means the migration's stated end state diverges from the tree with nothing flagging the drift, and each item is small enough that nobody will rediscover it unprompted.
+
+## Verification
+
+- [ ] Each of items 1-8 has an owner: either an implementing ticket or an explicit ADR 16 edit recording why it is retained.
+- [ ] Item 8 is resolved by implementing the tickets-directory read, or by amending ADR 16 line 167 so code and spec agree.
+- [ ] After the change, `scripts/validate-plugin-structure.sh` and its anti-resurrection guards still pass, and the ticket-gate regression matrix is updated to match the simplified gate rather than deleted wholesale.
+
+## Fix
+
+> To be filled at fix time.
+
+## Re-verify
+
+> To be filled at re-verify time.
