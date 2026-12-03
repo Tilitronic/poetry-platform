@@ -243,7 +243,7 @@ The `README.md` rollup in the tickets directory is a static snapshot that can dr
 | Ticket count by status                         | `scripts/tickets stats`                                                        |
 | List tickets by status                         | `scripts/tickets list --status OPEN`                                           |
 | Show single ticket                             | `scripts/tickets show <id>`                                                    |
-| Create new ticket                              | `scripts/tickets new --title "..."`                                            |
+| Create new ticket                              | `scripts/tickets new "<title>"`                                                |
 | Search tickets by keyword                      | `scripts/tickets search <query>`                                               |
 | Recompute README rollup                        | `scripts/tickets rollup`                                                       |
 | Show help/usage                                | `scripts/tickets help`                                                         |

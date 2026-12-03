@@ -5531,3 +5531,15 @@
     proof pending an OpenCode server restart
   verification: manual
   area: agent-roster
+- date: '2026-12-03'
+  ticket: DIA-261112-exon
+  scope: opencode-config
+  files:
+  - .opencode/plugins/lib/routing-gate.ts
+  - docs/dev-infra-audit/tickets/DIA-261112-exon-opencode-version-migration-breaking-change-inventory-blockers-and-remove-or-adapt-rating.md
+  - AGENTS.md
+  summary: Retire the JSONL decision journal and its readers, re-point the DIA-230
+    routing gate to ticket-scoped on-disk learnings evidence with attribution-anchored
+    matching, and land the Group 6 cleanup across four fixed-point commits.
+  verification: manual
+  area: plugins

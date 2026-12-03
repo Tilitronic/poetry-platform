@@ -201,12 +201,24 @@ naming ai-specialist on INDEPENDENT header lines, so any learnings file that
 merely cited the gate satisfied it (including a reviewer-findings record). It
 now requires identity positions: the ticket in the title or a Ticket: field,
 and the lane in a heading line, a Source: value, or - only when the record
-declares no Source at all - a Gate: value that OPENS with the lane. The Gate:
-fallback is an ATTRIBUTION position, not a substring: `Gate: ai-specialist, ...`
-attributes, `Gate: confirms the ai-specialist record` merely cites. It is
-implemented as `new RegExp("^" + AI_SPECIALIST_LANE_RE.source, "i")` (no
-qualifier-word list: every gate record in the 183-file corpus opens with the
-lane itself), and a dedicated regression test covers the citation shape
+declares no Source at all - a Gate: value that OPENS with the lane. Both the
+Source: and Gate: fallbacks are ATTRIBUTION positions, not substrings:
+`Gate: ai-specialist, ...` attributes, `Gate: confirms the ai-specialist
+record` merely cites. The grammar was narrowed in `d3a59826`; the real
+constant is
+
+```ts
+const AI_SPECIALIST_ATTRIBUTION_RE = new RegExp(
+  `^(?:read-?only\\s+)?(?:[\\w-]+\\s*\\+\\s*)*${AI_SPECIALIST_LANE_RE.source}`,
+  'i',
+);
+```
+
+so the accepted lead-ins are an optional `read-only` scope qualifier and
+co-authors joined by `+` (`Source: architector + ai-specialist`), both of which
+are still part of the attribution itself and neither of which can carry a
+citing clause. There is no qualifier-word list. A dedicated regression test
+covers the citation shape
 (`scripts/__tests__/routing-order-gate.test.mjs`: "VIOLATION: a Gate: line that
 CITES the lane is not an attribution (F1 citation shape)"; RED against the
 previous predicate, GREEN after).
@@ -332,15 +344,51 @@ flat-allow claims)`.
 `empty_result_detected` row in `registry.jsonl`. Group 6 deleted
 `registry.jsonl`, so the row can never be written; the case only reported green
 because `run_scenario` skips when the container engine is unreachable (observed:
-`1..0` skip line, `ok 1`). The case and the now-orphaned scenario script are
-deleted, matching the retirement of the two vacuous bun suites. The bats file is
-kept as a zero-test anchor because `make test-harness` (Makefile:361) and
-`make test-infra` select it by `--filter harness-scenario-replay` and
-bats-wrapper.sh exits 1 when a filter matches no file; deleting the anchor needs
-a Makefile edit, which is out of scope for this lane and is tracked here.
-`harness-scenarios/scenario-runner.mjs` lost its only consumer with the
-scenario script and is left in place for the same reason (not named in the
-authorized path set); it should be deleted with the Makefile step.
+`1..0` skip line, `ok 1`). End state after `d3a59826` (the last Group 6 commit), replacing the earlier
+"zero-test anchor kept" plan:
+
+- `scripts/__tests__/harness-scenario-replay.bats` - DELETED.
+- `.opencode/plugins/__tests__/harness-scenarios/scenario-runner.mjs` - DELETED
+  (it lost its only consumer with the scenario script).
+- `.opencode/plugins/__tests__/harness-scenarios/empty-result-silent-failure.scenario.mjs`
+  - DELETED.
+- The `bash scripts/__tests__/bats-wrapper.sh --filter harness-scenario-replay`
+  step was REMOVED from the `test-harness` target, which no longer selects bats
+  at all, so the filter-needs-a-file problem (bats-wrapper.sh exits 1 when a
+  filter matches nothing) is gone rather than worked around.
+- The `test-harness` (Makefile:358) and `test-infra` (Makefile:201) TARGETS were
+  deliberately RETAINED. `test-harness` still carries the in-container bun
+  plugin gate (`.opencode/plugins/__tests__` under `bun test`), and `test-infra`
+  recurses into it; deleting either target to remove an already-removed bats
+  step would have dropped a gate nobody asked to drop.
+
+No part of this item remains open.
+
+## 2026-12-03 - Accepted residual: the routing gate's trust-model limit
+
+Re-review cycle 2/2 escalated one finding that cannot be closed inside this
+lane, and the developer ACCEPTED it as a documented trust-model limit rather
+than open a corpus migration. The gate verifies that a qualifying ai-specialist
+gate RECORD exists on disk for the ticket (a learnings file whose header names
+the ticket and attributes it to the lane, or a matching index row); it does not
+and cannot verify that the research itself occurred. A forged or stale record
+would satisfy it - the mitigation is visibility, not prevention: such a record
+is a committed file, so it shows up in git history and in review. The structural
+option NOT taken now is a machine-checkable frontmatter field (a `gate:` /
+`ticket:` pair parsed from the record instead of matched from prose), which
+would reduce accidental prose matches but still would not prevent deliberate
+forgery, so it does not buy enough to justify re-authoring the 183-file corpus.
+Stated in code as a three-line comment above
+`AI_SPECIALIST_ATTRIBUTION_RE` in `.opencode/plugins/lib/routing-gate.ts`.
+
+Registration caveat for the Group 6 changelog entry:
+`scripts/changelog-add` exposes no flag for the schema's `verification` field
+and hardcodes `verification: manual`, so the entry reads `manual` even though
+the automated gates for this commit ran to exit 0 (`validate-changelog.sh`,
+`make test-config`, `make test-shell`, `make test-typecheck`, `bun test`). The
+one-call path gives no way to state that in the ledger, and a hand edit of the
+string is not supported, so the caveat lives here rather than as an inflated
+`verification` value.
 
 ## 2026-12-03 - OPEN items from ADR 16 not yet ticketed (P6)
 

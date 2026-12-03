@@ -1403,3 +1403,9 @@
 - **Change:** Drop variant from the four mimo-v2.6-flash lanes (code-navigator, researcher, conspecter, memory-manager) - OpenCode 2.x builds no variants list for toggle-type v2.6 models, so a declared variant rejected dispatch before start; live dispatch proof pending an OpenCode server restart
 - **Files:** .opencode/oh-my-opencode-slim.jsonc
 - **Verification:** manual
+
+## 2026-12-03 - DIA-261112-exon: opencode-config
+
+- **Change:** Retire the JSONL decision journal and its readers, re-point the DIA-230 routing gate to ticket-scoped on-disk learnings evidence with attribution-anchored matching, and land the Group 6 cleanup across four fixed-point commits.
+- **Files:** .opencode/plugins/lib/routing-gate.ts - docs/dev-infra-audit/tickets/DIA-261112-exon-opencode-version-migration-breaking-change-inventory-blockers-and-remove-or-adapt-rating.md - AGENTS.md
+- **Verification:** manual

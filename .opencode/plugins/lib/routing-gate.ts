@@ -85,6 +85,9 @@ const AI_SPECIALIST_ATTRIBUTION_RE = new RegExp(
   `^(?:read-?only\\s+)?(?:[\\w-]+\\s*\\+\\s*)*${AI_SPECIALIST_LANE_RE.source}`,
   "i"
 )
+// Trust-model limit, accepted not fixed (DIA-261112-exon): this proves a
+// qualifying record EXISTS on disk for the ticket; it cannot prove the research
+// happened. A forged or stale record satisfies it, but git history shows it.
 
 // Identity positions. The old predicate tested token co-occurrence anywhere in
 // the header (ticket id on one line, lane on another), so a reviewer record
