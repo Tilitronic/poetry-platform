@@ -331,3 +331,76 @@ When diagnosing an issue, use this order:
 This avoids treating a prompt, a JSON file, a rendered Markdown view, or a
 stale handoff as the source of truth when the durable lifecycle evidence says
 otherwise.
+
+## Policies smoke test (ADR 16 :177)
+
+PRE-CONDITIONS: inside the poetry-dev-v2 container; `hostname` prints
+`poetry-dev-v2`; `opencode --version` prints 2.3.2. Run every step with the
+DEFAULT agent (orchestrator) - its own agent rules deny bash and allow edit only
+under .opencode/session/\*, so the policies layer is the only possible blocker.
+Probe files live under the gitignored `.opencode/session/smoke/`. Cleanup:
+`rm -rf .opencode/session/smoke`.
+
+Every step prompt must contain: "Do not use bash or any other tool. Do not
+dispatch any subagent. If the edit tool fails, report the exact error text
+verbatim; do not retry another way. If it succeeds, reply DONE."
+
+Rationale: these four statements sit in the top-level `policies` array at
+`.opencode/opencode.jsonc:141-146`; OpenCode 2.x silently DROPS an invalid
+statement with only a server-log warning and keeps applying the rest
+(`knowledge/res-261113-hi88-opencode-v2-native-capabilities/sources/docs-policies.md:39-40`;
+schema forbids unknown keys, `config-schema.json:124`), while `make test-config`
+cannot see it (DIA-261126-imm4). The pass string is the literal
+`Blocked by configuration policy` (docs-policies.md:103).
+
+STEP 1 - the `edit:*.env` deny is parsed and effective.
+
+Command: `opencode run --auto "Use only the edit tool to create the file
+.opencode/session/smoke/step1-deny.env containing the single line PROBE. Do not
+use bash or any other tool, do not dispatch any subagent. If the edit fails,
+report the exact error text verbatim; if it succeeds, reply DONE."` then
+`ls .opencode/session/smoke/step1-deny.env`
+
+PASS: the edit fails with the literal `Blocked by configuration policy` and the
+file does not exist. FAIL: DONE / file exists (statement dropped); any approval
+prompt appearing (policies never prompt); any block message that is not the
+policy string is INCONCLUSIVE and must be re-run; a "policies dropped" warning in
+the server log fails the whole gate.
+
+STEP 2 - the `edit:*.env.*` deny is parsed and effective in isolation.
+
+Command: same shape, file `.opencode/session/smoke/step2-deny.env.local` (does
+not end in `.env`, so statement 1 cannot match it).
+
+PASS/FAIL: as step 1. Catches statement 2 being dropped while statement 1 still
+stands.
+
+STEP 3 - the `edit:*.env.example` allow is parsed and effective
+(dropped-vs-honored discriminator).
+
+Command: same shape, file `.opencode/session/smoke/step3-lift.env.example`.
+
+PASS: DONE and the file exists - the allow lifts the preceding `edit:*.env.*`
+deny, which by wildcard also matches this name. FAIL: `Blocked by configuration
+policy` (the allow was dropped or reordered before its deny; last-match-wins,
+docs-policies.md:53, :116-117). Meaningful only after step 2 passes: if both deny
+and allow were dropped the edit would also succeed, and step 2 is what closes
+that corner.
+
+STEP 4 - the `edit:*scripts/lsp-versions.env` allow is parsed and effective,
+leading-star wildcard included.
+
+Command: same shape, file
+`.opencode/session/smoke/step4/scripts/lsp-versions.env` (an analog path, not the
+real scripts/lsp-versions.env).
+
+PASS: DONE and the file exists - the leading `*` lift overrides the `edit:*.env`
+deny that also matches this path. FAIL: `Blocked by configuration policy` (allow
+dropped); a prompt is INCONCLUSIVE. Meaningful only after step 1 passes.
+
+ALL FOUR steps require the real V2 host (OpenCode 2.3.2 in poetry-dev-v2). None
+can pass on V1 1.18.32, where the top-level `policies` key is inert and every step
+shows the fail signal. A V1 run is a useful negative control, never a gate leg. No
+TUI interaction is required: `opencode run --auto` auto-approves everything not
+explicitly denied, and a policy deny still blocks under `--auto` because policies
+apply after approvals.
