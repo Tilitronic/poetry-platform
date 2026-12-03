@@ -24,7 +24,7 @@
 #   make audit-python  pip-audit both Python packages (requires uv + committed uv.lock)
 #   make context7-docs  fetch library docs from Context7 (requires CONTEXT7_API_KEY; dry-run without it)
 #   make session-analytics  canned analytics over native OpenCode telemetry (opencode stats/db; ARGS pass-through)
-#   make test-harness  C5 scenario replay (bats) + bun plugin tests (requires a running container engine)
+#   make test-harness  bun plugin tests inside the dev container (requires a running container engine)
 
 .PHONY: build up shell opencode preset presets dev stack install db-psql logs down clean check-pin-sync check-omo-version-sync check-compose-config check-tools check-host-jq check-host-lsp gen-jsconfig test-shell test-python test-infra test-config test-typecheck test-interview test-skills eval-lite audit-python context7-docs session-analytics test-harness worktree-gc
 
@@ -351,14 +351,11 @@ context7-docs:
 session-analytics:
 	@bash scripts/session-analytics.sh $(ARGS)
 
-# C5 scenario replay tests (DIA-226): bats regression tests from the incident
-# corpus (DIA-206 empty returns, DIA-085 clobber scenarios) driving the real
-# delegation-observer plugin via bun scenario scripts inside the container.
-# Two-part gate: (1) bats scenarios on the host exercise the plugin via the
-# selected native compose exec + bun, (2) bun plugin tests inside the container
-# validate the C1-C4 contracts. Both must pass for the target to exit 0.
+# Plugin test gate: the bun plugin tests run inside the dev container and
+# validate the C1-C4 contracts against the real plugin. The bats scenario-replay
+# leg retired with the C5 corpus (DIA-261112-exon: registry.jsonl is gone, so
+# the replay could only report green by skipping).
 test-harness:
-	bash scripts/__tests__/bats-wrapper.sh --filter harness-scenario-replay
 	$(COMPOSE) exec -T --user dev dev bash -lc 'cd /workspace/.opencode/plugins/__tests__ && bun test'
 
 # Post-merge worktree GC: delete merged feature/* branches + sweep orphaned

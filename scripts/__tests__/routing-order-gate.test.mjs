@@ -260,6 +260,44 @@ describe('DIA-230: Full routing gate simulation (F4)', () => {
     assert.ok(result.violation, result.reason);
   });
 
+  it('VIOLATION: a Source: value that MENTIONS the lane in prose is not an attribution (F1 source shape)', () => {
+    // Symmetric to the Gate: citation case above. The Source: value counts only
+    // in the attribution position, exactly like Gate: does: a reviewer record
+    // that narrates an earlier ai-specialist gate ("reviewer session; the
+    // ai-specialist gate ran earlier") cites the lane, it is not authored by it.
+    writeFileSync(
+      join(learningsDir, '2026-12-03-dia-261112-exon-source-mentions-lane.md'),
+      [
+        `# Reviewer findings - ${TICKET}`,
+        '',
+        `Ticket: ${TICKET}`,
+        'Source: reviewer session; the ai-specialist gate ran earlier',
+        'Verdict: CHANGES REQUESTED',
+        '',
+      ].join('\n'),
+    );
+    const result = simulateRoutingGate(gateInput());
+    assert.ok(result.violation, result.reason);
+  });
+
+  it('NO VIOLATION: Source: values that OPEN with an attribution still satisfy (corpus shapes)', () => {
+    // The anchor must not cut genuine records: the corpus writes the lane after
+    // a scope qualifier ("read-only ai-specialist ...") or as a co-author
+    // ("architector + ai-specialist"), both of which are attributions.
+    const record = join(learningsDir, '2026-12-03-dia-261112-exon-corpus-source-shape.md');
+    for (const source of [
+      'Source: read-only ai-specialist section-2.5 gate, 2026-08-27.',
+      'Source: architector + ai-specialist (read-only)',
+    ]) {
+      writeFileSync(
+        record,
+        [`# ${TICKET} routing preset recon`, '', `Ticket: ${TICKET}`, source, ''].join('\n'),
+      );
+      const result = simulateRoutingGate(gateInput());
+      assert.equal(result.violation, false, `${source} -> ${result.reason}`);
+    }
+  });
+
   it('VIOLATION: body mention of the ticket + ai-specialist Source is not a gate record (F1)', () => {
     // The other half of the old bypass: the ticket id only appears in body
     // prose, never in the title or a Ticket: field.

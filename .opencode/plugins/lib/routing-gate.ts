@@ -71,10 +71,20 @@ const GATE_HEADER_LINES = 20
 // corpus uses on Source lines (e.g. "Source: ai--1 / ses_...").
 const AI_SPECIALIST_LANE_RE = /(?:@?ai-?specialist|ai--\d+)\b/i
 // Same alternation anchored to an attribution position: the value must OPEN
-// with the lane, so "Gate: ai-specialist, ..." attributes while "Gate: confirms
-// the ai-specialist record" merely cites. No leading qualifier list is kept -
-// every gate record in the 183-file corpus opens with the lane itself.
-const AI_SPECIALIST_ATTRIBUTION_RE = new RegExp(`^${AI_SPECIALIST_LANE_RE.source}`, "i")
+// with an attribution to the lane, so "Gate: ai-specialist, ..." attributes
+// while "Gate: confirms the ai-specialist record" and
+// "Source: reviewer session; the ai-specialist gate ran earlier" merely cite.
+// Only two lead-ins are allowed, and both are part of the attribution itself:
+// a scope qualifier ("Source: read-only ai-specialist section-2.5 gate") and
+// co-authors joined by "+" ("Source: architector + ai-specialist"). Neither can
+// carry a citing clause, which is what the anchor is there to reject. Measured
+// against all 183 corpus files: this form keeps every (file,ticket) pair the
+// unanchored Source match produced and leaves all 11 lane-naming Gate: values
+// matching exactly as before.
+const AI_SPECIALIST_ATTRIBUTION_RE = new RegExp(
+  `^(?:read-?only\\s+)?(?:[\\w-]+\\s*\\+\\s*)*${AI_SPECIALIST_LANE_RE.source}`,
+  "i"
+)
 
 // Identity positions. The old predicate tested token co-occurrence anywhere in
 // the header (ticket id on one line, lane on another), so a reviewer record
@@ -94,10 +104,11 @@ function headerFieldValue(fieldRe: RegExp, line: string): string | null {
 
 /** A learnings file satisfies the gate when its header names the ticket in an
  * identity position (title or Ticket: field) AND attributes the record to the
- * ai-specialist lane (title, or a Source: value; a Gate: value only when the
- * record declares no Source at all). A record with a non-ai-specialist Source
- * that cites the gate in a Gate: line is a citation, not a gate record; so is
- * a Source-less record whose Gate: value only names the lane mid-sentence. */
+ * ai-specialist lane: the title, or a Source: value that opens with the lane;
+ * a Gate: value only when the record declares no Source at all, and only when
+ * that value opens with the lane. A record whose Source merely mentions the
+ * lane mid-sentence, or whose Gate: line only cites the lane, is a citation,
+ * not a gate record. */
 function learningsRecordSatisfiesGate(content: string, ticketId: string): boolean {
   const header = content.split(/\r?\n/).slice(0, GATE_HEADER_LINES)
   const namesTicket = header.some((line) => {
@@ -109,7 +120,8 @@ function learningsRecordSatisfiesGate(content: string, ticketId: string): boolea
   const namesLane = header.some((line) => {
     if (HEADING_RE.test(line) && AI_SPECIALIST_LANE_RE.test(line)) return true
     const source = headerFieldValue(SOURCE_FIELD_RE, line)
-    if (source !== null) return AI_SPECIALIST_LANE_RE.test(source)
+    // Attribution position only: the Source: value must open with the lane.
+    if (source !== null) return AI_SPECIALIST_ATTRIBUTION_RE.test(source)
     if (declaresSource) return false
     const gate = headerFieldValue(GATE_FIELD_RE, line)
     // Attribution position only: the Gate: value must open with the lane.

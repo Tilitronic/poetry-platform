@@ -182,8 +182,8 @@ if [ "$QUICK" = "1" ]; then
 fi
 
 # --- --filter mode: run only matching bats files (DIA-226) -------------------
-# Used by `make test-harness` to run harness-scenario-replay.bats without the
-# full monolith. Finds bats files whose basename contains FILTER and runs them.
+# Used by targets that need a subset of the bats suite without the full
+# monolith. Finds bats files whose basename contains FILTER and runs them.
 if [ -n "$FILTER" ]; then
   filtered_files=()
   while IFS= read -r -d '' f; do
