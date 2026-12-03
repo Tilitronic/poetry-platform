@@ -7,8 +7,8 @@
  * .opencode/plugins/lib/bash-write-gate.ts. Scenarios (pre-authored in the
  * dispatch):
  *   1. redirection into .opencode/session/ with a coder lane -> throws
- *      before execution + a bash_write_denied row naming target and rule;
- *   2. tee into docs/dev-infra-audit/tickets/ -> throws + denial row;
+ *      before execution, the error naming target and rule;
+ *   2. tee into docs/dev-infra-audit/tickets/ -> throws, error names the rule;
  *   3. ordinary coder work passes unchanged: pnpm test, make test-config,
  *      git status, writes under packages/, apps/, scripts/, .opencode/
  *      (everything except .opencode/session/);
@@ -36,8 +36,6 @@
  *   cd /workspace/.opencode/plugins/__tests__ && bun test bash-write-tripwire.test.mjs
  */
 import { test, expect, afterEach } from "bun:test"
-import { existsSync, readFileSync } from "node:fs"
-import { join } from "node:path"
 import {
   createTempWorkspace,
   mockOpencodePlugin,
@@ -119,15 +117,9 @@ async function driveTaskDispatch(hooks, { parentID, childID, agent }) {
 
 /**
  * Drive the REAL tool.execute.before with a bash call.
- * Returns { error?, registryRows } where error is the thrown Error (if any)
- * and registryRows are the rows appended to registry.jsonl during the call.
+ * Returns { error? }: the thrown Error, if the tripwire denied the call.
  */
-async function runBash(hooks, ctx, { sessionID, command, callID }) {
-  const registryPath = join(ctx.directory, ".opencode/session/registry.jsonl")
-  const rowsBefore = existsSync(registryPath)
-    ? readFileSync(registryPath, "utf-8").trim().split("\n").filter(Boolean).length
-    : 0
-
+async function runBash(hooks, _ctx, { sessionID, command, callID }) {
   let error = null
   try {
     await hooks["tool.execute.before"](
@@ -137,22 +129,7 @@ async function runBash(hooks, ctx, { sessionID, command, callID }) {
   } catch (err) {
     error = err instanceof Error ? err : new Error(String(err))
   }
-
-  let newRows = []
-  if (existsSync(registryPath)) {
-    const allLines = readFileSync(registryPath, "utf-8").trim().split("\n").filter(Boolean)
-    newRows = allLines
-      .slice(rowsBefore)
-      .map((line) => {
-        try {
-          return JSON.parse(line)
-        } catch {
-          return null
-        }
-      })
-      .filter(Boolean)
-  }
-  return { error, registryRows: newRows }
+  return { error }
 }
 
 // ---------------------------------------------------------------------------
@@ -226,11 +203,8 @@ test("coder + ordinary work -> no throw (protected vs passthrough proof)", async
     "echo ok > .opencode/plugins/demo-out.txt",
   ]
   for (const command of passthrough) {
-    const { error, registryRows } = await runBash(hooks, ctx, { sessionID, command })
+    const { error } = await runBash(hooks, ctx, { sessionID, command })
     expect(error).toBeNull(`expected no throw for: ${command}`)
-    expect(
-      registryRows.filter((r) => r.event === "bash_write_denied").length
-    ).toBe(0)
   }
 })
 
@@ -243,26 +217,24 @@ test("non-coder lane + same protected write -> no throw (out of scope)", async (
     parentID: "ses_ft3z_parent",
   })
 
-  const { error, registryRows } = await runBash(hooks, ctx, {
+  const { error } = await runBash(hooks, ctx, {
     sessionID,
     command: "echo pwned > .opencode/session/pwned.txt",
   })
 
   expect(error).toBeNull()
-  expect(registryRows.filter((r) => r.event === "bash_write_denied").length).toBe(0)
 })
 
 test("unresolvable session id -> no throw (documented fail-open)", async () => {
   const { hooks, ctx } = await makeHarness()
 
   // No session.created, no task() output: neither map holds this id.
-  const { error, registryRows } = await runBash(hooks, ctx, {
+  const { error } = await runBash(hooks, ctx, {
     sessionID: "ses_ft3z_never_seen",
     command: "echo pwned > .opencode/session/pwned.txt",
   })
 
   expect(error).toBeNull()
-  expect(registryRows.filter((r) => r.event === "bash_write_denied").length).toBe(0)
 })
 
 
@@ -288,13 +260,12 @@ test("retired coder-escalated lane + same protected write -> no throw (out of sc
   const childID = "ses_ft3z_child_retired"
   await driveTaskDispatch(hooks, { parentID, childID, agent: "coder-escalated" })
 
-  const { error, registryRows } = await runBash(hooks, ctx, {
+  const { error } = await runBash(hooks, ctx, {
     sessionID: childID,
     command: "echo pwned > docs/dev-infra-audit/tickets/pwned.md",
   })
 
   expect(error).toBeNull()
-  expect(registryRows.filter((r) => r.event === "bash_write_denied").length).toBe(0)
 })
 
 test("control: same protected write with no backfill and no task id -> no throw", async () => {

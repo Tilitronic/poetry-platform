@@ -368,10 +368,16 @@ test("DIA-260826-pjm F1: datetime ticket correlates through section-10 Path 1 re
 // ADR 16 (DIA-261112-exon): the JSONL journal is retired, so the gate's
 // registry rows (gate_blocked / meta_task_bypass / capability_used) are no
 // longer written. Each restored scenario below keeps its ORIGINAL inputs and
-// re-expresses the observation against the surviving signal: the hook throws
-// (hard-block) or returns cleanly with no ticket_id materialized (bypass).
-// The thrown message names which gate branch fired, so a blocked-vs-allowed
-// assertion still discriminates the branch.
+// re-expresses the observation against the surviving signal.
+// DISCRIMINATION HONESTY: a BLOCKED assertion discriminates the branch - the
+// thrown message names the failing check. An ALLOWED assertion (error null)
+// does NOT by itself: the same observation is produced by any allow path (the
+// intended carve-out, a valid resolved ticket, a weak-correlation allow) and
+// by a hook that never ran. So every allow case below pairs its dispatch with
+// a CONTROL dispatch from the same harness that strips the one signal under
+// test and must then block. No case below rests on error === null alone; a
+// case that could not add such a control would be a liveness check and must be
+// labelled as one instead of claiming branch discrimination.
 test("DIA-217: dispatch without ticket_id -> blocked (error)", async () => {
   const { hooks, ctx } = await makeHarness()
 
@@ -453,7 +459,17 @@ test("DIA-260820-jlu0: 'scripts/tickets new' in dispatch bypasses gate without t
   const { error } = await runTaskDispatch(hooks, ctx, taskArgs)
   expect(error).toBeNull()
   // Carve-out returns BEFORE ticket_id resolution: nothing is attributed.
+  // A resolved-ticket allow would have materialized ticket_id, so
+  // `undefined` already excludes that competing path. What it cannot exclude
+  // is "the hook never ran", so the control below proves the hook is live.
   expect(taskArgs.ticket_id).toBeUndefined()
+  const control = await runTaskDispatch(hooks, ctx, {
+    subagent_type: "coder",
+    prompt: "Create the new campaign ticket for tracking.",
+    description: "Create the campaign ticket",
+  })
+  expect(control.error).not.toBeNull()
+  expect(control.error.message).toContain("DIA-217 GATE:")
 })
 
 test("DIA-260831-h3i4: bare [META-TASK] marker without procedural signal is BLOCKED (no ticket_id)", async () => {
@@ -548,6 +564,16 @@ test("DIA-260831-h3i4 F3 cycle 2: quoted --title with engineering verb still byp
   const { error } = await runTaskDispatch(hooks, ctx, taskArgs)
   expect(error).toBeNull()
   expect(taskArgs.ticket_id).toBeUndefined()
+  // Control: the same intent without the literal invocation must block, so
+  // the pass is attributable to the carve-out (not to a live-but-permissive
+  // no-ID path).
+  const control = await runTaskDispatch(hooks, ctx, {
+    subagent_type: "coder",
+    prompt: "Create a ticket titled 'Fix login bug' for tracking.",
+    description: "Create the campaign ticket",
+  })
+  expect(control.error).not.toBeNull()
+  expect(control.error.message).toContain("DIA-217 GATE:")
 })
 
 test("DIA-260831-h3i4 F3 cycle 2: verified closed-ticket bookkeeping pair bypasses", async () => {
@@ -559,6 +585,18 @@ test("DIA-260831-h3i4 F3 cycle 2: verified closed-ticket bookkeeping pair bypass
   }
   const { error } = await runTaskDispatch(hooks, ctx, taskArgs)
   expect(error).toBeNull()
+  // Competing allow paths: a resolved OPEN ticket, weak correlation, or no
+  // hook. The prompt cites a real DIA id but no ticket file exists in this
+  // workspace, so ticket resolution cannot be the cause; the control drops the
+  // "bookkeeping" half of the pair (keeping the closed-ticket half and the DIA
+  // id) and must block with the DIA-217 message.
+  const control = await runTaskDispatch(hooks, ctx, {
+    subagent_type: "coder",
+    prompt: "rollup for closed ticket DIA-260820-jlu0",
+    description: "confirmed closed-ticket rollup",
+  })
+  expect(control.error).not.toBeNull()
+  expect(control.error.message).toContain("DIA-217 GATE:")
 })
 
 test("DIA-260831-h3i4 F3: mixed engineering + natural-language phrasing is BLOCKED", async () => {
@@ -594,6 +632,16 @@ test("DIA-260831-h3i4 F3: case-insensitive literal STILL bypasses - 'Run SCRIPTS
   }
   const { error } = await runTaskDispatch(hooks, ctx, taskArgs)
   expect(error).toBeNull()
+  // Control: an ALL-CAPS procedural phrase that is not the literal invocation
+  // must block; this is what separates case-insensitive matching of the real
+  // literal from a case-insensitive allowance of any "create ticket" text.
+  const control = await runTaskDispatch(hooks, ctx, {
+    subagent_type: "coder",
+    prompt: "Run SCRIPTS/CREATE TICKETS NOW --title 'New campaign ticket' now.",
+    description: "Create the campaign ticket",
+  })
+  expect(control.error).not.toBeNull()
+  expect(control.error.message).toContain("DIA-217 GATE:")
 })
 
 test("DIA-260831-h3i4 F3: capitalized natural language does NOT bypass - 'Create Ticket' blocked", async () => {
@@ -619,6 +667,16 @@ test("DIA-260820-jlu0: carve-out returns BEFORE ticket_id resolution (stray DIA 
   expect(error).toBeNull()
   // No attribution to the stray literal id in the text.
   expect(taskArgs.ticket_id).toBeUndefined()
+  // Control: drop ONLY the literal invocation and keep the stray id. The gate
+  // then resolves that id and fails closed ("not found in"), proving the
+  // original pass happened before resolution instead of through it.
+  const control = await runTaskDispatch(hooks, ctx, {
+    subagent_type: "coder",
+    prompt: "[META-TASK] create the ticket with reference DIA-260820-jlu0 for context.",
+    description: "Create the campaign ticket",
+  })
+  expect(control.error).not.toBeNull()
+  expect(control.error.message).toContain("not found in")
 })
 
 test("DIA-260820-jlu0: normal dispatch with no whitelist signal and no ticket_id still hard-blocked", async () => {
@@ -672,6 +730,16 @@ test("DIA-260820-jlu0 B1: valid capability token (real mint) bypasses the REAL g
   }
   const { error } = await runTaskDispatch(hooks, ctx, taskArgs)
   expect(error).toBeNull()
+  // Control: the same dispatch without the token must block. The companion
+  // test below covers the other competing allow path (a signed token with the
+  // wrong shape), so together the two pin the capability branch.
+  const control = await runTaskDispatch(hooks, ctx, {
+    subagent_type: "coder",
+    prompt: "Apply the recommendation.",
+    description: "capability bypass dispatch",
+  })
+  expect(control.error).not.toBeNull()
+  expect(control.error.message).toContain("DIA-217 GATE:")
 })
 
 // ---------------------------------------------------------------------------

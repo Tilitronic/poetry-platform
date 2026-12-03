@@ -105,20 +105,6 @@ function readTicker(dir) {
   return JSON.parse(readFileSync(tickerPath(dir), "utf-8"))
 }
 
-// Fail-soft read: a missing registry.jsonl yields [] so the assertion says
-// "expected 1 row, got 0" instead of dying on ENOENT.
-function registryRows(dir) {
-  try {
-    return readFileSync(join(dir, ".opencode/session/registry.jsonl"), "utf8")
-      .trim()
-      .split("\n")
-      .filter(Boolean)
-      .map((line) => JSON.parse(line))
-  } catch {
-    return []
-  }
-}
-
 function permissionAsked(sessionID, permissionID, patterns) {
   return {
     event: {
@@ -365,11 +351,11 @@ describe("DIA-260928-nm2u: unattended fast-resolve (permission-stall-hardening R
       captured[0].fn()
       await settle(50)
 
-      // autoRejectPermission must stand down: no second SDK call, no
-      // permission_auto_rejected row for an already-resolved permission.
+      // autoRejectPermission must stand down: no second SDK call for an
+      // already-resolved permission. (The former permission_auto_rejected row
+      // assertion was vacuous once the JSONL journal was retired - the DI
+      // sink is a no-op, so its absence proved nothing.)
       expect(permissionCalls).toHaveLength(1)
-      const rows = registryRows(dir)
-      expect(rows.filter((r) => r.event === "permission_auto_rejected")).toHaveLength(0)
     } finally {
       cleanup()
     }
@@ -412,16 +398,15 @@ describe("DIA-260928-nm2u: unattended fast-resolve (permission-stall-hardening R
       // under fast-path failure).
       const timers = globalThis[NEEDS_INPUT_PERM_TIMERS_KEY]
       expect(timers.has("ses_err_01:perm_err_01")).toBe(true)
-      // No resolution row written: the backstop owns resolution now.
-      const rows = registryRows(dir)
-      expect(rows.filter((r) => r.event === "permission_fast_resolved")).toHaveLength(0)
-      expect(rows.filter((r) => r.event === "permission_auto_rejected")).toHaveLength(0)
+      // The backstop owns resolution now: the retained timer + records above
+      // are the observable state (the journal row assertions that used to sit
+      // here were vacuous after journal retirement).
     } finally {
       cleanup()
     }
   })
 
-  test("RED-8: non-interference pin - empty task_result with NO stall record -> guard stands down (0 synthesized rows, output untouched)", async () => {
+  test("RED-8: non-interference pin - empty task_result with NO stall record -> guard stands down (output untouched)", async () => {
     const { directory: dir, cleanup } = createTempWorkspace("fastres-r8-")
     try {
       // Interactive-safety pin for the DELIBERATELY UNGATED O-D guard
@@ -451,12 +436,9 @@ describe("DIA-260928-nm2u: unattended fast-resolve (permission-stall-hardening R
       // the existing empty-result detector path sees exactly what core gave.
       expect(output.output).toBe(envelope)
       expect(bodyLength(taskResultBody(output.output))).toBe(0)
-      // ZERO synthesis audit rows: the guard never engaged.
-      expect(
-        registryRows(dir).filter(
-          (r) => r.event === "permission_stall_envelope_synthesized"
-        )
-      ).toHaveLength(0)
+      // Zero synthesized content: the guard never engaged. (A journal-row
+      // assertion used to sit here; the sink is a no-op since retirement, so
+      // it could never fail.)
     } finally {
       cleanup()
     }

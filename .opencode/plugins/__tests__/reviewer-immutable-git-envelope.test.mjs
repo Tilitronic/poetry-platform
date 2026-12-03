@@ -47,7 +47,7 @@
  *   cd /workspace/.opencode/plugins/__tests__ && bun test reviewer-immutable-git-envelope.test.mjs
  */
 import { test, expect, mock, afterEach, afterAll } from "bun:test"
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import {
   createTempWorkspace,
@@ -165,16 +165,10 @@ async function makeHarnessWithCtx(ctx) {
 
 /**
  * Drive the real tool.execute.before hook with a task() call.
- * Returns { error, registryRows }. taskArgs.prompt is read back after the
- * call so the test can assert injection (in-memory mutation) or invariance.
+ * Returns { error }. taskArgs.prompt is read back after the call so the test
+ * can assert injection (in-memory mutation) or invariance.
  */
 async function runTaskDispatch(hooks, ctx, taskArgs, sessionID, callID) {
-  const registryPath = join(ctx.directory, ".opencode/session/registry.jsonl")
-  mkdirSync(join(ctx.directory, ".opencode/session"), { recursive: true })
-  const rowsBefore = existsSync(registryPath)
-    ? readFileSync(registryPath, "utf-8").trim().split("\n").filter(Boolean)
-        .length
-    : 0
   let error = null
   try {
     await hooks["tool.execute.before"](
@@ -184,21 +178,7 @@ async function runTaskDispatch(hooks, ctx, taskArgs, sessionID, callID) {
   } catch (err) {
     error = err instanceof Error ? err : new Error(String(err))
   }
-  let newRows = []
-  if (existsSync(registryPath)) {
-    const allLines = readFileSync(registryPath, "utf-8")
-      .trim()
-      .split("\n")
-      .filter(Boolean)
-    newRows = allLines.slice(rowsBefore).map((line) => {
-      try {
-        return JSON.parse(line)
-      } catch {
-        return null
-      }
-    }).filter(Boolean)
-  }
-  return { error, registryRows: newRows }
+  return { error }
 }
 
 let sessionSeq = 0
@@ -218,10 +198,10 @@ const TICKET_ID = "DIA-260827-4q3h"
 
 // ADR 16 (DIA-261112-exon): the JSONL journal is retired, so the envelope
 // gate no longer writes reviewer_envelope_attached / reviewer_envelope_blocked
-// rows. Each restored case below keeps its ORIGINAL scenario and asserts the
-// surviving signal instead: the thrown REVIEWER ENVELOPE error (which names
-// the failing branch), the untouched authored prompt on a block, and the
-// in-memory fenced injection on a pass.
+// rows and no test may read them. Each restored case below keeps its ORIGINAL
+// scenario and asserts the surviving signal instead: the thrown REVIEWER
+// ENVELOPE error (which names the failing branch), the untouched authored
+// prompt on a block, and the in-memory fenced injection on a pass.
 
 test("4q3h valid: reviewer + one FIXED_POINT marker receives the fenced envelope", async () => {
   const { directory, baseOid, headOid } = initTwoCommitRepo()
@@ -681,7 +661,7 @@ test("4q3h inert: non-reviewer lanes skip the envelope (with and without marker)
       prompt,
       ticket_id: TICKET_ID,
     }
-    const { error, registryRows } = await runTaskDispatch(
+    const { error } = await runTaskDispatch(
       hooks,
       ctx,
       taskArgs,
@@ -689,13 +669,11 @@ test("4q3h inert: non-reviewer lanes skip the envelope (with and without marker)
       callID
     )
     expect(error).toBeNull()
+    // Prompt-equality is the surviving signal: an injected envelope would
+    // append the fence, so byte equality on the authored prompt proves the
+    // envelope branch did not run for a non-reviewer lane.
     expect(taskArgs.prompt).toBe(prompt)
-    expect(
-      registryRows.find((r) => r.event === "reviewer_envelope_attached")
-    ).toBeUndefined()
-    expect(
-      registryRows.find((r) => r.event === "reviewer_envelope_blocked")
-    ).toBeUndefined()
+    expect(taskArgs.prompt).not.toContain("IMMUTABLE_GIT_ENVELOPE")
   }
 })
 

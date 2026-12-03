@@ -155,15 +155,12 @@ describe('DIA-230: Full routing gate simulation (F4)', () => {
   let testDir;
   let learningsDir;
   let learningsIndexPath;
-  let ticketsDir;
 
   beforeEach(() => {
     testDir = mkdtempSync(join(tmpdir(), 'routing-gate-'));
     learningsDir = join(testDir, 'external-patterns');
     learningsIndexPath = join(testDir, 'index.md');
-    ticketsDir = join(testDir, 'tickets');
     mkdirSync(learningsDir, { recursive: true });
-    mkdirSync(ticketsDir, { recursive: true });
     writeFileSync(learningsIndexPath, '# Learnings Index\n');
   });
 
@@ -178,7 +175,6 @@ describe('DIA-230: Full routing gate simulation (F4)', () => {
       dispatchText: 'Update .opencode/plugins/delegation-observer.ts (DIA-261112-exon)',
       learningsDir,
       learningsIndexPath,
-      ticketsDir,
       ...overrides,
     };
   }
@@ -222,6 +218,62 @@ describe('DIA-230: Full routing gate simulation (F4)', () => {
     );
     const result = simulateRoutingGate(gateInput());
     assert.ok(result.violation, result.reason);
+  });
+
+  it('VIOLATION: reviewer findings citing the gate do not satisfy it (F1)', () => {
+    // F1 regression: the old predicate matched the ticket id and a
+    // Source:/Gate: line naming ai-specialist on INDEPENDENT header lines, so
+    // any record that merely cites the gate satisfied it. A gate record must
+    // be authored BY the ai-specialist lane, not be about it.
+    writeFileSync(
+      join(learningsDir, '2026-12-03-dia-261112-exon-review-cites-gate.md'),
+      [
+        `# Reviewer findings - ${TICKET}`,
+        '',
+        `Ticket: ${TICKET}`,
+        'Source: reviewer session ses_test',
+        'Gate: ai-specialist gate record cited (external-patterns corpus)',
+        'Verdict: CHANGES REQUESTED',
+        '',
+      ].join('\n'),
+    );
+    const result = simulateRoutingGate(gateInput());
+    assert.ok(result.violation, result.reason);
+  });
+
+  it('VIOLATION: body mention of the ticket + ai-specialist Source is not a gate record (F1)', () => {
+    // The other half of the old bypass: the ticket id only appears in body
+    // prose, never in the title or a Ticket: field.
+    writeFileSync(
+      join(learningsDir, '2026-12-03-reviewer-mentions-ticket.md'),
+      [
+        '# Reviewer findings - dispatch ordering review',
+        '',
+        'Source: ai-specialist gate session ses_test (cited for context)',
+        `Context: reviewed the ${TICKET} dispatch payload.`,
+        '',
+      ].join('\n'),
+    );
+    const result = simulateRoutingGate(gateInput());
+    assert.ok(result.violation, result.reason);
+  });
+
+  it('NO VIOLATION: gate-only record (no Source field) still satisfies (corpus shape)', () => {
+    // Corpus compatibility guard: real gate records declare the lane on a
+    // Gate: line only (no Source field), so a Gate: line must still count
+    // when the record declares no source at all.
+    writeFileSync(
+      join(learningsDir, '2026-12-03-dia-261112-exon-gate-only.md'),
+      [
+        `# ${TICKET} routing preset recon`,
+        '',
+        `Ticket: ${TICKET}`,
+        'Gate: ai-specialist (AGENTS.md 2.5 step 1, docs only)',
+        '',
+      ].join('\n'),
+    );
+    const result = simulateRoutingGate(gateInput());
+    assert.equal(result.violation, false, result.reason);
   });
 
   it('NO VIOLATION: coder + non-config-work + no gate record', () => {
@@ -320,8 +372,12 @@ describe('DIA-230: Full routing gate simulation (F4)', () => {
 
   it('F1: routing check fires before ticket-gate returns (control flow test)', () => {
     // A real ticket file on disk does not stand in for the ai-specialist gate:
-    // the routing check fires regardless of ticket-gate state.
-    writeFileSync(join(ticketsDir, `${TICKET}.md`), `# ${TICKET}\n\nStatus: OPEN\n`);
+    // the routing check fires regardless of ticket-gate state. The gate no
+    // longer accepts a tickets directory at all (PART 4), so the fixture only
+    // proves the ticket file is present and ignored.
+    const ticketFixtureDir = join(testDir, 'ticket-files');
+    mkdirSync(ticketFixtureDir, { recursive: true });
+    writeFileSync(join(ticketFixtureDir, `${TICKET}.md`), `# ${TICKET}\n\nStatus: OPEN\n`);
     const result = simulateRoutingGate(
       gateInput({ dispatchText: 'Update opencode.jsonc agent config (DIA-261112-exon)' }),
     );

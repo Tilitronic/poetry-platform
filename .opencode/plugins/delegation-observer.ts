@@ -1616,7 +1616,6 @@ const delegationObserver: Plugin = async (ctx) => {
               dispatchText,
               learningsDir: join(ctx.directory, LEARNINGS_DIR_REL),
               learningsIndexPath: join(ctx.directory, LEARNINGS_INDEX_REL),
-              ticketsDir: join(ctx.directory, TICKETS_DIR_REL),
             })
             if (gateResult.violation) {
                 rollbackAdaptiveDispatch(input.callID)

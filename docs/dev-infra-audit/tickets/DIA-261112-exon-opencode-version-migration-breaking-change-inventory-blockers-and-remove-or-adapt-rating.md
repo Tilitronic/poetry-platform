@@ -152,5 +152,121 @@ reconciliation); A4 records no artifacts[]; A5 is no gate.
 ### 3. Final gates (at the Group 6 commit)
 
 make test-config 0, make test-shell 0 (726 ok), make test-typecheck 0,
-bun test 368 pass / 1 skip, validate-plugin-structure.sh 0,
+bun test 359 pass / 0 fail / 0 skip across 22 files, validate-plugin-structure.sh 0,
 validate-changelog.sh 0.
+
+Correction (2026-12-03): this block previously quoted "368 pass / 1 skip". The
+measured post-retirement figure at commit A is 359 pass / 0 fail / 0 skip across
+22 files; the two suites retired whole for vacuity account for most of the
+difference, not all of it.
+
+Measured split (counted on the pre-retirement revision, `4b250404^`): the two
+suites carry 11 passes plus the single skip - `empty-result-detection.test.mjs`
+9 passes + 1 skip, `failure-cap.test.mjs` 2 passes. Removing them leaves
+368 - 11 = 357, while the post-retirement tree reports 359, so two further
+passes were added in the same commit. The 9-pass delta is therefore not fully
+explained by the retired suites; the remainder is test churn, not a lost test.
+
+Scope of the earlier 368 figure: the same command and scope as the 359 figure
+(`bun test` run from `.opencode/plugins` over the plugin test tree). No commit
+sha was recorded with that figure, so its exact tree state is inferred from the
+arithmetic above, not from a captured measurement.
+
+## 2026-12-03 - Reviewer envelope gate inert on V2 (Group 6 review)
+
+1. FACT: reviewer dispatches block on OpenCode V2 - the lane refused to review
+   without an injected envelope, rightly; injection lives in
+   delegation-observer.ts, which fails to load on V2 (51/51 PluginModule.LoadError),
+   so the gate is RETAINED IN CODE BUT INERT AT RUNTIME.
+2. DECISION: this review only uses a lane-captured envelope pinned to base
+   270cf854 / head 4b250404; the reviewer asserts head_oid equals the fixed point
+   before reading, and states the procedural caveat in the output.
+3. ACCEPTANCE (Group 7): live runtime envelope injection on V2 is an explicit
+   Group 7 criterion; retained-but-inert gates must be proven to execute, not exist.
+
+## 2026-12-03 - Group 6 review follow-ups (F1/F2/S1-S5/P1/P5/P6)
+
+### 1. Routing-gate false positive closed (F1)
+
+`learningsRecordSatisfiesGate` matched the ticket id and a Source:/Gate: line
+naming ai-specialist on INDEPENDENT header lines, so any learnings file that
+merely cited the gate satisfied it (including a reviewer-findings record). It
+now requires identity positions: the ticket in the title or a Ticket: field,
+and the lane in the title or a Source: value (a Gate: value only when the
+record declares no Source at all). Corpus compatibility check over
+`.opencode/learnings/external-patterns/*.md` (183 files): old predicate
+satisfied 60 files / 99 (file,ticket) pairs; new predicate satisfies 73 files /
+82 pairs. Zero genuine ai-specialist gate records regress; three files that the
+old predicate matched for their own ticket no longer match, and each is a true
+negative: `2026-08-12-ticket-reference-format.md` (ticket ids only in body
+prose), `2026-10-13-dia-260827-5blh-handoff-path-containment.md` and
+`2026-10-13-dia-260831-n9o0-command-reference-validator.md` (both state
+"Gate: inline read-only research ... because the ai-specialist lane is
+unavailable" - gate-equivalent records that are explicitly NOT ai-specialist
+gates; a later coder dispatch on those tickets needs a fresh ai-specialist gate).
+The 33 old-only (file,ticket) pairs are references, not records for the
+referenced ticket (for example `2026-08-26-pending-gate-clear-gate-findings.md`
+is a record for DIA-260825-fjnc, not for DIA-183).
+
+### 2. Dead parameter deleted (P1)
+
+`RoutingGateInput.ticketsDir` and the `hasPriorAiSpecialistGate` ticketsDir
+parameter were accepted and immediately voided. Both are deleted (ADR 16:167
+names the tickets directory as a verification source; the code now simply does
+not take it, so code and ADR agree). The in-suite assertion that a ticket FILE
+alone does not satisfy the gate is kept and still holds.
+
+### 3. Restored gate tests: discrimination honesty (S1/F2)
+
+Every restored ALLOW case in `dia217-ticket-gate.test.mjs` now pairs its
+dispatch with a control dispatch from the same harness that removes the one
+signal under test and must block. Without the control, `error === null` is
+produced equally by the intended carve-out, a resolved ticket, a
+weak-correlation allow, or a hook that never ran - i.e. a liveness check, not
+branch discrimination. The file header now states this: only BLOCKED assertions
+discriminate a branch (the thrown message names it).
+
+### 4. Vacuous journal assertions removed (S2/S3)
+
+The two `reviewer_envelope_*` row assertions and four `bash_write_denied`
+row-count assertions were vacuously true with the journal retired, plus three
+`permission_*` row absence assertions in
+`needs-input-observer.fast-resolve.test.mjs`. All removed; the surviving
+signals (error shape, prompt equality, SDK call counts, timer store, ticker
+state) remain. The now-unused journal-read plumbing was deleted with them.
+
+### 5. Agent-count evidence (S4)
+
+Producer evidence for the 14 -> 13 in-scope agent count, from the config drift
+parser on the current tree:
+
+`node .opencode/scripts/lib/jsonc-parse.js --doc-drift .opencode/opencode.jsonc`
+-> exit 0, `ok: deny-first doc contract (13 in-scope agents: orchestrator,
+architector, analyzer, reviewer, code-navigator, researcher, designer, observer,
+memory-manager, conspecter, openspec-plan, ai-specialist, ai-auditor, no
+flat-allow claims)`.
+
+### 6. Gate C positive check verified (S5/F3)
+
+`scripts/validate-plugin-structure.sh:131` greps TEST_GLOB
+(`.opencode/plugins/__tests__`) for the literal `createTicketGate`.
+`.opencode/plugins/__tests__/ticket-gate.test.mjs:41` contains it
+(`return mod.createTicketGate(fakes)`), so the Gate C positive check can pass.
+
+## 2026-12-03 - OPEN items from ADR 16 not yet ticketed (P6)
+
+ADR 16 lines 166-167 cancel machinery that is still in the tree and has no
+governing ticket. Searched the ledger (`scripts/tickets search` for
+capability / "capability token" / mint_capability / bypass / migration; plus
+`scripts/tickets list --status OPEN`): no open ticket covers either item. Both
+are recorded here so the ADR 16 end state is not lost.
+
+1. `.opencode/plugins/lib/capability.ts` (136 lines) and the capability-token
+   bypass: NOT deleted. Live surfaces: `mint_capability` tool
+   (`delegation-observer.ts:2261-2282`), the capability check in the ticket-gate
+   path, and AGENTS.md:29 (the two-escape-hatch paragraph). ADR 16:166 cancels
+   it outright.
+2. The ticket-gate bypass machinery named at ADR 16:167: `isMetaTaskBypass`
+   (`lib/ticket-gate.ts:279`, called from `delegation-observer.ts:1341`), the
+   lane-0 checksum exemption, and no-ID weak/keyword correlation. All still
+   present; ADR 16 replaces the gate with a ~40-line explicit-ID check.

@@ -67,18 +67,49 @@ function resolveDeps(partial?: Partial<FsDeps>): FsDeps {
 // Header block only: a gate record's identity lives in its title/header lines,
 // so a body mention of another ticket never counts as evidence.
 const GATE_HEADER_LINES = 20
-const AI_SPECIALIST_LANE_RE = /ai-?specialist/i
-const GATE_SOURCE_LINE_RE = /^\s*(?:[-*]\s*)?(?:source|gate)\b/i
+// The lane's own names: `ai-specialist` plus the ai--N worker aliases the
+// corpus uses on Source lines (e.g. "Source: ai--1 / ses_...").
+const AI_SPECIALIST_LANE_RE = /(?:@?ai-?specialist|ai--\d+)\b/i
 
-/** A learnings file satisfies the gate when its header names the ticket AND a
- * source/gate line names the ai-specialist lane (canonical corpus shape:
- * "# AI-Specialist Gate - <ID>" + "Ticket: <ID>" + "Source: ai-specialist ..."). */
+// Identity positions. The old predicate tested token co-occurrence anywhere in
+// the header (ticket id on one line, lane on another), so a reviewer record
+// that merely CITED the gate satisfied it. A gate record instead declares
+// (a) its ticket in the title or a Ticket:/Tickets: field and (b) its authoring
+// lane in the title or a Source:/Gate: field.
+const HEADING_RE = /^\s*#{1,6}\s/
+const TICKET_FIELD_RE = /^\s*(?:[-*]\s*)?(?:tickets?|title)\s*:\s*(.*)$/i
+const SOURCE_FIELD_RE = /^\s*(?:[-*]\s*)?source\s*:\s*(.*)$/i
+const GATE_FIELD_RE = /^\s*(?:[-*]\s*)?gate\s*:\s*(.*)$/i
+
+/** Field value for a `Label: value` header line, or null when absent. */
+function headerFieldValue(fieldRe: RegExp, line: string): string | null {
+  const match = line.match(fieldRe)
+  return match ? match[1].trim() : null
+}
+
+/** A learnings file satisfies the gate when its header names the ticket in an
+ * identity position (title or Ticket: field) AND attributes the record to the
+ * ai-specialist lane (title, or a Source: value; a Gate: value only when the
+ * record declares no Source at all). A record with a non-ai-specialist Source
+ * that cites the gate in a Gate: line is a citation, not a gate record. */
 function learningsRecordSatisfiesGate(content: string, ticketId: string): boolean {
   const header = content.split(/\r?\n/).slice(0, GATE_HEADER_LINES)
-  const namesTicket = header.some((line) => line.includes(ticketId))
-  const namesLane = header.some(
-    (line) => GATE_SOURCE_LINE_RE.test(line) && AI_SPECIALIST_LANE_RE.test(line)
-  )
+  const namesTicket = header.some((line) => {
+    if (HEADING_RE.test(line) && line.includes(ticketId)) return true
+    const field = headerFieldValue(TICKET_FIELD_RE, line)
+    return field !== null && field.includes(ticketId)
+  })
+  const declaresSource = header.some((line) => headerFieldValue(SOURCE_FIELD_RE, line) !== null)
+  const namesLane = header.some((line) => {
+    if (HEADING_RE.test(line) && AI_SPECIALIST_LANE_RE.test(line)) return true
+    const source = headerFieldValue(SOURCE_FIELD_RE, line)
+    if (source !== null) return AI_SPECIALIST_LANE_RE.test(source)
+    if (declaresSource) return false
+    const gate = headerFieldValue(GATE_FIELD_RE, line)
+    // First attribution segment only: "Gate: ai-specialist (...)" attributes;
+    // "Gate: confirms the ai-specialist record" merely cites.
+    return gate !== null && AI_SPECIALIST_LANE_RE.test(gate.split(/[,;(]/)[0])
+  })
   return namesTicket && namesLane
 }
 
@@ -94,23 +125,19 @@ function indexRowSatisfiesGate(content: string, ticketId: string): boolean {
  * messages.jsonl journal (deleted with `.opencode/session/*` in Group 6) to the
  * on-disk learnings corpus. True only when a gate record for THE SAME ticket
  * exists: a learnings file whose header names the ticket and the ai-specialist
- * lane, or a matching index row. ticketsDir is deliberately not evidence on its
- * own -- an open ticket is what the gate is protecting, not proof of review.
- * Fail-closed: missing/unreadable learnings tree, or no DIA id in the dispatch
- * text, all return false and therefore produce a violation.
+ * lane, or a matching index row. The tickets directory is deliberately not
+ * evidence -- an open ticket is what the gate is protecting, not proof of
+ * review. Fail-closed: missing/unreadable learnings tree, or no DIA id in the
+ * dispatch text, all return false and therefore produce a violation.
  */
 export function hasPriorAiSpecialistGate(
   learningsDir: string,
   learningsIndexPath: string,
-  ticketsDir: string,
   dispatchText: string,
   depsOverride?: Partial<FsDeps>
 ): boolean {
   const ticketId = dispatchText.match(TICKET_ID_FIND_RE)?.[0]
   if (!ticketId) return false
-  // ticketsDir is accepted for call-site symmetry (and to make the
-  // not-evidence decision explicit); it is never read.
-  void ticketsDir
   const deps = resolveDeps(depsOverride)
   let entries: string[]
   try {
@@ -144,7 +171,6 @@ export type RoutingGateInput = {
   dispatchText: string
   learningsDir: string
   learningsIndexPath: string
-  ticketsDir: string
 }
 
 export type RoutingGateResult = {
@@ -178,7 +204,6 @@ export function evaluateRoutingGate(
     hasPriorAiSpecialistGate(
       input.learningsDir,
       input.learningsIndexPath,
-      input.ticketsDir,
       input.dispatchText,
       depsOverride
     )
