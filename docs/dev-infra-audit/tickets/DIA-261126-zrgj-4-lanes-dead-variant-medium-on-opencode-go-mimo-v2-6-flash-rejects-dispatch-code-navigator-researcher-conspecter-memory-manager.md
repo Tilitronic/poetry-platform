@@ -6,7 +6,7 @@ id: DIA-261126-zrgj
 title: "4 lanes dead: variant medium on opencode-go/mimo-v2.6-flash rejects dispatch (code-navigator, researcher, conspecter, memory-manager)"
 area: opencode-config
 severity: Critical
-status: OPEN
+status: CLOSED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: ""
 gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
@@ -30,7 +30,12 @@ attempts: 0
 lease_expires_at: "" # ISO-8601; set on DISPATCHED, cleared on COMPLETE
 files_touched: []
 artifacts: []
-evidence: []
+evidence:
+
+- session:ses_de62aef13ffegPDiIElCJdFquZ
+- branch:migration/DIA-261112-exon
+- commit:b37a7eea
+- commit:207a5199
 
 ---
 
@@ -183,3 +188,22 @@ the relevant `plugin:oh-my-opencode-slim:session-preset/v1/*` rows in the
 The proof must be a live dispatch in a session BOUND AFTER commit 207a5199.
 A config parse, a green `make test-config`, a server restart, or the live
 agent-registry state alone are NOT sufficient evidence to close this ticket.
+
+## 2026-11-26 CLOSING EVIDENCE - live dispatch proof obtained
+
+- Live dispatch proof obtained 2026-11-26 in session
+  `ses_de62aef13ffegPDiIElCJdFquZ` on branch `migration/DIA-261112-exon` at
+  HEAD `b37a7eea`.
+- The `code-navigator` lane started WITHOUT the "has no variants" rejection
+  and completed a full read-only Group 6 recon (it read `routing-gate.ts`,
+  `validate-plugin-structure.sh`, `routing-order-gate.test.mjs`,
+  `validate-plugin-structure.bats`, the ADR, and grepped importers).
+- Root cause was the four lane-level `"variant": "medium"` keys removed at
+  commit `207a5199`, combined with OMO 3.0.7 freezing a per-session preset
+  snapshot in the host KV store
+  (`plugin:oh-my-opencode-slim:session-preset/v1/<sessionID>` in
+  `opencode.db` table `kv`); `ensure()` never rebinds, so only a NEW
+  top-level session (not a restart, not a resume) picks up the fix.
+- Proof required a fresh session AND a full restart of the background
+  `opencode serve --service` daemon, whose old process kept a cached
+  `resolvedAgentRegistry` holding 4 agents.

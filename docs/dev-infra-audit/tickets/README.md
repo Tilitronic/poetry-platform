@@ -417,7 +417,7 @@
 | DIA-261126-igip | gitignore dotenv gaps and pre-commit secret scanning | secrets | Critical | OPEN | [DIA-261126-igip-gitignore-dotenv-gaps-and-pre-commit-secret-scanning.md](DIA-261126-igip-gitignore-dotenv-gaps-and-pre-commit-secret-scanning.md) |
 | DIA-261126-imm4 | policies array shape is unvalidated - OpenCode 2.x silently drops invalid statements, disabling the dotenv floor | opencode-config | Major | OPEN | [DIA-261126-imm4-policies-array-shape-is-unvalidated-opencode-2-x-silently-drops-invalid-statements-disabling-the-dotenv-floor.md](DIA-261126-imm4-policies-array-shape-is-unvalidated-opencode-2-x-silently-drops-invalid-statements-disabling-the-dotenv-floor.md) |
 | DIA-261126-q9r9 | V2 policy amendment - supersede ADR15 core scope (5 developer decisions) | opencode-config | Major | OPEN | [DIA-261126-q9r9-v2-policy-amendment-supersede-adr15-core-scope-5-developer-decisions.md](DIA-261126-q9r9-v2-policy-amendment-supersede-adr15-core-scope-5-developer-decisions.md) |
-| DIA-261126-zrgj | 4 lanes dead: variant medium on opencode-go/mimo-v2.6-flash rejects dispatch (code-navigator, researcher, conspecter, memory-manager) | opencode-config | Critical | OPEN | [DIA-261126-zrgj-4-lanes-dead-variant-medium-on-opencode-go-mimo-v2-6-flash-rejects-dispatch-code-navigator-researcher-conspecter-memory-manager.md](DIA-261126-zrgj-4-lanes-dead-variant-medium-on-opencode-go-mimo-v2-6-flash-rejects-dispatch-code-navigator-researcher-conspecter-memory-manager.md) |
+| DIA-261126-zrgj | 4 lanes dead: variant medium on opencode-go/mimo-v2.6-flash rejects dispatch (code-navigator, researcher, conspecter, memory-manager) | opencode-config | Critical | CLOSED | [DIA-261126-zrgj-4-lanes-dead-variant-medium-on-opencode-go-mimo-v2-6-flash-rejects-dispatch-code-navigator-researcher-conspecter-memory-manager.md](DIA-261126-zrgj-4-lanes-dead-variant-medium-on-opencode-go-mimo-v2-6-flash-rejects-dispatch-code-navigator-researcher-conspecter-memory-manager.md) |
 
 ## Status summary
 
@@ -434,7 +434,7 @@
 
 | Status      | Count |
 | ----------- | ----- |
-| OPEN        | 106   |
+| OPEN        | 105   |
 | DONE        | 15    |
 | VALIDATE    | 0     |
 | E2E         | 0     |
@@ -443,7 +443,7 @@
 | FIXED       | 2     |
 | IMPLEMENTED | 2     |
 | VERIFIED    | 29    |
-| CLOSED      | 259   |
+| CLOSED      | 260   |
 | BLOCKED     | 0     |
 | DISPATCHED  | 0     |
 | RUNNING     | 0     |

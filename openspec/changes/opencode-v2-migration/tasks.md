@@ -183,6 +183,7 @@ Translated to this file's groups:
 ## 5. Simplify journal, stall, and fetch (S4)
 
 - [ ] 5.1 Simplify the registry/journal: drop lifecycle heuristics and state the port will not carry; keep the append-only audit trail, boot reconstruction inputs, and file locking/sequence reservation (ADR 15 decision 2). Target ~400 lines.
+      **SUPERSEDED** (2026-11-26, .sdd/dev-infra/architecture.md:158 - ADR 16): ADR 16 cancels the file-locked JSONL audit trail and durability split, so there is no journal left to simplify.
       **Blockers:** 4.3.
       **Acceptance:** every surviving row type has a consumer; no dead event branch remains; a scripted session still writes registry/messages rows.
       **Gates:** `make test-harness`, `make test-typecheck`.
@@ -214,11 +215,13 @@ Translated to this file's groups:
       **Gates:** `make test-typecheck`, `make test-config`.
 
 - [ ] 6.3 Port the registry/journal: file-locked JSONL for the audit trail and sequence order; `ctx.storage` for volatile cross-session maps; `event.subscribe` for live rows; list APIs for boot rebuild. No CAS assumption.
+      **SUPERSEDED** (2026-11-26, .sdd/dev-infra/architecture.md:158 - ADR 16): ADR 16 cancels registry.jsonl/messages.jsonl and the ctx.storage durability split, so nothing of the journal is ported.
       **Blockers:** 6.2.
       **Acceptance:** a scripted session produces the surviving rows; a reload rebuilds active state; no lost-update path is introduced.
       **Gates:** `make test-harness`.
 
 - [ ] 6.4 Port handoff + `log_decision` with the full tool contract (design D9): JSON Schema `input`, `{ content }` return, `context.signal`, `ctx.location.directory`, `context.sessionID` / `context.agent`; gate-token writes go to `ctx.storage`.
+      **SUPERSEDED** (2026-11-26, .sdd/dev-infra/architecture.md:158 - ADR 16): ADR 16 cancels `log_decision`, the gate-token carrier, and the automatic handoff contract (now the /make-handoff and /read-handoff slash commands), so this port no longer exists.
       **Blockers:** 6.3.
       **Acceptance:** the handoff slot/pointer/checksum still work; a non-terminal event writes no handoff; `log_decision(gate-token)` writes a storage token; the tool is registered via `ctx.tool.transform`.
       **Gates:** `make test-harness`.
@@ -244,6 +247,7 @@ Translated to this file's groups:
       **Gates:** `make test-config`, `make test-harness`.
 
 - [ ] 6.9 AUD-B2 Layer 2 hook: implement `permission.hook("evaluate")` and the `ctx.storage` gate-token carrier in the ported plugin. The `.opencode/**` and `AGENTS.md` `ask` base rules are appended at the END of the coder permissions in task 10.3, because they must be written in the same atomic edit as the agent conversion (design D6). The hook upgrades `effect === "ask"` to allow only on a valid token and otherwise sets `deny`; never leave `ask`; never use a `deny` base (the hook is skipped) and never use `policies` for this.
+      **SUPERSEDED** (2026-11-26, .sdd/dev-infra/architecture.md:158 - ADR 16): ADR 16 cancels the `ctx.storage` gate-token carrier and `log_decision`; the hook must verify ai-specialist gate completion directly against `.opencode/learnings/external-patterns/` and `docs/dev-infra-audit/tickets/` on disk instead.
       **Blockers:** 6.4.
       **Acceptance:** a synthetic `ask` event with a valid token becomes allow; without a token or with an expired token it becomes deny; the hook never runs on a configured deny; the end-to-end edit cases are exercised in 10.6.
       **Gates:** `make test-harness`, `make test-config`.

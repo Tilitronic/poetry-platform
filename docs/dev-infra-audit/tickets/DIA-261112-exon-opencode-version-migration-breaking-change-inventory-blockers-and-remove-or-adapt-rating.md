@@ -17,7 +17,7 @@ discovered: 2026-11-12
 source: inventory
 date: 2026-11-12
 created: 2026-11-12
-updated: 2026-11-12
+updated: 2026-11-26
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -67,3 +67,64 @@ Boundary constraint: after this change the migration tree is V2-only for plugin 
 ## Re-verify
 
 > To be filled at re-verify time.
+
+## 2026-11-26 - Group 6 pre-edit evidence (session 2)
+
+### 1. V2 plugin load failure (measured, not inferred)
+
+On OpenCode V2 three plugins never load, from
+`~/.local/share/opencode/log/opencode.log`: `delegation-observer.ts` 51 load
+attempts / 51 failures, `needs-input-observer.ts` 51/51,
+`permission-ask-watchdog.ts` 9/9, `preset-model-guard.ts` 51 attempts / 0
+failures. Verbatim error:
+`PluginModule.LoadError: Plugin must export a default definition with an id and an effect or setup function. (cause: SchemaError(Expected object at ["default"]))`.
+Consequence: on a V2 host there is currently ZERO ask-timeout protection, so
+Group 4b ranks strictly after a working `Plugin.define` watchdog.
+
+### 2. Routing-gate re-point ruling = option (B), needs a different on-disk signal
+
+Reason: `routing-gate.ts:86-89` matches four row fields (`session_id`,
+`agent === "ai-specialist"`, `event_type === "paracrine"`,
+`signal_type === "dispatch.started"`); none of those fields exist in
+`docs/dev-infra-audit/tickets/` or `.opencode/learnings/` (learnings headers
+carry `Ticket:`/`Source:` and no session id), so session-scoped correlation is
+unobtainable; but the evidence already exists on disk so no new state is
+needed. New correlation key = DIA ticket id extracted from the dispatch text
+via `TICKET_ID_FIND_RE` (`ticket-gate.ts:104`). Edit set:
+`routing-gate.ts:67-95`, `routing-gate.ts:97-102` (input shape),
+`delegation-observer.ts:2368-2373` (call site), AND delete the deny-path
+registry writes at `delegation-observer.ts:2375-2404` in the same commit or
+they throw TypeError once `registry.ts` is gone. Fail-closed consequence if
+the scan target disappears: `routing-gate.ts:73` returns false,
+`routing-gate.ts:136` sets violation true, and every coder config-work
+dispatch is denied with no visible cause.
+
+### 3. Test split - routing-order-gate.test.mjs
+
+Split point `:393` but dependence is NON-CONTIGUOUS. Keep `:1-126` and
+`:228-239` and `:394-417`; delete `:128-226` (11 cases); rewrite `:241-392`
+(12 cases); drop `hasPriorAiSpecialistDispatch` from the import at `:32`.
+
+### 4. validate-plugin-structure.sh edit set
+
+Hard-fail lines `:33`, `:34`, `:39`, `:132-137` (Gate C positive check:
+replace the `createRegistry` grep with `createTicketGate`). Dead manifest
+`:67`, `:68`. MUST NOT change `:95-98` and `:108` - bats cases at
+`validate-plugin-structure.bats:162-191` and `:241-257` assert the gate FAILS
+on stall symbols; deleting them breaks `make test-shell`. Coupled same-commit
+bats edit: `validate-plugin-structure.bats:94-101`.
+
+### 5. Measured pre-edit baselines at HEAD b37a7eea (the ADR 16 baselines a prior static recon could not measure)
+
+- `scripts/validate-plugin-structure.sh` exit 0, all gates PASS, 0 FAIL lines.
+- `make eval-lite` exit 2 with 12 passed / 1 failed / 5 skipped; the ONLY
+  failing row is DIA-068 -> `make jsonl-cross-check`, observed exit 2, root
+  cause `.opencode/scripts/jsonl-cross-check.sh:381: /usr/bin/jq: Argument list too long`
+  (ARG_MAX), i.e. a pre-existing tooling limit, and NOTE that
+  `jsonl-cross-check` is itself one of the four Makefile targets Group 6
+  deletes, so this row disappears with the deletion rather than needing a jq
+  fix.
+- The 5 skips are container-bound (`pytest-api-server`,
+  `pytest-analytics-pipeline`, `make-test-python`, `ruff-api-server`,
+  `ruff-analytics-pipeline`) because the dev container is not running.
+- `scripts/validate-changelog.sh` exit 0, 1 passed.
