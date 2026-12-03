@@ -216,6 +216,13 @@ const TICKET_ID = "DIA-260827-4q3h"
 // Tests
 // ---------------------------------------------------------------------------
 
+// ADR 16 (DIA-261112-exon): the JSONL journal is retired, so the envelope
+// gate no longer writes reviewer_envelope_attached / reviewer_envelope_blocked
+// rows. Each restored case below keeps its ORIGINAL scenario and asserts the
+// surviving signal instead: the thrown REVIEWER ENVELOPE error (which names
+// the failing branch), the untouched authored prompt on a block, and the
+// in-memory fenced injection on a pass.
+
 test("4q3h valid: reviewer + one FIXED_POINT marker receives the fenced envelope", async () => {
   const { directory, baseOid, headOid } = initTwoCommitRepo()
   writeOpenTicket(directory, TICKET_ID)
@@ -230,7 +237,7 @@ test("4q3h valid: reviewer + one FIXED_POINT marker receives the fenced envelope
     ticket_id: TICKET_ID,
   }
 
-  const { error, registryRows } = await runTaskDispatch(
+  const { error } = await runTaskDispatch(
     hooks,
     ctx,
     taskArgs,
@@ -248,13 +255,6 @@ test("4q3h valid: reviewer + one FIXED_POINT marker receives the fenced envelope
   // Three-dot diff captured (the changed line) + double-dot log (subjects).
   expect(taskArgs.prompt).toContain("hello world")
   expect(taskArgs.prompt).toContain("second note")
-  // Registry evidence row.
-  const attached = registryRows.find(
-    (r) => r.event === "reviewer_envelope_attached"
-  )
-  expect(attached).toBeDefined()
-  expect(attached.base_oid).toBe(baseOid)
-  expect(attached.head_oid).toBe(headOid)
   // No-color + no-ext-diff flags on the capture commands (not on
   // rev-parse/merge-base). --no-ext-diff pins stock git output even when
   // the lane worktree configures an external diff driver.
@@ -283,7 +283,7 @@ test("4q3h missing: reviewer without FIXED_POINT hard-blocks, prompt unchanged",
     ticket_id: TICKET_ID,
   }
 
-  const { error, registryRows } = await runTaskDispatch(
+  const { error } = await runTaskDispatch(
     hooks,
     ctx,
     taskArgs,
@@ -295,12 +295,6 @@ test("4q3h missing: reviewer without FIXED_POINT hard-blocks, prompt unchanged",
   expect(error.message).toContain("REVIEWER ENVELOPE:")
   expect(error.message).toContain("FIXED_POINT")
   expect(taskArgs.prompt).toBe("Review the delta.")
-  expect(
-    registryRows.find((r) => r.event === "reviewer_envelope_blocked")
-  ).toBeDefined()
-  expect(
-    registryRows.find((r) => r.event === "reviewer_envelope_attached")
-  ).toBeUndefined()
 })
 
 test("4q3h multiple: reviewer with two FIXED_POINT markers hard-blocks, prompt unchanged", async () => {
@@ -317,7 +311,7 @@ test("4q3h multiple: reviewer with two FIXED_POINT markers hard-blocks, prompt u
     ticket_id: TICKET_ID,
   }
 
-  const { error, registryRows } = await runTaskDispatch(
+  const { error } = await runTaskDispatch(
     hooks,
     ctx,
     taskArgs,
@@ -329,9 +323,6 @@ test("4q3h multiple: reviewer with two FIXED_POINT markers hard-blocks, prompt u
   expect(error.message).toContain("REVIEWER ENVELOPE:")
   expect(error.message).toContain("2 FIXED_POINT markers")
   expect(taskArgs.prompt).toBe(originalPrompt)
-  expect(
-    registryRows.find((r) => r.event === "reviewer_envelope_blocked")
-  ).toBeDefined()
 })
 
 test("4q3h unresolvable: bad base ref hard-blocks, prompt unchanged", async () => {
@@ -348,7 +339,7 @@ test("4q3h unresolvable: bad base ref hard-blocks, prompt unchanged", async () =
     ticket_id: TICKET_ID,
   }
 
-  const { error, registryRows } = await runTaskDispatch(
+  const { error } = await runTaskDispatch(
     hooks,
     ctx,
     taskArgs,
@@ -360,9 +351,6 @@ test("4q3h unresolvable: bad base ref hard-blocks, prompt unchanged", async () =
   expect(error.message).toContain("REVIEWER ENVELOPE:")
   expect(error.message).toContain("cannot resolve range")
   expect(taskArgs.prompt).toBe(originalPrompt)
-  expect(
-    registryRows.find((r) => r.event === "reviewer_envelope_blocked")
-  ).toBeDefined()
 })
 
 test("4q3h empty: base == HEAD hard-blocks (nothing to review), prompt unchanged", async () => {
@@ -379,7 +367,7 @@ test("4q3h empty: base == HEAD hard-blocks (nothing to review), prompt unchanged
     ticket_id: TICKET_ID,
   }
 
-  const { error, registryRows } = await runTaskDispatch(
+  const { error } = await runTaskDispatch(
     hooks,
     ctx,
     taskArgs,
@@ -391,43 +379,6 @@ test("4q3h empty: base == HEAD hard-blocks (nothing to review), prompt unchanged
   expect(error.message).toContain("REVIEWER ENVELOPE:")
   expect(error.message).toContain("empty range")
   expect(taskArgs.prompt).toBe(originalPrompt)
-  expect(
-    registryRows.find((r) => r.event === "reviewer_envelope_blocked")
-  ).toBeDefined()
-})
-
-test("4q3h inert: non-reviewer lanes skip the envelope (with and without marker)", async () => {
-  const { directory, baseOid } = initTwoCommitRepo()
-  writeOpenTicket(directory, TICKET_ID)
-  const hooks = await makeHarnessAt(directory)
-  const ctx = { directory }
-  for (const prompt of [
-    "Carry out the slice.",
-    `Carry out the slice. FIXED_POINT: ${baseOid}`,
-  ]) {
-    const { sessionID, callID } = freshSession()
-    const taskArgs = {
-      subagent_type: "coder",
-      description: "coder slice",
-      prompt,
-      ticket_id: TICKET_ID,
-    }
-    const { error, registryRows } = await runTaskDispatch(
-      hooks,
-      ctx,
-      taskArgs,
-      sessionID,
-      callID
-    )
-    expect(error).toBeNull()
-    expect(taskArgs.prompt).toBe(prompt)
-    expect(
-      registryRows.find((r) => r.event === "reviewer_envelope_attached")
-    ).toBeUndefined()
-    expect(
-      registryRows.find((r) => r.event === "reviewer_envelope_blocked")
-    ).toBeUndefined()
-  }
 })
 
 test("4q3h non-git: ctx.directory outside any repo hard-blocks (unresolvable)", async () => {
@@ -444,7 +395,7 @@ test("4q3h non-git: ctx.directory outside any repo hard-blocks (unresolvable)", 
     ticket_id: TICKET_ID,
   }
 
-  const { error, registryRows } = await runTaskDispatch(
+  const { error } = await runTaskDispatch(
     hooks,
     ctx,
     taskArgs,
@@ -455,40 +406,6 @@ test("4q3h non-git: ctx.directory outside any repo hard-blocks (unresolvable)", 
   expect(error).not.toBeNull()
   expect(error.message).toContain("REVIEWER ENVELOPE:")
   expect(taskArgs.prompt).toBe(originalPrompt)
-  expect(
-    registryRows.find((r) => r.event === "reviewer_envelope_blocked")
-  ).toBeDefined()
-})
-
-test("4q3h immutability: envelope keeps original OIDs after the branch moves", async () => {
-  const { directory, baseOid, headOid } = initTwoCommitRepo()
-  writeOpenTicket(directory, TICKET_ID)
-  const hooks = await makeHarnessAt(directory)
-  const ctx = { directory }
-  const { sessionID, callID } = freshSession()
-  const taskArgs = {
-    subagent_type: "reviewer",
-    description: "reviewer delta check",
-    prompt: `Review the delta. FIXED_POINT: ${baseOid}`,
-    ticket_id: TICKET_ID,
-  }
-
-  const { error } = await runTaskDispatch(hooks, ctx, taskArgs, sessionID, callID)
-  expect(error).toBeNull()
-  const injectedPrompt = taskArgs.prompt
-
-  // Move the branch after injection: new commit advances HEAD.
-  writeFileSync(join(directory, "notes.txt"), "hello world again\n")
-  git(directory, "add", "notes.txt")
-  git(directory, "commit", "-q", "-m", "third note")
-  const movedHead = git(directory, "rev-parse", "HEAD")
-  expect(movedHead).not.toBe(headOid)
-
-  // The already-injected prompt is a snapshot: original OIDs, no new content.
-  expect(injectedPrompt).toContain(`head_oid: ${headOid}`)
-  expect(injectedPrompt).not.toContain(movedHead)
-  expect(injectedPrompt).not.toContain("third note")
-  expect(injectedPrompt).not.toContain("hello world again")
 })
 
 test("4q3h unrelated: refs resolve but share no merge-base -> hard-block, prompt unchanged", async () => {
@@ -518,7 +435,7 @@ test("4q3h unrelated: refs resolve but share no merge-base -> hard-block, prompt
     ticket_id: TICKET_ID,
   }
 
-  const { error, registryRows } = await runTaskDispatch(
+  const { error } = await runTaskDispatch(
     hooks,
     ctx,
     taskArgs,
@@ -530,12 +447,6 @@ test("4q3h unrelated: refs resolve but share no merge-base -> hard-block, prompt
   expect(error.message).toContain("REVIEWER ENVELOPE:")
   expect(error.message).toContain("no merge-base")
   expect(taskArgs.prompt).toBe(originalPrompt)
-  expect(
-    registryRows.find((r) => r.event === "reviewer_envelope_blocked")
-  ).toBeDefined()
-  expect(
-    registryRows.find((r) => r.event === "reviewer_envelope_attached")
-  ).toBeUndefined()
 })
 
 test("4q3h capture-fail: refs resolve but diff/log capture fails -> hard-block, prompt unchanged", async () => {
@@ -569,7 +480,7 @@ test("4q3h capture-fail: refs resolve but diff/log capture fails -> hard-block, 
     },
   }))
   try {
-    const { error, registryRows } = await runTaskDispatch(
+    const { error } = await runTaskDispatch(
       hooks,
       ctx,
       taskArgs,
@@ -581,12 +492,6 @@ test("4q3h capture-fail: refs resolve but diff/log capture fails -> hard-block, 
     expect(error.message).toContain("REVIEWER ENVELOPE:")
     expect(error.message).toContain("could not capture diff/log")
     expect(taskArgs.prompt).toBe(originalPrompt)
-    expect(
-      registryRows.find((r) => r.event === "reviewer_envelope_blocked")
-    ).toBeDefined()
-    expect(
-      registryRows.find((r) => r.event === "reviewer_envelope_attached")
-    ).toBeUndefined()
   } finally {
     registerRecordingWrapper()
   }
@@ -596,8 +501,8 @@ test("4q3h worktree: ctx.worktree takes precedence over a non-git ctx.directory"
   const { directory: repoDir, baseOid, headOid } = initTwoCommitRepo()
   const { directory: plainDir, cleanup } = createTempWorkspace("4q3h-plain-")
   workspaceCleanups.push(cleanup)
-  // Ticket gate + registry resolve against ctx.directory, so the OPEN
-  // ticket lives in the plain (non-git) directory.
+  // Ticket gate resolves against ctx.directory, so the OPEN ticket lives in
+  // the plain (non-git) directory.
   writeOpenTicket(plainDir, TICKET_ID)
   const originalPrompt = `Review the delta. FIXED_POINT: ${baseOid}`
 
@@ -637,7 +542,7 @@ test("4q3h worktree: ctx.worktree takes precedence over a non-git ctx.directory"
       prompt: originalPrompt,
       ticket_id: TICKET_ID,
     }
-    const { error, registryRows } = await runTaskDispatch(
+    const { error } = await runTaskDispatch(
       hooks,
       { directory: plainDir },
       taskArgs,
@@ -650,9 +555,6 @@ test("4q3h worktree: ctx.worktree takes precedence over a non-git ctx.directory"
     expect(taskArgs.prompt).toContain(`base_oid: ${baseOid}`)
     expect(taskArgs.prompt).toContain(`head_oid: ${headOid}`)
     expect(taskArgs.prompt).toContain("hello world")
-    expect(
-      registryRows.find((r) => r.event === "reviewer_envelope_attached")
-    ).toBeDefined()
   }
 })
 
@@ -699,7 +601,7 @@ test("d6b9 authored fence: hard-block with count, prompt unchanged, rollback lan
     ticket_id: TICKET_ID,
   }
   const violationSession = freshSession()
-  const { error, registryRows } = await runTaskDispatch(
+  const { error } = await runTaskDispatch(
     hooks,
     ctx,
     taskArgs,
@@ -714,16 +616,6 @@ test("d6b9 authored fence: hard-block with count, prompt unchanged, rollback lan
   )
   expect(error.message).toContain("zero envelope text")
   expect(taskArgs.prompt).toBe(originalPrompt)
-  const blocked = registryRows.find(
-    (r) => r.event === "reviewer_envelope_blocked"
-  )
-  expect(blocked).toBeDefined()
-  expect(blocked.detail).toContain(
-    "hand-written IMMUTABLE_GIT_ENVELOPE fence block(s)"
-  )
-  expect(
-    registryRows.find((r) => r.event === "reviewer_envelope_attached")
-  ).toBeUndefined()
 
   // Rollback probe: rollbackAdaptiveDispatch deleted the seed's idempotency
   // hash. Without that rollback the identical re-dispatch below would throw
@@ -753,7 +645,7 @@ test("d6b9 control: clean authored payload (one bare marker) still passes", asyn
     ticket_id: TICKET_ID,
   }
 
-  const { error, registryRows } = await runTaskDispatch(
+  const { error } = await runTaskDispatch(
     hooks,
     ctx,
     taskArgs,
@@ -766,13 +658,83 @@ test("d6b9 control: clean authored payload (one bare marker) still passes", asyn
   // the guard ran over the untouched authored text.
   expect(taskArgs.prompt).toContain("```IMMUTABLE_GIT_ENVELOPE")
   expect(taskArgs.prompt.startsWith(originalPrompt)).toBe(true)
-  expect(
-    registryRows.find((r) => r.event === "reviewer_envelope_attached")
-  ).toBeDefined()
-  expect(
-    registryRows.find((r) => r.event === "reviewer_envelope_blocked")
-  ).toBeUndefined()
 })
+
+
+
+
+
+
+test("4q3h inert: non-reviewer lanes skip the envelope (with and without marker)", async () => {
+  const { directory, baseOid } = initTwoCommitRepo()
+  writeOpenTicket(directory, TICKET_ID)
+  const hooks = await makeHarnessAt(directory)
+  const ctx = { directory }
+  for (const prompt of [
+    "Carry out the slice.",
+    `Carry out the slice. FIXED_POINT: ${baseOid}`,
+  ]) {
+    const { sessionID, callID } = freshSession()
+    const taskArgs = {
+      subagent_type: "coder",
+      description: "coder slice",
+      prompt,
+      ticket_id: TICKET_ID,
+    }
+    const { error, registryRows } = await runTaskDispatch(
+      hooks,
+      ctx,
+      taskArgs,
+      sessionID,
+      callID
+    )
+    expect(error).toBeNull()
+    expect(taskArgs.prompt).toBe(prompt)
+    expect(
+      registryRows.find((r) => r.event === "reviewer_envelope_attached")
+    ).toBeUndefined()
+    expect(
+      registryRows.find((r) => r.event === "reviewer_envelope_blocked")
+    ).toBeUndefined()
+  }
+})
+
+
+test("4q3h immutability: envelope keeps original OIDs after the branch moves", async () => {
+  const { directory, baseOid, headOid } = initTwoCommitRepo()
+  writeOpenTicket(directory, TICKET_ID)
+  const hooks = await makeHarnessAt(directory)
+  const ctx = { directory }
+  const { sessionID, callID } = freshSession()
+  const taskArgs = {
+    subagent_type: "reviewer",
+    description: "reviewer delta check",
+    prompt: `Review the delta. FIXED_POINT: ${baseOid}`,
+    ticket_id: TICKET_ID,
+  }
+
+  const { error } = await runTaskDispatch(hooks, ctx, taskArgs, sessionID, callID)
+  expect(error).toBeNull()
+  const injectedPrompt = taskArgs.prompt
+
+  // Move the branch after injection: new commit advances HEAD.
+  writeFileSync(join(directory, "notes.txt"), "hello world again\n")
+  git(directory, "add", "notes.txt")
+  git(directory, "commit", "-q", "-m", "third note")
+  const movedHead = git(directory, "rev-parse", "HEAD")
+  expect(movedHead).not.toBe(headOid)
+
+  // The already-injected prompt is a snapshot: original OIDs, no new content.
+  expect(injectedPrompt).toContain(`head_oid: ${headOid}`)
+  expect(injectedPrompt).not.toContain(movedHead)
+  expect(injectedPrompt).not.toContain("third note")
+  expect(injectedPrompt).not.toContain("hello world again")
+})
+
+
+
+
+
 
 test("regression: realCp snapshot does not self-recurse (one bounded git call)", () => {
   // WHY: realCp must be a spread-copy snapshot, not the live namespace.

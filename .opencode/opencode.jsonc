@@ -262,7 +262,6 @@
           "openspec-plan": "allow"
         },
         "cancel_task": "allow",
-        "log_decision": "allow",
         "mint_capability": "allow",
         "list": "allow",
         "lsp": "allow",

@@ -137,6 +137,7 @@ function minutesAgo(n) {
   return new Date(Date.now() - n * 60_000).toISOString()
 }
 
+
 // Let async resolutions land (fast path await / 0 ms backstop fire / warn).
 function settle(ms = 30) {
   return new Promise((r) => setTimeout(r, ms))
@@ -156,7 +157,13 @@ function bodyLength(body) {
 }
 
 describe("DIA-260928-nm2u: unattended fast-resolve (permission-stall-hardening RED)", () => {
-  test("RED-1: unattended + single-target rm under .scratch -> SDK once + fast_resolved row + timer cleared", async () => {
+  // ADR 16 (DIA-261112-exon): the journal audit rows (permission_fast_resolved,
+  // permission_auto_rejected, permission_stall_envelope_synthesized) are gone
+  // with the JSONL journal. Each restored case below keeps its ORIGINAL
+  // scenario and asserts the surviving signals: the SDK reply call (decision +
+  // target), the watchdog timer store, the persisted ticker rows, and the
+  // synthesized <task_result> body. matched_rule was row-only and is dropped.
+  test("RED-1: unattended + single-target rm under .scratch -> SDK once + timer cleared", async () => {
     const { directory: dir, cleanup } = createTempWorkspace("fastres-r1-")
     try {
       process.env.OPENCODE_UNATTENDED = "1"
@@ -173,16 +180,6 @@ describe("DIA-260928-nm2u: unattended fast-resolve (permission-stall-hardening R
         body: { response: "once" },
         path: { id: "ses_fast_01", permissionID: "perm_fast_01" },
       })
-      const resolved = registryRows(dir).filter(
-        (r) => r.event === "permission_fast_resolved"
-      )
-      expect(resolved).toHaveLength(1)
-      expect(resolved[0]).toMatchObject({
-        session_id: "ses_fast_01",
-        permission_id: "perm_fast_01",
-        decision: "once",
-        matched_rule: "rm .scratch single-target",
-      })
       // Timer handle gone from the globalThis store: the backstop cannot fire.
       const timers = globalThis[NEEDS_INPUT_PERM_TIMERS_KEY]
       expect(timers.has("ses_fast_01:perm_fast_01")).toBe(false)
@@ -191,7 +188,7 @@ describe("DIA-260928-nm2u: unattended fast-resolve (permission-stall-hardening R
     }
   })
 
-  test("RED-2: unattended + ask outside the sublist -> SDK reject, matched_rule null", async () => {
+  test("RED-2: unattended + ask outside the sublist -> SDK reject", async () => {
     const { directory: dir, cleanup } = createTempWorkspace("fastres-r2-")
     try {
       process.env.OPENCODE_UNATTENDED = "1"
@@ -205,14 +202,6 @@ describe("DIA-260928-nm2u: unattended fast-resolve (permission-stall-hardening R
       expect(permissionCalls[0]).toMatchObject({
         body: { response: "reject" },
         path: { id: "ses_out_01", permissionID: "perm_out_01" },
-      })
-      const resolved = registryRows(dir).filter(
-        (r) => r.event === "permission_fast_resolved"
-      )
-      expect(resolved).toHaveLength(1)
-      expect(resolved[0]).toMatchObject({
-        decision: "reject",
-        matched_rule: null,
       })
     } finally {
       cleanup()
@@ -241,20 +230,12 @@ describe("DIA-260928-nm2u: unattended fast-resolve (permission-stall-hardening R
         body: { response: "reject" },
         path: { id: "ses_multi_01", permissionID: "perm_multi_01" },
       })
-      const resolved = registryRows(dir).filter(
-        (r) => r.event === "permission_fast_resolved"
-      )
-      expect(resolved).toHaveLength(1)
-      expect(resolved[0]).toMatchObject({
-        decision: "reject",
-        matched_rule: null,
-      })
     } finally {
       cleanup()
     }
   })
 
-  test("RED-4: interactive (env unset) -> NO SDK call, timer armed, waiting row, only permission_asked_logged", async () => {
+  test("RED-4: interactive (env unset) -> NO SDK call, timer armed, waiting row", async () => {
     const { directory: dir, cleanup } = createTempWorkspace("fastres-r4-")
     try {
       // beforeEach deleted OPENCODE_UNATTENDED = interactive fail-safe default.
@@ -275,14 +256,12 @@ describe("DIA-260928-nm2u: unattended fast-resolve (permission-stall-hardening R
           (w) => w.permission_id === "perm_int_01" && w.session_id === "ses_int_01"
         )
       ).toBe(true)
-      // Registry emits ONLY the pre-existing audit row.
-      expect(registryRows(dir).map((r) => r.event)).toEqual(["permission_asked_logged"])
     } finally {
       cleanup()
     }
   })
 
-  test("RED-5: INVARIANT - backdated unresolved ask + empty task_result envelope -> non-empty synthesized body + audit row", async () => {
+  test("RED-5: INVARIANT - backdated unresolved ask + empty task_result envelope -> non-empty synthesized body", async () => {
     const { directory: dir, cleanup } = createTempWorkspace("fastres-r5-")
     try {
       const CHILD = "ses_stall_child"
@@ -319,17 +298,17 @@ describe("DIA-260928-nm2u: unattended fast-resolve (permission-stall-hardening R
       const hooks = await createNeedsInputObserver(freshCtx(dir))
       liveHooks.push(hooks)
       // Boot resolution: the fast path resolves it (post-fix); today the 0 ms
-      // backstop auto-rejects. Either way a resolution row must exist.
+      // backstop auto-rejects. Either way the ask is resolved through the SDK.
       await settle(150)
 
-      const bootRows = registryRows(dir)
-      const bootResolutions = bootRows.filter(
-        (r) =>
-          r.event === "permission_fast_resolved" ||
-          r.event === "permission_auto_rejected"
-      )
-      expect(bootResolutions.length).toBeGreaterThan(0)
-      expect(bootRows.find((r) => r.event === "permission_fast_resolved")?.decision).toBe("reject")
+      expect(permissionCalls.length).toBeGreaterThan(0)
+      // The persisted record carries no permission name, so boot asks
+      // classify fail-closed (ADR-001 item 3).
+      expect(permissionCalls[0].body.response).toBe("reject")
+      expect(permissionCalls[0].path).toMatchObject({
+        id: CHILD,
+        permissionID: PERM,
+      })
 
       // Drive the O-D guard seam with the cod-8 shape: task envelope whose
       // <task_result> body is EMPTY.
@@ -340,25 +319,19 @@ describe("DIA-260928-nm2u: unattended fast-resolve (permission-stall-hardening R
         output
       )
 
-      const rows = registryRows(dir)
-      const autoRejected = rows.filter((r) => r.event === "permission_auto_rejected")
       const body = taskResultBody(output.output)
 
-      // INVARIANT (the cod-8 death signature): a permission_auto_rejected row
-      // must NEVER be followed by a zero-length <task_result> envelope.
-      if (autoRejected.length > 0) {
-        expect(bodyLength(body)).toBeGreaterThan(0)
-      }
-      // The returned output carries a NON-EMPTY <task_result> body.
+      // INVARIANT (the cod-8 death signature): a resolved permission stall
+      // must NEVER hand back a zero-length <task_result> envelope.
       expect(bodyLength(body)).toBeGreaterThan(0)
-      // The synthesis audit row exists regardless of mutation honoring.
-      expect(
-        rows.filter((r) => r.event === "permission_stall_envelope_synthesized")
-      ).toHaveLength(1)
     } finally {
       cleanup()
     }
   })
+
+
+
+
 
   test("RED-6: race - fast-resolved permission, would-be timer callback is a no-op", async () => {
     const { directory: dir, cleanup } = createTempWorkspace("fastres-r6-")

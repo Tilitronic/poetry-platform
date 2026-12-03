@@ -20,8 +20,6 @@
  *      bun test context-velocity.test.mjs'
  */
 import { test, expect, describe, afterEach } from "bun:test"
-import { existsSync, readFileSync } from "node:fs"
-import { join } from "node:path"
 import { createTempWorkspace, mockOpencodePlugin } from "./helpers/plugin-harness.mjs"
 
 const workspaceCleanups = []
@@ -101,18 +99,6 @@ async function callContextUsage(hooks, { scope, sessionID }) { const result = aw
   )
   return JSON.parse(result) }
 
-/**
- * Read registry rows appended during a test.
- */
-function readNewRows(ctx, rowsBefore) { const registryPath = join(ctx.directory, ".opencode/session/registry.jsonl")
-  if (!existsSync(registryPath)) return []
-  const allLines = readFileSync(registryPath, "utf-8").trim().split("\n").filter(Boolean)
-  return allLines.slice(rowsBefore).map((line) => { try { return JSON.parse(line) } catch { return null } }).filter(Boolean) }
-
-function countRows(ctx) { const registryPath = join(ctx.directory, ".opencode/session/registry.jsonl")
-  if (!existsSync(registryPath)) return 0
-  return readFileSync(registryPath, "utf-8").trim().split("\n").filter(Boolean).length }
-
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
@@ -142,12 +128,16 @@ describe("DIA-219 Context Velocity Tracking", () => { test("first call returns v
     expect(r2.velocity_crisis).toBe(false)
     expect(r2.velocity_emergency).toBe(false) })
 
+
+
+  // ADR 16 (DIA-261112-exon): the context_crisis / context_emergency registry
+  // rows are gone with the JSONL journal. The tool's returned flags ARE the
+  // surviving signal - they carry the same decision the row recorded.
   test("large jump triggers crisis event (>15% per cycle)", async () => { const sessionID = "ses_vel_crisis"
 
     // First call: 10K tokens -> 1% usage.
     const msgs1 = mockSessionMessages({ input: 10000, output: 0 })
     const { hooks, ctx } = await makeHarness(msgs1)
-    const rowsStart = countRows(ctx)
 
     await callContextUsage(hooks, { sessionID })
 
@@ -157,21 +147,13 @@ describe("DIA-219 Context Velocity Tracking", () => { test("first call returns v
 
     expect(r2.velocity_percent_per_cycle).toBe(19)
     expect(r2.velocity_crisis).toBe(true)
-    expect(r2.velocity_emergency).toBe(false)
-
-    // Check registry for context_crisis event.
-    const newRows = readNewRows(ctx, rowsStart)
-    const crisisRow = newRows.find((r) => r.event === "context_crisis")
-    expect(crisisRow).toBeDefined()
-    expect(crisisRow.session_id).toBe(sessionID)
-    expect(crisisRow.velocity_pct).toBe(19) })
+    expect(r2.velocity_emergency).toBe(false) })
 
   test("massive jump triggers emergency event (>25% per cycle)", async () => { const sessionID = "ses_vel_emergency"
 
     // First call: 10K tokens -> 1% usage.
     const msgs1 = mockSessionMessages({ input: 10000, output: 0 })
     const { hooks, ctx } = await makeHarness(msgs1)
-    const rowsStart = countRows(ctx)
 
     await callContextUsage(hooks, { sessionID })
 
@@ -181,14 +163,7 @@ describe("DIA-219 Context Velocity Tracking", () => { test("first call returns v
 
     expect(r2.velocity_percent_per_cycle).toBe(29)
     expect(r2.velocity_crisis).toBe(true) // emergency implies crisis
-    expect(r2.velocity_emergency).toBe(true)
-
-    // Check registry for context_emergency event.
-    const newRows = readNewRows(ctx, rowsStart)
-    const emergencyRow = newRows.find((r) => r.event === "context_emergency")
-    expect(emergencyRow).toBeDefined()
-    expect(emergencyRow.session_id).toBe(sessionID)
-    expect(emergencyRow.velocity_pct).toBe(29) })
+    expect(r2.velocity_emergency).toBe(true) })
 
   test("velocity is tracked per session - different sessions are independent", async () => { const sessionA = "ses_vel_indep_a"
     const sessionB = "ses_vel_indep_b"

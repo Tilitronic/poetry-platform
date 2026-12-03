@@ -13,8 +13,13 @@
 
 import {
   existsSync as fsExistsSync,
+  readdirSync as fsReaddirSync,
   readFileSync as fsReadFileSync,
 } from "node:fs"
+import { join } from "node:path"
+// DIA-261112-exon: one regex for DIA ids. ticket-gate.ts is a leaf (node:fs +
+// node:path only), so importing it here cannot create a cycle.
+import { TICKET_ID_FIND_RE } from "./ticket-gate.ts"
 
 // Config-work path pattern: matches .opencode/ config directories, config
 // files, and agent instruction files listed in AGENTS.md section 2.5.
@@ -47,58 +52,99 @@ export function isCoderAgent(subagentType: string): boolean {
 
 type FsDeps = {
   existsSync: typeof fsExistsSync
+  readdirSync: typeof fsReaddirSync
   readFileSync: typeof fsReadFileSync
 }
 
 function resolveDeps(partial?: Partial<FsDeps>): FsDeps {
   return {
     existsSync: partial?.existsSync ?? fsExistsSync,
+    readdirSync: partial?.readdirSync ?? fsReaddirSync,
     readFileSync: partial?.readFileSync ?? fsReadFileSync,
   }
 }
 
+// Header block only: a gate record's identity lives in its title/header lines,
+// so a body mention of another ticket never counts as evidence.
+const GATE_HEADER_LINES = 20
+const AI_SPECIALIST_LANE_RE = /ai-?specialist/i
+const GATE_SOURCE_LINE_RE = /^\s*(?:[-*]\s*)?(?:source|gate)\b/i
+
+/** A learnings file satisfies the gate when its header names the ticket AND a
+ * source/gate line names the ai-specialist lane (canonical corpus shape:
+ * "# AI-Specialist Gate - <ID>" + "Ticket: <ID>" + "Source: ai-specialist ..."). */
+function learningsRecordSatisfiesGate(content: string, ticketId: string): boolean {
+  const header = content.split(/\r?\n/).slice(0, GATE_HEADER_LINES)
+  const namesTicket = header.some((line) => line.includes(ticketId))
+  const namesLane = header.some(
+    (line) => GATE_SOURCE_LINE_RE.test(line) && AI_SPECIALIST_LANE_RE.test(line)
+  )
+  return namesTicket && namesLane
+}
+
+/** An index row satisfies the gate when it names both the ticket and the lane. */
+function indexRowSatisfiesGate(content: string, ticketId: string): boolean {
+  return content
+    .split(/\r?\n/)
+    .some((line) => line.includes(ticketId) && AI_SPECIALIST_LANE_RE.test(line))
+}
+
 /**
- * Scan messages.jsonl for a prior @ai-specialist dispatch in a session.
- * Delegation rows (event_type "delegation") do not carry session_id in their
- * payload, so we match the paracrine dispatch.started signal (DIA-220) which
- * carries both session_id and the agent name.
- * Fail-closed: missing file -> false; unreadable/malformed -> false.
+ * DIA-261112-exon (ADR 16): prior-gate evidence moved from the session-scoped
+ * messages.jsonl journal (deleted with `.opencode/session/*` in Group 6) to the
+ * on-disk learnings corpus. True only when a gate record for THE SAME ticket
+ * exists: a learnings file whose header names the ticket and the ai-specialist
+ * lane, or a matching index row. ticketsDir is deliberately not evidence on its
+ * own -- an open ticket is what the gate is protecting, not proof of review.
+ * Fail-closed: missing/unreadable learnings tree, or no DIA id in the dispatch
+ * text, all return false and therefore produce a violation.
  */
-export function hasPriorAiSpecialistDispatch(
-  messagesPath: string,
-  sessionId: string,
+export function hasPriorAiSpecialistGate(
+  learningsDir: string,
+  learningsIndexPath: string,
+  ticketsDir: string,
+  dispatchText: string,
   depsOverride?: Partial<FsDeps>
 ): boolean {
+  const ticketId = dispatchText.match(TICKET_ID_FIND_RE)?.[0]
+  if (!ticketId) return false
+  // ticketsDir is accepted for call-site symmetry (and to make the
+  // not-evidence decision explicit); it is never read.
+  void ticketsDir
   const deps = resolveDeps(depsOverride)
-  if (!deps.existsSync(messagesPath)) return false
-  let lines: string[]
+  let entries: string[]
   try {
-    lines = (deps.readFileSync(messagesPath, "utf-8") as unknown as string)
-      .split("\n")
-      .filter(Boolean)
+    entries = deps.readdirSync(learningsDir) as string[]
   } catch {
     return false
   }
-  return lines.some((line) => {
+  for (const entry of entries) {
+    if (!entry.endsWith(".md")) continue
+    let content: string
     try {
-      const row = JSON.parse(line) as Record<string, unknown>
-      return (
-        row.session_id === sessionId &&
-        row.agent === "ai-specialist" &&
-        row.event_type === "paracrine" &&
-        row.signal_type === "dispatch.started"
-      )
+      content = deps.readFileSync(join(learningsDir, entry), "utf-8") as unknown as string
     } catch {
       return false
     }
-  })
+    if (learningsRecordSatisfiesGate(content, ticketId)) return true
+  }
+  if (!deps.existsSync(learningsIndexPath)) return false
+  try {
+    return indexRowSatisfiesGate(
+      deps.readFileSync(learningsIndexPath, "utf-8") as unknown as string,
+      ticketId
+    )
+  } catch {
+    return false
+  }
 }
 
 export type RoutingGateInput = {
   subagentType: string
   dispatchText: string
-  messagesPath: string
-  sessionId: string
+  learningsDir: string
+  learningsIndexPath: string
+  ticketsDir: string
 }
 
 export type RoutingGateResult = {
@@ -129,11 +175,17 @@ export function evaluateRoutingGate(
     return { violation: false, reason: "no config-work paths detected" }
   }
   if (
-    hasPriorAiSpecialistDispatch(input.messagesPath, input.sessionId, depsOverride)
+    hasPriorAiSpecialistGate(
+      input.learningsDir,
+      input.learningsIndexPath,
+      input.ticketsDir,
+      input.dispatchText,
+      depsOverride
+    )
   ) {
-    return { violation: false, reason: "prior @ai-specialist dispatch found" }
+    return { violation: false, reason: "ai-specialist gate record found for ticket" }
   }
-  return { violation: true, reason: "no prior @ai-specialist dispatch" }
+  return { violation: true, reason: "no ai-specialist gate record for ticket" }
 }
 
 /** Prefix the catch-block re-throw condition matches on (alongside TICKET GATE:). */

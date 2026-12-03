@@ -128,3 +128,29 @@ bats edit: `validate-plugin-structure.bats:94-101`.
   `pytest-analytics-pipeline`, `make-test-python`, `ruff-api-server`,
   `ruff-analytics-pipeline`) because the dev container is not running.
 - `scripts/validate-changelog.sh` exit 0, 1 passed.
+
+## 2026-12-03 - Group 6 landed: journal retirement and the re-pointed gate
+
+### 1. Journal retirement - accepted consequences
+
+The JSONL journal (registry.jsonl / messages.jsonl) is deleted, so two
+protections are RETIRED, not ported: (a) empty-result detection, (b) the
+failureCap / failure_cap_reached mechanism. Both wrote only to the journal and
+had no other output channel, and no speculative code should outlive its
+consumer - their two test suites were deleted whole rather than left passing
+vacuously. If either protection is wanted later it must be re-introduced
+cleanly on a native signal inside the consolidated V2 plugin; do not resurrect
+these files.
+
+### 2. Orchestrator prompt corrected to reality
+
+A1-A5 were re-stated as self-discipline where their logging died: A1 batch
+safety check still runs and warns in the app log but writes nothing; A2 is
+in-memory only; A3 dangling-dispatch detection is gone (operator owns
+reconciliation); A4 records no artifacts[]; A5 is no gate.
+
+### 3. Final gates (at the Group 6 commit)
+
+make test-config 0, make test-shell 0 (726 ok), make test-typecheck 0,
+bun test 368 pass / 1 skip, validate-plugin-structure.sh 0,
+validate-changelog.sh 0.

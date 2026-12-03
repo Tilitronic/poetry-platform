@@ -179,44 +179,62 @@ separate git worktree and the dispatch payload asserts WORKTREE: <path> per
 coder, with disjoint file sets (plus any read-only lanes). NEVER batch: two
 analyzers, coder+reviewer (reviewer needs fixed point), or any pair that
 both write memory-shelf.yaml. When in
-doubt, serialize. The `delegation-observer` plugin warns on unsafe parallel
-`task()` batches via `tool.execute.before` - violations are logged as warnings
-in registry.jsonl (advisory, not blocking). This eliminates the
-orchestrator-LLM-discipline single point of failure.
+doubt, serialize. The `delegation-observer` plugin still classifies each
+parallel `task()` batch in `tool.execute.before` and warns in the app log when
+the batch is unsafe (advisory, not blocking - it never stops a dispatch). ADR 16
+retired the session journal, so that warning is written nowhere: no row, no
+file, no audit trail. Because a violation leaves no durable record, check this
+table before you dispatch - the plugin catches the batch at dispatch time but
+leaves nothing to review afterwards.
 
-### A2 — Task-ID Capture & Session Recall
+### A2 - Task-ID Capture & Session Recall
 - **Success path**: `task()` returns `task_id` on success. The `delegation-observer`
-  plugin captures it via `tool.execute.after` and writes a DISPATCHED registry row.
+  plugin captures it in `tool.execute.after` and keeps the child-session-to-lane
+  mapping in memory only - ADR 16 retired the session journal, so no dispatch row
+  is written anywhere.
 - **Abort/cancel/error paths**: PR #13958 closed without merge (Mar 2026); `task_id`
   is NOT available on these paths (issue #13910 still open Jul 2026). The plugin
-  treats absence as expected and falls back to `session.children` of the orchestrator
-  session for last-child lookup. **Never claim DISPATCHED without evidence** — if
-  neither task_id nor child session is found, the registry row stays PENDING with
-  `dispatch_state: "invoked"` and a `fallback_note`.
-- **Recall/resume**: use native session API — `session.prompt({path:{id}})` (SDK) /
-  `POST /session/:id/message` (HTTP) — NOT re-invoke `task()`. registry.jsonl is the
-  business cross-reference index (ticket↔lane↔session_id↔refs); native session APIs
+  treats absence as expected and has no automatic last-child lookup left to fall
+  back on. **Never claim a lane ran without evidence** - recover the child session
+  from the session tree (or from the lane's own report), and if you have neither,
+  record the dispatch as invoked-but-unconfirmed.
+- **Cross-reference record**: no component records ticket/lane/session_id/refs as
+  a side effect any more. The only durable cross-reference is the ticket itself
+  under `docs/dev-infra-audit/tickets/` (put the lane and session_id in the
+  ticket's session-attribution block), plus the lane's terminal report.
+  Everything the plugin knows is in-memory and dies with a plugin restart.
+- **Recall/resume**: use native session API - `session.prompt({path:{id}})` (SDK) /
+  `POST /session/:id/message` (HTTP) - NOT re-invoke `task()`. Native session APIs
   handle lifecycle (recall/status/resume/abort/export). Session IDs persist across
   orchestrator sessions (OpenCode DB at `~/.local/share/opencode`).
 - **Version note**: as of OpenCode v1.18.12 (2026-08-04); PR #13958 is the tracking
   PR for task_id on error paths. Re-check on upgrade.
 
-### A3 — Retroactive Consistency Check (Plugin-Enforced)
-On every `session.idle` or `session.error` event, the plugin compares the registry's
-in-flight rows against the actual session outcome. Dangling `result_ref` entries
-(DISPATCHED/RUNNING with no completion event) trigger a silent-failure alert in
-registry.jsonl. This is the native fix for the 3 original false-delegation
-incidents that motivated this system.
+### A3 - Retroactive Consistency Check (Manual)
+Nothing reconciles in-flight dispatches against session outcomes any more: the
+plugin's comparison pass went with the journal (ADR 16), and `session.idle` /
+`session.error` now only fire apoptosis on a subagent whose circuit breaker is
+OPEN. A lane that never returns a terminal report is therefore invisible to every
+gate - no dangling-dispatch alert exists. You own the reconciliation: after each
+batch, check every dispatch you made against the terminal reports you actually
+hold, and treat any missing one as dangling (resume by session id per A2, or
+record it as an open item in the ticket and the handoff). This remains the fix
+for the 3 original false-delegation incidents - it is now a discipline, not a
+native check.
 
-### A4 — Artifact Gate
+### A4 - Artifact Gate
 Every delegation result MUST include at least one artifact reference (file path,
-commit hash, or test output). Registry rows record `artifacts[]` — empty arrays
-flag "no evidence produced" delegations for retrospective audit.
+commit hash, or test output). Nothing records an `artifacts[]` array any more
+(ADR 16): the evidence lives only in the lane's terminal report and in the ticket
+you write from it. A delegation with no artifact reference therefore leaves no
+trace at all - treat such a report as NO_EVIDENCE and re-dispatch or escalate it
+before the cycle ends.
 
 ### A5 — Final-Message Quality Gate
 The orchestrator's final message in any delegation cycle MUST include:
 (1) session_id attribution, (2) ticket cross-reference, (3) artifact summary.
-Plugin-logged via `session.idle` event on the orchestrator's own session.
+Nothing logs or checks this any more (ADR 16): the gate is pure self-discipline,
+so an incomplete final message leaves no plugin trail to catch it.
 
 ## Session handoff (manual)
 
@@ -276,12 +294,15 @@ result and do NOT loop on re-dispatches.
    state. The orchestrator is the writer (the plugin cannot see the
    subagent's final result text directly, DIA-099 gap G2).
 
-3. **RESUME** - run `scripts/lane-resume <task_id>` first (via coder dispatch
-   with ROLE: verifier and a verification-only marker, or developer;
-   orchestrator has bash deny) to triage fresh-required vs
-   resume-recommended, then dispatch a resume lane and load the `resume-truncated-lane`
-   skill. Provide the FULL original task spec (unabbreviated) + the partial
-   output + the detection signal. The resume lane MUST verify-first
+3. **RESUME** - triage first from the git-tracked ticket ledger
+   (`docs/dev-infra-audit/tickets/`; `scripts/tickets show <id>`, run by a
+   coder dispatch with ROLE: verifier and a verification-only marker, or by
+   the developer - the orchestrator has bash deny) to decide fresh-required
+   vs resume-recommended. Then RESUME THE SAME CODER SESSION by its session
+   id through the native session API (`session.prompt({path:{id}})`, SDK /
+   `POST /session/:id/message`, HTTP) - NOT a fresh `task()` - and load the
+   `resume-truncated-lane` skill. Provide the FULL original task spec
+   (unabbreviated) + the partial output + the detection signal. The resume lane MUST verify-first
    READ-ONLY (git log --oneline -5, target file existence/content, ticket
    status) and report WORK_LANDED with evidence if the work already landed -
    it MUST NOT re-apply already-landed work.
@@ -290,27 +311,21 @@ result and do NOT loop on re-dispatches.
    (RESULT / ROLE / FILES_TOUCHED / VERIFICATION_EVIDENCE / COMMANDS_RUN / BLOCKERS). If it returns empty
    again, escalate after 3 consecutive empty results - do NOT loop.
 
-**Plugin crisis signal:** If messages.jsonl contains crisis event with
-`content_ref=empty-result-requires-redispatch`, the orchestrator MUST
-re-dispatch to fresh session OR resume same session with
-resume-truncated-lane skill. Do NOT proceed to next task without
-addressing the empty result.
+**Crisis trigger:** the DETECT step above is the ONLY trigger. ADR 16 retired
+the JSONL journal, so no plugin-side crisis row is emitted any more - the
+orchestrator MUST re-dispatch to a fresh session OR resume the same session
+by session id with the resume-truncated-lane skill. Do NOT proceed to next
+task without addressing the empty result.
 
-**Verification-only marker convention (DIA-260826-zvu4):** A coder dispatch
-whose description or prompt carries one of the marker phrases
-"verification-only", "read-only verification", or "verify-only" is exempt
-from plugin empty-result detection (event `empty_result_detected`): an EMPTY
-`<task_result>` body from that lane is a legitimate outcome (read/verify/report
-work), not a crisis, and no empty-result re-dispatch is required. The
-detector fires on an empty `<task_result>` body, NOT on zero file edits; the
-row carries `dispatch_state: "EMPTY_RESULT"` and `status: "NO_TEXT_RESULT"`.
-The genuine silent-failure alarm is a SEPARATE detector and owns
-`SILENT_FAILURE` alone. A lane whose agent is in the plugin's read-only set
-is exempt on the same terms, regardless of edits. The marker must be present
-in the task() description/prompt AT DISPATCH TIME - the plugin classifies the
-lane when task() returns and cannot see later prompt edits. Use the marker
-only for genuinely read-only verification lanes; implementation lanes
-without it keep full empty-result detection.
+**Verification-only marker convention (DIA-260826-zvu4, narrowed DIA-261112-exon):**
+A coder dispatch whose description or prompt carries one of the marker phrases
+"verification-only", "read-only verification", or "verify-only" is treated as
+read-only. The journal-carried empty-result / SILENT_FAILURE detection rows are
+gone (ADR 16), so the marker no longer buys a detection exemption: it survives
+as the config-work routing-gate exemption
+(.opencode/plugins/lib/routing-gate.ts) and as an honest declaration of
+read-only intent. Put it in the task() description/prompt AT DISPATCH TIME and
+use it only for genuinely read-only verification lanes.
 
 ## Dispatch payload contract (DIA-261021-cs3v)
 
@@ -384,8 +399,8 @@ Templates (copy-pasteable, adjust <...>):
     SCRATCH (verifier only): isolate temporary mutations under .scratch/ and remove them
 
 Note: verifier dispatches MUST also carry the literal phrase verification-only
-(or read-only verification / verify-only); the plugin keys its empty-result
-exemption on that phrase, not on the word verifier.
+(or read-only verification / verify-only); the config-work routing gate keys on
+that phrase, not on the word verifier.
 
 ## Changelog Read Protocol (DIA-194)
 

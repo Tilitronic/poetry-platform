@@ -195,12 +195,12 @@ MD
   # line only prints when the shell script invokes it)
   assert_output_contains "ok: deny-first doc contract"
   assert_output_contains "ok: all OpenCode config files are valid JSONC"
-  # G3 widened scope on the REAL tree: the eight flat-"deny" agents plus the
-  # deny-first object maps. DIA-260827-ft3z design D1/D6 moved three more
-  # lanes INTO scope: researcher and designer now carry flat "bash": "deny"
-  # and memory-manager a deny-first map, so all three are checked for
-  # flat-allow doc claims (14 total after the escalated-agent removal).
-  assert_output_contains "14 in-scope agents"
+  # G3 scope on the REAL tree: every agent whose effective bash map is
+  # deny-scoped — 11 flat-"deny" lanes plus the deny-first maps for
+  # memory-manager and openspec-plan (coder's bash map is unrestricted, so it
+  # is out of scope) — is checked for flat-allow doc claims (13 total after
+  # the escalated-agent removal).
+  assert_output_contains "13 in-scope agents"
   assert_output_contains "orchestrator, architector, analyzer, reviewer, code-navigator"
 }
 

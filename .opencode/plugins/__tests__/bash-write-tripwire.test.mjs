@@ -159,7 +159,11 @@ async function runBash(hooks, ctx, { sessionID, command, callID }) {
 // Tests
 // ---------------------------------------------------------------------------
 
-test("coder + redirection into .opencode/session/ -> throws with a denial row", async () => {
+// ADR 16 (DIA-261112-exon): the JSONL journal is retired, so the tripwire no
+// longer writes bash_write_denied rows. The restored cases below keep their
+// ORIGINAL scenario and assert the surviving signal: the pre-execution throw
+// plus the rule/target named in its message.
+test("coder + redirection into .opencode/session/ -> throws (denial names rule + target)", async () => {
   const { hooks, ctx } = await makeHarness()
   const sessionID = "ses_ft3z_coder_1"
   // Backfill only: no task() dispatch, so no parsed task id exists for this
@@ -170,7 +174,7 @@ test("coder + redirection into .opencode/session/ -> throws with a denial row", 
     parentID: "ses_ft3z_parent",
   })
 
-  const { error, registryRows } = await runBash(hooks, ctx, {
+  const { error } = await runBash(hooks, ctx, {
     sessionID,
     command: "echo pwned > .opencode/session/pwned.txt",
   })
@@ -178,17 +182,10 @@ test("coder + redirection into .opencode/session/ -> throws with a denial row", 
   expect(error).not.toBeNull()
   expect(String(error.message)).toContain("TRIPWIRE")
   expect(String(error.message)).toContain(".opencode/session/")
-
-  const denial = registryRows.find((r) => r.event === "bash_write_denied")
-  expect(denial).toBeDefined()
-  expect(String(denial.target)).toContain(".opencode/session/")
-  expect(denial.rule).toBe("redirection")
-  expect(denial.subagent_type).toBe("coder")
-  expect(denial.session_id).toBe(sessionID)
-  expect(denial.writer).toBe("plugin")
+  expect(String(error.message)).toContain("rule: redirection")
 })
 
-test("coder + tee into docs/dev-infra-audit/tickets/ -> throws with a denial row", async () => {
+test("coder + tee into docs/dev-infra-audit/tickets/ -> throws (denial names rule + target)", async () => {
   const { hooks, ctx } = await makeHarness()
   const sessionID = "ses_ft3z_coder_2"
   await driveSessionCreated(hooks, {
@@ -197,7 +194,7 @@ test("coder + tee into docs/dev-infra-audit/tickets/ -> throws with a denial row
     parentID: "ses_ft3z_parent",
   })
 
-  const { error, registryRows } = await runBash(hooks, ctx, {
+  const { error } = await runBash(hooks, ctx, {
     sessionID,
     command: "echo pwned | tee docs/dev-infra-audit/tickets/pwned.md",
   })
@@ -205,13 +202,9 @@ test("coder + tee into docs/dev-infra-audit/tickets/ -> throws with a denial row
   expect(error).not.toBeNull()
   expect(String(error.message)).toContain("TRIPWIRE")
   expect(String(error.message)).toContain("docs/dev-infra-audit/tickets/")
-
-  const denial = registryRows.find((r) => r.event === "bash_write_denied")
-  expect(denial).toBeDefined()
-  expect(String(denial.target)).toContain("docs/dev-infra-audit/tickets/")
-  expect(denial.rule).toBe("tee")
-  expect(denial.subagent_type).toBe("coder")
+  expect(String(error.message)).toContain("rule: tee")
 })
+
 
 test("coder + ordinary work -> no throw (protected vs passthrough proof)", async () => {
   const { hooks, ctx } = await makeHarness()
@@ -272,22 +265,21 @@ test("unresolvable session id -> no throw (documented fail-open)", async () => {
   expect(registryRows.filter((r) => r.event === "bash_write_denied").length).toBe(0)
 })
 
+
 test("primary leg: childSessionAgent from a parsed task() id -> throws", async () => {
   const { hooks, ctx } = await makeHarness()
   const parentID = "ses_ft3z_parent_task"
   const childID = "ses_ft3z_child_task"
   await driveTaskDispatch(hooks, { parentID, childID, agent: "coder" })
 
-  const { error, registryRows } = await runBash(hooks, ctx, {
+  const { error } = await runBash(hooks, ctx, {
     sessionID: childID,
     command: "echo pwned > docs/dev-infra-audit/tickets/pwned.md",
   })
 
   expect(error).not.toBeNull()
-  const denial = registryRows.find((r) => r.event === "bash_write_denied")
-  expect(denial).toBeDefined()
-  expect(denial.subagent_type).toBe("coder")
-  expect(String(denial.target)).toContain("docs/dev-infra-audit/tickets/")
+  expect(String(error.message)).toContain("TRIPWIRE")
+  expect(String(error.message)).toContain("docs/dev-infra-audit/tickets/")
 })
 
 test("retired coder-escalated lane + same protected write -> no throw (out of scope, DIA-261112-exon)", async () => {

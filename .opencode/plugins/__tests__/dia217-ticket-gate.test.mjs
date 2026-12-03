@@ -55,10 +55,9 @@ afterEach(() => {
 mockOpencodePlugin()
 
 // Dynamic import AFTER mock.module registration (defeats ESM hoisting).
-const {
-  mintCapabilityToken,
-  CAPABILITY_SECRET,
-} = await import("../delegation-observer.ts")
+const { CAPABILITY_SECRET, mintCapabilityToken } = await import(
+  "../delegation-observer.ts"
+)
 
 // ---------------------------------------------------------------------------
 // Harness plumbing
@@ -142,27 +141,6 @@ async function runTaskDispatchWithCallID(hooks, ctx, taskArgs, callID) {
 // Tests
 // ---------------------------------------------------------------------------
 
-test("DIA-217: dispatch without ticket_id -> blocked (gate_blocked + error)", async () => {
-  const { hooks, ctx } = await makeHarness()
-
-  const { error, registryRows } = await runTaskDispatch(hooks, ctx, {
-    subagent_type: "coder",
-    prompt: "implement something",
-    description: "test dispatch without ticket",
-  })
-
-  // Must throw an error blocking the dispatch.
-  expect(error).not.toBeNull()
-  expect(error.message).toContain("DIA-217 GATE:")
-  expect(error.message).toContain("requires an unambiguous governing DIA ticket ID")
-
-  // Registry must carry a gate_blocked row.
-  const blocked = registryRows.find((r) => r.event === "gate_blocked")
-  expect(blocked).toBeDefined()
-  expect(blocked.dispatch_state).toBe("gate_blocked")
-  expect(blocked.session_id).toBe("ses_dia217_test")
-  expect(blocked.subagent_type).toBe("coder")
-})
 
 test("DIA-260824-p3hf: literal DIA ID is materialized when native task schema omits ticket_id", async () => {
   const { hooks, ctx } = await makeHarness()
@@ -206,25 +184,6 @@ test("DIA-260824-p3hf: campaign ticket marker disambiguates reference DIA IDs", 
   expect(taskArgs.ticket_id).toBe("DIA-260824-p3hf")
 })
 
-test("DIA-217: dispatch with invalid ticket_id format -> blocked", async () => {
-  const { hooks, ctx } = await makeHarness()
-
-  const { error, registryRows } = await runTaskDispatch(hooks, ctx, {
-    subagent_type: "coder",
-    prompt: "implement something",
-    description: "test dispatch with bad format",
-    ticket_id: "NOT-A-DIA-ID",
-  })
-
-  expect(error).not.toBeNull()
-  expect(error.message).toContain("DIA-217 GATE:")
-  expect(error.message).toContain("invalid ticket_id format")
-
-  const blocked = registryRows.find((r) => r.event === "gate_blocked")
-  expect(blocked).toBeDefined()
-  expect(blocked.dispatch_state).toBe("gate_blocked")
-  expect(blocked.ticket_id).toBe("NOT-A-DIA-ID")
-})
 
 test("DIA-217: dispatch with valid ticket_id, ticket found -> proceeds (no error)", async () => {
   const { hooks, ctx } = await makeHarness()
@@ -254,50 +213,7 @@ test("DIA-217: dispatch with valid ticket_id, ticket found -> proceeds (no error
   expect(warned).toBeUndefined()
 })
 
-test("DIA-260827-mgfv: dispatch with valid ticket_id, ticket not found -> FAIL CLOSED (blocked)", async () => {
-  const { hooks, ctx } = await makeHarness()
 
-  // No ticket file exists for DIA-888.
-  const { error, registryRows } = await runTaskDispatch(hooks, ctx, {
-    subagent_type: "coder",
-    prompt: "implement something",
-    description: "test dispatch with missing ticket",
-    ticket_id: "DIA-888",
-  })
-
-  // Fabricated id must hard-block the dispatch (no warn-and-allow).
-  expect(error).not.toBeNull()
-  expect(error.message).toContain("DIA-217 GATE:")
-  const blocked = registryRows.find((r) => r.event === "gate_blocked")
-  expect(blocked).toBeDefined()
-  expect(blocked.ticket_id).toBe("DIA-888")
-  expect(registryRows.find((r) => r.event === "gate_warn")).toBeUndefined()
-})
-
-test("DIA-260827-mgfv: dispatch referencing a CLOSED ticket -> FAIL CLOSED (blocked)", async () => {
-  const { hooks, ctx } = await makeHarness()
-
-  const ticketsDir = join(ctx.directory, "docs/dev-infra-audit/tickets")
-  mkdirSync(ticketsDir, { recursive: true })
-  writeFileSync(
-    join(ticketsDir, "DIA-888-closed-ticket.md"),
-    "---\nid: DIA-888\ntitle: Closed ticket\nstatus: CLOSED\n---\n"
-  )
-
-  const { error, registryRows } = await runTaskDispatch(hooks, ctx, {
-    subagent_type: "coder",
-    prompt: "implement something",
-    description: "test dispatch with closed ticket",
-    ticket_id: "DIA-888",
-  })
-
-  // Non-OPEN ticket must hard-block the dispatch.
-  expect(error).not.toBeNull()
-  expect(error.message).toContain("DIA-217 GATE:")
-  const blocked = registryRows.find((r) => r.event === "gate_blocked")
-  expect(blocked).toBeDefined()
-  expect(blocked.ticket_id).toBe("DIA-888")
-})
 
 test("DIA-217: ticket_id is case-insensitive for file lookup", async () => {
   const { hooks, ctx } = await makeHarness()
@@ -434,6 +350,99 @@ test("DIA-260826-pjm F1: datetime ticket correlates through section-10 Path 1 re
 // literal `scripts/tickets new` invocation bypasses without a ticket_id.
 // ---------------------------------------------------------------------------
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+// ADR 16 (DIA-261112-exon): the JSONL journal is retired, so the gate's
+// registry rows (gate_blocked / meta_task_bypass / capability_used) are no
+// longer written. Each restored scenario below keeps its ORIGINAL inputs and
+// re-expresses the observation against the surviving signal: the hook throws
+// (hard-block) or returns cleanly with no ticket_id materialized (bypass).
+// The thrown message names which gate branch fired, so a blocked-vs-allowed
+// assertion still discriminates the branch.
+test("DIA-217: dispatch without ticket_id -> blocked (error)", async () => {
+  const { hooks, ctx } = await makeHarness()
+
+  const { error } = await runTaskDispatch(hooks, ctx, {
+    subagent_type: "coder",
+    prompt: "implement something",
+    description: "test dispatch without ticket",
+  })
+
+  expect(error).not.toBeNull()
+  expect(error.message).toContain("DIA-217 GATE:")
+  expect(error.message).toContain(
+    "requires an unambiguous governing DIA ticket ID"
+  )
+})
+
+test("DIA-217: dispatch with invalid ticket_id format -> blocked", async () => {
+  const { hooks, ctx } = await makeHarness()
+
+  const { error } = await runTaskDispatch(hooks, ctx, {
+    subagent_type: "coder",
+    prompt: "implement something",
+    description: "test dispatch with bad format",
+    ticket_id: "NOT-A-DIA-ID",
+  })
+
+  expect(error).not.toBeNull()
+  expect(error.message).toContain("DIA-217 GATE:")
+  expect(error.message).toContain("invalid ticket_id format")
+  expect(error.message).toContain("NOT-A-DIA-ID")
+})
+
+test("DIA-260827-mgfv: dispatch with valid ticket_id, ticket not found -> FAIL CLOSED (blocked)", async () => {
+  const { hooks, ctx } = await makeHarness()
+  // No ticket file exists for DIA-888.
+  const { error } = await runTaskDispatch(hooks, ctx, {
+    subagent_type: "coder",
+    prompt: "implement something",
+    description: "test dispatch with missing ticket",
+    ticket_id: "DIA-888",
+  })
+
+  // Fabricated id must hard-block the dispatch (no warn-and-allow).
+  expect(error).not.toBeNull()
+  expect(error.message).toContain("DIA-217 GATE:")
+  expect(error.message).toContain("not found in")
+})
+
+test("DIA-260827-mgfv: dispatch referencing a CLOSED ticket -> FAIL CLOSED (blocked)", async () => {
+  const { hooks, ctx } = await makeHarness()
+
+  const ticketsDir = join(ctx.directory, "docs/dev-infra-audit/tickets")
+  mkdirSync(ticketsDir, { recursive: true })
+  writeFileSync(
+    join(ticketsDir, "DIA-888-closed-ticket.md"),
+    "---\nid: DIA-888\ntitle: Closed ticket\nstatus: CLOSED\n---\n"
+  )
+
+  const { error } = await runTaskDispatch(hooks, ctx, {
+    subagent_type: "coder",
+    prompt: "implement something",
+    description: "test dispatch with closed ticket",
+    ticket_id: "DIA-888",
+  })
+
+  // Non-OPEN ticket must hard-block the dispatch.
+  expect(error).not.toBeNull()
+  expect(error.message).toContain("DIA-217 GATE:")
+  expect(error.message).toContain("is not OPEN in")
+})
+
 test("DIA-260820-jlu0: 'scripts/tickets new' in dispatch bypasses gate without ticket_id", async () => {
   const { hooks, ctx } = await makeHarness()
   const taskArgs = {
@@ -441,10 +450,9 @@ test("DIA-260820-jlu0: 'scripts/tickets new' in dispatch bypasses gate without t
     prompt: "Run scripts/tickets new --title 'New campaign ticket' to create it.",
     description: "Create the campaign ticket",
   }
-  const { error, registryRows } = await runTaskDispatch(hooks, ctx, taskArgs)
+  const { error } = await runTaskDispatch(hooks, ctx, taskArgs)
   expect(error).toBeNull()
-  expect(registryRows.find((r) => r.event === "meta_task_bypass")).toBeDefined()
-  expect(registryRows.find((r) => r.event === "gate_blocked")).toBeUndefined()
+  // Carve-out returns BEFORE ticket_id resolution: nothing is attributed.
   expect(taskArgs.ticket_id).toBeUndefined()
 })
 
@@ -455,11 +463,9 @@ test("DIA-260831-h3i4: bare [META-TASK] marker without procedural signal is BLOC
     prompt: "[META-TASK] bootstrap the new lane",
     description: "meta task bootstrap",
   }
-  const { error, registryRows } = await runTaskDispatch(hooks, ctx, taskArgs)
+  const { error } = await runTaskDispatch(hooks, ctx, taskArgs)
   expect(error).not.toBeNull()
   expect(error.message).toContain("DIA-217 GATE:")
-  expect(registryRows.find((r) => r.event === "gate_blocked")).toBeDefined()
-  expect(registryRows.find((r) => r.event === "meta_task_bypass")).toBeUndefined()
 })
 
 test("DIA-260831-h3i4 F3: natural-language 'create ticket' / 'procedural authorization' NO LONGER bypass (blocked without ticket)", async () => {
@@ -470,29 +476,25 @@ test("DIA-260831-h3i4 F3: natural-language 'create ticket' / 'procedural authori
   for (const prompt of cases) {
     const { hooks, ctx } = await makeHarness()
     const taskArgs = { subagent_type: "coder", prompt, description: "meta dispatch" }
-    const { error, registryRows } = await runTaskDispatch(hooks, ctx, taskArgs)
-    expect(error).not.toBeNull()
+    const { error } = await runTaskDispatch(hooks, ctx, taskArgs)
+    expect(error, `expected block for: ${prompt}`).not.toBeNull()
     expect(error.message).toContain("DIA-217 GATE:")
-    expect(registryRows.find((r) => r.event === "meta_task_bypass")).toBeUndefined()
-    expect(registryRows.find((r) => r.event === "gate_blocked")).toBeDefined()
   }
 })
 
-test("DIA-260831-h3i4 F3 cycle 2: mixed literal + engineering verbs hard-block (no bypass row)", async () => {
+test("DIA-260831-h3i4 F3 cycle 2: mixed literal + engineering verbs hard-block", async () => {
   const { hooks, ctx } = await makeHarness()
   const taskArgs = {
     subagent_type: "coder",
     prompt: "Run scripts/tickets new --title 'X' and implement the lane",
     description: "Create the campaign ticket",
   }
-  const { error, registryRows } = await runTaskDispatch(hooks, ctx, taskArgs)
+  const { error } = await runTaskDispatch(hooks, ctx, taskArgs)
   expect(error).not.toBeNull()
   expect(error.message).toContain("DIA-217 GATE:")
-  expect(registryRows.find((r) => r.event === "meta_task_bypass")).toBeUndefined()
-  expect(registryRows.find((r) => r.event === "gate_blocked")).toBeDefined()
 })
 
-test("DIA-260831-h3i4 developer fix: strict-shape RED matrix hard-blocks with no bypass row", async () => {
+test("DIA-260831-h3i4 developer fix: strict-shape RED matrix hard-blocks", async () => {
   const prompts = [
     "the command 'scripts/tickets new' is documented",
     "see reference scripts/tickets new for context",
@@ -518,11 +520,9 @@ test("DIA-260831-h3i4 developer fix: strict-shape RED matrix hard-blocks with no
   for (const prompt of prompts) {
     const { hooks, ctx } = await makeHarness()
     const taskArgs = { subagent_type: "coder", prompt, description: "Create the campaign ticket" }
-    const { error, registryRows } = await runTaskDispatch(hooks, ctx, taskArgs)
+    const { error } = await runTaskDispatch(hooks, ctx, taskArgs)
     expect(error, `expected block for: ${prompt}`).not.toBeNull()
     expect(error.message).toContain("DIA-217 GATE:")
-    expect(registryRows.find((r) => r.event === "meta_task_bypass")).toBeUndefined()
-    expect(registryRows.find((r) => r.event === "gate_blocked")).toBeDefined()
   }
 })
 
@@ -533,11 +533,9 @@ test("DIA-260831-h3i4 developer fix: dirty description blocks an otherwise clean
     prompt: "Run scripts/tickets new --title 'X'",
     description: "implement the lane",
   }
-  const { error, registryRows } = await runTaskDispatch(hooks, ctx, taskArgs)
+  const { error } = await runTaskDispatch(hooks, ctx, taskArgs)
   expect(error).not.toBeNull()
   expect(error.message).toContain("DIA-217 GATE:")
-  expect(registryRows.find((r) => r.event === "meta_task_bypass")).toBeUndefined()
-  expect(registryRows.find((r) => r.event === "gate_blocked")).toBeDefined()
 })
 
 test("DIA-260831-h3i4 F3 cycle 2: quoted --title with engineering verb still bypasses", async () => {
@@ -547,10 +545,8 @@ test("DIA-260831-h3i4 F3 cycle 2: quoted --title with engineering verb still byp
     prompt: "Run scripts/tickets new --title 'Fix login bug' to create it.",
     description: "Create the campaign ticket",
   }
-  const { error, registryRows } = await runTaskDispatch(hooks, ctx, taskArgs)
+  const { error } = await runTaskDispatch(hooks, ctx, taskArgs)
   expect(error).toBeNull()
-  expect(registryRows.find((r) => r.event === "meta_task_bypass")).toBeDefined()
-  expect(registryRows.find((r) => r.event === "gate_blocked")).toBeUndefined()
   expect(taskArgs.ticket_id).toBeUndefined()
 })
 
@@ -561,11 +557,10 @@ test("DIA-260831-h3i4 F3 cycle 2: verified closed-ticket bookkeeping pair bypass
     prompt: "bookkeeping for closed ticket DIA-260820-jlu0",
     description: "confirmed closed-ticket rollup",
   }
-  const { error, registryRows } = await runTaskDispatch(hooks, ctx, taskArgs)
+  const { error } = await runTaskDispatch(hooks, ctx, taskArgs)
   expect(error).toBeNull()
-  expect(registryRows.find((r) => r.event === "meta_task_bypass")).toBeDefined()
-  expect(registryRows.find((r) => r.event === "gate_blocked")).toBeUndefined()
 })
+
 test("DIA-260831-h3i4 F3: mixed engineering + natural-language phrasing is BLOCKED", async () => {
   const { hooks, ctx } = await makeHarness()
   const taskArgs = {
@@ -573,11 +568,9 @@ test("DIA-260831-h3i4 F3: mixed engineering + natural-language phrasing is BLOCK
     prompt: "implement the new lane and create ticket for tracking the rollout",
     description: "mixed engineering and procedural phrasing",
   }
-  const { error, registryRows } = await runTaskDispatch(hooks, ctx, taskArgs)
+  const { error } = await runTaskDispatch(hooks, ctx, taskArgs)
   expect(error).not.toBeNull()
   expect(error.message).toContain("DIA-217 GATE:")
-  expect(registryRows.find((r) => r.event === "meta_task_bypass")).toBeUndefined()
-  expect(registryRows.find((r) => r.event === "gate_blocked")).toBeDefined()
 })
 
 test("DIA-260831-h3i4: bare 'meta-task' housekeeping text without procedural signal is BLOCKED", async () => {
@@ -587,11 +580,9 @@ test("DIA-260831-h3i4: bare 'meta-task' housekeeping text without procedural sig
     prompt: "This is a meta-task for housekeeping.",
     description: "meta dispatch",
   }
-  const { error, registryRows } = await runTaskDispatch(hooks, ctx, taskArgs)
+  const { error } = await runTaskDispatch(hooks, ctx, taskArgs)
   expect(error).not.toBeNull()
   expect(error.message).toContain("DIA-217 GATE:")
-  expect(registryRows.find((r) => r.event === "gate_blocked")).toBeDefined()
-  expect(registryRows.find((r) => r.event === "meta_task_bypass")).toBeUndefined()
 })
 
 test("DIA-260831-h3i4 F3: case-insensitive literal STILL bypasses - 'Run SCRIPTS/TICKETS NEW now'", async () => {
@@ -601,10 +592,8 @@ test("DIA-260831-h3i4 F3: case-insensitive literal STILL bypasses - 'Run SCRIPTS
     prompt: "Run SCRIPTS/TICKETS NEW --title 'New campaign ticket' now.",
     description: "Create the campaign ticket",
   }
-  const { error, registryRows } = await runTaskDispatch(hooks, ctx, taskArgs)
+  const { error } = await runTaskDispatch(hooks, ctx, taskArgs)
   expect(error).toBeNull()
-  expect(registryRows.find((r) => r.event === "meta_task_bypass")).toBeDefined()
-  expect(registryRows.find((r) => r.event === "gate_blocked")).toBeUndefined()
 })
 
 test("DIA-260831-h3i4 F3: capitalized natural language does NOT bypass - 'Create Ticket' blocked", async () => {
@@ -614,11 +603,9 @@ test("DIA-260831-h3i4 F3: capitalized natural language does NOT bypass - 'Create
     prompt: "Please Create Ticket for the new campaign.",
     description: "meta dispatch capitalized",
   }
-  const { error, registryRows } = await runTaskDispatch(hooks, ctx, taskArgs)
+  const { error } = await runTaskDispatch(hooks, ctx, taskArgs)
   expect(error).not.toBeNull()
   expect(error.message).toContain("DIA-217 GATE:")
-  expect(registryRows.find((r) => r.event === "meta_task_bypass")).toBeUndefined()
-  expect(registryRows.find((r) => r.event === "gate_blocked")).toBeDefined()
 })
 
 test("DIA-260820-jlu0: carve-out returns BEFORE ticket_id resolution (stray DIA id not attributed)", async () => {
@@ -628,13 +615,10 @@ test("DIA-260820-jlu0: carve-out returns BEFORE ticket_id resolution (stray DIA 
     prompt: "[META-TASK] run scripts/tickets new --title 'T' with reference DIA-260820-jlu0 for context.",
     description: "Create the campaign ticket",
   }
-  const { error, registryRows } = await runTaskDispatch(hooks, ctx, taskArgs)
+  const { error } = await runTaskDispatch(hooks, ctx, taskArgs)
   expect(error).toBeNull()
   // No attribution to the stray literal id in the text.
   expect(taskArgs.ticket_id).toBeUndefined()
-  expect(registryRows.find((r) => r.event === "gate_blocked")).toBeUndefined()
-  expect(registryRows.find((r) => r.event === "gate_warn")).toBeUndefined()
-  expect(registryRows.find((r) => r.event === "meta_task_bypass")).toBeDefined()
 })
 
 test("DIA-260820-jlu0: normal dispatch with no whitelist signal and no ticket_id still hard-blocked", async () => {
@@ -644,11 +628,9 @@ test("DIA-260820-jlu0: normal dispatch with no whitelist signal and no ticket_id
     prompt: "implement something ordinary",
     description: "no meta signal, no ticket",
   }
-  const { error, registryRows } = await runTaskDispatch(hooks, ctx, taskArgs)
+  const { error } = await runTaskDispatch(hooks, ctx, taskArgs)
   expect(error).not.toBeNull()
   expect(error.message).toContain("DIA-217 GATE:")
-  expect(registryRows.find((r) => r.event === "gate_blocked")).toBeDefined()
-  expect(registryRows.find((r) => r.event === "meta_task_bypass")).toBeUndefined()
 })
 
 test("DIA-260831-h3i4: [META-TASK] marker on config-work is stopped at DIA-217 (marker never authorizes engineering)", async () => {
@@ -660,11 +642,9 @@ test("DIA-260831-h3i4: [META-TASK] marker on config-work is stopped at DIA-217 (
     prompt: "[META-TASK] update .opencode/plugins/delegation-observer.ts",
     description: "meta task touching config-work",
   }
-  const { error, registryRows } = await runTaskDispatch(hooks, ctx, taskArgs)
+  const { error } = await runTaskDispatch(hooks, ctx, taskArgs)
   expect(error).not.toBeNull()
   expect(error.message).toContain("DIA-217 GATE:")
-  expect(registryRows.find((r) => r.event === "gate_blocked")).toBeDefined()
-  expect(registryRows.find((r) => r.event === "meta_task_bypass")).toBeUndefined()
 })
 
 test("DIA-260831-h3i4: marker-only dispatch citing an unresolved ticket is stopped at DIA-217 (explicit id, no OPEN match)", async () => {
@@ -676,11 +656,22 @@ test("DIA-260831-h3i4: marker-only dispatch citing an unresolved ticket is stopp
     prompt: "[META-TASK] review config; see DIA-260820-jlu0 for context.",
     description: "meta-task config review",
   }
-  const { error, registryRows } = await runTaskDispatch(hooks, ctx, taskArgs)
+  const { error } = await runTaskDispatch(hooks, ctx, taskArgs)
   expect(error).not.toBeNull()
   expect(error.message).toContain("DIA-217 GATE:")
-  expect(registryRows.find((r) => r.event === "gate_blocked")).toBeDefined()
-  expect(registryRows.find((r) => r.event === "meta_task_bypass")).toBeUndefined()
+  expect(error.message).toContain("not found in")
+})
+
+test("DIA-260820-jlu0 B1: valid capability token (real mint) bypasses the REAL gate", async () => {
+  const { hooks, ctx } = await makeHarness()
+  const token = mintCapabilityToken("ticket-creation", "test")
+  const taskArgs = {
+    subagent_type: "coder",
+    prompt: `Apply the recommendation via [CAPABILITY: ${token}]`,
+    description: "capability bypass dispatch",
+  }
+  const { error } = await runTaskDispatch(hooks, ctx, taskArgs)
+  expect(error).toBeNull()
 })
 
 // ---------------------------------------------------------------------------
@@ -697,19 +688,6 @@ function forgeCapabilityToken(payload) {
   return `CAP-${payloadB64}.${sig}`
 }
 
-test("DIA-260820-jlu0 B1: valid capability token (real mint) bypasses the REAL gate", async () => {
-  const { hooks, ctx } = await makeHarness()
-  const token = mintCapabilityToken("ticket-creation", "test")
-  const taskArgs = {
-    subagent_type: "coder",
-    prompt: `Apply the recommendation via [CAPABILITY: ${token}]`,
-    description: "capability bypass dispatch",
-  }
-  const { error, registryRows } = await runTaskDispatch(hooks, ctx, taskArgs)
-  expect(error).toBeNull()
-  expect(registryRows.find((r) => r.event === "capability_used")).toBeDefined()
-  expect(registryRows.find((r) => r.event === "gate_blocked")).toBeUndefined()
-})
 
 test("DIA-260820-jlu0 B1: validly-signed token WITHOUT scope is rejected by the REAL gate", async () => {
   const { hooks, ctx } = await makeHarness()

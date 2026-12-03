@@ -23,11 +23,10 @@
 #   make test-skills  validate .opencode/skills/*/SKILL.md frontmatter (DIA-037)
 #   make audit-python  pip-audit both Python packages (requires uv + committed uv.lock)
 #   make context7-docs  fetch library docs from Context7 (requires CONTEXT7_API_KEY; dry-run without it)
-#   make session-query  read-only SQL query over session records (node:sqlite :memory:; ARGS pass-through)
 #   make session-analytics  canned analytics over native OpenCode telemetry (opencode stats/db; ARGS pass-through)
 #   make test-harness  C5 scenario replay (bats) + bun plugin tests (requires a running container engine)
 
-.PHONY: build up shell opencode preset presets dev stack install db-psql logs down clean check-pin-sync check-omo-version-sync check-compose-config check-tools check-host-jq check-host-lsp gen-jsconfig test-shell test-python test-infra test-config test-typecheck test-interview test-skills eval-lite audit-python context7-docs jsonl-stats session-log-render jsonl-cross-check session-query session-analytics test-harness worktree-gc
+.PHONY: build up shell opencode preset presets dev stack install db-psql logs down clean check-pin-sync check-omo-version-sync check-compose-config check-tools check-host-jq check-host-lsp gen-jsconfig test-shell test-python test-infra test-config test-typecheck test-interview test-skills eval-lite audit-python context7-docs session-analytics test-harness worktree-gc
 
 # Engine-aware compose stack (DIA-260826-766f + DIA-260912-y2uo): every bare
 # `docker compose` target below routes through scripts/container-engine.sh,
@@ -338,43 +337,6 @@ audit-python:
 # CONTEXT7_API_KEY the script runs in dry-run mode (inventory only, exit 0).
 context7-docs:
 	node scripts/context7-docs.mjs
-
-# Show messages.jsonl session rollup — on-demand audit reader for the
-# orchestrator's machine-readable session log (G9; .opencode/scripts/jsonl-stats.sh).
-# Requires jq for detail; degrades to a plain line count otherwise.
-jsonl-stats:
-	@bash .opencode/scripts/jsonl-stats.sh
-
-# Regenerate the derived messages.md view from messages.jsonl (ana007 Option E
-# Phase 2 — silent session logging: messages.jsonl is the canonical source of
-# truth written by the delegation-observer plugin; messages.md is derived, never
-# hand-edited). On-demand CLI (scripts/session-log); deliberately NOT wired into
-# test-shell/test-infra/test-config, consistent with the jsonl-stats precedent.
-session-log-render:
-	@bash scripts/session-log render
-
-# Cross-check messages.jsonl against registry.jsonl (ana007 Option E Phase 5 —
-# silent session logging: every plugin delegation in registry.jsonl must be
-# present in messages.jsonl within the ±5s timestamp tolerance; target >=99%).
-# On-demand CLI (.opencode/scripts/jsonl-cross-check.sh); deliberately NOT
-# wired into test-shell/test-infra/test-config, consistent with the jsonl-stats
-# and session-log-render precedent.
-jsonl-cross-check:
-	@bash .opencode/scripts/jsonl-cross-check.sh
-
-# Read-only SQL query layer over the orchestrator session records (DIA-156:
-# scripts/session-query.mjs, node:sqlite :memory:, zero deps). Loads
-# registry.jsonl + messages.jsonl into an in-memory sqlite DB and prints only
-# the filtered/aggregated rows requested — the token-economy win over full-file
-# greps. JSONL stays the canonical committed source of truth; no binary DB file
-# is ever created. On-demand CLI, deliberately NOT wired into test-shell/
-# test-infra/test-config (consistent with the jsonl-stats precedent); the bats
-# suite for it lives at scripts/__tests__/session-query.bats and IS
-# auto-discovered by test-shell. Usage:
-#   make session-query ARGS="--session ses_xxx"
-#   make session-query ARGS="--count-by status --table registry"
-session-query:
-	@node scripts/session-query.mjs $(ARGS)
 
 # Canned analytics over OpenCode's NATIVE telemetry surface (DIA-182:
 # scripts/session-analytics.sh — per-agent cost/tokens over subagent

@@ -61,7 +61,6 @@ import type { Hooks, Plugin } from "@opencode-ai/plugin"
 // (DIA-260825-oyh). Explicit .ts extension: plugins load via
 // node --experimental-strip-types as individual files (no bundler).
 import { errorMessage } from "./lib/errors.ts"
-import { createRegistry } from "./lib/registry.ts"
 // O-B fast path + O-D guard (permission-stall-hardening ADR-001..003,
 // DIA-260928-nm2u). Explicit .ts extension like the siblings above
 // (plugins load via node --experimental-strip-types as individual files).
@@ -304,9 +303,9 @@ const needsInputObserver: Plugin = async (ctx) => {
   // pendingPermissionTimers holds the in-memory setTimeout handles (NOT
   // persisted — they are re-armed from permissionAsks on boot). Key =
   // `${sessionID}:${permissionID}`. ana016 section 6.3 design: ask ->
-  // record + registry row + PERMISSION_STALL_TIMEOUT timer; reply -> clear
-  // timer + ticker CLEAR; expiry -> auto-reject via the SDK permissions
-  // endpoint + registry row + ticker CLEAR(reason) + messages decision row.
+  // record + PERMISSION_STALL_TIMEOUT timer; reply -> clear timer + ticker
+  // CLEAR; expiry -> auto-reject via the SDK permissions endpoint + ticker
+  // CLEAR(reason).
   const permissionAsks = new Map<string, PermissionAskRecord>()
   // DIA-260821-5r03 guard 1: the watchdog timer Map lives on globalThis so an
   // in-process reload reuses the SAME handles instead of stacking new ones.
@@ -333,20 +332,6 @@ const needsInputObserver: Plugin = async (ctx) => {
 
   function permissionKey(sessionID: string, permissionID: string): string {
     return `${sessionID}:${permissionID}`
-  }
-
-  const registryPath = join(ctx.directory, ".opencode/session/registry.jsonl")
-  const messagesPath = join(ctx.directory, ".opencode/session/messages.jsonl")
-  const journal = createRegistry({ directory: ctx.directory, registryPath, messagesPath })
-
-  function appendRegistryRow(row: Record<string, unknown>): void {
-    const result = journal.appendRow({ ...row, writer: "plugin" })
-    if (result.ok === false) console.warn(`[needs-input-observer] registry.jsonl write failed: ${result.error}`)
-  }
-
-  function appendMessageRow(row: Record<string, unknown>): void {
-    const result = journal.appendMessageRow(row)
-    if (result.ok === false) console.warn(`[needs-input-observer] messages.jsonl write failed: ${result.error}`)
   }
 
   /**
@@ -423,7 +408,7 @@ const needsInputObserver: Plugin = async (ctx) => {
   // mid-stall loses the record and the empty envelope falls through to the
   // existing empty-result detector (accepted ADR-003 ceiling). Upgrade
   // path: persist records into the ticker.json permissions entries if
-  // registry archaeology shows cross-restart stall losses.
+  // session archaeology shows cross-restart stall losses.
   function pruneStallRecords(nowMs: number): void {
     for (const [key, rec] of [...stallRecords]) {
       if (nowMs - rec.at > STALL_RECORD_TTL_MS) stallRecords.delete(key)
@@ -449,10 +434,10 @@ const needsInputObserver: Plugin = async (ctx) => {
 
   /**
    * DIA-098 R3: timer expiry — no human reply within the threshold. Auto-
-   * reject via the SDK permission endpoint (ana016 section 6.3), then write
-   * the registry audit row, the ticker CLEAR, and the messages log_decision
-   * row. The design is FAIL-FAST not auto-resume (ana016 section 6.5): the
-   * rejection fails the agent gracefully; the orchestrator re-routes.
+   * reject via the SDK permission endpoint (ana016 section 6.3), then the
+   * ticker CLEAR. The design is FAIL-FAST not auto-resume (ana016 section
+   * 6.5): the rejection fails the agent gracefully; the orchestrator
+   * re-routes.
    */
   async function autoRejectPermission(
     sessionID: string,
@@ -469,9 +454,6 @@ const needsInputObserver: Plugin = async (ctx) => {
     permissionWaiting.delete(key)
     permissionAsks.delete(key)
     pendingPermissionTimers.delete(key)
-
-    const timeoutMs = permissionTimeoutMs()
-    const timeoutSeconds = Math.round(timeoutMs / 1000)
 
     // 1. Auto-reject via the REAL SDK endpoint. ana016 section 6.3 proposed
     //    POST /session/{session_id}/permissions/{permission_id}; the
@@ -494,15 +476,6 @@ const needsInputObserver: Plugin = async (ctx) => {
       )
     }
 
-    // 2. Registry audit row (ana016 section 6.3 step 2).
-    appendRegistryRow({
-      event: "permission_auto_rejected",
-      session_id: sessionID,
-      permission_id: permissionID,
-      timeout_seconds: timeoutSeconds,
-      reason: "no_human_response_within_threshold",
-    })
-
     // 2b. O-D stall record (ADR-003): auto-rejected resolutions carry a
     // record too, so a late empty envelope can be synthesized with
     // decision_source "auto_rejected" (the cod-8 death signature).
@@ -519,27 +492,16 @@ const needsInputObserver: Plugin = async (ctx) => {
     //    audit rows, ticker entries carry no clear-reason field. Single
     //    persist; sibling rows untouched.
     persist()
-
-    // 4. messages.jsonl log_decision row — the same semantic contract the
-    //    log_decision tool writes (event_type "decision"). content_ref
-    //    interpolates the ACTUAL timeout minutes (default 5).
-    appendMessageRow({
-      "gen_ai.operation.name": "invoke_workflow",
-      from: "orchestrator",
-      event_type: "decision",
-      task_ref: sessionID,
-      resolution_status: "escalated",
-      content_ref: `permission_auto_rejected_after_${Math.round(timeoutSeconds / 60)}min`,
-      next_action: "re-dispatch or fail-fast",
-      "gen_ai.agent.id": sessionID,
-    })
   }
 
   // === O-B fast path (ADR-001/002, DIA-260928-nm2u) ===
-  // DI'd seam (lib/stall-sweep style): the lib captures no ctx - this
-  // plugin injects the SDK reply call, the watchdog-state closures, the
-  // journal writers and the O-D stall-record sink. Fail-soft contract: the
-  // returned function never throws (internal try/catch + console.warn).
+  // DI'd seam: the lib captures no ctx - this plugin injects the SDK reply
+  // call, the watchdog-state closures and the O-D stall-record sink.
+  // Fail-soft contract: the returned function never throws (internal
+  // try/catch + console.warn).
+  // DIA-261112-exon (ADR 16): the journal writers are retired, so the two
+  // audit sinks are no-ops kept only to satisfy the lib's DI contract until
+  // the V2 plugin host replaces this file (Group 4b).
   const fastResolveAsk = createFastResolve({
     reply: (sessionID, permissionID, response) =>
       ctx.client.postSessionIdPermissionsPermissionId({
@@ -549,8 +511,8 @@ const needsInputObserver: Plugin = async (ctx) => {
     getAsk: (sessionID, permissionID) =>
       permissionAsks.get(permissionKey(sessionID, permissionID)),
     clearWatch: clearPermissionWatch,
-    appendRegistryRow,
-    appendMessageRow,
+    appendRegistryRow: () => {},
+    appendMessageRow: () => {},
     recordStall: (rec) => {
       pruneStallRecords(Date.now())
       stallRecords.set(rec.sessionID, rec)
@@ -593,16 +555,6 @@ const needsInputObserver: Plugin = async (ctx) => {
         `[needs-input-observer] stall envelope mutation failed: ${errorMessage(err)}`
       )
     }
-    // ALWAYS audited, regardless of whether core honors the mutation: the
-    // diagnostic rides this row when the fallback path is the one running.
-    appendRegistryRow({
-      event: "permission_stall_envelope_synthesized",
-      session_id: childId ?? "unknown",
-      decision_source: rec.source,
-      mutation_attempted: true,
-      diagnostic_len: diagnostic.length,
-      diagnostic,
-    })
   }
 
   // Notification debounce fences (wall-clock, monotonic enough for a ~2s
@@ -1536,8 +1488,7 @@ const needsInputObserver: Plugin = async (ctx) => {
                 ? `${p.action} ${p.resources.join(", ")}`
                 : (p?.permission ?? p?.action ?? "permission requested")
           // DIA-260827-gnsv: ENTER creates the permission-keyed row from
-          // properties.id (deduped per pair inside enterPermission). The
-          // registry audit row is ALWAYS written (ai-auditor finding 3).
+          // properties.id (deduped per pair inside enterPermission).
           // Without an id the ask is unidentifiable: fall back to a
           // session-level row and arm no watchdog timer (auto-rejecting an
           // unidentifiable permission could reject the WRONG request).
@@ -1552,19 +1503,8 @@ const needsInputObserver: Plugin = async (ctx) => {
           } else {
             await enter(sessionID, "permission", detail)
           }
-          // DIA-098 R3 watchdog: record + registry row + 5-min timer. The
-          // permission id lives in properties.id for BOTH v1 (PermissionAsked)
-          // and v2 (PermissionV2Asked) events.
-          appendRegistryRow({
-            event: "permission_asked_logged",
-            session_id: sessionID,
-            ...(typeof permissionID === "string" && permissionID
-              ? { permission_id: permissionID }
-              : { note: "permission_id absent - watchdog timer not armed" }),
-            timestamp: new Date().toISOString(),
-          })
           // O-B fast path (ADR-001/002, DIA-260928-nm2u): unattended mode
-          // answers NOW, deliberately AFTER enterPermission + the asked row -
+          // answers NOW, deliberately AFTER enterPermission -
           // the persisted record must exist BEFORE the SDK call so a crash
           // between ask and resolve is recovered by the boot rule. Gate
           // evaluated per ask on the live env (never cached); gate off =

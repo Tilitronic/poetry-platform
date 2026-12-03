@@ -91,6 +91,10 @@ function readTicker(dir) {
   return JSON.parse(readFileSync(tickerPath(dir), "utf-8"))
 }
 
+function minutesAgo(n) {
+  return new Date(Date.now() - n * 60_000).toISOString()
+}
+
 function permissionAsked(sessionID, permissionID, pattern) {
   return {
     event: {
@@ -120,9 +124,6 @@ async function compactSnapshot(hooks) {
   return output.context.join("\n")
 }
 
-function minutesAgo(n) {
-  return new Date(Date.now() - n * 60_000).toISOString()
-}
 
 describe("DIA-260827-gnsv: per-permission waiting rows", () => {
   test("1: A-then-B two permission asks render two rows (waiting + permissions)", async () => {
@@ -171,6 +172,11 @@ describe("DIA-260827-gnsv: per-permission waiting rows", () => {
     }
   })
 
+
+  // ADR 16 (DIA-261112-exon): the permission_auto_rejected audit row and its
+  // paired decision message row are gone with the JSONL journal. The
+  // surviving signals are the scoped SDK reject and the ticker state, which
+  // are what "targets A only" actually means.
   test("3: timeout of A keeps B (SDK reject targets A only)", async () => {
     const { directory: dir, cleanup } = createTempWorkspace("gnsv-timeout-")
     try {
@@ -215,34 +221,15 @@ describe("DIA-260827-gnsv: per-permission waiting rows", () => {
       expect(doc.waiting[0].permission_id).toBe("perm_B")
       const permIds = (doc.permissions || []).map((p) => p.permission_id)
       expect(permIds).toEqual(["perm_B"])
-      const registryRows = readFileSync(join(dir, ".opencode/session/registry.jsonl"), "utf8")
-        .trim().split("\n").map((line) => JSON.parse(line))
-      const rejected = registryRows.filter((row) => row.event === "permission_auto_rejected")
-      expect(rejected).toHaveLength(1)
-      expect(rejected[0]).toMatchObject({
-        session_id: "ses_gnsv_03",
-        permission_id: "perm_A",
-        timeout_seconds: 300,
-        reason: "no_human_response_within_threshold",
-      })
-      const messageRows = readFileSync(join(dir, ".opencode/session/messages.jsonl"), "utf8")
-        .trim().split("\n").map((line) => JSON.parse(line))
-      const decisions = messageRows.filter((row) => row.content_ref === "permission_auto_rejected_after_5min")
-      expect(decisions).toHaveLength(1)
-      expect(decisions[0]).toMatchObject({
-        "gen_ai.operation.name": "invoke_workflow",
-        from: "orchestrator",
-        event_type: "decision",
-        task_ref: "ses_gnsv_03",
-        resolution_status: "escalated",
-        content_ref: "permission_auto_rejected_after_5min",
-        next_action: "re-dispatch or fail-fast",
-        "gen_ai.agent.id": "ses_gnsv_03",
-      })
     } finally {
       cleanup()
     }
   })
+
+  // ADR 16 (DIA-261112-exon): NOT restored - "DIA-260914-tqor: permission ask
+  // keeps the canonical audit payload" asserted only the permission_asked_logged
+  // registry row, and needs-input-observer now injects no-op journal sinks. The
+  // ticker waiting-row shape it indirectly covered is asserted by case 1 above.
 
   test("4: session.error bulk-clears session + all permission rows/timers", async () => {
     const { directory: dir, cleanup } = createTempWorkspace("gnsv-error-")
@@ -387,24 +374,4 @@ describe("DIA-260827-gnsv: per-permission waiting rows", () => {
     }
   })
 
-  test("DIA-260914-tqor: permission ask keeps the canonical audit payload", async () => {
-    const { directory: dir, cleanup } = createTempWorkspace("tqor-needs-input-")
-    try {
-      const hooks = await createNeedsInputObserver(freshCtx(dir))
-      liveHooks.push(hooks)
-      await hooks.event(permissionAsked("ses_tqor_01", "perm_tqor_01", "/tmp/task.sh"))
-
-      const rows = readFileSync(join(dir, ".opencode/session/registry.jsonl"), "utf8")
-        .trim().split("\n").map((line) => JSON.parse(line))
-      const asked = rows.filter((row) => row.event === "permission_asked_logged")
-      expect(asked).toHaveLength(1)
-      expect(asked[0]).toMatchObject({
-        event: "permission_asked_logged",
-        session_id: "ses_tqor_01",
-        permission_id: "perm_tqor_01",
-      })
-    } finally {
-      cleanup()
-    }
-  })
 })

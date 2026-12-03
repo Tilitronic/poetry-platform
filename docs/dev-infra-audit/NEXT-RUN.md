@@ -2,7 +2,7 @@
 
 This is the operating manual for the **next orchestrator instance** that resumes or
 reruns the dev-infra audit campaign. You (the orchestrator) are read-restricted and
-delegation-only — read this file plus the session log, then run the campaign
+delegation-only — read this file plus the ticket ledger, then run the campaign
 through delegated lanes.
 
 ---
@@ -19,8 +19,11 @@ Read these files **in this order** when a session starts:
    verification: nothing about a handoff is verified automatically, the plugin
    writes no per-session slot, and the orchestrator does not auto-present a
    prognosis at session start. Boot neither resolves nor gates a handoff.
-2. `.opencode/session/messages.md` — the session history record. Read the **last ~20
-   entries** to reconstruct what happened and what the next action is.
+2. **Native session history** - there is no plugin-authored message log (the JSONL
+   journal and `.opencode/session/messages.md` were retired with ADR 16). Prior
+   sessions are recalled by session id through the native session API
+   (`session.prompt({path:{id}})`) to reconstruct what happened and what the next
+   action is.
 3. **This file** (`docs/dev-infra-audit/NEXT-RUN.md`) — the operating manual.
 4. `.opencode/practice-protected.md` — the practice-protected zones (do not silently
    implement anything inside them).
@@ -43,9 +46,11 @@ with a read-only task) to report the current contents of:
 - **WRITE RESTRICTION**: you write NO files directly. Handoff files are written only
   by the `/make-handoff` slash command at developer request (section 1); the plugin no
   longer writes per-session handoff slots, pointers or checksums. Never edit code,
-  config, or docs directly. messages.md / messages.jsonl are plugin-managed - never
-  append to them (see SESSION LOGGING below).
-- **SESSION LOGGING**: automatic via delegation-observer plugin; use `log_decision` tool for semantic events; do NOT manually edit messages.md or messages.jsonl
+  config, or docs directly (see SESSION LOGGING below).
+- **SESSION LOGGING**: the plugin keeps NO session log - the JSONL journal and the
+  `log_decision` tool were deleted with ADR 16. The durable record is the handoff
+  file written by `/make-handoff` plus the git-tracked ticket ledger
+  `docs/dev-infra-audit/tickets/`; never hand-edit `.opencode/session/*`.
 - **SELF-RERUN**: OpenCode native compaction (`compaction.auto: true`, opencode.jsonc)
   handles RAW context pressure within a session — no human action needed for compaction
   events. SELF-RERUN is triggered by: (a) **CAMPAIGN MILESTONE** — a major phase
@@ -54,20 +59,19 @@ with a read-only task) to report the current contents of:
   has compacted campaign-critical context (the handoff file, prognosis, cycle state) so the
   orchestrator cannot reliably continue; (c) **PRIMARY THRESHOLD** — context usage
   > = 15% of the model context window (150K tokens for 1M-window models); (d) **HARD
-  > SAFETY-NET** — context usage >= 25% (unconditional force). On ANY trigger: log the
-  > semantic event via `log_decision` (event_type: 'handoff',
-  > resolution_status: 'done', prognosis: JSON.stringify(prognosisObject)) - a log row
-  > only, it writes no handoff file; the file itself is written by `/make-handoff` at
-  > developer request (section 1). The prognosis
+  > SAFETY-NET** — context usage >= 25% (unconditional force). On ANY trigger:
+  > present the terminal prognosis in your turn (nothing is logged by the plugin -
+  > ADR 16 retired the journal) and let the developer persist it with `/make-handoff`
+  > at developer request (section 1). The prognosis
   > carries previous session id, last message #, reason, campaign
   > state incl. active tickets + next lane + gates passed, resume instructions. Then
   > end your turn telling the user a fresh session should be started —
-  > the next instance resumes from messages.md (plus the handoff file, when one was
-  > written). Detection: call
+  > the next instance resumes from the handoff file (when one was
+  > written) plus the git-tracked ticket ledger. Detection: call
   > `context_usage` (delegation-observer plugin tool); it returns usage as a
   > fraction of the model context window via a direct live read of the last
-  > completed assistant message's tokens (TUI-equivalent computation), with a
-  > registry.jsonl activity-signal proxy fallback for fresh sessions (no
+  > completed assistant message's tokens (TUI-equivalent computation), with an
+  > in-memory delegation-count proxy fallback for fresh sessions (no
   > completed assistant message yet) or client-call failure. The tool handles
   > model context-window lookup internally (1M
   > default). If the plugin is not loaded (tool unavailable), fall back to manual
@@ -84,8 +88,8 @@ with a read-only task) to report the current contents of:
   file written, no test status change, no git diff). C4: hard context overflow/truncation —
   fires; ≥25% context rerun (soft) — flagged only, does NOT fire. C5: a `[BLOCKING]` prognosis
   ticket unresolved for 1 full cycle (fires at the start of cycle N+2). **On crisis:** STOP all
-  work and log the crisis semantically via `log_decision` (event_type: 'crisis',
-  resolution_status: 'escalated') - a log row only, it writes no handoff file. The crisis
+  work and present the crisis prognosis in your turn - nothing is logged by the
+  plugin (the `log_decision` tool was deleted with the journal). The crisis
   prognosis (all 5 subsections, abbreviated in content per design.md §1 Option A:
   session_summary includes crisis_triggers; fixes_applied may be empty; open_tickets
   populated; verification_request/resume_instructions describe crisis-handling only) is
@@ -111,7 +115,7 @@ with a read-only task) to report the current contents of:
   A rewrite = the developer re-runs `/make-handoff` for the current branch; the file is
   replaced wholesale, never edited in place. Each rewrite
   captures the current state snapshot — supersede, do not accumulate stale sections.
-  Detection: after a plugin-logged delegation row whose result contains
+  Detection: after a delegation result that contains
   DONE/COMPLETE/PASS for an implementation/review/commit lane, ask for the fresh handoff
   within the same delegation cycle.
 - **DELEGATION MAP**: research→researcher, analysis→analyzer, inventory→code-navigator,
@@ -130,14 +134,15 @@ with a read-only task) to report the current contents of:
   two coders, two analyzers, coder+reviewer, or two memory-shelf.yaml writers.
   The delegation-observer plugin warns on unsafe parallel task() batches -
   advisory, not blocking.
-- **RETROACTIVE CONSISTENCY CHECK (A3, plugin-enforced)**: the plugin compares
-  in-flight registry rows against actual session outcomes on every `session.idle` /
-  `session.error`. Dangling DISPATCHED/RUNNING rows without completion = silent
-  failure alert. On boot, scan registry.jsonl for rows stuck in non-terminal
-  `dispatch_state` and reconcile before delegating new work.
-- **STATUS-TRANSITION GUARD (C3)**: registry.jsonl status transitions are strictly
-  PENDING→INVOKED→RUNNING→COMPLETED/FAILED. The plugin enforces forward-only
-  transitions; backwards transitions (COMPLETE→RUNNING) are logged as anomalies.
+- **RETROACTIVE CONSISTENCY CHECK (A3)**: the journal-backed version (in-flight
+  registry rows reconciled on `session.idle` / `session.error`) died with the
+  journal (ADR 16) - the plugin no longer tracks delegations across sessions. On
+  boot, reconcile the predecessor's in-flight work from the ticket ledger
+  (`scripts/tickets list --status ...`, via a delegated read lane) before
+  delegating new work.
+- **STATUS-TRANSITION GUARD (C3)**: the registry status machine
+  (PENDING->INVOKED->RUNNING->COMPLETED/FAILED) went with the journal and is no
+  longer enforced.
   Background-subagent mode (`OPENCODE_EXPERIMENTAL_BACKGROUND_SUBAGENTS`) may
   alter blocking behavior — test both modes before relying on timing assumptions.
 
@@ -146,19 +151,20 @@ with a read-only task) to report the current contents of:
 Before ANY quota-metered dispatch, the orchestrator MUST:
 
 1. Consult `knowledge/model-registry.yaml` to identify the model's `req_per_month` cap. If null (Copilot-credit lanes), SKIP the guard.
-2. Count the lane's consumption in `registry.jsonl` matching `event: 'session_spawn'` for that model within the current YYYY-MM window.
+2. Count the lane's dispatches for that model within the current YYYY-MM window from your own session record: there is NO automatic spawn counter any more (the `session_spawn` registry rows were deleted with the journal, ADR 16).
 3. Thresholds:
    - If count >= 80% of cap: WARN (state the remaining headroom in the dispatch justification).
    - If count+1 > cap: HARD-STOP. Do NOT dispatch. Use the defined `fallback[]` from the registry or `wait_for_user`.
-4. SILENT_FAILURE Check: Before re-dispatching a previously-failed lane, check `registry.jsonl` for a `dispatch_state` of SILENT_FAILURE. If present, treat exactly like a quota-stop (fallback or wait_for_user); do not blindly retry.
+4. SILENT_FAILURE Check: Before re-dispatching a previously-failed lane, check the lane's terminal report and its ticket row for an unresolved failure (the plugin's SILENT_FAILURE rows went with the journal). If present, treat exactly like a quota-stop (fallback or wait_for_user); do not blindly retry.
 
 ## 3. Audit Rerun Flow
 
-Run gates **in order** by DELEGATING verification-only lanes to coder
-(delegations are plugin-logged automatically; gate outcomes go through `log_decision`):
+Run gates **in order** by DELEGATING verification-only lanes to coder (nothing is
+auto-logged any more; record each gate outcome via a coder docs lane in the
+git-tracked ticket ledger):
 
 1. `make test-config`
-2. `make test-shell` (54 bats)
+2. `make test-shell` (726 bats)
 3. `pnpm verify:format` / `verify:js` / `verify:js-tests` + `pnpm audit`
 4. `bash scripts/verify-python.sh`
 5. `make audit-python`
@@ -198,10 +204,11 @@ tickets are only DEFERRED / USER-DECISION / MONITOR (non-blocking).
 
 ## 6. Session Continuity
 
-`messages.jsonl` is your memory (plugin-logged); never lose state — the
-delegation-observer plugin logs delegations automatically; log semantic events via
-`log_decision` before ending any session; handoff protocol per rule 2 (15% primary
-threshold / 25% safety-net; campaign milestones).
+Your memory is the handoff file plus the git-tracked ticket ledger - the plugin
+keeps no session log (the JSONL journal and `log_decision` were deleted with
+ADR 16), so never end a session without presenting the terminal prognosis, which
+the developer persists with `/make-handoff`; handoff protocol per rule 2 (15%
+primary threshold / 25% safety-net; campaign milestones).
 
 ## 7. Redispatch Protocol (dia-redispatch-cycle)
 
@@ -234,13 +241,10 @@ At cycle termination (clean / crisis / exhausted / manual-halt), the outgoing se
    Persisting it is the developer's action: `/make-handoff` writes
    `.opencode/session/handoffs/HANDOFF-<date>-<branch>.md`. There is no plugin write, no
    per-session slot, and no checksum.
-2. Log the semantic handoff event via `log_decision` (event_type: 'handoff', terminal
-   resolution_status: 'done' | 'escalated' | 'pending-owner', prognosis:
-   JSON.stringify(prognosisObject)) - a messages row only; it writes no file.
-3. Record the cycle budget INSIDE the prognosis object (cycle current/max, clean-re-audit,
+2. Record the cycle budget INSIDE the prognosis object (cycle current/max, clean-re-audit,
    budget-exhausted) + the campaign trigger manifest - NOT in this file (design.md
    section 7).
-4. End the turn telling the user a fresh session should be started (or, on crisis,
+3. End the turn telling the user a fresh session should be started (or, on crisis,
    that a fresh session is REQUIRED - crisis precedence over SELF-RERUN, design.md
    section 1).
 
@@ -257,29 +261,27 @@ reports the newest `.opencode/session/handoffs/HANDOFF-<date>-<branch>.md`; othe
 proceeds straight to section 1. For true parallel sessions use worktrees (separate
 checkouts, separate `.opencode/session/` dirs).
 
-When a resume point IS acknowledged, log it via `log_decision` (event_type: 'decision',
-resolution_status: 'acknowledged') and review the predecessor's open_tickets before
-delegating:
+When a resume point IS acknowledged, record the acknowledgment in the ticket ledger
+(via a coder docs lane; the `log_decision` tool no longer exists) and review the
+predecessor's open_tickets before delegating:
 
 - TICKET-REFERENCE FORMAT: when presenting open_tickets or any other subsection that
   references DIA tickets, ALWAYS quote the ticket ID + human-readable slug from
   the filename (e.g., "DIA-100 'git worktrees for parallel dev sessions'", not
   "DIA-100" alone). The slug is derivable from the ticket filename
   (DIA-NNN-<descriptor>.md) or the README index. This applies to all
-  user-facing references: prognoses, session summaries,
-  and log_decision content_ref fields.
+  user-facing references: prognoses and session summaries.
 - C5 CHECK: if a `[BLOCKING]` ticket from the predecessor was supposed to be resolved but
   wasn't, C5 fires (design.md section 1). Rejected items become new open_tickets; deferred
   items carry forward.
 
 ### 7.4 Crisis handling
 
-On any C1–C5 trigger (design.md §1): halt the cycle and log the crisis semantically via
-`log_decision` (event_type: 'crisis', resolution_status: 'escalated') - a messages row
-only; the plugin writes no handoff file. Present the crisis prognosis (all 5 subsections,
-abbreviated in content -
+On any C1–C5 trigger (design.md §1): halt the cycle and present the crisis prognosis
+(nothing is logged by the plugin - `log_decision` was deleted with the journal),
+covering all 5 subsections, abbreviated in content -
 session_summary includes crisis_triggers; fixes_applied may be empty; open_tickets
-populated; verification_request/resume_instructions describe crisis-handling only), then
+populated; verification_request/resume_instructions describe crisis-handling only. Then
 notify the developer with trigger identity and evidence, and let the developer decide:
 extend the cycle, start a fresh cycle (counts against budget), or close the change. The
 developer persists the prognosis with `/make-handoff` if wanted.
@@ -291,9 +293,9 @@ the session that produced the work cannot certify its own completion. The fresh 
 reads the handoff if one was written (`.opencode/session/handoffs/HANDOFF-<date>-<branch>.md`,
 via `/read-handoff`), executes each
 verification_request independently, and confirms or downgrades exit_state. Procedure:
-the verifier records its outcome by logging a FRESH terminal handoff event via
-`log_decision` (event_type: 'handoff', prognosis: JSON.stringify(prognosisObject)) - a
-messages row only; nothing is written to disk by the plugin. The
+the verifier records its outcome in a FRESH terminal prognosis presented in its
+report (nothing is auto-written; the developer persists it with `/make-handoff` if
+wanted). The
 verifier's prognosis carries the verification results per verification_id (status
 verified-pass | verified-fail | verified-partial, evidence, the verifier session ID, and
 a timestamp) plus the confirmed exit_state.
@@ -327,10 +329,16 @@ only; no self-certification; untrusted markers block SELF-RERUN.
 Handoff files are per-branch markdown snapshots written by `/make-handoff`. If one is
 missing, clobbered, or was never written, the history can be
 reconstructed from:
-(a) messages.jsonl (full message log, plugin-managed)
-(b) registry.jsonl (ticket↔lane↔session_id cross-refs, A2)
-(c) Native session recall (session.prompt({path:{id}}))
-(d) log_decision events (semantic events: handoffs, crises, decisions)
+(a) the git-tracked ticket ledger `docs/dev-infra-audit/tickets/`
+(`scripts/tickets frontier` / `list --status` / `show <id>`) - the durable record of
+in-flight work
+(b) native session recall by session id (`session.prompt({path:{id}})`), lossless for
+the conversation itself
+(c) an older surviving `.opencode/session/handoffs/HANDOFF-<date>-<branch>.md` via
+`/read-handoff`
+
+The JSONL journal (`messages.jsonl`, `registry.jsonl`) and its `log_decision` rows are
+gone (ADR 16) and cannot be consulted.
 
 This is slower than the convenience file but lossless. The handoff file is
 an optimization, not the source of truth.

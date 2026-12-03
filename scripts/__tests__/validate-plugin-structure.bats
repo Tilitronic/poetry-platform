@@ -54,15 +54,12 @@ write_clean_plugin() {
   cat > "$target" <<'CLEAN'
 import { mintCapabilityToken, verifyCapabilityToken } from "./lib/capability.ts"
 import { scanTickets, parseFrontmatterFields, parseTicketDate, keywordsCorrelate, evaluateTicketCorrelation, isMetaTaskBypass, isTicketGateBlocked, TICKET_ID_RE, TICKET_ID_FIND_RE } from "./lib/ticket-gate.ts"
-import { createRegistry } from "./lib/registry.ts"
-import { stallThresholdMinutes, STALL_SWEEP_KEY, STALL_SWEEP_INTERVAL_MS, createStallSweep } from "./lib/stall-sweep.ts"
 import { isFormatterIgnoredPath, extractPatchPaths, runEditTimeFormatter, FORMATTER_MAX_BYTES } from "./lib/formatter.ts"
 import { ToolCircuitBreaker, CB_WINDOW_SIZE, CB_ERROR_THRESHOLD, CB_COOLDOWN_MS } from "./lib/circuit-breaker.ts"
 import { errorMessage } from "./lib/errors.ts"
 const _a = mintCapabilityToken; const _b = verifyCapabilityToken; const _c = scanTickets; const _d = parseFrontmatterFields; const _e = parseTicketDate
 const _f = keywordsCorrelate; const _g = evaluateTicketCorrelation; const _h = isMetaTaskBypass; const _i = isTicketGateBlocked
 const _j = TICKET_ID_RE; const _k = TICKET_ID_FIND_RE
-const _n = createRegistry; const _o = stallThresholdMinutes; const _p = STALL_SWEEP_KEY; const _q = STALL_SWEEP_INTERVAL_MS; const _r = createStallSweep
 const _s = isFormatterIgnoredPath; const _t = extractPatchPaths; const _u = runEditTimeFormatter; const _v = FORMATTER_MAX_BYTES
 const _w = ToolCircuitBreaker; const _x = CB_WINDOW_SIZE; const _y = CB_ERROR_THRESHOLD; const _z = CB_COOLDOWN_MS; const _err = errorMessage
 CLEAN
@@ -90,14 +87,6 @@ count_symbol_outside_import() {
     assert_status 0
     cnt=$(count_symbol_outside_import "$PLUGIN" "$sym")
     [ "$cnt" -ge 1 ] || { echo "Gate A: symbol $sym not referenced outside import (count=$cnt)" >&2; return 1; }
-  done
-  for sym in createRegistry; do
-    run bash -c "grep -v '^\s*import' '$PLUGIN' | grep -q -E '\b${sym}\b'"
-    assert_status 0
-  done
-  for sym in createStallSweep; do
-    run bash -c "grep -v '^\s*import' '$PLUGIN' | grep -q -E '\b${sym}\b'"
-    assert_status 0
   done
   for sym in runEditTimeFormatter; do
     run bash -c "grep -v '^\s*import' '$PLUGIN' | grep -q -E '\b${sym}\b'"

@@ -30,13 +30,11 @@ echo "=== Gate A: production symbol usage outside import ==="
 declare -A gateA_symbols=(
   ["capability"]="mintCapabilityToken verifyCapabilityToken"
   ["ticket-gate"]="scanTickets isMetaTaskBypass TICKET_ID_FIND_RE"
-  ["registry"]="createRegistry"
-  ["stall-sweep"]="createStallSweep"
   ["formatter"]="runEditTimeFormatter"
   ["circuit-breaker"]="ToolCircuitBreaker"
   ["errors"]="errorMessage"
 )
-retained=(capability ticket-gate registry stall-sweep formatter circuit-breaker errors)
+retained=(capability ticket-gate formatter circuit-breaker errors)
 for lib in "${retained[@]}"; do
   # Check module is imported
   if ! grep -Fq "from \"./lib/${lib}.ts\"" "$PLUGIN" && ! grep -Fq "from './lib/${lib}.ts'" "$PLUGIN" && ! grep -Fq "from \"./lib/${lib}\"" "$PLUGIN"; then
@@ -129,11 +127,11 @@ else
   pass "no alternate-name probe arrays"
 fi
 
-# Ensure at least one canonical import exists (positive check) — check for createRegistry string anywhere (dynamic or static import)
-if ! grep -R --include='*.mjs' -q "createRegistry" "$TEST_GLOB" 2>/dev/null; then
-  fail_msg "no canonical import of createRegistry found in tests (Gate C positive check)"
+# Ensure at least one canonical import exists (positive check) — check for createTicketGate string anywhere (dynamic or static import)
+if ! grep -R --include='*.mjs' -q "createTicketGate" "$TEST_GLOB" 2>/dev/null; then
+  fail_msg "no canonical import of createTicketGate found in tests (Gate C positive check)"
 else
-  pass "canonical import createRegistry found"
+  pass "canonical import createTicketGate found"
 fi
 
 if [ "$fail" -ne 0 ]; then

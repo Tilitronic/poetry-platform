@@ -6,22 +6,29 @@
  * extracted from the delegation-observer plugin. These tests validate:
  *
  * F1: Routing check fires BEFORE ticket-gate early returns
- * F2: Prior @ai-specialist check scans messages.jsonl (paracrine dispatch.started)
+ * F2: Prior ai-specialist gate completion is checked on disk, ticket-scoped
  * F3: Config-work pattern coverage (commands/, rules/)
  * F4: Integration tests simulating full hook control flow
  * DIA-261021-cs3v: verification-only marker exempts a coder dispatch that
  * merely names a config path; the same text without the marker still violates.
  *
+ * DIA-261112-exon (Group 6): messages.jsonl is being deleted, so the gate no
+ * longer scans a session-scoped paracrine row stream. ADR 16
+ * (.sdd/dev-infra/architecture.md:167) re-points it at the on-disk corpus:
+ * a learnings entry for the SAME ticket that names the ai-specialist lane
+ * satisfies the gate. Fail-closed on a missing/unreadable learnings tree.
+ *
  * Plain node ESM, zero npm deps. Imports the REAL production seam
  * (.opencode/plugins/lib/routing-gate.ts, shared with
- * delegation-observer.ts) — no local logic copies.
+ * delegation-observer.ts) - no local logic copies.
  *
  * Run: node scripts/__tests__/routing-order-gate.test.mjs
  * Wired into `make test-config` (DIA-260827-uv).
  */
 import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 // --- Production imports (DIA-260827-uv a): single source of truth lives in
@@ -29,31 +36,28 @@ import { join } from 'node:path';
 // No local copies of the pattern, scan, coder check, gate flow, or error text.
 import {
   isConfigWorkDispatch,
-  hasPriorAiSpecialistDispatch,
+  hasPriorAiSpecialistGate,
   isCoderAgent,
   evaluateRoutingGate as simulateRoutingGate,
   ROUTING_GATE_PREFIX,
   buildRoutingGateError,
 } from '../../.opencode/plugins/lib/routing-gate.ts';
 
-// Mirrors emitStateSignal's row shape in delegation-observer.ts (DIA-220):
-// paracrine dispatch.started rows carry session_id + agent in the payload,
-// unlike delegation rows.
-function makeParacrineRow(overrides) {
-  return JSON.stringify({
-    row_id: 1,
-    event_uuid: 'test-uuid',
-    timestamp: new Date().toISOString(),
-    'gen_ai.provider.name': 'opencode-go',
-    'gen_ai.operation.name': 'state_signal',
-    event_type: 'paracrine',
-    signal_type: 'dispatch.started',
-    'gen_ai.agent.id': 'task-1',
-    agent: 'coder',
-    session_id: 'ses_test123',
-    writer: 'plugin',
-    ...overrides,
-  });
+// Canonical gate-record header as it exists in the real corpus, e.g.
+// .opencode/learnings/external-patterns/2026-09-09-dia-260909-sazr-ai-specialist-gate.md:
+// a title naming the ticket, a "Ticket:" header field, and a "Source:" line
+// naming the lane. The "Ticket:" bullet form ("- Ticket: DIA-...") also occurs
+// in the corpus and is matched by the same predicate.
+function makeGateRecord(ticketId) {
+  return [
+    `# AI-Specialist Gate - ${ticketId}`,
+    '',
+    `Ticket: ${ticketId}`,
+    'Source: ai-specialist session ses_test',
+    'Verdict: GO conditional',
+    'Date: 2026-12-03',
+    '',
+  ].join('\n');
 }
 
 // --- Test suite ---
@@ -125,106 +129,6 @@ describe('DIA-230: Config-work path detection (F3)', () => {
   });
 });
 
-describe('DIA-230: Prior @ai-specialist dispatch scanning (F2)', () => {
-  let testDir;
-  let messagesPath;
-
-  beforeEach(() => {
-    testDir = join('/tmp', `routing-gate-test-${Date.now()}`);
-    mkdirSync(testDir, { recursive: true });
-    messagesPath = join(testDir, 'messages.jsonl');
-  });
-
-  afterEach(() => {
-    if (existsSync(testDir)) rmSync(testDir, { recursive: true });
-  });
-
-  it('returns false when messages file does not exist', () => {
-    assert.equal(hasPriorAiSpecialistDispatch('/nonexistent/messages.jsonl', 'ses_123'), false);
-  });
-
-  it('returns false when messages is empty', () => {
-    writeFileSync(messagesPath, '');
-    assert.equal(hasPriorAiSpecialistDispatch(messagesPath, 'ses_123'), false);
-  });
-
-  it('returns true when prior ai-specialist dispatch.started exists for session', () => {
-    writeFileSync(
-      messagesPath,
-      makeParacrineRow({
-        session_id: 'ses_123',
-        agent: 'ai-specialist',
-      }) + '\n',
-    );
-    assert.equal(hasPriorAiSpecialistDispatch(messagesPath, 'ses_123'), true);
-  });
-
-  it('returns false when prior dispatch.started is for different session', () => {
-    writeFileSync(
-      messagesPath,
-      makeParacrineRow({
-        session_id: 'ses_other',
-        agent: 'ai-specialist',
-      }) + '\n',
-    );
-    assert.equal(hasPriorAiSpecialistDispatch(messagesPath, 'ses_123'), false);
-  });
-
-  it('returns false when agent is not ai-specialist', () => {
-    writeFileSync(
-      messagesPath,
-      makeParacrineRow({
-        session_id: 'ses_123',
-        agent: 'coder',
-      }) + '\n',
-    );
-    assert.equal(hasPriorAiSpecialistDispatch(messagesPath, 'ses_123'), false);
-  });
-
-  it('returns false when signal_type is not dispatch.started', () => {
-    writeFileSync(
-      messagesPath,
-      makeParacrineRow({
-        session_id: 'ses_123',
-        agent: 'ai-specialist',
-        signal_type: 'dispatch.completed',
-      }) + '\n',
-    );
-    assert.equal(hasPriorAiSpecialistDispatch(messagesPath, 'ses_123'), false);
-  });
-
-  it('returns false when event_type is not paracrine', () => {
-    writeFileSync(
-      messagesPath,
-      makeParacrineRow({
-        session_id: 'ses_123',
-        agent: 'ai-specialist',
-        event_type: 'delegation',
-      }) + '\n',
-    );
-    assert.equal(hasPriorAiSpecialistDispatch(messagesPath, 'ses_123'), false);
-  });
-
-  it('handles multiple rows (finds matching one)', () => {
-    const rows = [
-      makeParacrineRow({ session_id: 'ses_123', agent: 'coder' }),
-      makeParacrineRow({ session_id: 'ses_123', agent: 'ai-specialist' }),
-    ].join('\n');
-    writeFileSync(messagesPath, rows + '\n');
-    assert.equal(hasPriorAiSpecialistDispatch(messagesPath, 'ses_123'), true);
-  });
-
-  it('handles malformed JSON lines gracefully', () => {
-    const rows = [
-      'not valid json',
-      makeParacrineRow({ session_id: 'ses_123', agent: 'ai-specialist' }),
-      '{broken',
-    ].join('\n');
-    writeFileSync(messagesPath, rows + '\n');
-    assert.equal(hasPriorAiSpecialistDispatch(messagesPath, 'ses_123'), true);
-  });
-});
-
 describe('DIA-230: Coder agent detection', () => {
   it('detects coder', () => {
     assert.ok(isCoderAgent('coder'));
@@ -238,155 +142,200 @@ describe('DIA-230: Coder agent detection', () => {
   });
 });
 
+describe('DIA-261112-exon: Prior ai-specialist gate predicate is exported', () => {
+  it('exposes hasPriorAiSpecialistGate (renamed from hasPriorAiSpecialistDispatch)', () => {
+    assert.equal(typeof hasPriorAiSpecialistGate, 'function');
+  });
+});
+
 describe('DIA-230: Full routing gate simulation (F4)', () => {
+  const TICKET = 'DIA-261112-exon';
+  const OTHER_TICKET = 'DIA-260101-aaaa';
+
   let testDir;
-  let messagesPath;
+  let learningsDir;
+  let learningsIndexPath;
+  let ticketsDir;
 
   beforeEach(() => {
-    testDir = join('/tmp', `routing-gate-sim-${Date.now()}`);
-    mkdirSync(testDir, { recursive: true });
-    messagesPath = join(testDir, 'messages.jsonl');
+    testDir = mkdtempSync(join(tmpdir(), 'routing-gate-'));
+    learningsDir = join(testDir, 'external-patterns');
+    learningsIndexPath = join(testDir, 'index.md');
+    ticketsDir = join(testDir, 'tickets');
+    mkdirSync(learningsDir, { recursive: true });
+    mkdirSync(ticketsDir, { recursive: true });
+    writeFileSync(learningsIndexPath, '# Learnings Index\n');
   });
 
   afterEach(() => {
-    if (existsSync(testDir)) rmSync(testDir, { recursive: true });
+    if (existsSync(testDir)) rmSync(testDir, { recursive: true, force: true });
   });
 
-  it('VIOLATION: coder + config-work + no ai-specialist', () => {
-    writeFileSync(messagesPath, '');
-    const result = simulateRoutingGate({
+  // Default: coder lane, config-work path, and a resolvable ticket id.
+  function gateInput(overrides) {
+    return {
       subagentType: 'coder',
-      dispatchText: 'Update .opencode/plugins/delegation-observer.ts',
-      messagesPath,
-      sessionId: 'ses_123',
-    });
+      dispatchText: 'Update .opencode/plugins/delegation-observer.ts (DIA-261112-exon)',
+      learningsDir,
+      learningsIndexPath,
+      ticketsDir,
+      ...overrides,
+    };
+  }
+
+  it('VIOLATION: coder + config-work + no ai-specialist gate record', () => {
+    const result = simulateRoutingGate(gateInput());
     assert.ok(result.violation, result.reason);
   });
 
-  it('NO VIOLATION: coder + config-work + prior ai-specialist', () => {
+  it('NO VIOLATION: coder + config-work + matching-ticket gate record', () => {
     writeFileSync(
-      messagesPath,
-      makeParacrineRow({
-        session_id: 'ses_123',
-        agent: 'ai-specialist',
-      }) + '\n',
+      join(learningsDir, '2026-12-03-dia-261112-exon-ai-specialist-gate.md'),
+      makeGateRecord(TICKET),
     );
-    const result = simulateRoutingGate({
-      subagentType: 'coder',
-      dispatchText: 'Update .opencode/plugins/delegation-observer.ts',
-      messagesPath,
-      sessionId: 'ses_123',
-    });
+    const result = simulateRoutingGate(gateInput());
     assert.equal(result.violation, false, result.reason);
   });
 
-  it('NO VIOLATION: coder + non-config-work + no ai-specialist', () => {
-    writeFileSync(messagesPath, '');
-    const result = simulateRoutingGate({
-      subagentType: 'coder',
-      dispatchText: 'Implement user profile in apps/author-studio/',
-      messagesPath,
-      sessionId: 'ses_123',
-    });
+  it('VIOLATION: gate record for a DIFFERENT ticket does not satisfy the gate', () => {
+    writeFileSync(
+      join(learningsDir, '2026-12-03-dia-260101-aaaa-ai-specialist-gate.md'),
+      makeGateRecord(OTHER_TICKET),
+    );
+    const result = simulateRoutingGate(gateInput());
+    assert.ok(result.violation, result.reason);
+  });
+
+  it('VIOLATION: learnings entry naming the ticket but not the ai-specialist lane', () => {
+    // A real reviewer-findings file for the same ticket must not satisfy the
+    // gate; only a record whose source/gate line names the ai-specialist lane.
+    writeFileSync(
+      join(learningsDir, '2026-12-03-dia-261112-exon-reviewer-findings.md'),
+      [
+        `# Reviewer findings - ${TICKET}`,
+        '',
+        `Ticket: ${TICKET}`,
+        'Source: reviewer session ses_test',
+        'Verdict: CHANGES REQUESTED',
+        '',
+      ].join('\n'),
+    );
+    const result = simulateRoutingGate(gateInput());
+    assert.ok(result.violation, result.reason);
+  });
+
+  it('NO VIOLATION: coder + non-config-work + no gate record', () => {
+    const result = simulateRoutingGate(
+      gateInput({
+        dispatchText: 'Implement user profile in apps/author-studio/ (DIA-261112-exon)',
+      }),
+    );
     assert.equal(result.violation, false, result.reason);
   });
 
   it('NO VIOLATION: coder + config path + verification-only marker (DIA-261021-cs3v)', () => {
-    writeFileSync(messagesPath, '');
-    const result = simulateRoutingGate({
-      subagentType: 'coder',
-      dispatchText:
-        'verification-only: run the test suite under .opencode/plugins/ and report exit codes. No file edits.',
-      messagesPath,
-      sessionId: 'ses_123',
-    });
+    const result = simulateRoutingGate(
+      gateInput({
+        dispatchText:
+          'verification-only: run the test suite under .opencode/plugins/ and report exit codes. No file edits. (DIA-261112-exon)',
+      }),
+    );
     assert.equal(result.violation, false, result.reason);
   });
 
   it('VIOLATION: same config-path text WITHOUT the verification-only marker (DIA-261021-cs3v)', () => {
-    writeFileSync(messagesPath, '');
-    const result = simulateRoutingGate({
-      subagentType: 'coder',
-      dispatchText:
-        'Run the test suite under .opencode/plugins/ and report exit codes. No file edits.',
-      messagesPath,
-      sessionId: 'ses_123',
-    });
+    const result = simulateRoutingGate(
+      gateInput({
+        dispatchText:
+          'Run the test suite under .opencode/plugins/ and report exit codes. No file edits. (DIA-261112-exon)',
+      }),
+    );
     assert.ok(result.violation, result.reason);
   });
 
-  it('NO VIOLATION: ai-specialist + config-work + no ai-specialist', () => {
-    writeFileSync(messagesPath, '');
-    const result = simulateRoutingGate({
-      subagentType: 'ai-specialist',
-      dispatchText: 'Research .opencode/plugins/ best practices',
-      messagesPath,
-      sessionId: 'ses_123',
-    });
+  it('NO VIOLATION: ai-specialist lane + config-work + no gate record', () => {
+    const result = simulateRoutingGate(
+      gateInput({
+        subagentType: 'ai-specialist',
+        dispatchText: 'Research .opencode/plugins/ best practices (DIA-261112-exon)',
+      }),
+    );
     assert.equal(result.violation, false, result.reason);
   });
 
-  it('NO VIOLATION: empty messages + non-coder agent', () => {
-    writeFileSync(messagesPath, '');
-    const result = simulateRoutingGate({
-      subagentType: 'reviewer',
-      dispatchText: 'Review .opencode/agents/coder.md changes',
-      messagesPath,
-      sessionId: 'ses_123',
-    });
+  it('NO VIOLATION: reviewer lane + config-work + no gate record', () => {
+    const result = simulateRoutingGate(
+      gateInput({
+        subagentType: 'reviewer',
+        dispatchText: 'Review .opencode/agents/coder.md changes (DIA-261112-exon)',
+      }),
+    );
     assert.equal(result.violation, false, result.reason);
+  });
+
+  it('NO VIOLATION: gate record indexed in learningsIndexPath (index-only)', () => {
+    // The "or is indexed" half of the predicate: no learnings file on disk,
+    // but the index names the ticket and the ai-specialist lane.
+    writeFileSync(
+      learningsIndexPath,
+      [
+        '# Learnings Index',
+        '',
+        `- [2026-12-03](external-patterns/2026-12-03-gate.md): ai-specialist gate for ${TICKET} (GO conditional)`,
+        '',
+      ].join('\n'),
+    );
+    const result = simulateRoutingGate(gateInput());
+    assert.equal(result.violation, false, result.reason);
+  });
+
+  it('VIOLATION: missing learnings directory fails closed', () => {
+    const result = simulateRoutingGate(
+      gateInput({
+        learningsDir: join(testDir, 'does-not-exist'),
+        learningsIndexPath: join(testDir, 'does-not-exist-index.md'),
+      }),
+    );
+    assert.ok(result.violation, result.reason);
+  });
+
+  it('VIOLATION: unreadable learnings tree fails closed', () => {
+    // learningsDir pointing at a regular file makes readdirSync throw ENOTDIR.
+    const asFile = join(testDir, 'learnings-is-a-file');
+    writeFileSync(asFile, makeGateRecord(TICKET));
+    const result = simulateRoutingGate(gateInput({ learningsDir: asFile }));
+    assert.ok(result.violation, result.reason);
+  });
+
+  it('VIOLATION: dispatch text with no DIA ticket id satisfies nothing', () => {
+    writeFileSync(
+      join(learningsDir, '2026-12-03-dia-261112-exon-ai-specialist-gate.md'),
+      makeGateRecord(TICKET),
+    );
+    const result = simulateRoutingGate(
+      gateInput({ dispatchText: 'Update .opencode/plugins/delegation-observer.ts' }),
+    );
+    assert.ok(result.violation, result.reason);
   });
 
   it('F1: routing check fires before ticket-gate returns (control flow test)', () => {
-    // This test verifies the control flow order: the routing check must run
-    // BEFORE any early returns from the ticket-gate block. We simulate this
-    // by checking that the routing gate logic is independent of ticket-gate
-    // state -- it fires regardless of whether a ticket exists.
-    writeFileSync(messagesPath, '');
-
-    // Even with a valid ticket_id, the routing check should fire
-    const result = simulateRoutingGate({
-      subagentType: 'coder',
-      dispatchText: 'Update opencode.jsonc agent config',
-      messagesPath,
-      sessionId: 'ses_123',
-    });
+    // A real ticket file on disk does not stand in for the ai-specialist gate:
+    // the routing check fires regardless of ticket-gate state.
+    writeFileSync(join(ticketsDir, `${TICKET}.md`), `# ${TICKET}\n\nStatus: OPEN\n`);
+    const result = simulateRoutingGate(
+      gateInput({ dispatchText: 'Update opencode.jsonc agent config (DIA-261112-exon)' }),
+    );
     assert.ok(result.violation, 'routing check fires independently of ticket gate');
   });
 
-  it('F2: specific ai-specialist check (not any prior task)', () => {
-    // Prior coder dispatch should NOT satisfy the routing check
-    writeFileSync(
-      messagesPath,
-      makeParacrineRow({
-        session_id: 'ses_123',
-        agent: 'coder',
-      }) + '\n',
-    );
-    const result = simulateRoutingGate({
-      subagentType: 'coder',
-      dispatchText: 'Update .opencode/plugins/delegation-observer.ts',
-      messagesPath,
-      sessionId: 'ses_123',
-    });
-    assert.ok(result.violation, 'prior coder dispatch should NOT satisfy routing check');
-  });
-
   it('F3: new config-work patterns trigger violation', () => {
-    writeFileSync(messagesPath, '');
-
     const testCases = [
-      'Create .opencode/commands/new-command.md',
-      'Edit .opencode/rules/lint-config',
+      'Create .opencode/commands/new-command.md (DIA-261112-exon)',
+      'Edit .opencode/rules/lint-config (DIA-261112-exon)',
     ];
 
     for (const text of testCases) {
-      const result = simulateRoutingGate({
-        subagentType: 'coder',
-        dispatchText: text,
-        messagesPath,
-        sessionId: 'ses_123',
-      });
+      const result = simulateRoutingGate(gateInput({ dispatchText: text }));
       assert.ok(result.violation, `expected violation for: ${text}`);
     }
   });
@@ -412,6 +361,11 @@ describe('DIA-230: Full routing gate simulation (F4)', () => {
     assert.ok(
       ticketError.message.startsWith('§10 TICKET GATE:'),
       'TICKET GATE: error must start with §10 TICKET GATE:',
+    );
+    // The remediation pointer must not drift off the on-disk corpus.
+    assert.ok(
+      routingError.message.includes('.opencode/learnings/external-patterns/'),
+      'error must point at .opencode/learnings/external-patterns/',
     );
   });
 });

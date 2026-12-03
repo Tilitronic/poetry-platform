@@ -21,8 +21,12 @@
 #   3. configWorkHint first regex narrowed: `/opencode\.jsonc|AGENTS\.md|
 #      skill|plugin/i` present and `.opencode\/` removed from it (runtime
 #      artifacts .opencode/session/* and .opencode/learnings/* are not config).
-#   4. `ticket_gate_weak_correlation` warn-not-throw branch exists (Path-3
-#      failures no longer hard-block).
+#   4. weak-correlation warn-not-throw branch survives (Path-3 failures no
+#      longer hard-block). Pinned by OBSERVABLE BEHAVIOUR, not by the retired
+#      registry event name: the observer's warn-only branch emits the runtime
+#      warning literal "(weak-correlation pass)" and the exported gate returns
+#      `blocked: false` with a `ticket_gate_weak_correlation` warn. Both are
+#      live code (ADR 16 retired the JSONL event registry).
 #
 # Run: bash scripts/test-ticket-gate.sh
 # Wired into `make test-config` (DIA-076) — must exit 0.
@@ -91,11 +95,17 @@ else
   pass "configWorkHint first regex does NOT contain .opencode\\/"
 fi
 
-# --- Check 4: ticket_gate_weak_correlation branch exists ---
-if grep -Fq 'ticket_gate_weak_correlation' "$PLUGIN"; then
-  pass "ticket_gate_weak_correlation warn-not-throw branch present"
+# --- Check 4: weak-correlation branch warns and allows (never hard-blocks) ---
+# ADR 16 retired the JSONL journal, so the historic `ticket_gate_weak_correlation`
+# registry event row no longer proves anything (a bare comment could satisfy it).
+# Pin the branch's DECISION instead: the observer's warn-not-throw branch emits
+# this runtime warning literal, and the exported gate maps the same case to a
+# fail-soft `blocked: false` result carrying the warn name.
+if grep -Fq '(weak-correlation pass)' "$PLUGIN" &&
+   grep -Fq 'return { blocked: false, warn: "ticket_gate_weak_correlation"' "$ROOT/.opencode/plugins/lib/ticket-gate.ts"; then
+  pass "weak-correlation branch present (warn-not-throw runtime marker + fail-soft gate return)"
 else
-  fail_check "ticket_gate_weak_correlation branch missing"
+  fail_check "weak-correlation warn-not-throw branch missing (runtime marker or fail-soft gate return)"
 fi
 
 if [[ "$fail" -ne 0 ]]; then

@@ -1,18 +1,12 @@
 /**
  * delegation-observer — OpenCode plugin for session-attributed delegation tracking.
  *
- * Maintains .opencode/session/registry.jsonl — the delegation registry that
- * cross-references tickets, lanes, sessions, and artifacts (Tickets System 2.0
- * Phase 3/4; arc-2 design, ai--2 fold-in).
- *
- * ALSO maintains .opencode/session/messages.jsonl — the orchestrator-level
- * semantic event log (silent session logging, ana007 Option E, arc-1). The
- * split: messages.jsonl records delegations/decisions/handoffs (written by
- * this plugin via hooks + the log_decision tool); registry.jsonl records the
- * plugin lifecycle (task()/session spawn→complete/fail). Complementary files,
- * reconciled in Phase 5 validation. messages.md is now a DERIVED VIEW
- * regenerated from messages.jsonl by scripts/session-log render — never
- * edited directly.
+ * DIA-261112-exon (ADR 16, .sdd/dev-infra/architecture.md:168): the file-locked
+ * JSONL journal (registry.jsonl / messages.jsonl) is retired. This plugin now
+ * enforces gates only — it writes no session log. The remaining state is
+ * in-memory (adaptive routing, context policy, apoptosis, batch tracking) or
+ * the small JSON markers under .opencode/session/ (boot marker, conspect /
+ * analysis pending, gate token).
  *
  * Hook surface (real @opencode-ai/plugin@1.18.10 shapes):
  *  - "tool.execute.before"  (input, output) - A1 batch-dispatch check (warns
@@ -23,23 +17,21 @@
  *    file via edit/write/apply_patch, run `npx --no-install prettier --write`
  *    on the touched file(s) so formatting diffs do not accumulate until the
  *    DIA-094 commit gate. NON-FATAL by construction: a missing/erroring
- *    formatter writes a format_warn registry row and never blocks the edit.
+ *    formatter warns and never blocks the edit.
  *    Deliberately prettier-only (no eslint --fix) and repo-config-respecting
- *    (prettier natively honors .prettierignore/.prettierrc). See the
- *    FORMATTER_* constants and formatEditedFile() below.
+ *    (prettier natively honors .prettierignore/.prettierrc). The seam lives in
+ *    lib/formatter.ts (ADR 16 keeps the formatter, retires its journal row).
  *  - "event"                (input) — C1 session lifecycle catch-all:
- *    session.created → RUNNING (child spawn), session.idle → COMPLETE + S6
- *    A5 gate + S1 A3 silent-failure scan, session.error → FAILED + A3 scan
- *  - "experimental.session.compacting" (input, output) — inject active
- *    registry snapshot so delegations survive context compaction
+ *    session.created → role/lane capture, session.idle → apoptosis + S6 gate,
+ *    session.error → apoptosis
  *
  * Design rules enforced: A1 batch-dispatch check (warns on unsafe parallel
- * task() batches; advisory not blocking), A2 task_id capture, A3 retroactive
- * consistency, A4 append-only registry discipline, A5 final-message gate,
- * C3 forward-only status transitions (S2 guard), DIA-105 edit-time format
- * (non-fatal, ignore-set-scoped, deterministic local prettier).
+ * task() batches; advisory not blocking), A2 task_id capture, DIA-105
+ * edit-time format (non-fatal, ignore-set-scoped, deterministic local
+ * prettier). A5 final-message quality is orchestrator self-discipline only:
+ * ADR 16 removed its journal row and this plugin never gates it.
  */
-import { createHash, randomUUID } from "node:crypto"
+import { createHash } from "node:crypto"
 import { spawnSync } from "node:child_process"
 import {
   closeSync,
@@ -49,10 +41,9 @@ import {
   openSync,
   readFileSync,
   renameSync,
-  unlinkSync,
   writeFileSync,
 } from "node:fs"
-import { dirname, isAbsolute, join, relative, resolve } from "node:path"
+import { isAbsolute, join, relative, resolve } from "node:path"
 import { tool, type Hooks, type Plugin } from "@opencode-ai/plugin"
 // Shared error helpers consolidated from this file + needs-input-observer
 // (DIA-260825-oyh). Explicit .ts extension: plugins load via
@@ -74,25 +65,12 @@ import {
   isMetaTaskBypass,
 } from "./lib/ticket-gate.ts"
 import {
-  createRegistry,
-} from "./lib/registry.ts"
-import {
-  stallThresholdMinutes,
-  createStallSweep,
-} from "./lib/stall-sweep.ts"
-import {
   runEditTimeFormatter,
 } from "./lib/formatter.ts"
+import { ToolCircuitBreaker } from "./lib/circuit-breaker.ts"
 import {
-  CB_WINDOW_SIZE,
-  CB_ERROR_THRESHOLD,
-  ToolCircuitBreaker,
-} from "./lib/circuit-breaker.ts"
-import {
-  CONFIG_WORK_PATTERN,
   evaluateRoutingGate,
   buildRoutingGateError,
-  VERIFICATION_ONLY_PATTERN,
 } from "./lib/routing-gate.ts"
 import { evaluateEnvelopeDuplication } from "./lib/envelope-gate.ts"
 // DIA-260827-ft3z D5: pure bash write-tripwire classifier (rules live in lib;
@@ -104,8 +82,10 @@ export { TICKET_ID_RE, TICKET_ID_FIND_RE, TICKET_ID_FILENAME_RE }
 
 /** Relative path to the tickets directory (workspace-root-relative). */
 const TICKETS_DIR_REL = "docs/dev-infra-audit/tickets"
+/** Relative paths to the on-disk learnings corpus (DIA-261112-exon gate evidence). */
+const LEARNINGS_DIR_REL = ".opencode/learnings/external-patterns"
+const LEARNINGS_INDEX_REL = ".opencode/learnings/index.md"
 
-const BOOT_EMITTED_KEY = Symbol.for("delegation-observer.bootEmitted")
 const ROUTING_WRITE_KEY = Symbol.for("delegation-observer.routingWriteTimer")
 
 // ── Capability token utilities (DIA-260820-jlu0) ────────────────────────────
@@ -162,92 +142,12 @@ function buildDispatchText(args: Record<string, unknown>): string {
 }
 
 /**
- * Statuses the ticket gate accepts as "work in progress" (DIA-063). Compared
- * case-insensitively (scanTickets upper-cases the frontmatter value first).
+ * DIA-260821-5r03 (task 4.1): routing-state debounced-write timer singleton
+ * key. Stored on globalThis (not module scope) so an in-process plugin reload
+ * clears the prior timer before arming a new one instead of stacking a stray
+ * write from the dead instance.
  */
-
-/**
- * Stopwords excluded from ticket-title keyword correlation (DIA-063 finding B
- * fallback). Deliberately small — the correlation is a conservative
- * best-effort signal, not NLP.
- */
-
-/**
- * Highest numeric row number in messages.md (the pre-derivation human log).
- * The `#` column of the markdown table is `| <n> |`; VP-evidence rows have a
- * non-numeric first column and are skipped by the regex. Used ONLY as the
- * row_id seed source for the boot scan — after this plugin starts writing,
- * messages.md is derived from messages.jsonl and this fallback is inert.
- * Returns 0 when the file is absent or has no numbered rows.
- */
-
-/**
- * Highest row_id present in an existing messages.jsonl (plugin-written rows).
- * Legacy orchestrator-written rows (lines 1-474 at migration time) LACK
- * row_id entirely, so this returns 0 for them — appendMessageRow's write-time
- * recompute then falls back to the messages.md row numbering (see the
- * row_id allocation comment at the top of the plugin body).
- * Malformed lines are skipped (same policy as the registry boot scan).
- */
-
-interface RegistryRow {
-  seq?: number
-  timestamp?: string
-  event?: string
-  session_id?: string
-  task_id?: string
-  parent_session?: string
-  agent?: string
-  ticket?: string
-  dispatch_state?: string
-  status?: string
-  dispatched_at?: string
-  finished_at?: string
-  role?: string
-  alert_note?: string
-  group_key?: string
-  // DIA-123 boot row fields (event: "session_boot"): boot_id links the row
-  // to .opencode/session/boot.json; process_started_at is the plugin-load
-  // (process start) time captured before any file I/O — the deterministic T1
-  // a verifier compares against config file mtimes (T0).
-  boot_id?: string
-  process_started_at?: string
-  [key: string]: unknown
-}
-
-const TERMINAL_STATES = new Set(["completed", "failed"])
-const NON_TERMINAL_STATES = new Set(["invoked", "running"])
-
-// DIA-260822-oldn: stall-sweep interval singleton key. Stored on globalThis
-// (not module scope) so in-process plugin reloads replace the prior interval
-// instead of stacking duplicate timers (F1 in DIA-260822-m035 forensics).
-// Symbol-keyed globalThis access needs an explicit record view: TS rejects
-// indexing globalThis with a runtime Symbol without a declaration. The cast
-// keeps the SAME globalThis reference at runtime (so the test reads it), only
-// retypes it for the compiler.
-type StallSweepHandle = ReturnType<typeof setInterval>
-const stallSweepStore = globalThis as unknown as Record<symbol, StallSweepHandle | undefined>
-
-// DIA-260822-oldn: process-scoped boot identity flag. In-process plugin reload
-// (module re-evaluation) suppresses boot evidence; a full process restart always
-// emits a new boot. Stored on globalThis so it survives module re-evaluation.
-const bootFlagStore = globalThis as unknown as Record<symbol, boolean | undefined>
-
-// DIA-260821-5r03 (task 4.1): routing-state debounced-write timer singleton
-// key. Stored on globalThis (not module scope) so an in-process plugin reload
-// clears the prior timer before arming a new one instead of stacking a stray
-// write from the dead instance (the same reload-safe pattern as STALL_SWEEP_KEY).
 const routingWriteStore = globalThis as unknown as Record<symbol, ReturnType<typeof setTimeout> | undefined>
-const stallSubagentMinutes = stallThresholdMinutes("STALL_SUBAGENT_MINUTES", 10)
-const stallOrchestratorMinutes = stallThresholdMinutes("STALL_ORCHESTRATOR_MINUTES", 20)
-const stallDeadMinutes = stallThresholdMinutes("STALL_DEAD_MINUTES", 60)
-
-// Synthetic group-key prefix for task_no_id rows (the expected abort/cancel
-// path — task_id absent because PR #13958 is unmerged, so no session/task id
-// exists to group by). jsonl-stats.sh excludes this prefix from its
-// dangling/orphan checks so the expected path is not flagged as noise (RR-5a);
-// `cancelled` stays reserved for real cancel_task events.
-const TASK_NO_ID_GROUP_KEY = "__task_no_id__"
 
 // === DIA-105 edit-time formatter hook (PostToolUse pattern) ===
 //
@@ -260,8 +160,8 @@ const TASK_NO_ID_GROUP_KEY = "__task_no_id__"
 //
 // Design rules (DIA-105):
 //  - NON-FATAL: a missing formatter, spawn error, or prettier error NEVER
-//    breaks the agent's edit or the session. A format_warn registry row +
-//    tuiSafeWarn is the worst case (never a throw from the hook).
+//    breaks the agent's edit or the session. A tuiSafeWarn note is the worst
+//    case (never a throw from the hook).
 //  - Deterministic formatter: `npx --no-install prettier --write <file>`
 //    (--no-install forces the LOCAL prettier 3.8.3 from node_modules — never
 //    a network fetch, so behavior is identical to the DIA-094 lint-staged
@@ -278,8 +178,8 @@ const TASK_NO_ID_GROUP_KEY = "__task_no_id__"
 //    .yml). .py/.sh are EXCLUDED on purpose: prettier cannot parse them
 //    ("No parser could be inferred"), and the repo formats those at commit
 //    time via scripts/lint-python-files.sh (ruff) and `bash -n` (lint-staged
-//    *.sh rule) — running prettier on them would guarantee a format_warn row
-//    on every python/shell edit.
+//    *.sh rule) — running prettier on them would warn on every python/shell
+//    edit.
 //  - Performance: files larger than FORMATTER_MAX_BYTES are skipped (binary /
 //    generated blobs are never worth reformatting).
 //  - Scope: only files the agent ACTUALLY touched (edit/write filePath,
@@ -376,25 +276,9 @@ function isSafeTaskBatch(
 // per-tool execution errors at a finer granularity.
 
 const delegationObserver: Plugin = async (ctx) => {
-  // DIA-123: capture the process-start timestamp FIRST — before any file I/O —
-  // so the boot event carries the plugin-load (≈ process start) time, not the
-  // row-write time. The registry row's auto `timestamp` field is the write
-  // time; `process_started_at` is the deterministic process-start signal.
-  const processStartedAt = new Date().toISOString()
-  // DIA-260822-fksf: stale-at-boot cutoff for the stall sweep. The first sweep
-  // after plugin load suppresses keys whose latest nonterminal row predates
-  // this process's load (prior lifetime). ponytail: load-time cutoff, first-sweep only.
-  const pluginLoadMs = Date.parse(processStartedAt)
-  // Resolve the registry from PluginInput.directory (preferred over
-  // process.cwd() — survives invocations started from other directories).
-  const registryPath = join(ctx.directory, ".opencode/session/registry.jsonl")
-
-  // messages.jsonl paths — the orchestrator-level semantic event log
-  // (silent session logging, ana007 Option E). Same directory discipline as
-  // registry.jsonl; appendFileSync is SILENT (plugin fs writes never appear
-  // in the transcript — proven by registry.jsonl's 634 rows, 0 pollution).
-  const messagesPath = join(ctx.directory, ".opencode/session/messages.jsonl")
-  const messagesMdPath = join(ctx.directory, ".opencode/session/messages.md")
+  // Session state root: adaptive routing state + the small pending markers
+  // live here. Under .opencode/session/ (gitignored via .gitignore:82).
+  const handoffDir = join(ctx.directory, ".opencode/session")
 
   // §10 AI Devtools Modernization gate: the gate token file that @ai-specialist
   // writes after completing its gate review. Edits to .opencode/ and AGENTS.md
@@ -403,101 +287,27 @@ const delegationObserver: Plugin = async (ctx) => {
     ctx.directory,
     ".opencode/session/gate-tokens/ai-specialist-reviewed"
   )
-  const gateTokenDir = dirname(gateTokenPath)
-
-  // Session state root: boot marker + adaptive routing state live here.
-  // Under .opencode/session/ (gitignored via .gitignore:82).
-  const handoffDir = join(ctx.directory, ".opencode/session")
-
-  // DIA-123 boot marker paths — a dedicated boot marker file under
-  // .opencode/session/ (NOT ticker.json, which needs-input-observer owns).
-  // Written once per process start, atomically, carrying boot_id +
-  // process_started_at so a later verifier can prove "process started at T1
-  // AFTER config mtime T0" without relying on registry seq (known
-  // non-monotonic per DIA-123 findings) or ticker.json updated_at (indistin-
-  // guishable from a periodic rewrite).
-  const bootPath = join(handoffDir, "boot.json")
-  const bootTmpPath = join(handoffDir, ".boot.json.tmp")
-
-  // S9-full: lib instances (DI wiring, shell owns when, libs own how)
-  const registry = createRegistry({
-    directory: ctx.directory,
-    registryPath,
-    messagesPath,
-    messagesMdPath,
-    bootPath,
-    bootTmpPath,
-    handoffDir,
-    processStartedAt,
-  })
-  const stallSweepInst = createStallSweep({
-    handleStore: stallSweepStore as unknown as Record<symbol, unknown>,
-    now: () => Date.now(),
-    readActiveEntries: () => registry.readActiveLifecycleEntries(),
-    compareAndAppendStall: (candidate) => registry.compareAndAppendStall(candidate),
-    getRootSessionIds: () => rootSessionIds,
-    getSessionMeta: (key: string) => sessionMeta.get(key),
-    emitStall: (key: string, row: Record<string, unknown>, ageSec: number, thresholdMin: number, escalation?: "dead") => {
-      registry.appendMessageRow({
-        "gen_ai.operation.name": "invoke_workflow",
-        from: "orchestrator",
-        event_type: "crisis",
-        task_ref: key,
-        resolution_status: "in-flight",
-        content_ref: escalation === "dead" ? "session_assumed_dead_after_60_min" : `stall_detected_after_${thresholdMin}_min`,
-        next_action: "investigate and re-dispatch",
-      }, key)
-    },
-    pluginLoadMs,
-    thresholds: { subagent: stallSubagentMinutes, orchestrator: stallOrchestratorMinutes, dead: stallDeadMinutes },
-  })
-
 
   /** Paths (relative to workspace root) that require @ai-specialist gate review. */
   const protectedPaths = [".opencode/", "AGENTS.md"]
 
-  // row_id allocation (READER rule — "continue from the last row # across
-  // sessions, never restart"): appendMessageRow recomputes
-  // row_id = MAX(max row_id in messages.jsonl, last messages.md row #) + 1
-  // at write time (DIA-098 ai-auditor finding 1 — no cached counter, so the
-  // id cannot collide with needs-input-observer's messages rows). The
-  // messages.md floor is the legacy migration safeguard: legacy jsonl rows
-  // LACK row_id, so the authoritative series was the messages.md row
-  // numbering (last row = 601 at implementation time); the MAX keeps the
-  // series correct even if messages.md was regenerated with fewer rows. Once
-  // plugin rows carry row_id, messages.md is derived from messages.jsonl and
-  // the two sources converge. The floor never affects uniqueness: every
-  // write lands in messages.jsonl synchronously before the next writer's
-  // read, so MAX+1 over the current file is always strictly greater than
-  // every existing row_id.
-
-  // Orchestrator session -> number of task() delegations dispatched since the
-  // last handoff row. Used for decision #3 (one handoff row per orchestrator
-  // idle turn that follows delegations) — reset on each handoff write so
-  // repeated orchestrator idles without new delegations stay silent.
-  const delegationsSinceHandoff = new Map<string, number>()
-
   // DIA-080 (Option A): in-memory per-session counters powering the
   // context_usage estimate, keyed by the session that triggers the activity.
-  // The estimate must scope to the CURRENT orchestrator session - reading all
-  // registry/messages rows since project start summed every session and
-  // always returned ~100%. Non-persistent by design: a plugin restart resets
-  // the counters, and the estimate is a proxy signal anyway (not
-  // token-accurate).
+  // The estimate must scope to the CURRENT orchestrator session. Non-
+  // persistent by design: a plugin restart resets the counters, and the
+  // estimate is a proxy signal anyway (not token-accurate).
   const sessionDelegationCount = new Map<string, number>()
-  const sessionMessageCount = (registry as unknown as { sessionMessageCount: Map<string, number> }).sessionMessageCount as Map<string, number>
 
   // DIA-219: per-session context growth velocity tracking. Stores the last
   // usage_fraction reported for each session so the next context_usage call
   // can compute delta (velocity). Keys match the callingSession used by
-  // sessionDelegationCount/sessionMessageCount (the orchestrator's own session).
+  // sessionDelegationCount (the orchestrator's own session).
   const lastContextUsage = new Map<string, number>()
 
   // DIA-260822-medh: adaptive session-compaction policy state. Reuses
   // lastContextUsage (above) for the previous usage_fraction rather than
-  // duplicating usage state; the remaining fields are minimal flags. Seeded
-  // from registry.jsonl at boot (session.compacted) so `compacted` survives
-  // plugin restarts.
+  // duplicating usage state; the remaining fields are minimal flags. In-memory
+  // only since ADR 16 retired the journal that used to seed it at boot.
   interface ContextPolicyState {
     warned60: boolean
     compacted: boolean
@@ -505,8 +315,9 @@ const delegationObserver: Plugin = async (ctx) => {
   }
   const contextPolicyState = new Map<string, ContextPolicyState>()
 
-  // Child session id (task_id) -> agent name captured at dispatch. Enriches
-  // completion/failure messages rows with the actual delegated agent.
+  // Child session id (task_id) -> agent name captured at dispatch. Used for
+  // lane attribution (researcher/conspecter gates, read-only classification,
+  // bash tripwire) after the child session reports back.
   const childSessionAgent = new Map<string, string>()
 
   // DIA-260827-ft3z (tasks 4.2/4.3, design D5): sessionID -> agent name
@@ -529,44 +340,6 @@ const delegationObserver: Plugin = async (ctx) => {
   // circuited with a descriptive error — the session is effectively dead.
   const apoptosisSessions = new Set<string>()
 
-  // DIA-224: per-session file edit counter for empty-result detection.
-  // Incremented in tool.execute.after when edit/write/apply_patch tools
-  // execute successfully. Checked in session.idle to detect child sessions
-  // that completed with no file edits (empty result signal D1/D2/D5).
-  const sessionEditCount = new Map<string, number>()
-
-  // DIA-260926-ch1d: per-child <task_result> BODY length, captured in
-  // tool.execute.after and read once in session.idle. Keyed by the child
-  // session id parsed from the task() output (the same id session.idle
-  // reports). `undefined` means no envelope was captured, and the
-  // empty-result predicate then FAILS OPEN (never fires) instead of falling
-  // back to the zero-edit proxy, which measured the wrong signal: 263/265
-  // flagged sessions had returned real text, so read-only lanes were
-  // mislabelled silent failures.
-  const sessionResultTextLen = new Map<string, number>()
-
-  // DIA-260826-zvu4: child sessions dispatched with a verification-only
-  // marker phrase ("verification-only", "read-only verification",
-  // "verify-only") in the task() description/prompt. Zero file edits is the
-  // EXPECTED outcome for these lanes, so they are exempt from DIA-224
-  // SILENT_FAILURE detection. Entry removed when the child completes.
-  // Fail-open by design: a false-positive marker costs at most one missed
-  // heuristic signal, backstopped by orchestrator review of child output.
-  const verificationOnlySessions = new Set<string>()
-
-  // DIA-225: per-lane failure counter for consecutive empty results.
-  // Keyed by session_id (child session that completed with zero edits).
-  // On each SILENT_FAILURE detection, the counter increments. At 3
-  // consecutive failures within a 10-minute cooldown window, a warning
-  // event is emitted. Counter resets on non-empty result or cooldown
-  // expiry. WARNING ONLY -- never auto-dispatch or auto-block.
-  const failureCap = new Map<
-    string,
-    { count: number; firstFailure: number }
-  >()
-  const FAILURE_CAP_THRESHOLD = 3
-  const FAILURE_CAP_COOLDOWN_MS = 600_000 // 10 minutes
-
   // DIA-211 Phase 3b: pending adaptive-dispatch tracking
   // (callId -> {agentId, start, idempotencyHash}).
   // Populated in tool.execute.before, consumed in tool.execute.after. The hash
@@ -576,110 +349,6 @@ const delegationObserver: Plugin = async (ctx) => {
     string,
     { agentId: string; start: number; idempotencyHash: string }
   >()
-
-  // Seed the gated-session set from existing registry rows (RR-2: the
-  // per-idle gate check stays O(1) instead of re-reading the whole registry
-  // on every orchestrator idle). Registry seq is deliberately NOT seeded
-  // here — appendRow recomputes it from the CURRENT file state at write
-  // time (DIA-098 ai-auditor finding 1) so the counter cannot drift from
-  // rows written by other plugins.
-  const gatedSessions = new Set<string>()
-  if (existsSync(registryPath)) {
-    for (const line of readFileSync(registryPath, "utf-8").trim().split("\n")) {
-      if (!line) continue
-      try {
-        const row = JSON.parse(line) as RegistryRow
-        if (
-          row.event === "a5_quality_gate" &&
-          typeof row.session_id === "string"
-        ) {
-          gatedSessions.add(row.session_id)
-        }
-      } catch {
-        // Malformed lines are skipped during the boot scan too (same policy
-        // as readRegistryRows).
-      }
-    }
-  }
-
-  // DIA-260822-medh: seed adaptive session-compaction policy state from
-  // registry.jsonl so `compacted` survives plugin restarts. Mirrors the
-  // gatedSessions boot scan (fail-soft on malformed JSON / missing file).
-  if (existsSync(registryPath)) {
-    for (const line of readFileSync(registryPath, "utf-8").trim().split("\n")) {
-      if (!line) continue
-      try {
-        const row = JSON.parse(line) as RegistryRow
-        if (
-          row.event === "session.compacted" &&
-          typeof row.session_id === "string"
-        ) {
-          const st =
-            contextPolicyState.get(row.session_id) ??
-            ({ warned60: false, compacted: false, warned85PostCompact: false } as ContextPolicyState)
-          st.compacted = true
-          st.warned85PostCompact = false
-          contextPolicyState.set(row.session_id, st)
-        }
-      } catch {
-        // Malformed line — skip (same policy as readRegistryRows).
-      }
-    }
-  }
-
-  // DIA-260822-oldn: boot emission below is gated by the process-scoped
-  // BOOT_EMITTED_KEY flag (module scope) — see the emission guard.
-
-  // ===== DIA-123: deterministic boot evidence (emitted at plugin load) =====
-  // The plugin body top-level runs once per process start — the ONLY point
-  // where a boot event can fire before any session activity. Two artifacts,
-  // one boot_id:
-  //   1. registry.jsonl `session_boot` row (appendRow — the SAME stream as
-  //      all activity evidence; satisfies the unify-event-writer concern).
-  //   2. .opencode/session/boot.json marker (a dedicated boot marker, NOT
-  //      ticker.json — that file is owned by needs-input-observer and its
-  //      updated_at is indistinguishable from a periodic rewrite, DIA-123
-  //      finding b2). The marker carries boot_id + process_started_at +
-  //      config mtimes so a later verifier proves "process started at T1
-  //      AFTER config mtime T0" without seq or ticker reasoning.
-  // Determinism: `process_started_at` is the plugin-load time captured before
-  // ANY file I/O; `timestamp` (auto-added by appendRow) is the row-write
-  // time — both recorded so the sub-millisecond difference is explicit. The
-  // marker does NOT rely on seq alone (registry seq is known non-monotonic
-  // per DIA-123 findings): boot_id + process_started_at are the authoritative
-  // identity; seq is an informational cross-reference to the registry row.
-  // Best-effort opencode version: the @opencode-ai/plugin input exposes no
-  // version getter, so we fall back to the OPENCODE_VERSION env var when the
-  // runtime sets it; the field is omitted when unavailable.
-  const opencodeVersion = process.env.OPENCODE_VERSION
-  // DIA-260822-oldn: suppress boot evidence only on in-process reload — when the
-  // process-scoped boot flag is already set. On first boot (flag unset) emit and
-  // arm the flag; a full process restart clears globalThis so a new boot emits.
-  // boot.json remains the DIA-123 audit marker (written here, preserved on reload).
-  if (!bootFlagStore[BOOT_EMITTED_KEY]) {
-    const bootId = randomUUID()
-    const configSignal = registry.captureConfigLoadSignal()
-    const bootSeq = registry.appendRow({
-      event: "session_boot",
-      boot_id: bootId,
-      process_started_at: processStartedAt,
-      ...(opencodeVersion ? { opencode_version: opencodeVersion } : {}),
-      config_load_signal: configSignal,
-      writer: "plugin",
-    })
-    registry.atomicWriteBootMarker({ bootId, bootSeq: bootSeq.ok ? bootSeq.id : 0, configSignal })
-    // Arm the process-scoped boot flag so a subsequent in-process reload
-    // suppresses boot evidence; a full process restart resets globalThis and
-    // emits a fresh boot (DIA-260822-oldn, design.md D1/D3).
-    bootFlagStore[BOOT_EMITTED_KEY] = true
-  }
-
-  // Capture the config files' mtimes AT LOAD as the "config load signal":
-  // this is the config state the process actually saw at boot. A verifier
-  // compares the recorded mtimes against the current files: if the current
-  // mtime is NEWER than the recorded one, the config was written AFTER boot
-  // and a restart is required. Combined with process_started_at, this proves
-  // "booted after config write T0" iff process_started_at >= recorded mtime.
 
   // sessionID -> tool calls executed in the current assistant turn (A1
   // heuristic). There is no message_id in the hook input, so we group by
@@ -716,34 +385,6 @@ const delegationObserver: Plugin = async (ctx) => {
   // first session's identity (clobbering that session's slot and pointer).
   const rootSessionIds = new Set<string>()
 
-  function readRegistryRows(): RegistryRow[] {
-    if (!existsSync(registryPath)) return []
-    return readFileSync(registryPath, "utf-8")
-      .split("\n")
-      .filter(Boolean)
-      .map((line): RegistryRow | null => {
-        try {
-          return JSON.parse(line) as RegistryRow
-        } catch {
-          // Malformed line — skip rather than crash. Keeps the compaction
-          // read resilient to hand-edits / partial writes.
-          return null
-        }
-      })
-      .filter((r): r is RegistryRow => r !== null)
-  }
-
-  /**
-   * Highest registry id allocated so far: max over (existing seq values,
-   * non-empty line count). Mirrors the old boot-seed formula (DIA-123: the
-   * line-count floor survives external row removal/reordering; legacy rows
-   * WITHOUT a seq field still advance the counter past the line count).
-   * Returns 0 for an absent/empty registry. O(n) per call — acceptable at
-   * the observed volume (registry ~4K rows, writes per session are few);
-   * needs-input-observer already scans per write with the same cost.
-   */
-
-
   /**
    * TUI-safe warning: writes to app.log, never console.warn.
    * DIA-204 precedent: console.warn from plugins surfaces in the TUI chat stream.
@@ -752,7 +393,6 @@ const delegationObserver: Plugin = async (ctx) => {
   function tuiSafeWarn(
     message: string,
     options?: {
-      row?: Record<string, unknown>  // Optional registry row (merged with writer:"plugin")
       level?: "info" | "warn" | "error"  // Default: "warn"
     }
   ): void {
@@ -760,9 +400,6 @@ const delegationObserver: Plugin = async (ctx) => {
     ctx.client.app.log({
       body: { service: "delegation-observer", level, message },
     })
-    if (options?.row) {
-      registry.appendRow({ ...options.row, writer: "plugin" })
-    }
   }
 
   /**
@@ -773,10 +410,9 @@ const delegationObserver: Plugin = async (ctx) => {
    * Contract:
    *   1. Directory missing -> `git worktree prune` (stale admin metadata).
    *   2. Dirty tree (`git -C <path> status --porcelain` non-empty, including
-   *      untracked files — the most common coder output) -> tuiSafeWarn +
-   *      apoptosis_worktree_dirty registry row, NO removal: the developer
-   *      decides (dirty trees persist by design; apoptosis is last-resort,
-   *      not a data-destruction pass).
+   *      untracked files — the most common coder output) -> tuiSafeWarn and
+   *      NO removal: the developer decides (dirty trees persist by design;
+   *      apoptosis is last-resort, not a data-destruction pass).
    *   3. Clean -> `git worktree remove` WITHOUT --force. --force never
    *      appears in plugin code.
    * Spawn failures are fail-safe: log + skip removal, never throw.
@@ -821,13 +457,7 @@ const delegationObserver: Plugin = async (ctx) => {
     }
     if ((probe.stdout?.length ?? 0) > 0) {
       tuiSafeWarn(
-        `[delegation-observer] apoptosis kept DIRTY worktree ${wtPath} (developer decides)`,
-        {
-          row: {
-            event: "apoptosis_worktree_dirty",
-            worktree: wtPath,
-          },
-        }
+        `[delegation-observer] apoptosis kept DIRTY worktree ${wtPath} (developer decides)`
       )
       return
     }
@@ -851,26 +481,11 @@ const delegationObserver: Plugin = async (ctx) => {
       }
   }
 
-  // DIA-260826-jcte (rev-1 fix 1): shared apoptosis orchestration for the
-  // idle and error dual-key paths. The two call sites were ~90% identical
-  // blocks that had already diverged (the idle path skipped
-  // logStallResolutionIfStalled, the paracrine signal, and the stall
-  // resolution). Consolidated into one helper so both paths run the identical
-  // sequence; only the trigger/note, the resume text, and the
-  // stall-resolution reason differ by mode. No external behavior changed
-  // beyond removing that divergence (idle now also emits the paracrine signal
-  // + stall resolution, matching error).
-  function runApoptosis(
-    sessionID: string,
-    role: string,
-    mode: "idle" | "error"
-  ): void {
-    const note =
-      mode === "idle"
-        ? "apoptosis triggered: circuit.open + session.idle dual-key fatal state"
-        : "apoptosis triggered: circuit.open + session.error dual-key fatal state"
-
-    // Step 1: safe worktree cleanup (prune if missing, skip dirty, remove clean).
+  // DIA-260826-jcte: shared apoptosis orchestration for the idle and error
+  // dual-key paths (circuit OPEN + terminal session event). Both paths run the
+  // identical sequence: worktree cleanup, then mark the session dead.
+  function runApoptosis(sessionID: string): void {
+    // Safe worktree cleanup (prune if missing, skip dirty, remove clean).
     const worktrees = sessionWorktrees.get(sessionID)
     if (worktrees && worktrees.size > 0) {
       for (const wtPath of worktrees) {
@@ -878,38 +493,14 @@ const delegationObserver: Plugin = async (ctx) => {
       }
       sessionWorktrees.delete(sessionID)
     }
-
-    // Step 2: apoptosis_complete registry row + mark session dead.
-    registry.appendRow({
-      event: "apoptosis_complete",
-      session_id: sessionID,
-      role,
-      status: "APOPTOSIS",
-      note,
-      finished_at: new Date().toISOString(),
-      writer: "plugin",
-    })
     apoptosisSessions.add(sessionID)
-
-    // Step 3: paracrine signal (both paths — previously idle skipped this).
-    emitStateSignal(sessionID, "dispatch.completed", {
-      agent: childSessionAgent.get(sessionID) ?? role,
-      result: "apoptosis",
-      note: `dual-key shutdown: circuit.open + session.${mode}`,
-    })
-
-    // Step 4: record how a previously stalled delegation ended (both paths).
-    logStallResolutionIfStalled(
-      sessionID,
-      mode === "idle" ? "resolved_by_idle_apoptosis" : "resolved_by_error"
-    )
   }
 
   /**
    * Scan the tickets directory into a flat ticket model (DIA-063). THROWS on
    * scan errors — including a MISSING directory (finding D) — so the caller's
-   * fail-soft wrapper treats them as "broken gate → warn + allow + scan-failed
-   * row" rather than "no valid ticket → block".
+   * fail-soft wrapper treats them as "broken gate → warn + allow" rather than
+   * "no valid ticket → block".
    */
 
   /**
@@ -925,77 +516,12 @@ const delegationObserver: Plugin = async (ctx) => {
    *      (any recency).
    *   3. No DIA-id + no session-owned → a recent (≤24h) open ticket whose
    *      title keywords correlate with the dispatch (via keywordsCorrelate).
-   *      The latest-registry-session heuristic was REMOVED (cycle-2 rework):
+   *      The latest-session heuristic was REMOVED (cycle-2 rework):
    *      an unrelated recent ticket from a previous session must NOT unlock a
    *      dispatch it has nothing to do with.
    *   Otherwise → return false → caller BLOCKS (the whole point is to force a
    *   ticket).
    */
-
-  /**
-   * messages.jsonl writer — ONE JSON object + "\n", silent appendFileSync
-   * (mirrors the registry appendRow pattern). Row fields: row_id (monotonic
-   * campaign row number), event_uuid (idempotent event identity — the row
-   * survives replay/compaction without duplicating), timestamp, semconv
-   * v1.42.0 gen_ai.* attributes, project extensions (gen_ai.agent.id,
-   * ticket_id), writer provenance "plugin".
-   *
-   * No write queue (decision #4): appendFileSync is synchronous and blocks
-   * the event loop, but at the observed volume (registry: 634 rows) this is
-   * unmeasurable. Deferred to a ~10K-row threshold — when messages.jsonl
-   * approaches 10K rows, switch to an async write queue (e.g. a batched
-   * setImmediate drain) to keep the event loop responsive.
-   *
-   * Failure policy: never crash the plugin, never block the event loop — on
-   * write error tuiSafeWarn and continue. A lost row is preferable to a
-   * crashed orchestrator (appendFileSync is atomic; the last row is lost,
-   * never corrupted).
-   */
-
-  // === DIA-220: Paracrine state signals ===
-  // Discrete state events emitted into messages.jsonl so the orchestrator
-  // can watch them to drive next dispatch (replaces reading massive chat
-  // logs). Signal types: build.passed, tests.failed, review.complete,
-  // dispatch.started, dispatch.completed.
-
-  /** Valid paracrine signal types. */
-  type ParacrineSignal =
-    | "build.passed"
-    | "tests.failed"
-    | "review.complete"
-    | "dispatch.started"
-    | "dispatch.completed"
-
-  /**
-   * Emit a paracrine state signal into messages.jsonl. The signal is a
-   * structured event that the orchestrator can watch to drive next dispatch.
-   * Fail-soft: write errors are warned, never crash the plugin.
-   */
-  function emitStateSignal(
-    sessionId: string,
-    signalType: ParacrineSignal,
-    data: Record<string, unknown>
-  ): void {
-    registry.appendMessageRow(
-      {
-        "gen_ai.operation.name": "state_signal",
-        event_type: "paracrine",
-        signal_type: signalType,
-        "gen_ai.agent.id": sessionId,
-        ...data,
-      },
-      sessionId
-    )
-  }
-
-  /** Last registry row that carries this session_id (used by the S2 guard). */
-  function lastRowForSession(sessionID: string): RegistryRow | undefined {
-    const rows = readRegistryRows()
-    for (let i = rows.length - 1; i >= 0; i--) {
-      if (rows[i].session_id === sessionID) return rows[i]
-    }
-    return undefined
-  }
 
   /**
    * §10 gate token check: returns true if the @ai-specialist gate review token
@@ -1122,7 +648,7 @@ const delegationObserver: Plugin = async (ctx) => {
       }
     }, WRITE_DEBOUNCE_MS)
     // DIA-260821-5r03: publish the handle on globalThis so dispose/reload can
-    // clear it (mirrors stall-sweep singleton handling).
+    // clear it.
     routingWriteStore[ROUTING_WRITE_KEY] = routingWriteTimer
   }
 
@@ -1266,13 +792,6 @@ const delegationObserver: Plugin = async (ctx) => {
         tuiSafeWarn(
           `[delegation-observer] all agents isolated — allowing degraded dispatch of ${dispatch.subagentType}`
         )
-        registry.appendRow({
-          event: "health_gate_all_isolated_override",
-          session_id: pendingAdaptiveDispatches.get(callId)?.agentId ?? dispatch.subagentType,
-          agent: dispatch.subagentType,
-          note: "all agents OPEN — degraded dispatch allowed",
-          writer: "plugin",
-        })
       } else {
         idempotencyCache.delete(hash)
         throw gateErr
@@ -1361,10 +880,9 @@ const delegationObserver: Plugin = async (ctx) => {
    * authoritative; this hook only stops formatting diffs from accumulating
    * between edits.
    *
-   * NON-FATAL by construction: the worst outcome is a format_warn registry
-   * row + tuiSafeWarn. This function NEVER throws and NEVER modifies the
-   * edit result — a formatter failure cannot break the agent's edit or the
-   * session.
+   * NON-FATAL by construction: the worst outcome is a tuiSafeWarn note.
+   * This function NEVER throws and NEVER modifies the edit result — a
+   * formatter failure cannot break the agent's edit or the session.
    *
    * Scope resolution (each step may short-circuit):
    *   1. Touched paths: edit/write -> args.filePath; apply_patch -> every
@@ -1381,145 +899,11 @@ const delegationObserver: Plugin = async (ctx) => {
    *      root (so .prettierrc/.prettierignore resolve like the DIA-094 gate).
    *      --no-install forces the LOCAL prettier (never a network fetch) —
    *      deterministic, identical formatter config to lint-staged.
-   *   6. exit 0 -> format_applied row; spawn error / non-zero exit / timeout
-   *      -> format_warn row (non-fatal).
+   *   6. exit 0 -> formatted; spawn error / non-zero exit / timeout -> warn
+   *      note (non-fatal).
    *
-   * Row conventions mirror every other plugin row: appendRow adds seq +
-   * timestamp; the row carries event/status/session_id + writer provenance.
-   * file_path is stored relative to the workspace root for readability.
+   * The seam lives in lib/formatter.ts; this file only invokes it.
    */
-
-  /**
-   * S1 (A3): retroactive consistency check. After a terminal event, scan the
-   * whole registry for delegation groups (keyed by session_id ?? task_id —
-   * the same id space: task() returns the child session id) that still have
-   * non-terminal rows and no terminal row, and append a silent_failure_alert
-   * row. Deduped per group (existing silent_failure_alert row) so an
-   * in-flight subagent is flagged once, not on every session.idle.
-   */
-  function checkSilentFailures(): void {
-    const rows = readRegistryRows()
-    const terminal = new Set<string>()
-    const nonTerminalByKey = new Map<string, RegistryRow[]>()
-    const alreadyAlerted = new Set<string>()
-
-    // Group-key dedup scans ALL rows: silent_failure_alert rows themselves
-    // carry no dispatch_state but must register their key so a group is
-    // alerted once.
-    for (const r of rows) {
-      const key = r.session_id ?? r.task_id
-      if (!key) continue
-      if (r.event === "silent_failure_alert") alreadyAlerted.add(key)
-    }
-
-    // State grouping only from rows that carry a dispatch_state. Rows lacking
-    // one (a1_violation, a5_quality_gate) share the session_id namespace but
-    // are not delegations — excluding them before the grouping loop keeps the
-    // scan meaningful (RR-3); behavior for real dispatch rows is unchanged.
-    const dispatchRows = rows.filter((r) => typeof r.dispatch_state === "string")
-    for (const r of dispatchRows) {
-      const key = r.session_id ?? r.task_id
-      if (!key) continue // ungroupable rows are handled individually by jsonl-stats.sh
-      if (TERMINAL_STATES.has(r.dispatch_state ?? "")) terminal.add(key)
-      if (NON_TERMINAL_STATES.has(r.dispatch_state ?? "")) {
-        nonTerminalByKey.set(key, [...(nonTerminalByKey.get(key) ?? []), r])
-      }
-    }
-    for (const [key, keyRows] of nonTerminalByKey) {
-      if (terminal.has(key)) continue
-      if (alreadyAlerted.has(key)) continue
-      const states = keyRows.map((r) => r.dispatch_state).join("/")
-      registry.appendRow({
-        event: "silent_failure_alert",
-        session_id: keyRows[0].session_id,
-        task_id: keyRows[0].task_id,
-        dispatch_state: states,
-        status: "SILENT_FAILURE",
-        alert_note: `delegation ${key} has non-terminal rows (${states}) with no terminal event observed`,
-        writer: "plugin",
-      })
-    }
-  }
-
-  /**
-   * DIA-098 R2 identity heuristic: is a delegation key the orchestrator's own
-   * session or a subagent child? Mirrors the lifecycle handlers' role
-   * attribution (sessionMeta role + known-root match) PLUS persistent
-   * row-level identity (role / parent_session fields) so sessions spawned in
-   * a previous process — where sessionMeta is empty — resolve the same way.
-   * Resolution order: known-root match wins (resumed/child orchestrator
-   * scenario), then any row carrying role:"orchestrator", then any subagent
-   * signal (role:"subagent" or a parent_session on a spawn row).
-   * Unidentifiable keys resolve "unknown" — the sweep treats them with the
-   * subagent threshold (safe default: an earlier alert costs a re-check, a
-   * missed stall costs a session).
-   */
-
-  /**
-   * DIA-098 R2: emit one stall_detected registry row + one crisis messages
-   * row (ana016 section 6.4 a/b). The registry row stays schema-stable
-   * (event "stall_detected" + stall_duration_seconds / last_status /
-   * detected_at); the dead escalation adds escalation:"dead" + note. NO
-   * auto-resume (ana016 section 6.5 fail-fast): the crisis row is the
-   * orchestrator's prompt to investigate and re-dispatch.
-   */
-
-  /**
-   * DIA-098 R2: proactive stall sweep (ana016 section 4.2 primary signal +
-   * section 6.4 pseudocode). Runs on a 60s interval (STALL_SWEEP_INTERVAL_MS)
-   * instead of the REACTIVE checkSilentFailures() boundary scan. For every
-   * delegation key (session_id ?? task_id — the same id space as
-   * checkSilentFailures) whose LATEST dispatch_state row is still
-   * non-terminal (status RUNNING / DISPATCHED), age is measured from that
-   * row's timestamp and stall_detected fires once the session's role
-   * threshold is crossed:
-   *   - subagent -> stallSubagentMinutes (10)
-   *   - orchestrator -> stallOrchestratorMinutes (20)
-   *   - unidentifiable -> the 10-min subagent threshold (safe default —
-   *     see sessionRoleFromRows)
-   * Sessions that already carry a silent_failure_alert row are SKIPPED —
-   * the reactive alert is the existing detection for that class (ana016 F1).
-   * Dedup (section 6.4 d): skip a session that already has a stall_detected
-   * row within its own threshold window. Escalation: a session still stuck
-   * past stallDeadMinutes (60) is assumed dead (ana011 claim-staleness
-   * protocol) and gets a second stall_detected row with escalation:"dead".
-   * Fail-fast by design (section 6.5): never auto-resumes.
-   */
-
-  /**
-   * DIA-098 R2: terminal-event resolution bookkeeping. The sweep derives its
-   * watch list from RUNNING/DISPATCHED rows, so a FAILED/COMPLETE row already
-   * drops the session automatically on the next tick — this function only
-   * records WHY a previously-stalled delegation ended (ana016 section 6.4:
-   * "if it was stalled, log resolution"). No-op when the session has no
-   * stall_detected rows yet.
-   */
-  function logStallResolutionIfStalled(
-    sessionID: string,
-    resolution: string
-  ): void {
-    const rows = readRegistryRows()
-    const stalled = rows.some(
-      (r) =>
-        r.event === "stall_detected" && (r.session_id ?? r.task_id) === sessionID
-    )
-    if (!stalled) return
-    registry.appendRow({
-      event: "stall_resolved",
-      session_id: sessionID,
-      resolution,
-      resolved_at: new Date().toISOString(),
-      writer: "plugin",
-    })
-  }
-
-  // DIA-098 R2: proactive stall sweep — 60s interval. The handle is stored
-  // so the dispose hook (hooks cleanup) can clear it on plugin unload. A
-  // throwing tick is caught and warned, never crashes the plugin (same
-  // fail-soft policy as the registry writes).
-  // DIA-260822-oldn: replace any prior stall-sweep interval (in-process reload)
-  // before arming a new one; store the handle on globalThis so dispose clears it.
-  stallSweepInst.start()
 
   // DIA-260822-medh: token-accurate context measurement, shared by the
   // context_usage tool AND the adaptive session-compaction policy so both
@@ -1598,8 +982,7 @@ const delegationObserver: Plugin = async (ctx) => {
     } catch {
       // Fail-soft: measurement error must not block the session.
       tuiSafeWarn(
-        `[delegation-observer] context policy measurement failed for ${sessionID}`,
-        { row: { event: "context-policy-error", session_id: sessionID } }
+        `[delegation-observer] context policy measurement failed for ${sessionID}`
       )
       return
     }
@@ -1613,14 +996,7 @@ const delegationObserver: Plugin = async (ctx) => {
         tuiSafeWarn(
           `[delegation-observer] CONTEXT 60%: session ${sessionID} at ${Math.round(
             currentUsage * 100
-          )}% - consider wrapping up the current turn; a /compact may be near.`,
-          {
-            row: {
-              event: "context-warning-60",
-              session_id: sessionID,
-              usage_pct: Math.round(currentUsage * 100),
-            },
-          }
+          )}% - consider wrapping up the current turn; a /compact may be near.`
         )
       }
     } else {
@@ -1635,28 +1011,14 @@ const delegationObserver: Plugin = async (ctx) => {
           tuiSafeWarn(
             `[delegation-observer] CONTEXT 85% (post-compaction): session ${sessionID} at ${Math.round(
               currentUsage * 100
-            )}% - start a new session; carry forward via handoff.`,
-            {
-              row: {
-                event: "context-new-session-post-compact",
-                session_id: sessionID,
-                usage_pct: Math.round(currentUsage * 100),
-              },
-            }
+            )}% - start a new session; carry forward via handoff.`
           )
         }
       } else {
         tuiSafeWarn(
           `[delegation-observer] CONTEXT 85%: session ${sessionID} at ${Math.round(
             currentUsage * 100
-          )}% - run /compact to reclaim context before it degrades.`,
-          {
-            row: {
-              event: "context-compact-85",
-              session_id: sessionID,
-              usage_pct: Math.round(currentUsage * 100),
-            },
-          }
+          )}% - run /compact to reclaim context before it degrades.`
         )
       }
     }
@@ -1674,13 +1036,6 @@ const delegationObserver: Plugin = async (ctx) => {
       // undergone apoptosis (circuit.open + session.error/idle), block all
       // further dispatches. The session is effectively dead.
       if (apoptosisSessions.has(input.sessionID)) {
-        registry.appendRow({
-          event: "apoptosis_session_killed",
-          session_id: input.sessionID,
-          tool: input.tool,
-          detail: "dispatch blocked: session underwent apoptosis (circuit.open + error/idle)",
-          writer: "plugin",
-        })
         throw new Error(
           "APOPTOSIS: this session has been terminated (circuit.open + fatal event).\n" +
             "All further dispatches are blocked. Start a new session."
@@ -1742,13 +1097,6 @@ const delegationObserver: Plugin = async (ctx) => {
           ...authoredDispatchText.matchAll(/FIXED_POINT:\s*(\S+)/gi),
         ]
         const failEnvelope = (detail: string): never => {
-          registry.appendRow({
-            event: "reviewer_envelope_blocked",
-            session_id: input.sessionID,
-            subagent_type: "reviewer",
-            detail,
-            writer: "plugin",
-          })
           rollbackAdaptiveDispatch(input.callID)
           throw new Error(
             `REVIEWER ENVELOPE: ${detail}\n` +
@@ -1852,19 +1200,10 @@ const delegationObserver: Plugin = async (ctx) => {
           "```",
         ].join("\n")
         taskArgRecord.prompt = `${reviewPrompt}\n\n${envelope}\n`
-        registry.appendRow({
-          event: "reviewer_envelope_attached",
-          session_id: input.sessionID,
-          subagent_type: "reviewer",
-          base_ref: baseRef,
-          base_oid: baseOid,
-          head_oid: headOid,
-          writer: "plugin",
-        })
       }
       // DIA-172 F4 singleton exemption: the A1 check fires only when the turn
       // holds MORE than one task() call. A single task() alongside semantic
-      // tools (log_decision, etc.) is a lone delegation, not a parallel batch -
+      // tools is a lone delegation, not a parallel batch -
       // classifying it produced false positives (F4).
       const taskCalls = calls.filter((c) => c.tool === "task")
       if (input.tool === "task" && taskCalls.length > 1) {
@@ -1883,13 +1222,6 @@ const delegationObserver: Plugin = async (ctx) => {
               message: `[delegation-observer] A1 VIOLATION: task() called alongside ${calls.length - 1} other tool(s) in session ${input.sessionID}`,
             },
           })
-          registry.appendRow({
-            event: "a1_violation",
-            session_id: input.sessionID,
-            call_id: input.callID,
-            tools: calls.map((c) => c.tool),
-            writer: "plugin",
-          })
         }
       }
 
@@ -1905,14 +1237,6 @@ const delegationObserver: Plugin = async (ctx) => {
         // the last 5 tool calls (sliding window) and stays open for a
         // 5-minute cooldown before allowing a single test call.
         if (toolCircuitBreaker.tryPass(input.sessionID)) {
-          registry.appendRow({
-            event: "circuit_blocked",
-            session_id: input.sessionID,
-            subagent_type: taskSubagent ?? "",
-            dispatch_state: "circuit_blocked",
-            detail: "task() dispatch blocked: circuit breaker OPEN for this session",
-            writer: "plugin",
-          })
           throw new Error(
             "CIRCUIT_BREAKER: task() dispatch blocked -- too many recent tool errors.\n" +
               "Circuit is OPEN for this session. Wait for cooldown or escalate to orchestrator.\n" +
@@ -1975,12 +1299,6 @@ const delegationObserver: Plugin = async (ctx) => {
             result.payload &&
             typeof result.payload.scope === "string"
           ) {
-            registry.appendRow({
-              event: "capability_used",
-              session_id: input.sessionID,
-              scope: result.payload!.scope,
-              writer: "plugin",
-            })
             tuiSafeWarn(
               `[capability-auth] Bypassing ticket gate via valid capability: ${result.payload!.scope}`,
               { level: "info" }
@@ -2001,7 +1319,7 @@ const delegationObserver: Plugin = async (ctx) => {
         // correlation path requires citing a known (but absent) ID, which is
         // impossible for a fresh ticket. This carve-out lets ONLY the strict
         // procedural shape bypass the DIA-217 ticket_id resolution/hard-block
-        // WITHOUT a ticket ID, emitting an audit row + TUI warn: the literal
+        // WITHOUT a ticket ID, emitting a TUI warn: the literal
         // `scripts/tickets new` as a real command outside quotes (or the
         // verified bookkeeping + closed-ticket pair), with no shell
         // separators / redirection / substitution, no config paths, and no
@@ -2019,7 +1337,7 @@ const delegationObserver: Plugin = async (ctx) => {
         // description are checked SEPARATELY against the strict procedural
         // shape - never merged. Each field must independently satisfy it;
         // any extra engineering text, other command, or config path in
-        // either field hard-blocks with no bypass row.
+        // either field hard-blocks with no bypass warn.
         const metaTaskBypass = isMetaTaskBypass(
           typeof taskArgRecord.prompt === "string" ? taskArgRecord.prompt : "",
           typeof taskArgRecord.description === "string"
@@ -2027,13 +1345,6 @@ const delegationObserver: Plugin = async (ctx) => {
             : ""
         )
         if (metaTaskBypass) {
-          registry.appendRow({
-            event: "meta_task_bypass",
-            session_id: input.sessionID,
-            detail:
-              "scripts/tickets new invocation bypassing DIA-217 gate (no ticket_id required)",
-            writer: "plugin",
-          })
           tuiSafeWarn(
             "[meta-task] bypassing ticket gate for scripts/tickets new invocation"
           )
@@ -2080,17 +1391,8 @@ const delegationObserver: Plugin = async (ctx) => {
             taskArgRecord.ticket_id = ticketId
           }
         }
-        const agentType = taskSubagent ?? ""
 
         if (!ticketId) {
-          registry.appendRow({
-            event: "gate_blocked",
-            session_id: input.sessionID,
-            subagent_type: agentType,
-            dispatch_state: "gate_blocked",
-            detail: "task() dispatch has no unambiguous governing ticket ID in task text",
-            writer: "plugin",
-          })
           rollbackAdaptiveDispatch(input.callID)
           throw new Error(
             "DIA-217 GATE: task() dispatch requires an unambiguous governing DIA ticket ID in its description or prompt.\n" +
@@ -2101,15 +1403,6 @@ const delegationObserver: Plugin = async (ctx) => {
         // DIA-234: accept both sequential (DIA-NNN) and datetime (DIA-YYMMDD-XXXX) formats.
         // Lowercase-only enforcement: generator produces lowercase suffixes, no /i flag.
         if (!TICKET_ID_RE.test(ticketId)) {
-          registry.appendRow({
-            event: "gate_blocked",
-            session_id: input.sessionID,
-            subagent_type: agentType,
-            dispatch_state: "gate_blocked",
-            ticket_id: ticketId,
-            detail: `invalid ticket_id format: ${ticketId}`,
-            writer: "plugin",
-          })
           rollbackAdaptiveDispatch(input.callID)
           throw new Error(
             `DIA-217 GATE: invalid ticket_id format '${ticketId}'. Expected DIA-NNN or DIA-YYMMDD-XXXX.`
@@ -2127,30 +1420,12 @@ const delegationObserver: Plugin = async (ctx) => {
           const scanned = scanTickets(ticketsDir)
           const hit = scanned.find((t) => t.id === normalizedId)
           ticketStatus = hit ? hit.status : null
-        } catch (err) {
-          // scanTickets throws on missing dir / read error -> fail closed.
-          registry.appendRow({
-            event: "gate_scan_failed",
-            session_id: input.sessionID,
-            ticket_id: ticketId,
-            error: String(err),
-            writer: "plugin",
-          })
+        } catch {
+          // scanTickets throws on missing dir / read error -> fail closed
+          // (ticketStatus stays null, which blocks below).
         }
 
         if (ticketStatus !== "OPEN") {
-          registry.appendRow({
-            event: "gate_blocked",
-            session_id: input.sessionID,
-            subagent_type: agentType,
-            ticket_id: ticketId,
-            dispatch_state: "gate_blocked",
-            detail:
-              ticketStatus === null
-                ? `ticket_id '${ticketId}' not found or unreadable in tickets directory`
-                : `ticket_id '${ticketId}' is not OPEN (status: ${ticketStatus})`,
-            writer: "plugin",
-          })
           rollbackAdaptiveDispatch(input.callID)
           throw new Error(
             `DIA-217 GATE: ticket_id '${ticketId}' ${ticketStatus === null ? "not found in" : "is not OPEN in"} tickets directory. ` +
@@ -2282,16 +1557,6 @@ const delegationObserver: Plugin = async (ctx) => {
             childSessionAgent.get(input.sessionID) ?? sessionAgent.get(input.sessionID)
           const verdict = classifyBashWrite(command, lane)
           if (verdict.blocked) {
-            registry.appendRow({
-              event: "bash_write_denied",
-              session_id: input.sessionID,
-              tool: input.tool,
-              subagent_type: lane ?? "unresolved",
-              target: verdict.target,
-              rule: verdict.rule,
-              detail: `tripwire denied bash write to '${verdict.target}' (rule: ${verdict.rule})`,
-              writer: "plugin",
-            })
             throw new Error(
               `PROTECTED-PATH TRIPWIRE: bash write denied (rule: ${verdict.rule}) -> ${verdict.target}\n` +
                 "Accident protection for coder (DIA-260827-ft3z design D5): " +
@@ -2336,72 +1601,24 @@ const delegationObserver: Plugin = async (ctx) => {
             typeof args.prompt === "string" ? args.prompt : ""
           const dispatchText = `${description}\n${prompt}`
 
-          // DIA-212: Autocrine gate -- researcher dispatch without res ID.
-          // Detects when @researcher is dispatched WITHOUT a pre-allocated res
-          // ID. Fail-soft (warn + allow): blocking would break existing
-          // workflows that don't use research-pipeline. The warn creates a
-          // registry event that can be audited. Future Phase 3 (YAML
-          // declarative gates) can make it a hard gate.
-          if (subagentType === "researcher" && prompt) {
-            const hasResId = /res\d+/.test(prompt)
-            if (!hasResId) {
-              registry.appendRow({
-                event: "autocrine_gate_warn",
-                session_id: input.sessionID,
-                tool: input.tool,
-                detail:
-                  "Researcher dispatched without pre-allocated res ID -- Phase 1 of research-pipeline skipped",
-                dispatch_text: prompt.slice(0, 200),
-              })
-            }
-          }
-
           // === DIA-230: Routing-order gate (blocking) ===
           // Decision logic lives in ./lib/routing-gate.ts (DIA-260827-uv:
           // single source of truth shared with the node:test suite).
           // Runs BEFORE the ticket-gate early returns so it fires for ALL
           // task() calls where subagent_type is coder and
           // prompt contains config-work paths. BLOCKING: the dispatch is
-          // rejected when @ai-specialist gate review has not been completed
-          // in this session. Matching the §10 edit gate pattern.
+          // rejected when no on-disk ai-specialist gate record exists for the
+          // dispatch's DIA ticket (DIA-261112-exon, ADR 16). Matching the §10
+          // edit gate pattern.
           {
             const gateResult = evaluateRoutingGate({
               subagentType,
               dispatchText,
-              messagesPath,
-              sessionId: input.sessionID,
+              learningsDir: join(ctx.directory, LEARNINGS_DIR_REL),
+              learningsIndexPath: join(ctx.directory, LEARNINGS_INDEX_REL),
+              ticketsDir: join(ctx.directory, TICKETS_DIR_REL),
             })
             if (gateResult.violation) {
-                registry.appendRow({
-                  event: "ROUTING_VIOLATION",
-                  dispatch_state: "BLOCKED",
-                  session_id: input.sessionID,
-                  subagent_type: subagentType,
-                  ticket_id:
-                    typeof taskArgRecord.ticket_id === "string"
-                      ? taskArgRecord.ticket_id
-                      : undefined,
-                  detected_paths: dispatchText.match(
-                    CONFIG_WORK_PATTERN
-                  )?.join(", "),
-                  writer: "plugin",
-                })
-                registry.appendMessageRow(
-                  {
-                    "gen_ai.operation.name": "routing_violation",
-                    "gen_ai.agent.name": subagentType,
-                    event_type: "routing_violation",
-                    task_ref: `ROUTING_VIOLATION: @coder dispatched on config-work without prior @ai-specialist gate review (session ${input.sessionID})`,
-                    resolution_status: "BLOCKED",
-                    violation_detail: {
-                      subagent_type: subagentType,
-                      detected_paths: dispatchText.match(
-                        CONFIG_WORK_PATTERN
-                      )?.join(", "),
-                    },
-                  },
-                  input.sessionID
-                )
                 rollbackAdaptiveDispatch(input.callID)
                 throw buildRoutingGateError()
             }
@@ -2453,8 +1670,8 @@ const delegationObserver: Plugin = async (ctx) => {
           // session, or (genuinely-new work) correlate with a recent open
           // ticket. scanTickets THROWS on scan errors — including a missing
           // tickets directory (finding D) — and the catch below converts any
-          // non-gate throw into warn + allow + ticket_gate_scan_failed
-          // (fail-soft: a broken gate is worse than no gate).
+          // non-gate throw into warn + allow (fail-soft: a broken gate is
+          // worse than no gate).
           const ticketsDir = join(ctx.directory, TICKETS_DIR_REL)
           const diaIds =
             // DIA-234: accept both sequential (DIA-NNN) and datetime (DIA-YYMMDD-XXXX) formats.
@@ -2474,14 +1691,12 @@ const delegationObserver: Plugin = async (ctx) => {
           if (diaIds.length === 0) {
             // Path-3-only failure (no DIA-id mentioned anywhere): keyword
             // correlation is weak by nature — blocking on it produced false
-            // positives. Warn + allow + log a registry row; do NOT throw.
-            registry.appendRow({
-              event: "ticket_gate_weak_correlation",
-              session_id: input.sessionID,
-              subagent_type: subagentType,
-              description: description.slice(0, 300),
-              writer: "plugin",
-            })
+            // positives. Warn + allow; do NOT throw. The equivalent branch in
+            // .opencode/plugins/lib/ticket-gate.ts returns { blocked: false,
+            // warn: "ticket_gate_weak_correlation" } (fail-soft); scripts/
+            // test-ticket-gate.sh check 4 pins this runtime marker
+            // "(weak-correlation pass)" plus that gate return, not the event
+            // name.
             tuiSafeWarn(
               `[DIA-063] §10 ticket gate: no DIA-id in dispatch and no keyword correlation — allowing ${subagentType || "unknown lane"} (weak-correlation pass)`
             )
@@ -2490,15 +1705,7 @@ const delegationObserver: Plugin = async (ctx) => {
 
           // diaIds.length > 0 but NONE matched an OPEN ticket: an explicit
           // citation that does not resolve to live work is a clear §10
-          // violation — keep the hard throw (registry row follows the
-          // appendRow pattern).
-          registry.appendRow({
-            event: "ticket_gate_blocked",
-            session_id: input.sessionID,
-            subagent_type: subagentType,
-            description: description.slice(0, 300),
-            writer: "plugin",
-          })
+          // violation — keep the hard throw.
           rollbackAdaptiveDispatch(input.callID)
           throw new Error(
             "§10 TICKET GATE: No correlating DIA ticket found for this §10 work.\n" +
@@ -2524,13 +1731,6 @@ const delegationObserver: Plugin = async (ctx) => {
           tuiSafeWarn(
             `[DIA-063] ticket-gate scan failed, allowing dispatch: ${errorMessage(err)}`
           )
-          registry.appendRow({
-            event: "ticket_gate_scan_failed",
-            session_id: input.sessionID,
-            subagent_type: subagentType,
-            description: description.slice(0, 300),
-            writer: "plugin",
-          })
         }
       }
     },
@@ -2553,7 +1753,7 @@ const delegationObserver: Plugin = async (ctx) => {
       // is: (a) for task() calls, the output does NOT match the completed
       // state regex; (b) for all other tools, an empty or missing output
       // indicates failure. The circuit breaker tracks a sliding window of
-      // the last CB_WINDOW_SIZE calls per session.
+      // the last 5 calls per session.
       {
         const text = typeof output?.output === "string" ? output.output : ""
         let isError: boolean
@@ -2567,48 +1767,7 @@ const delegationObserver: Plugin = async (ctx) => {
           // circuit breaker is a safety net, not a precision instrument.
           isError = text.trim().length === 0
         }
-        const newState = toolCircuitBreaker.record(input.sessionID, isError)
-        if (newState === "OPEN") {
-          // Emit a circuit_open registry row so the event is traceable.
-          registry.appendRow({
-            event: "circuit_open",
-            session_id: input.sessionID,
-            tool: input.tool,
-            status: "OPEN",
-            note: `circuit breaker tripped after ${CB_ERROR_THRESHOLD} errors in last ${CB_WINDOW_SIZE} calls`,
-            writer: "plugin",
-          })
-        }
-      }
-
-      // §10 gate token: log_decision events with event_type "gate-token"
-      // write or clear the @ai-specialist gate review token file.
-      if (input.tool === "log_decision") {
-        const args = (input.args ?? {}) as Record<string, unknown>
-        if (args.event_type === "gate-token") {
-          try {
-            if (args.resolution_status === "done") {
-              mkdirSync(gateTokenDir, { recursive: true })
-              writeFileSync(
-                gateTokenPath,
-                JSON.stringify({
-                  session_id: input.sessionID,
-                  timestamp: new Date().toISOString(),
-                  event_uuid: randomUUID(),
-                })
-              )
-            } else if (args.resolution_status === "cleared") {
-              if (existsSync(gateTokenPath)) {
-                unlinkSync(gateTokenPath)
-              }
-            }
-          } catch (err) {
-            tuiSafeWarn(
-              `[delegation-observer] gate-token write failed: ${errorMessage(err)}`
-            )
-          }
-        }
-        return
+        toolCircuitBreaker.record(input.sessionID, isError)
       }
 
       // === PARACRINE MODULE -- Local non-lethal signals ===
@@ -2619,20 +1778,13 @@ const delegationObserver: Plugin = async (ctx) => {
       // edits/writes/patch-applies file(s), run the repo formatter on the
       // touched files so formatting diffs do not accumulate until the
       // DIA-094 commit gate. Non-fatal by construction — runEditTimeFormatter
-      // never throws; a formatter failure writes a format_warn row and the
-      // edit result is untouched.
+      // never throws; a formatter failure warns and the edit result is
+      // untouched.
       if (
         input.tool === "edit" ||
         input.tool === "write" ||
         input.tool === "apply_patch"
       ) {
-        // DIA-224: track file edits per session for empty-result detection.
-        // Any successful edit/write/apply_patch counts — even if the
-        // formatter later warns, the agent DID touch a file.
-        sessionEditCount.set(
-          input.sessionID,
-          (sessionEditCount.get(input.sessionID) ?? 0) + 1
-        )
         try {
           runEditTimeFormatter(input, { spawnSync, workspaceRoot: ctx.directory } as any)
         } catch (err) {
@@ -2654,64 +1806,13 @@ const delegationObserver: Plugin = async (ctx) => {
 
       const text = typeof output?.output === "string" ? output.output : ""
       const taskId = parseTaskIdFromTaskOutput(text)
-      if (taskId) {
-        registry.appendRow({
-          event: "task_success",
-          task_id: taskId,
-          dispatch_state: "invoked",
-          status: "DISPATCHED",
-          dispatched_at: new Date().toISOString(),
-          writer: "plugin",
-        })
-      } else {
-        // task_no_id: the EXPECTED abort/cancel path (task_id absent because
-        // PR #13958 is unmerged). The row carries a synthetic group_key
-        // (resolved to __task_no_id__<seq> in appendRow) so jsonl-stats can
-        // exclude the expected path from dangling/orphan noise while still
-        // catching genuinely untrackable dispatches (RR-5a).
-        registry.appendRow({
-          event: "task_no_id",
-          dispatch_state: "invoked",
-          status: "PENDING",
-          fallback_note: "task_id absent from task() output (abort/cancel path)",
-          group_key: TASK_NO_ID_GROUP_KEY,
-          writer: "plugin",
-        })
-      }
 
-      // messages.jsonl delegation row (orchestrator-level log): one row per
-      // task() dispatch, resolution "in-flight". Agent/lane/task_ref come
-      // from the task() tool args (subagent_type / task_id / description |
-      // prompt — the OMO task-session-manager shape); the spawned child
-      // session id (taskId) enriches gen_ai.agent.id and the completion
-      // row written on session.idle. Do NOT double-write: registry.jsonl
-      // keeps its own task_success/task_no_id rows above.
       const taskArgs = (input.args ?? {}) as Record<string, unknown>
       const agentName =
         typeof taskArgs.subagent_type === "string" && taskArgs.subagent_type
           ? taskArgs.subagent_type
           : "subagent"
-      const laneId =
-        typeof taskArgs.task_id === "string" && taskArgs.task_id
-          ? taskArgs.task_id
-          : undefined
-      const taskRef =
-        (typeof taskArgs.description === "string" && taskArgs.description
-          ? taskArgs.description
-          : typeof taskArgs.prompt === "string" && taskArgs.prompt
-            ? taskArgs.prompt
-            : "task() delegation"
-        ).slice(0, 300)
       if (taskId) childSessionAgent.set(taskId, agentName)
-      // DIA-260826-zvu4: capture verification-only marker at dispatch time.
-      // Regex shared with the routing gate (DIA-261021-cs3v): one source of
-      // truth for the marker vocabulary.
-      if (taskId) {
-        const dispatchText = `${taskArgs.description ?? ""}\n${taskArgs.prompt ?? ""}`
-        if (VERIFICATION_ONLY_PATTERN.test(dispatchText)) {
-          verificationOnlySessions.add(taskId)
-        }
-      }
       // DIA-220: track worktree for this child session (apoptosis cleanup).
       // DIA-260826-jcte PART 1: read the WORKTREE marker directly from
       // input.args instead of turnToolCalls. The DIA-218 message-boundary
@@ -2719,9 +1820,9 @@ const delegationObserver: Plugin = async (ctx) => {
       // block runs, so the old turn-list read always saw an empty list and
       // sessionWorktrees was never populated (the apoptosis worktree loop
       // was unreachable dead code). Reordering the reset below this block
-      // was rejected as riskier: the log_decision / edit / non-task early
-      // returns between entry and here would then skip the reset and change
-      // DIA-218 semantics. input.args carries the identical task payload.
+      // was rejected as riskier: the edit / non-task early returns between
+      // entry and here would then skip the reset and change DIA-218
+      // semantics. input.args carries the identical task payload.
       if (taskId) {
         const dispatchDescription =
           typeof taskArgs.description === "string" ? taskArgs.description : ""
@@ -2739,39 +1840,13 @@ const delegationObserver: Plugin = async (ctx) => {
           }
           wtSet.add(dispatchWorktree)
         }
-        // DIA-220 paracrine: emit dispatch.started signal so the orchestrator
-        // can watch for new delegations without reading the full chat log.
-        // Scope extension: dispatch.started/completed added beyond spec (spec
-        // only requested build.passed, tests.failed, review.complete) -- useful
-        // for orchestrator observability.
-        emitStateSignal(taskId, "dispatch.started", {
-          agent: agentName,
-          session_id: input.sessionID,
-        })
       }
-      delegationsSinceHandoff.set(
-        input.sessionID,
-        (delegationsSinceHandoff.get(input.sessionID) ?? 0) + 1
-      )
       // DIA-080: per-session delegation counter for the context_usage
       // estimate. input.sessionID is the session that calls task() - the
       // orchestrator session (registered in rootSessionIds above).
       sessionDelegationCount.set(
         input.sessionID,
         (sessionDelegationCount.get(input.sessionID) ?? 0) + 1
-      )
-      registry.appendMessageRow(
-        {
-          "gen_ai.operation.name": "invoke_agent",
-          "gen_ai.agent.name": agentName,
-          ...(laneId ? { lane_id: laneId } : {}),
-          from: "orchestrator",
-          event_type: "delegation",
-          task_ref: taskRef,
-          resolution_status: "in-flight",
-          ...(taskId ? { "gen_ai.agent.id": taskId } : {}),
-        },
-        input.sessionID
       )
 
       // DIA-211 Phase 3b: adaptive-routing completion handler. Detect success/failure
@@ -2788,29 +1863,6 @@ const delegationObserver: Plugin = async (ctx) => {
         }
         onTaskComplete(taskId, bioSuccess, pending?.agentId ?? agentName)
         pendingAdaptiveDispatches.delete(input.callID)
-
-        // DIA-220 paracrine: detect build/test signals from task output.
-        // Heuristic: look for common build/test status indicators in the
-        // task_result body. These are best-effort detections -- the task
-        // output format is not standardized, so we look for known patterns.
-        const taskResultBody2 =
-          /<task_result>\s*([\s\S]*?)\s*<\/task_result>/i.exec(text)
-        const signalText = taskResultBody2 ? taskResultBody2[1] : text
-        if (/tests?\s+failed|test\s+failures?|FAILED.*test/i.test(signalText)) {
-          emitStateSignal(taskId, "tests.failed", {
-            agent: agentName,
-            session_id: input.sessionID,
-          })
-        } else if (
-          /build\s+passed|build\s+success|all\s+tests?\s+passed/i.test(
-            signalText
-          )
-        ) {
-          emitStateSignal(taskId, "build.passed", {
-            agent: agentName,
-            session_id: input.sessionID,
-          })
-        }
       }
 
       // PERSISTENCE_RECOMMENDED detector (DIA-057/DIA-058, ai--3 fold-in +
@@ -2828,9 +1880,9 @@ const delegationObserver: Plugin = async (ctx) => {
       // check uses input.args.subagent_type (falling back to the resolved
       // child session agent), and the flag regex is applied to the
       // <task_result> payload segment only. Pure additive — no changes to
-      // registry rows, checksum logic, gate logic, or other hooks. Same
-      // failure policy as the registry writes: never crash the plugin,
-      // tuiSafeWarn and continue.
+      // checksum logic, gate logic, or other hooks. Same failure policy as
+      // every other plugin write: never crash the plugin, tuiSafeWarn and
+      // continue.
       const isResearcherLane =
         agentName === "researcher" ||
         childSessionAgent.get(taskId ?? "") === "researcher"
@@ -2840,18 +1892,6 @@ const delegationObserver: Plugin = async (ctx) => {
       // no wrapper is present (backward-compatible edge case).
       const taskResultBody =
         /<task_result>\s*([\s\S]*?)\s*<\/task_result>/i.exec(text)
-      // DIA-260926-ch1d: record the <task_result> BODY length keyed by the
-      // child session id, for the session.idle empty-result predicate. The
-      // BODY only -- never the wrapper: <task> carries state= even when the
-      // result itself is genuinely empty, so a wrapper-length measurement
-      // would make every result look non-empty. No envelope -> measure the
-      // whole output (fail-open fallback, not a zero-edit proxy).
-      if (taskId) {
-        sessionResultTextLen.set(
-          taskId,
-          (taskResultBody ? taskResultBody[1] : text).trim().length
-        )
-      }
       const flagText = taskResultBody ? taskResultBody[1] : text
       if (
         isResearcherLane &&
@@ -2964,9 +2004,8 @@ const delegationObserver: Plugin = async (ctx) => {
     //
     // DIA-260822-medh: detect ACTUAL compaction via the native auto-continue
     // hook and mark the session compacted, so the next 85% crossing triggers a
-    // post-compaction handoff instead of a second /compact. Writes a
-    // session.compacted registry row so the state survives restart (boot-
-    // seeded above). Fail-soft: never throws.
+    // post-compaction handoff instead of a second /compact. In-memory only
+    // (ADR 16 retired the journal row that used to persist it). Never throws.
     "experimental.compaction.autocontinue": async (input: {
       sessionID?: string
     }) => {
@@ -2978,7 +2017,6 @@ const delegationObserver: Plugin = async (ctx) => {
       st.compacted = true
       st.warned85PostCompact = false
       contextPolicyState.set(sessionID, st)
-      registry.appendRow({ event: "session.compacted", session_id: sessionID, writer: "plugin" })
     },
 
     // C1: session lifecycle events arrive via the generic `event` catch-all —
@@ -3023,18 +2061,6 @@ const delegationObserver: Plugin = async (ctx) => {
           if (typeof info.agent === "string" && info.agent) {
             sessionAgent.set(info.id, info.agent)
           }
-          // RUNNING transition: only child spawns are delegations. The root
-          // orchestrator session is recorded for role attribution only.
-          if (info.parentID) {
-            registry.appendRow({
-              event: "session_spawn",
-              session_id: info.id,
-              parent_session: info.parentID,
-              dispatch_state: "running",
-              status: "RUNNING",
-              writer: "plugin",
-            })
-          }
           return
         }
 
@@ -3050,356 +2076,27 @@ const delegationObserver: Plugin = async (ctx) => {
           const role =
             meta?.role ?? (rootSessionIds.has(sessionID) ? "orchestrator" : "unknown")
 
-          // S6 (A5 gate): the orchestrator's own session (root / no parent —
-          // also the "parent_session matches" case) gets an a5_quality_gate
-          // row instead of a COMPLETE row. Written once per session to avoid
-          // row spam (the root idles after every turn). Content-level
-          // attribution parsing is deliberately NOT attempted (proportionate
-          // fix per review; attribution is enforced by the messages-log
-          // discipline in NEXT-RUN.md §2).
-          if (role !== "subagent") {
-            // O(1) gate check via the boot-seeded set (RR-2): written once
-            // per session to avoid row spam (the root idles after every
-            // turn). Content-level attribution parsing is deliberately NOT
-            // attempted (proportionate fix per review; attribution is
-            // enforced by the messages-log discipline in NEXT-RUN.md §2).
-            if (!gatedSessions.has(sessionID)) {
-              gatedSessions.add(sessionID)
-              registry.appendRow({
-                event: "a5_quality_gate",
-                session_id: sessionID,
-                role,
-                attribution_check: "deferred_to_messages_log_discipline",
-                finished_at: new Date().toISOString(),
-                writer: "plugin",
-              })
-            }
-            // DIA-124 (handoff-before-final-summary): a plugin-enforced
-            // missing_handoff warning gate was ASSESSED and deliberately NOT
-            // built here. Reasons: (1) session.idle fires after EVERY
-            // orchestrator turn, so "final summary" cannot be distinguished
-            // from a mid-cycle turn without content analysis (a heavy
-            // mechanism, out of scope); (2) the decision-#3 row below is an
-            // event_type:'handoff' MESSAGES row that does NOT write the
-            // handoff FILE, so any "no handoff event this session" scan of
-            // messages.jsonl false-positives on it; (3) the reliable cheap
-            // signal is BOOT-TIME - a missing/stale current-handoff.json at
-            // the next session start proves the prior session ended without
-            // a terminal handoff. That is the existing batch-approval gate
-            // behavior (NEXT-RUN.md 7.3), annotated as the DIA-124
-            // self-check. Enforcement lives in the NEXT-RUN.md 7.2 HARD RULE
-            // + the boot gate, not here.
-            // Handoff row (decision #3, approved): write ONE event_type
-            // "handoff" row (operation invoke_workflow) on the orchestrator's
-            // own idle when the session has performed delegations since the
-            // last handoff — a single row per orchestrator idle turn, then
-            // reset so subsequent idles without new delegations stay silent.
-            const pending = delegationsSinceHandoff.get(sessionID) ?? 0
-            if (pending > 0) {
-              delegationsSinceHandoff.set(sessionID, 0)
-              registry.appendMessageRow(
-                {
-                  "gen_ai.operation.name": "invoke_workflow",
-                  from: "orchestrator",
-                  event_type: "handoff",
-                  task_ref: "orchestrator idle turn — delegations complete",
-                  resolution_status: "done",
-                  "gen_ai.agent.id": sessionID,
-                },
-                sessionID
-              )
-            }
-            return
-          }
+          // The orchestrator's own session (root / no parent) has no delegation
+          // lifecycle to resolve on idle: repeated idles are not anomalies.
+          if (role !== "subagent") return
 
-          // DIA-260826-jcte (rev-1 fix 3 / FALSIFICATION-1): the idle-apoptosis
-          // dual-key check runs BEFORE the S2 forward-only guard. A session
-          // that errored while the circuit was closed carries a terminal
-          // "failed" row; if the guard ran first it would return early and the
-          // stuck-failed session could never reach apoptosis on a later idle.
-          // Reordering lets the fatal check win for stuck-failed sessions.
+          // DIA-260826-jcte: the idle-apoptosis dual-key check (circuit OPEN +
+          // idle) marks the session dead and blocks its later dispatches.
           if (toolCircuitBreaker.getState(sessionID) === "OPEN") {
-            runApoptosis(sessionID, "subagent", "idle")
-            return
+            runApoptosis(sessionID)
           }
-
-          // S2 (C3): forward-only transition guard — targets child-session
-          // rows. (Repeated idles of the orchestrator's own session are
-          // handled above and are not anomalies.) If the last row for this
-          // child is already terminal (multi-turn subagent re-idling), log an
-          // anomaly instead of silently writing another terminal row.
-          const last = lastRowForSession(sessionID)
-          if (last && TERMINAL_STATES.has(last.dispatch_state ?? "")) {
-            registry.appendRow({
-              event: "anomaly_backward_transition",
-              session_id: sessionID,
-              from_state: last.dispatch_state,
-              to_state: "completed",
-              note: "session.idle observed after a terminal row (multi-idle child session)",
-              writer: "plugin",
-            })
-            return
-          }
-
-          registry.appendRow({
-            event: "session_complete",
-            session_id: sessionID,
-            role: "subagent",
-            dispatch_state: "completed",
-            status: "COMPLETE",
-            finished_at: new Date().toISOString(),
-            writer: "plugin",
-          })
-          // messages.jsonl completion row: delegation resolved "done".
-          // gen_ai.agent.name is enriched from the dispatch capture
-          // (childSessionAgent) when available. Message counter key: the
-          // child's parent orchestrator (the session that spawned it), so the
-          // row counts under the orchestrator that triggered it, not a
-          // process-global first-captured orchestrator id.
-          registry.appendMessageRow(
-            {
-              "gen_ai.operation.name": "invoke_agent",
-              "gen_ai.agent.name": childSessionAgent.get(sessionID) ?? "subagent",
-              from: "orchestrator",
-              event_type: "delegation",
-              task_ref: "subagent session completed",
-              resolution_status: "done",
-              "gen_ai.agent.id": sessionID,
-            },
-            sessionMeta.get(sessionID)?.parentID
-          )
-          // DIA-220 paracrine: emit dispatch.completed signal.
-          // Scope extension: dispatch.started/completed added beyond spec (spec
-          // only requested build.passed, tests.failed, review.complete) -- useful
-          // for orchestrator observability.
-          emitStateSignal(sessionID, "dispatch.completed", {
-            agent: childSessionAgent.get(sessionID) ?? "subagent",
-            result: "success",
-          })
-          // DIA-220 paracrine: emit review.complete when a reviewer task finishes.
-          const completedAgent = childSessionAgent.get(sessionID)
-          if (completedAgent === "reviewer") {
-            emitStateSignal(sessionID, "review.complete", {
-              agent: "reviewer",
-              result: "success",
-            })
-          }
-          // DIA-220 paracrine: detect build/test signals from task output.
-          // The task_result body may contain build/test status indicators.
-          // This is a best-effort heuristic -- the task output is not
-          // available in session.idle, so we rely on agent type heuristics.
-          // Build/test detection is wired in the tool.execute.after path
-          // where the task output IS available.
-          checkSilentFailures()
-
-          // DIA-224: D3 empty-result detection. Empty-result detection emits
-          // crisis event with resolution_status="escalated" and
-          // content_ref="empty-result-requires-redispatch". Orchestrator protocol
-          // mandates redispatch on this signal (see orchestrator_append.md).
-          // Detection does NOT auto-dispatch -- orchestrator retains control.
-          // Covers DIA-099 detection signals D1 (empty result), D2 (no file
-          // edits), D5 (no meaningful output).
-          //
-          // DIA-260926-ch1d: the predicate measures the SIGNAL IT NAMES --
-          // absent TEXT, not zero file edits. The old `edits === 0` proxy was
-          // a measurement bug: 263/265 flagged sessions had returned real
-          // text, so read-only/report lanes were labelled silent failures.
-          // FAILS OPEN: no captured <task_result> body -> never fire, because
-          // an unknown result is not evidence of an empty one. Accepted
-          // consequence (owner-recorded): a lane that EDITS files but returns
-          // no text now fires, where the edit proxy silently excluded it.
-          const resultLen = sessionResultTextLen.get(sessionID)
-          const hasKnownResult = resultLen !== undefined
-          const agentName = childSessionAgent.get(sessionID) ?? "subagent"
-          const isReadOnly = READ_ONLY_LANES.has(agentName)
-          // DIA-260826-zvu4: verification-only lanes are exempt (they are
-          // dispatched to confirm, not to return a report).
-          if (
-            hasKnownResult &&
-            resultLen === 0 &&
-            !isReadOnly &&
-            !verificationOnlySessions.has(sessionID)
-          ) {
-            registry.appendRow({
-              event: "empty_result_detected",
-              session_id: sessionID,
-              // DIA-260926-ch1d label decision: KEEP the event name (the
-              // scripts/lane-resume consumer keys on it) but stop reusing the
-              // shared SILENT_FAILURE label -- the separate genuine
-              // silent-failure detector (~:1599) still owns that status, and
-              // conflating the two hid a 99.2% false-positive rate behind a
-              // real alarm. EMPTY_RESULT/NO_TEXT_RESULT is the lower-severity
-              // "returned nothing to read" signal.
-              dispatch_state: "EMPTY_RESULT",
-              status: "NO_TEXT_RESULT",
-              file_edit_count: sessionEditCount.get(sessionID) ?? 0,
-              agent: childSessionAgent.get(sessionID) ?? "subagent",
-              alert_note:
-                "child session completed with an empty <task_result> body (DIA-224 D3 / DIA-260926-ch1d text predicate)",
-              writer: "plugin",
-            })
-            registry.appendMessageRow(
-              {
-                "gen_ai.operation.name": "empty_result_detected",
-                "gen_ai.agent.name": childSessionAgent.get(sessionID) ?? "subagent",
-                from: "orchestrator",
-                event_type: "crisis",
-                task_ref: "empty result -- child session returned no result text",
-                resolution_status: "escalated",
-                content_ref: "empty-result-requires-redispatch",
-                "gen_ai.agent.id": sessionID,
-              },
-              sessionMeta.get(sessionID)?.parentID
-            )
-
-            // DIA-225: failure cap -- track consecutive empty results per lane.
-            // If the cooldown window expired, reset before incrementing so
-            // stale failures do not accumulate across long gaps.
-            const now = Date.now()
-            const prev = failureCap.get(sessionID)
-            if (prev && now - prev.firstFailure > FAILURE_CAP_COOLDOWN_MS) {
-              failureCap.delete(sessionID)
-            }
-            const entry = failureCap.get(sessionID) ?? {
-              count: 0,
-              firstFailure: now,
-            }
-            entry.count += 1
-            failureCap.set(sessionID, entry)
-
-            if (entry.count >= FAILURE_CAP_THRESHOLD) {
-              registry.appendMessageRow(
-                {
-                  "gen_ai.operation.name": "failure_cap_reached",
-                  "gen_ai.agent.name":
-                    childSessionAgent.get(sessionID) ?? "subagent",
-                  from: "orchestrator",
-                  event_type: "crisis",
-                  task_ref: `failure cap reached: ${entry.count} consecutive empty results from lane ${sessionID}`,
-                  resolution_status: "in-flight",
-                  "gen_ai.agent.id": sessionID,
-                },
-                sessionMeta.get(sessionID)?.parentID
-              )
-            }
-          } else {
-            // DIA-225: a result that is NOT an empty text body (text present,
-            // no captured envelope, or an exempt/read-only lane) resets the
-            // failure cap counter.
-            failureCap.delete(sessionID)
-          }
-          // Clean up edit counter for completed sessions.
-          sessionEditCount.delete(sessionID)
-          // DIA-260926-ch1d: consume the captured result-text length too --
-          // the envelope is per-dispatch, so a reused session id must not
-          // inherit a stale measurement.
-          sessionResultTextLen.delete(sessionID)
-          // DIA-260826-zvu4: exemption is per-dispatch, not permanent.
-          verificationOnlySessions.delete(sessionID)
           return
         }
 
         case "session.error": {
           const sessionID = event.properties?.sessionID
           if (!sessionID) return
-          const meta = sessionMeta.get(sessionID)
-          // Same precedence as the idle handler: lifecycle registration
-          // outranks the task-caller inference (DIA-260826-jcte).
-          const role =
-            meta?.role ?? (rootSessionIds.has(sessionID) ? "orchestrator" : "unknown")
 
-          // DIA-260827-xsah: apoptosis dual-key check runs BEFORE the S2
-          // forward-only guard. A session that errored while the circuit was
-          // CLOSED carries a terminal "failed" row; on a LATER error with the
-          // circuit OPEN, the S2 guard would return early (terminal row seen)
-          // and the stuck-failed session could never reach apoptosis.
-          // Reordering lets the fatal check win for stuck-failed sessions
-          // (mirrors the idle-path fix at ~:3937).
+          // DIA-260827-xsah: the dual-key check (circuit OPEN + session.error)
+          // marks the session dead so its later dispatches are blocked.
           if (toolCircuitBreaker.getState(sessionID) === "OPEN") {
-            // DIA-260826-jcte (rev-1 fix 1): shared apoptosis orchestration.
-            runApoptosis(sessionID, role, "error")
-            return
+            runApoptosis(sessionID)
           }
-
-          // S2 guard targets child-session rows; orchestrator/unknown
-          // sessions may error transiently without violating forward-only
-          // transitions, so no anomaly is logged for them.
-          if (role === "subagent") {
-            const last = lastRowForSession(sessionID)
-            if (last && TERMINAL_STATES.has(last.dispatch_state ?? "")) {
-              registry.appendRow({
-                event: "anomaly_backward_transition",
-                session_id: sessionID,
-                from_state: last.dispatch_state,
-                to_state: "failed",
-                note: "session.error observed after a terminal row",
-                writer: "plugin",
-              })
-              return
-            }
-          }
-
-          registry.appendRow({
-            event: "session_failed",
-            session_id: sessionID,
-            role,
-            dispatch_state: "failed",
-            status: "FAILED",
-            finished_at: new Date().toISOString(),
-            error: errorMessage(event.properties?.error),
-            writer: "plugin",
-          })
-          // messages.jsonl failure row: delegation resolution "escalated".
-          // Written for ANY failing session (child or orchestrator) — a
-          // failure is a crisis-level event in the orchestrator-level log.
-          // Message counter key: the parent orchestrator for subagent rows
-          // (the session that spawned the child), the session itself for
-          // orchestrator rows - never a process-global first-captured
-          // orchestrator id.
-          registry.appendMessageRow(
-            {
-              "gen_ai.operation.name": "invoke_agent",
-              "gen_ai.agent.name": childSessionAgent.get(sessionID) ?? role,
-              from: "orchestrator",
-              event_type: "delegation",
-              task_ref: "session error -- delegation failed",
-              resolution_status: "escalated",
-              "gen_ai.agent.id": sessionID,
-            },
-            role === "subagent"
-              ? sessionMeta.get(sessionID)?.parentID
-              : sessionID
-          )
-          // DIA-260827-at5o: standalone dispatch.completed emission removed.
-          // The OPEN-circuit case returns early via runApoptosis above, which
-          // owns the single dispatch.completed signal (result "apoptosis");
-          // the CLOSED-circuit case intentionally emits no dispatch.completed
-          // here so a session never emits two. (Idle-path normal completion
-          // keeps its success emission at ~:3991; error-path normal completion
-          // has no paracrine signal by design.)
-          checkSilentFailures()
-          // DIA-098 R2: the session errored out -- record how a previously
-          // stalled delegation ended (the next sweep drops it automatically).
-          logStallResolutionIfStalled(sessionID, "resolved_by_error")
-          // DIA-224: clean up edit counter for errored sessions.
-          sessionEditCount.delete(sessionID)
-          // DIA-260926-ch1d: drop the captured result-text length as well.
-          sessionResultTextLen.delete(sessionID)
-          // DIA-260826-zvu4: errored sessions must not keep the exemption.
-          verificationOnlySessions.delete(sessionID)
-
-          return
-        }
-
-        case "session.deleted": {
-          // DIA-098 R2: a deleted session is gone — record how a previously
-          // stalled delegation ended. The event carries the session in
-          // properties.info (v1 SDK type), with sessionID as a runtime
-          // fallback — read both.
-          const sessionID =
-            event.properties?.sessionID ?? event.properties?.info?.id
-          if (!sessionID) return
-          logStallResolutionIfStalled(sessionID, "resolved_by_deleted")
           return
         }
 
@@ -3408,229 +2105,62 @@ const delegationObserver: Plugin = async (ctx) => {
       }
     },
 
-    // C2: compaction survival — inject the active registry snapshot into the
-    // compaction context. Per the d.ts: (input {sessionID}, output {context:
-    // string[]}) — context is an array with real .push().
-    "experimental.session.compacting": async (_input, output) => {
-      if (!existsSync(registryPath)) return
-      const rows = readRegistryRows()
-      const active = rows.filter((r) =>
-        NON_TERMINAL_STATES.has(r.dispatch_state ?? "")
-      )
-      if (active.length > 0) {
-        const snapshot =
-          "## Active Delegations (registry.jsonl snapshot)\n" +
-          active
-            .map(
-              (r) =>
-                `- seq=${r.seq} ticket=${r.ticket ?? "?"} agent=${r.agent ?? "?"} state=${r.dispatch_state} since=${r.dispatched_at ?? r.timestamp}`
-            )
-            .join("\n")
-        output.context.push(snapshot)
-      }
-    },
-
-    // log_decision — compact semantic-event logger (decision #5, approved;
-    // ana007 Option E / Phase 3). Registered via Hooks.tool (the
-    // @opencode-ai/plugin@1.18.10 Hooks interface already carries `tool`), so
-    // the approved "{hooks, tool}" return shape maps to `Hooks.tool` — the
-    // delegation-observer is a standalone hooks-style plugin and must keep
-    // returning the Hooks contract its file already uses.
+    // Registered via Hooks.tool (the @opencode-ai/plugin@1.18.10 Hooks
+    // interface already carries `tool`), so the approved "{hooks, tool}"
+    // return shape maps to `Hooks.tool` — the delegation-observer is a
+    // standalone hooks-style plugin and must keep returning the Hooks
+    // contract its file already uses.
     tool: {
-      log_decision: tool({
-        description:
-          "Log a semantic orchestrator event (decision/handoff/crisis) to the session messages.jsonl log. COMPACT replacement for manual messages.md/jsonl edits: use for owner decisions, handoffs, and crisis declarations; mechanical delegation events are captured automatically by hooks and must NOT be logged via this tool. IMPORTANT: when event_type='handoff' and prognosis is provided, prognosis MUST be a JSON-stringified object (call JSON.stringify(yourPrognosisObject) and pass the RESULT as the prognosis parameter, NOT the literal text 'JSON.stringify(...)')",
-        args: {
-          event_type: tool.schema.enum([
-            "decision",
-            "handoff",
-            "crisis",
-            "gate-token",
-          ]),
-          task_ref: tool.schema.string(),
-          resolution_status: tool.schema.enum([
-            "done",
-            "in-flight",
-            "pending-owner",
-            "escalated",
-            "acknowledged",
-            "cleared",
-          ]),
-          lane_id: tool.schema.string().optional(),
-          cycle_id: tool.schema.string().optional(),
-          ticket_id: tool.schema.string().optional(),
-          content_ref: tool.schema.string().optional(),
-          next_action: tool.schema.string().optional(),
-          /** JSON-stringified prognosis object — only meaningful for handoff events. */
-          prognosis: tool.schema.string().optional(),
-        },
-        async execute(args, context) {
-          registry.appendMessageRow(
-            {
-              "gen_ai.operation.name": "invoke_workflow",
-              from: "orchestrator",
-              event_type: args.event_type,
-              task_ref: args.task_ref,
-              resolution_status: args.resolution_status,
-              ...(args.lane_id ? { lane_id: args.lane_id } : {}),
-              ...(args.cycle_id ? { cycle_id: args.cycle_id } : {}),
-              ...(args.ticket_id ? { ticket_id: args.ticket_id } : {}),
-              ...(args.content_ref ? { content_ref: args.content_ref } : {}),
-              ...(args.next_action ? { next_action: args.next_action } : {}),
-            },
-            // context.sessionID is the CURRENT session invoking the tool (the
-            // orchestrator), so the row counts under that session - not a
-            // process-global first-captured orchestrator id (DIA-080 nit).
-            context?.sessionID
-          )
-          return `Logged: ${args.event_type} — ${args.task_ref.slice(0, 60)}`
-        },
-      }),
-
       // context_usage — context-window usage estimate (approved plugin-removal
       // campaign §10 Phase 3 design, option (e)). Replaces the removed
-      // token_stats tool for the two orchestrator safety mechanisms
-      // (self-rerun detection, council budget guard).
+      // token_stats tool for the orchestrator self-rerun safety mechanism.
       // DIA-191: PRIMARY path is a DIRECT live read of the session's last
       // completed assistant message tokens (input + output + reasoning +
       // cache.read + cache.write) divided by the model's context limit —
       // token-accurate, the same computation the TUI renders, and
       // compaction-aware by construction (a compacted session reports its
-      // post-compaction footprint). The V1 proxy formula (registry.jsonl
-      // activity rows + messages.jsonl line count + session metadata) is the
-      // FALLBACK only: fresh sessions with no completed assistant message
-      // yet, or a client-call failure. The formula deliberately
-      // UNDER-estimates (conservative): the self-rerun thresholds fire on
-      // the estimated fraction, so a low estimate keeps the orchestrator
-      // rerunning earlier rather than risking context degradation
-      // (campaign-critical state loss).
+      // post-compaction footprint). The in-memory delegation-count proxy is
+      // the FALLBACK only: fresh sessions with no completed assistant message
+      // yet, or a client-call failure. It deliberately UNDER-estimates
+      // (conservative): the self-rerun thresholds fire on the estimated
+      // fraction, so a low estimate keeps the orchestrator rerunning earlier
+      // rather than risking context degradation (campaign-critical state loss).
+      // DIA-261112-exon (ADR 16): the council scope died with the journal — it
+      // was derived from the session-log rows. The one remaining scope value
+      // is accepted explicitly so existing callers keep validating.
       context_usage: tool({
         description:
-          "Estimate context-window usage for the current session. Returns JSON with usage fraction, delegation counts, and optional council-scoped breakdown. PRIMARY: direct live read of the last completed assistant message's tokens (input + output + reasoning + cache.read + cache.write) divided by the model's context limit — token-accurate, same computation as the TUI, compaction-aware. FALLBACK (fresh session with no completed assistant message, or client-call failure): registry.jsonl activity-signal proxy. NOTE (scope semantics): usage_fraction/usage_percent/threshold_* always reflect the FULL calling session's context window (the direct read is session-wide); only delegation_count/session_count/estimated_credits are council-scoped when scope='council'. Output includes dual self-rerun flags threshold_15pct (primary, >=15%) and threshold_25pct (safety-net, >=25%) per NEXT-RUN.md; sufficient for self-rerun and council budget guard decisions. Also tracks context growth velocity (delta between consecutive measurements): velocity_percent_per_cycle, velocity_crisis (>15% per cycle), velocity_emergency (>25% per cycle). Velocity crises emit context.crisis events; velocity emergencies emit context.emergency events and recommend immediate compaction.",
+          "Estimate context-window usage for the current session. Returns JSON with usage fraction and delegation counts. PRIMARY: direct live read of the last completed assistant message's tokens (input + output + reasoning + cache.read + cache.write) divided by the model's context limit — token-accurate, same computation as the TUI, compaction-aware. FALLBACK (fresh session with no completed assistant message, or client-call failure): in-memory delegation-count proxy. Output includes dual self-rerun flags threshold_15pct (primary, >=15%) and threshold_25pct (safety-net, >=25%) per NEXT-RUN.md; sufficient for self-rerun decisions. Also tracks context growth velocity (delta between consecutive measurements): velocity_percent_per_cycle, velocity_crisis (>15% per cycle), velocity_emergency (>25% per cycle).",
         args: {
           scope: tool.schema
-            .enum(["session", "council"])
+            .enum(["session"])
             .optional()
             .describe(
-              "Scope: 'session' (default) = full session; 'council' = council-dispatch subset only."
+              "Scope: 'session' (default) = full session. (The council scope was retired with the JSONL journal.)"
             ),
         },
-        async execute(args, context) {
-          const scope = args.scope ?? "session"
-
-          // DIA-080 (Option A): the session scope estimates from in-memory
-          // per-session counters instead of reading every registry/messages
-          // row since project start (which summed all sessions and always
-          // read ~100%). The counters are keyed by the orchestrator session -
-          // the CURRENT calling session comes from the tool invocation
-          // context (ToolContext.sessionID), NEVER a process-global capture of
-          // the first task() dispatcher: with multiple orchestrator sessions in
-          // one process that capture would report the FIRST orchestrator's
-          // counts (DIA-080 review nit; the fallback itself removed by
-          // DIA-260827-y9n9). "unidentified-session" covers pre-session calls.
-          // The council scope keeps the file-derived path: agent attribution
-          // lives only in the logs / childSessionAgent, so it cannot come from
-          // counters.
+        async execute(_args, context) {
+          // DIA-080 (Option A): the estimate uses in-memory per-session
+          // counters instead of reading a session log. The counters are keyed
+          // by the orchestrator session - the CURRENT calling session comes
+          // from the tool invocation context (ToolContext.sessionID), NEVER a
+          // process-global capture of the first task() dispatcher: with
+          // multiple orchestrator sessions in one process that capture would
+          // report the FIRST orchestrator's counts (DIA-080 review nit; the
+          // fallback itself removed by DIA-260827-y9n9).
+          // "unidentified-session" covers pre-session calls.
           const callingSession =
             context?.sessionID ?? "unidentified-session"
 
-          let delegationCount: number
-          let messageCount = 0
-          let sessionCount: number
-
-          if (scope === "council") {
-            // Signal 1 — registry delegation count. Delegation/session-spawn
-            // events only (task_success, task_no_id, session_spawn); terminal
-            // and gate rows are outcomes, not dispatches, and would double
-            // count. Fail-soft: unreadable registry yields an empty list.
-            const DELEGATION_EVENTS = new Set([
-              "task_success",
-              "task_no_id",
-              "session_spawn",
-            ])
-            let registryRows: RegistryRow[] = []
-            try {
-              registryRows = readRegistryRows()
-            } catch {
-              registryRows = []
-            }
-            const delegationRows = registryRows.filter((r) =>
-              DELEGATION_EVENTS.has(r.event ?? "")
-            )
-
-            // Council scope needs agent attribution, but registry rows carry
-            // no agent field (the plugin never writes one). Attribute via the
-            // dispatch capture (childSessionAgent: task_id -> agent) enriched
-            // with the messages log's gen_ai.agent.id -> gen_ai.agent.name
-            // mapping so pre-boot dispatches (ids not in the in-memory map)
-            // are still attributed. Last row wins (append-only log;
-            // completion rows repeat the same agent, so the overwrite is
-            // idempotent in practice).
-            const isCouncilAgent = (agent: string | undefined): boolean =>
-              agent === "council" || agent === "councillor"
-            const attribution = new Map<string, string>()
-            for (const [id, agent] of childSessionAgent) {
-              attribution.set(id, agent)
-            }
-            try {
-              if (existsSync(messagesPath)) {
-                for (const line of readFileSync(messagesPath, "utf-8").split("\n")) {
-                  if (!line) continue
-                  try {
-                    const row = JSON.parse(line) as {
-                      "gen_ai.agent.id"?: unknown
-                      "gen_ai.agent.name"?: unknown
-                    }
-                    if (
-                      typeof row["gen_ai.agent.id"] === "string" &&
-                      row["gen_ai.agent.id"] &&
-                      typeof row["gen_ai.agent.name"] === "string" &&
-                      row["gen_ai.agent.name"]
-                    ) {
-                      attribution.set(
-                        row["gen_ai.agent.id"],
-                        row["gen_ai.agent.name"]
-                      )
-                    }
-                  } catch {
-                    // Malformed line — skip (same policy as readRegistryRows).
-                  }
-                }
-              }
-            } catch {
-              // Fail-soft: unreadable messages log leaves the attribution map
-              // with only the in-memory childSessionAgent entries.
-            }
-            const isCouncilRow = (r: RegistryRow): boolean =>
-              isCouncilAgent(attribution.get(r.session_id ?? r.task_id ?? ""))
-
-            delegationCount = delegationRows.filter(isCouncilRow).length
-
-            // Signal 3 (council) - distinct council-attributed delegation ids
-            // (the council child sessions).
-            const councilIds = new Set<string>()
-            for (const r of delegationRows) {
-              if (isCouncilRow(r)) {
-                const key = r.session_id ?? r.task_id
-                if (key) councilIds.add(key)
-              }
-            }
-            sessionCount = councilIds.size
-          } else {
-            // Session scope - in-memory per-session counters (DIA-080).
-            delegationCount = sessionDelegationCount.get(callingSession) ?? 0
-            messageCount = sessionMessageCount.get(callingSession) ?? 0
-
-            // Signal 3 - session count scoped to the calling session: the
-            // orchestrator's own session plus its direct children
-            // (sessionMeta entries whose parentID is the calling session).
-            let scopedSessions = 0
-            for (const meta of sessionMeta.values()) {
-              if (meta.parentID === callingSession) scopedSessions++
-            }
-            if (sessionMeta.has(callingSession)) scopedSessions++
-            sessionCount = scopedSessions
+          // Session count scoped to the calling session: the orchestrator's
+          // own session plus its direct children (sessionMeta entries whose
+          // parentID is the calling session).
+          const delegationCount = sessionDelegationCount.get(callingSession) ?? 0
+          let sessionCount = 0
+          for (const meta of sessionMeta.values()) {
+            if (meta.parentID === callingSession) sessionCount++
           }
+          if (sessionMeta.has(callingSession)) sessionCount++
 
           // DIA-191: PRIMARY PATH — direct live in-context read (token-
           // accurate). Mirrors the TUI algorithm (s7e): scan the session's
@@ -3640,8 +2170,8 @@ const delegationObserver: Plugin = async (ctx) => {
           // session state, so a compacted session reports its post-compaction
           // footprint). The model's context limit comes from provider.list()
           // (Provider.models[modelID].limit.context), falling back to the
-          // hardcoded 1M when unavailable. The V1 proxy formula below is the
-          // FALLBACK only — fresh sessions with no completed assistant
+          // hardcoded 1M when unavailable. The in-memory proxy formula below
+          // is the FALLBACK only — fresh sessions with no completed assistant
           // message yet, or a client-call failure.
           let usageFraction: number
           let usagePercent: string
@@ -3669,31 +2199,18 @@ const delegationObserver: Plugin = async (ctx) => {
               "direct read - token-accurate (same computation as TUI)"
           } else {
             // V1 proxy fallback (DIA-191 / ana025 V1 reweight): per-delegation
-            // weight 5000, per-message weight 500 (session scope only), plus
-            // a flat 30000 ONE-TIME system-prompt term replacing the old
-            // per-session weight 10000 (that term was 70% of the estimate and
-            // over-counted child-session overhead as if it lived in the
-            // orchestrator's context window — the DIA-191 divergence cause).
-            // Context window 1M — the orchestrator models are the
-            // deepseek-v4-flash / qwen3.7-max 1M-window class.
-            estimatedTokens =
-              delegationCount * 5000 +
-              (scope === "session" ? messageCount * 500 : 0) +
-              30000
+            // weight 5000 plus a flat 30000 ONE-TIME system-prompt term (that
+            // term replaces the old per-session weight 10000, which was 70% of
+            // the estimate and over-counted child-session overhead as if it
+            // lived in the orchestrator's context window — the DIA-191
+            // divergence cause). Context window 1M — the orchestrator models
+            // are the deepseek-v4-flash / qwen3.7-max 1M-window class.
+            estimatedTokens = delegationCount * 5000 + 30000
             usageFraction = Math.min(estimatedTokens / contextWindow, 1)
             usagePercent = `${Math.round(usageFraction * 100)}%`
             confidence = "low - proxy fallback"
           }
-          const estimatedCredits =
-            scope === "council" ? delegationCount * 150 : undefined
 
-          // DIA-191 FIX-2 (ai-auditor): mixed-scope semantics are DOCUMENTED,
-          // not changed (ponytail - simplest correct option). The direct read
-          // is session-wide by construction (the calling session's context
-          // window), so usage_fraction/usage_percent/threshold_* are
-          // full-session even for scope='council'; only the count/credit
-          // fields below are council-scoped. Consumers must not read the
-          // usage fields as council-only.
           // DIA-219: compute context growth velocity (delta between this
           // measurement and the last one for the same session). Velocity is
           // expressed as integer percentage points (-100 to 100), not fractional.
@@ -3707,34 +2224,19 @@ const delegationObserver: Plugin = async (ctx) => {
           lastContextUsage.set(callingSession, usageFraction)
 
           // DIA-219 threshold events: crisis (>15%/cycle) and emergency
-          // (>25%/cycle). Emitted via tuiSafeWarn + registry row so the
-          // orchestrator sees them without blocking the tool response.
+          // (>25%/cycle), surfaced without blocking the tool response.
           if (velocityPercent > 25) {
-            registry.appendRow({
-              event: "context_emergency",
-              session_id: callingSession,
-              velocity_pct: velocityPercent,
-              usage_pct: Math.round(usageFraction * 100),
-              note: "context grew >25% in one cycle - recommend immediate compaction",
-            })
             tuiSafeWarn(
               `[delegation-observer] CONTEXT EMERGENCY: session ${callingSession} velocity ${velocityPercent}% (threshold 25%)`
             )
           } else if (velocityPercent > 15) {
-            registry.appendRow({
-              event: "context_crisis",
-              session_id: callingSession,
-              velocity_pct: velocityPercent,
-              usage_pct: Math.round(usageFraction * 100),
-              note: "context grew >15% in one cycle",
-            })
             tuiSafeWarn(
               `[delegation-observer] CONTEXT CRISIS: session ${callingSession} velocity ${velocityPercent}% (threshold 15%)`
             )
           }
 
           const result: Record<string, unknown> = {
-            scope,
+            scope: "session",
             estimated_tokens: estimatedTokens,
             context_window: contextWindow,
             usage_fraction: Number(usageFraction.toFixed(6)),
@@ -3752,14 +2254,6 @@ const delegationObserver: Plugin = async (ctx) => {
           if (directTokens === undefined) {
             result.fallback_note =
               "If this seems inaccurate, the estimate covers only in-session activity of the current orchestrator session"
-          }
-          if (scope === "session") {
-            result.message_count = messageCount
-          }
-          if (scope === "council") {
-            result.estimated_credits = estimatedCredits
-            result.council_budget_75pct = (estimatedCredits ?? 0) >= 1125
-            result.council_budget_90pct = (estimatedCredits ?? 0) >= 1350
           }
           return JSON.stringify(result, null, 2)
         },
@@ -3782,15 +2276,8 @@ const delegationObserver: Plugin = async (ctx) => {
           ]),
           reason: tool.schema.string(),
         },
-        async execute(args, ctx) {
+        async execute(args, _ctx) {
           const token = mintCapabilityToken(args.scope, args.reason)
-          registry.appendRow({
-            event: "capability_minted",
-            session_id: ctx.sessionID,
-            scope: args.scope,
-            reason: args.reason,
-            writer: "plugin",
-          })
           return JSON.stringify({
             token,
             instruction: `Embed this token anywhere in your task dispatch text exactly as: [CAPABILITY: ${token}]`,
@@ -3799,14 +2286,10 @@ const delegationObserver: Plugin = async (ctx) => {
       }),
     },
 
-    // DIA-098 R2: hooks cleanup — stop the periodic stall sweep when the
-    // plugin is unloaded so no orphaned interval keeps scanning the registry.
+    // DIA-211 fix #6: hooks cleanup — flush any pending debounced routing-state
+    // write before clearing the timer, so a plugin unload does not lose <1s of
+    // state or orphan the timer on reload.
     dispose: async () => {
-      // DIA-260822-oldn: clear the stall-sweep singleton (replaces the prior
-      // local clearInterval(stallSweepInterval)) so reloads don't orphan timers.
-      try { stallSweepInst.dispose() } catch { /* noop */ }
-      // DIA-211 fix #6: flush any pending debounced write before clearing
-      // the timer — losing <1s of state on dispose is unnecessary.
       if (routingWriteTimer) {
         clearTimeout(routingWriteTimer)
         routingWriteTimer = null
