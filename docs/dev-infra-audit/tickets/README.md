@@ -418,6 +418,7 @@
 | DIA-261126-imm4 | policies array shape is unvalidated - OpenCode 2.x silently drops invalid statements, disabling the dotenv floor | opencode-config | Major | OPEN | [DIA-261126-imm4-policies-array-shape-is-unvalidated-opencode-2-x-silently-drops-invalid-statements-disabling-the-dotenv-floor.md](DIA-261126-imm4-policies-array-shape-is-unvalidated-opencode-2-x-silently-drops-invalid-statements-disabling-the-dotenv-floor.md) |
 | DIA-261126-q9r9 | V2 policy amendment - supersede ADR15 core scope (5 developer decisions) | opencode-config | Major | OPEN | [DIA-261126-q9r9-v2-policy-amendment-supersede-adr15-core-scope-5-developer-decisions.md](DIA-261126-q9r9-v2-policy-amendment-supersede-adr15-core-scope-5-developer-decisions.md) |
 | DIA-261126-zrgj | 4 lanes dead: variant medium on opencode-go/mimo-v2.6-flash rejects dispatch (code-navigator, researcher, conspecter, memory-manager) | opencode-config | Critical | CLOSED | [DIA-261126-zrgj-4-lanes-dead-variant-medium-on-opencode-go-mimo-v2-6-flash-rejects-dispatch-code-navigator-researcher-conspecter-memory-manager.md](DIA-261126-zrgj-4-lanes-dead-variant-medium-on-opencode-go-mimo-v2-6-flash-rejects-dispatch-code-navigator-researcher-conspecter-memory-manager.md) |
+| DIA-261203-j8zz | OMO-Slim prompt surface: reviewer desync, missing per-agent body files, and 56 KB orchestrator routing duplication | scripts | Medium | OPEN | [DIA-261203-j8zz-omo-slim-prompt-surface-reviewer-desync-missing-per-agent-body-files-and-56-kb-orchestrator-routing-duplication.md](DIA-261203-j8zz-omo-slim-prompt-surface-reviewer-desync-missing-per-agent-body-files-and-56-kb-orchestrator-routing-duplication.md) |
 
 ## Status summary
 
@@ -426,7 +427,7 @@
 | Blocker  | 9     |
 | Critical | 20    |
 | Major    | 103   |
-| Medium   | 221   |
+| Medium   | 222   |
 | Minor    | 2     |
 | Low      | 39    |
 | Info     | 2     |
@@ -434,7 +435,7 @@
 
 | Status      | Count |
 | ----------- | ----- |
-| OPEN        | 105   |
+| OPEN        | 106   |
 | DONE        | 15    |
 | VALIDATE    | 0     |
 | E2E         | 0     |
