@@ -241,6 +241,25 @@ describe('DIA-230: Full routing gate simulation (F4)', () => {
     assert.ok(result.violation, result.reason);
   });
 
+  it('VIOLATION: a Gate: line that CITES the lane is not an attribution (F1 citation shape)', () => {
+    // The Gate: fallback fires only when no Source: is declared, so the lane
+    // name inside the Gate: value is the sole evidence. It counts only in the
+    // attribution position (start of the value): "Gate: ai-specialist, ..."
+    // attributes; "Gate: confirms the ai-specialist record" merely cites.
+    writeFileSync(
+      join(learningsDir, '2026-12-03-dia-261112-exon-gate-cites-lane.md'),
+      [
+        `# ${TICKET} routing preset recon`,
+        '',
+        `Ticket: ${TICKET}`,
+        'Gate: confirms the ai-specialist record',
+        '',
+      ].join('\n'),
+    );
+    const result = simulateRoutingGate(gateInput());
+    assert.ok(result.violation, result.reason);
+  });
+
   it('VIOLATION: body mention of the ticket + ai-specialist Source is not a gate record (F1)', () => {
     // The other half of the old bypass: the ticket id only appears in body
     // prose, never in the title or a Ticket: field.

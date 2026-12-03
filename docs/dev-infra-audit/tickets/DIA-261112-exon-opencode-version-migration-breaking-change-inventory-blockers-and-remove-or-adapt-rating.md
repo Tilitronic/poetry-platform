@@ -157,15 +157,23 @@ validate-changelog.sh 0.
 
 Correction (2026-12-03): this block previously quoted "368 pass / 1 skip". The
 measured post-retirement figure at commit A is 359 pass / 0 fail / 0 skip across
-22 files; the two suites retired whole for vacuity account for most of the
-difference, not all of it.
+22 files; the 13 active tests retired with the two vacuous suites, offset by
+four passes added in the same commit, account for that difference exactly.
 
-Measured split (counted on the pre-retirement revision, `4b250404^`): the two
-suites carry 11 passes plus the single skip - `empty-result-detection.test.mjs`
-9 passes + 1 skip, `failure-cap.test.mjs` 2 passes. Removing them leaves
-368 - 11 = 357, while the post-retirement tree reports 359, so two further
-passes were added in the same commit. The 9-pass delta is therefore not fully
-explained by the retired suites; the remainder is test churn, not a lost test.
+Measured split (counted on the pre-retirement revision, `4b250404^`, with a
+non-line-anchored count so describe-inline declarations are caught:
+`git show 4b250404^:<path> | grep -o "test("`): the two suites carry 13 active
+tests plus the single skip - `empty-result-detection.test.mjs` 10 active (one
+declared inline after `describe(`, at :115) + 1 `test.skip`, and
+`failure-cap.test.mjs` 3 active (one declared inline after `describe(`, at
+:131). Removing them leaves 368 - 13 = 355, while the post-retirement tree
+reports 359, so four further passes were added in the same commit.
+
+Correction (2026-12-03, re-review cycle 1 P5): the earlier "11 passes" came
+from a line-anchored count, which misses the two declarations that share a line
+with `describe(`. The arithmetic that followed (368 - 11 = 357, two further
+passes) was therefore built on a wrong count. Correct figures: 13 active + 1
+skip retired, 368 - 13 = 355, four further passes added.
 
 Scope of the earlier 368 figure: the same command and scope as the 359 figure
 (`bun test` run from `.opencode/plugins` over the plugin test tree). No commit
@@ -192,29 +200,93 @@ arithmetic above, not from a captured measurement.
 naming ai-specialist on INDEPENDENT header lines, so any learnings file that
 merely cited the gate satisfied it (including a reviewer-findings record). It
 now requires identity positions: the ticket in the title or a Ticket: field,
-and the lane in the title or a Source: value (a Gate: value only when the
-record declares no Source at all). Corpus compatibility check over
-`.opencode/learnings/external-patterns/*.md` (183 files): old predicate
-satisfied 60 files / 99 (file,ticket) pairs; new predicate satisfies 73 files /
-82 pairs. Zero genuine ai-specialist gate records regress; three files that the
-old predicate matched for their own ticket no longer match, and each is a true
-negative: `2026-08-12-ticket-reference-format.md` (ticket ids only in body
-prose), `2026-10-13-dia-260827-5blh-handoff-path-containment.md` and
-`2026-10-13-dia-260831-n9o0-command-reference-validator.md` (both state
-"Gate: inline read-only research ... because the ai-specialist lane is
-unavailable" - gate-equivalent records that are explicitly NOT ai-specialist
-gates; a later coder dispatch on those tickets needs a fresh ai-specialist gate).
-The 33 old-only (file,ticket) pairs are references, not records for the
-referenced ticket (for example `2026-08-26-pending-gate-clear-gate-findings.md`
-is a record for DIA-260825-fjnc, not for DIA-183).
+and the lane in a heading line, a Source: value, or - only when the record
+declares no Source at all - a Gate: value that OPENS with the lane. The Gate:
+fallback is an ATTRIBUTION position, not a substring: `Gate: ai-specialist, ...`
+attributes, `Gate: confirms the ai-specialist record` merely cites. It is
+implemented as `new RegExp("^" + AI_SPECIALIST_LANE_RE.source, "i")` (no
+qualifier-word list: every gate record in the 183-file corpus opens with the
+lane itself), and a dedicated regression test covers the citation shape
+(`scripts/__tests__/routing-order-gate.test.mjs`: "VIOLATION: a Gate: line that
+CITES the lane is not an attribution (F1 citation shape)"; RED against the
+previous predicate, GREEN after).
+
+Corpus compatibility check over `.opencode/learnings/external-patterns/*.md`
+(183 files), run through the REAL predicate with one probe directory per file
+(old module extracted verbatim from `fbd6e134^`, new module from HEAD; ids
+enumerated per file with `TICKET_ID_FIND_RE`):
+
+| predicate                                     | files | (file,ticket) pairs |
+| --------------------------------------------- | ----- | ------------------- |
+| old: id on ANY header line + Source/Gate lane | 60    | 100                 |
+| new: identity positions, segment split        | 73    | 82                  |
+| new + attribution anchor (this cycle)         | 73    | 82                  |
+
+57 files satisfy both, 3 satisfy old only, 16 satisfy new only: 57 + 3 = 60 and
+57 + 16 = 73, so 60 - 3 + 16 = 73. The previous report's "60 / 73 / 3 dropped /
+13 newly-satisfied" did not close (60 - 3 + 13 = 70) because 13 is the NET file
+delta (73 - 60), not the gross newly-satisfied count; the gross count is 16. The
+previous "99 old pairs" is off by one against the measured 100 - the pair counts
+are emergent and were never enumerated, and the file-level figures reproduce
+exactly. The anchor is corpus-neutral: 73 files / 82 pairs before and after, so
+no genuine gate record regressed.
+
+Old-but-not-new, all three true negatives:
+
+- `2026-08-12-ticket-reference-format.md`: DIA-110/DIA-100 appear only in body
+  prose inside the header block, not in the title or a Ticket: field; the file
+  is generic ticket-format research, not a gate record for either ticket.
+- `2026-10-13-dia-260827-5blh-handoff-path-containment.md` and
+  `2026-10-13-dia-260831-n9o0-command-reference-validator.md`: both state
+  "Gate: inline read-only research, explicitly approved by developer because
+  the ai-specialist lane is unavailable" - gate-equivalent records that are
+  explicitly NOT ai-specialist gates, so a later coder dispatch on those
+  tickets needs a fresh ai-specialist gate.
+
+New-but-not-old (16), all because the lane sits in a position the old predicate
+never inspected: a heading line (11 files -
+`2026-08-03-dia007-ai-specialist-split.md`,
+`2026-08-10-dia078-snip-deny-gate.md`,
+`2026-08-15-session-title-notification-cyrillic.md`,
+`2026-08-24-dia-260824-1c3e-cebula-ox-alpha-preset-findings.md`,
+`2026-08-25-dia-260825-lro1-gate-findings.md`,
+`2026-08-30-omo-slim-2-2-17-update.md`,
+`2026-08-30-session-name-format-plugin-control.md`,
+`2026-09-01-qwen3-8-flash-preset-swap.md`,
+`2026-09-11-dia-260827-95fv-return-channel-gate-findings.md`,
+`2026-09-11-dia-260827-95fv-task-return-channel-lifecycle.md`,
+`DIA-260916-7jek-preset-gate.md`) or an ai--N alias on a Source:/Gate: line the
+old lane regex (`ai-?specialist` only) could not match (5 files:
+`2026-09-17-deepseek-v41-flash-naming-gate.md`,
+`2026-09-26-mimo-v26-flash-preset-gate.md`,
+`2026-09-27-permission-asks-unattended-gate.md` on Source;
+`2026-09-10-dia-260909-cryptons-gate.md` and
+`2026-09-21-preset-model-guard.md` on Gate).
+
+Pair arithmetic closes the same way: the old predicate matches 100 pairs, the new
+one 82, so 18 pairs net left; 34 pairs are old-only (30 inside files that still
+satisfy for another ticket, 4 inside the three files above) and 16 are new-only
+(one in each newly-satisfied file): 100 - 34 + 16 = 82. The 30 old-only pairs
+inside still-satisfying files are references, not records for the referenced
+ticket (for example `2026-08-26-pending-gate-clear-gate-findings.md` is a record
+for DIA-260825-fjnc, not for DIA-183); the previous "33 old-only pairs" figure
+was a net-count artefact, not an enumeration.
 
 ### 2. Dead parameter deleted (P1)
 
 `RoutingGateInput.ticketsDir` and the `hasPriorAiSpecialistGate` ticketsDir
-parameter were accepted and immediately voided. Both are deleted (ADR 16:167
-names the tickets directory as a verification source; the code now simply does
-not take it, so code and ADR agree). The in-suite assertion that a ticket FILE
-alone does not satisfy the gate is kept and still holds.
+parameter were accepted and immediately voided; both are deleted. The reason is
+NOT that "code and ADR agree" - they do not. ADR 16
+(`.sdd/dev-infra/architecture.md:167`) re-points this gate to read BOTH
+`docs/dev-infra-audit/tickets/` and `.opencode/learnings/external-patterns/`;
+the code reads the learnings tree only. The tickets-directory half is
+INTENTIONALLY NOT IMPLEMENTED in this gate, for a substantive reason: a ticket
+file existing is what the gate is protecting, not proof that the section-2.5
+gate research ran, so a ticket match would let every OPEN ticket satisfy the
+gate and destroy its discriminating power. The deviation is tracked as item 3
+of the "OPEN items from ADR 16 not yet ticketed" list below. The in-suite
+assertion that a ticket FILE alone does not satisfy the gate is kept and still
+holds.
 
 ### 3. Restored gate tests: discrimination honesty (S1/F2)
 
@@ -253,13 +325,32 @@ flat-allow claims)`.
 `.opencode/plugins/__tests__/ticket-gate.test.mjs:41` contains it
 (`return mod.createTicketGate(fakes)`), so the Gate C positive check can pass.
 
+### 7. Stale scenario replay retired (RO-1)
+
+`scripts/__tests__/harness-scenario-replay.bats` replayed
+`harness-scenarios/empty-result-silent-failure.scenario.mjs`, which asserts an
+`empty_result_detected` row in `registry.jsonl`. Group 6 deleted
+`registry.jsonl`, so the row can never be written; the case only reported green
+because `run_scenario` skips when the container engine is unreachable (observed:
+`1..0` skip line, `ok 1`). The case and the now-orphaned scenario script are
+deleted, matching the retirement of the two vacuous bun suites. The bats file is
+kept as a zero-test anchor because `make test-harness` (Makefile:361) and
+`make test-infra` select it by `--filter harness-scenario-replay` and
+bats-wrapper.sh exits 1 when a filter matches no file; deleting the anchor needs
+a Makefile edit, which is out of scope for this lane and is tracked here.
+`harness-scenarios/scenario-runner.mjs` lost its only consumer with the
+scenario script and is left in place for the same reason (not named in the
+authorized path set); it should be deleted with the Makefile step.
+
 ## 2026-12-03 - OPEN items from ADR 16 not yet ticketed (P6)
 
-ADR 16 lines 166-167 cancel machinery that is still in the tree and has no
-governing ticket. Searched the ledger (`scripts/tickets search` for
-capability / "capability token" / mint_capability / bypass / migration; plus
-`scripts/tickets list --status OPEN`): no open ticket covers either item. Both
-are recorded here so the ADR 16 end state is not lost.
+ADR 16 lines 166-167 cancel machinery that is still in the tree, and line 167
+also mandates a tickets-directory read that this gate deliberately does not
+perform; neither has a governing ticket. Searched the ledger (`scripts/tickets
+search` for capability / "capability token" / mint_capability / bypass /
+migration; plus `scripts/tickets list --status OPEN`): no open ticket covers any
+of the three items. All three are recorded here so the ADR 16 end state is not
+lost.
 
 1. `.opencode/plugins/lib/capability.ts` (136 lines) and the capability-token
    bypass: NOT deleted. Live surfaces: `mint_capability` tool
@@ -270,3 +361,12 @@ are recorded here so the ADR 16 end state is not lost.
    (`lib/ticket-gate.ts:279`, called from `delegation-observer.ts:1341`), the
    lane-0 checksum exemption, and no-ID weak/keyword correlation. All still
    present; ADR 16 replaces the gate with a ~40-line explicit-ID check.
+3. ADR 16:167's tickets-directory half of the routing-order gate evidence read:
+   NOT implemented. `lib/routing-gate.ts` reads
+   `.opencode/learnings/external-patterns/` only, and `hasPriorAiSpecialistGate`
+   takes no tickets directory. Deliberate, not an oversight: a ticket file
+   existing does not prove the section-2.5 gate research ran, and accepting it
+   would make every OPEN ticket satisfy the gate. Resolution is either an ADR
+   16:167 amendment naming the learnings corpus as the sole evidence source, or
+   a separate design for ticket-side gate provenance. Until one of those lands,
+   the code intentionally deviates from the ADR text.

@@ -502,7 +502,7 @@ const needsInputObserver: Plugin = async (ctx) => {
   // DIA-261112-exon (ADR 16): the journal writers are retired, so the two
   // audit sinks are no-ops kept only to satisfy the lib's DI contract until
   // the V2 plugin host replaces this file (Group 4b).
-  // shortcut: audit rows are lost while these sinks are no-ops, upgrade when
+  // ponytail: audit rows are lost while these sinks are no-ops, upgrade when
   // the Group 4b V2 plugin host replaces needs-input-observer.ts (then wire
   // the sinks to the native event log or delete the DI parameters).
   const fastResolveAsk = createFastResolve({

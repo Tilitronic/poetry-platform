@@ -70,6 +70,11 @@ const GATE_HEADER_LINES = 20
 // The lane's own names: `ai-specialist` plus the ai--N worker aliases the
 // corpus uses on Source lines (e.g. "Source: ai--1 / ses_...").
 const AI_SPECIALIST_LANE_RE = /(?:@?ai-?specialist|ai--\d+)\b/i
+// Same alternation anchored to an attribution position: the value must OPEN
+// with the lane, so "Gate: ai-specialist, ..." attributes while "Gate: confirms
+// the ai-specialist record" merely cites. No leading qualifier list is kept -
+// every gate record in the 183-file corpus opens with the lane itself.
+const AI_SPECIALIST_ATTRIBUTION_RE = new RegExp(`^${AI_SPECIALIST_LANE_RE.source}`, "i")
 
 // Identity positions. The old predicate tested token co-occurrence anywhere in
 // the header (ticket id on one line, lane on another), so a reviewer record
@@ -91,7 +96,8 @@ function headerFieldValue(fieldRe: RegExp, line: string): string | null {
  * identity position (title or Ticket: field) AND attributes the record to the
  * ai-specialist lane (title, or a Source: value; a Gate: value only when the
  * record declares no Source at all). A record with a non-ai-specialist Source
- * that cites the gate in a Gate: line is a citation, not a gate record. */
+ * that cites the gate in a Gate: line is a citation, not a gate record; so is
+ * a Source-less record whose Gate: value only names the lane mid-sentence. */
 function learningsRecordSatisfiesGate(content: string, ticketId: string): boolean {
   const header = content.split(/\r?\n/).slice(0, GATE_HEADER_LINES)
   const namesTicket = header.some((line) => {
@@ -106,9 +112,8 @@ function learningsRecordSatisfiesGate(content: string, ticketId: string): boolea
     if (source !== null) return AI_SPECIALIST_LANE_RE.test(source)
     if (declaresSource) return false
     const gate = headerFieldValue(GATE_FIELD_RE, line)
-    // First attribution segment only: "Gate: ai-specialist (...)" attributes;
-    // "Gate: confirms the ai-specialist record" merely cites.
-    return gate !== null && AI_SPECIALIST_LANE_RE.test(gate.split(/[,;(]/)[0])
+    // Attribution position only: the Gate: value must open with the lane.
+    return gate !== null && AI_SPECIALIST_ATTRIBUTION_RE.test(gate)
   })
   return namesTicket && namesLane
 }
