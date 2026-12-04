@@ -52,6 +52,7 @@ import { join } from "node:path"
 import {
   createHarness,
   createTempWorkspace,
+  liveWorktreeService,
   mockOpencodePlugin,
 } from "./helpers/plugin-harness.mjs"
 
@@ -513,6 +514,42 @@ test("4q3h worktree: ctx.worktree takes precedence over a non-git ctx.directory"
     expect(taskArgs.prompt).toContain(`head_oid: ${headOid}`)
     expect(taskArgs.prompt).toContain("hello world")
   }
+})
+
+// DIA-261119-ui01: on 2.3.2 `ctx.worktree` is a SERVICE object, not a path.
+// The envelope cwd must come from `ctx.location.directory`; passing the object
+// to spawnSync fails and refuses every reviewer dispatch with `[object Object]`.
+test("4q3h live ctx.worktree object: envelope resolves cwd from location.directory", async () => {
+  const { directory, baseOid, headOid } = initTwoCommitRepo()
+  writeOpenTicket(directory, TICKET_ID)
+  const harness = await createHarness(directory, {
+    worktree: liveWorktreeService(),
+  })
+  const { sessionID, callID } = freshSession()
+  const originalPrompt = `Review the delta. FIXED_POINT: ${baseOid}`
+  const taskArgs = {
+    agent: "reviewer",
+    description: "reviewer delta check",
+    prompt: originalPrompt,
+    ticket_id: TICKET_ID,
+  }
+
+  const { error } = await runTaskDispatch(
+    harness,
+    taskArgs,
+    sessionID,
+    callID
+  )
+
+  expect(error).toBeNull()
+  // Same injection assertions as the string-worktree case.
+  expect(taskArgs.prompt).toContain("```IMMUTABLE_GIT_ENVELOPE")
+  expect(taskArgs.prompt.startsWith(originalPrompt)).toBe(true)
+  expect(taskArgs.prompt).toContain(`base_oid: ${baseOid}`)
+  expect(taskArgs.prompt).toContain(`head_oid: ${headOid}`)
+  expect(taskArgs.prompt).toContain(`worktree: ${directory}`)
+  expect(taskArgs.prompt).toContain("hello world")
+  expect(taskArgs.prompt).toContain("second note")
 })
 
 test("d6b9 authored fence: hard-block with count, prompt unchanged, rollback lands", async () => {

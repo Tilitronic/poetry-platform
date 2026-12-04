@@ -987,10 +987,14 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
           )
         }
         const baseRef = fixedPoints[0][1]
-        // ctx.worktree is the lane worktree in production; the bun harness
-        // only supplies directory, so fall back to it.
+        // Live 2.3.2: ctx.worktree is a SERVICE OBJECT ({list, create, ...}),
+        // not a path. Only an explicit string wins (the /workspace layout
+        // tests and the worktree dispatch path pass one); anything else falls
+        // back to location.directory. Feeding the object to spawnSync would
+        // make every reviewer dispatch unresolvable ("[object Object]").
+        const wt = (ctx as { worktree?: unknown }).worktree
         const gitCwd =
-          (ctx as unknown as { worktree?: string }).worktree ?? ctx.location.directory
+          typeof wt === "string" && wt.length > 0 ? wt : ctx.location.directory
         const runGit = (args: string[]): string | null => {
           try {
             const res = spawnSync("git", args, {
