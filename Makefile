@@ -274,6 +274,10 @@ test-config: test-interview test-skills test-typecheck
 	bash scripts/validate-decision-variants.sh
 	bash scripts/validate-grilling-gate.sh
 	bash scripts/check-orchestrator-prompt-drift.sh
+	# DIA-261119-ui01: the 2.3.2 loader only accepts the V2 { id, setup } default
+	# export. Host-runnable (node fallback when bun is absent) so a silent
+	# regression to the V1 bare-function shape fails here, not at runtime.
+	bash scripts/validate-plugin-loads.sh
 	bash scripts/test-ticket-gate.sh
 	bash scripts/test-builtin-containment.sh
 	bash scripts/validate-memory-shelf.sh

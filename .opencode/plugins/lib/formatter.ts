@@ -146,13 +146,20 @@ export function runEditTimeFormatter(
 
     const args = (input.args ?? {}) as Record<string, unknown>
 
-    // Step 1 — resolve touched paths
+    // Step 1 - resolve touched paths. Both the live 2.3.2 ids and arg keys
+    // (edit/write -> path, patch -> patchText) and the legacy V1 forms
+    // (edit/write -> filePath, apply_patch -> patchText) are accepted: the live
+    // host emits the former, the pure-sieve tests pin the latter.
     let touchedPaths: string[] = []
     if (input.tool === "edit" || input.tool === "write") {
-      if (typeof args.filePath === "string" && args.filePath) {
-        touchedPaths = [args.filePath]
-      }
-    } else if (input.tool === "apply_patch") {
+      const editedPath =
+        typeof args.path === "string" && args.path
+          ? args.path
+          : typeof args.filePath === "string" && args.filePath
+            ? args.filePath
+            : undefined
+      if (editedPath) touchedPaths = [editedPath]
+    } else if (input.tool === "patch" || input.tool === "apply_patch") {
       touchedPaths = extractPatchPaths(
         typeof args.patchText === "string" ? args.patchText : ""
       )

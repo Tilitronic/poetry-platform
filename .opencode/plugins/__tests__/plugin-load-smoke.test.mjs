@@ -1,18 +1,18 @@
 /**
- * Plugin-load smoke test (DIA-260829-kxqu).
+ * Plugin-load smoke test (DIA-260829-kxqu, V2 contract DIA-261119-ui01).
  *
- * Catches the class of failure where the OpenCode legacy loader iterates
- * Object.values(mod) and calls every exported function as plugin factory
- * with PluginInput. A helper exported for testability (verifyCapabilityToken)
- * then receives PluginInput (object) instead of string and throws
- * "token.startsWith is not a function", which aborts the entire module load
- * and disables task, log_decision, ticket gates, and lifecycle observer.
+ * Catches the class of failure where the plugin surface breaks at load time.
+ * The 2.3.2 loader schema accepts only a default export of the shape
+ * { id, setup(ctx) } (schema union {id, effect} | {id, setup}); a bare
+ * function fails with SchemaError(Expected object at ["default"]), and the V1
+ * `server` key is not part of the schema. V2 validates ONLY the default
+ * export - helper exports are never invoked by the loader, so the old
+ * "every export is Wy-compatible" rule no longer applies.
  *
- * This test actually imports the compiled plugin and invokes the factory
- * as the loader does, asserting no throw and that a valid hooks object is
- * returned. It also asserts the helper remains callable with string args
- * and does NOT throw when (mis)called as factory with PluginInput (loader
- * guard).
+ * This test imports the real plugin, asserts the V2 object shape, runs setup
+ * against the shared fake ctx and asserts the registrations were captured.
+ * It keeps the DIA-260829-kxqu guard: helper exports must stay non-throwing
+ * if called with a non-string argument.
  *
  * Run (inside poetry-dev, Bun only - node --test hangs on active handles):
  *   bun test .opencode/plugins/__tests__/plugin-load-smoke.test.mjs
@@ -20,7 +20,11 @@
 
 import { describe, it } from "node:test"
 import assert from "node:assert/strict"
-import { createTempWorkspace, mockOpencodePlugin } from "./helpers/plugin-harness.mjs"
+import {
+  createHarness,
+  createTempWorkspace,
+  mockOpencodePlugin,
+} from "./helpers/plugin-harness.mjs"
 
 // Try to mock @opencode-ai/plugin for bun; for node the real module is fine.
 // We attempt bun's mock.module if available, otherwise skip.
@@ -67,30 +71,39 @@ function freshCtx() {
 }
 
 describe("plugin-load smoke (DIA-260829-kxqu)", () => {
-  it("default export is a function (plugin factory)", async () => {
-    assert.equal(typeof mod.default, "function", "default export must be function")
+  it("default export is a V2 plugin object (id/setup)", async () => {
+    assert.ok(mod.default && typeof mod.default === "object", "default export must be an object")
+    assert.equal(typeof mod.default.id, "string", "plugin id must be a string")
+    assert.ok(mod.default.id.trim().length > 0, "plugin id must be non-empty")
+    assert.equal(mod.default.id, mod.default.id.trim(), "plugin id must not carry surrounding whitespace")
+    assert.equal(typeof mod.default.setup, "function", "plugin setup must be a function")
   })
 
-  it("default factory loads without throwing token.startsWith and returns hooks", async () => {
+  it("default export is the only plugin surface (no V1 server key, not callable)", async () => {
+    assert.ok(!("server" in mod.default), "V2 schema has no server key")
+    assert.notEqual(typeof mod.default, "function", "V2 default must be an object, not the V1 factory")
+  })
+
+  it("setup registers execute.before/execute.after and an event or tool registration", async () => {
     const ctx = freshCtx()
-    let hooks
     try {
-      hooks = await mod.default(ctx)
-    } catch (err) {
-      assert.fail(`default factory threw: ${err.message}\n${err.stack}`)
+      const harness = await createHarness(ctx.directory)
+      assert.ok(
+        harness.registrations.before > 0,
+        "setup must register an execute.before handler"
+      )
+      assert.ok(
+        harness.registrations.after > 0,
+        "setup must register an execute.after handler"
+      )
+      assert.ok(
+        harness.registrations.subscriptions + harness.registrations.transforms > 0,
+        "setup must subscribe to events or register tools"
+      )
+      await harness.dispose()
     } finally {
       try { ctx.cleanup() } catch { /* ignore cleanup */ }
     }
-    assert.ok(hooks && typeof hooks === "object", "factory must return hooks object")
-    // Must contain at least one known hook; otherwise loader would have no effect
-    const hasKnownHook =
-      "tool.execute.before" in hooks ||
-      "tool" in hooks ||
-      "event" in hooks
-    assert.ok(hasKnownHook, `hooks must contain tool/event, got keys: ${Object.keys(hooks).join(",")}`)
-    // Ensure hooks object does not contain token.startsWith error string
-    const serialized = JSON.stringify(hooks)
-    assert.ok(!serialized.includes("token.startsWith"), "hooks must not contain error")
   })
 
   it("verifyCapabilityToken remains callable with string token and does not throw", async () => {
@@ -101,13 +114,12 @@ describe("plugin-load smoke (DIA-260829-kxqu)", () => {
     assert.equal(result.valid, true, "valid token must verify")
   })
 
-  it("verifyCapabilityToken does NOT throw when called as plugin factory with PluginInput (loader guard)", async () => {
+  it("verifyCapabilityToken does NOT throw when called with a non-string PluginInput-shaped value (helper guard)", async () => {
     assert.equal(typeof mod.verifyCapabilityToken, "function")
     const ctx = freshCtx()
     let result
     let threw = null
     try {
-      // Simulate legacy loader: Object.values(mod) includes verifyCapabilityToken, called with PluginInput
       result = mod.verifyCapabilityToken(ctx)
     } catch (err) {
       threw = err
@@ -117,18 +129,17 @@ describe("plugin-load smoke (DIA-260829-kxqu)", () => {
     if (threw) {
       assert.fail(`verifyCapabilityToken threw when called with PluginInput: ${threw.message} - this is the DIA-260829-kxqu crash`)
     }
-    // When called as factory, it should return an object (empty Hooks or valid:false) not throw
+    // The helper guard returns an object (valid:false) for a non-string value.
     assert.ok(result && typeof result === "object", "loader-guarded call must return object, not throw")
     assert.ok(!String(result).includes("token.startsWith"), "must not contain token.startsWith")
   })
 
-  it("mintCapabilityToken does NOT throw when called as plugin factory", async () => {
+  it("mintCapabilityToken does NOT throw when called with a non-string PluginInput-shaped value", async () => {
     assert.equal(typeof mod.mintCapabilityToken, "function")
     const ctx = freshCtx()
     let threw = null
     try {
       const result = mod.mintCapabilityToken(ctx)
-      // Should return object (Hooks) or string but not throw
       assert.ok(result !== undefined, "mint guard must return something")
     } catch (err) {
       threw = err
@@ -136,58 +147,24 @@ describe("plugin-load smoke (DIA-260829-kxqu)", () => {
       try { ctx.cleanup() } catch { /* ignore cleanup */ }
     }
     if (threw) {
-      assert.fail(`mintCapabilityToken threw when called as factory: ${threw.message}`)
+      assert.fail(`mintCapabilityToken threw when called with PluginInput: ${threw.message}`)
     }
   })
 
-  it("legacy loader simulation: calling every exported function with PluginInput does not throw token.startsWith", async () => {
+  it("helper exports remain non-throwing when invoked directly (V2 loader never calls them)", async () => {
     const ctx = freshCtx()
     const failures = []
     for (const [name, value] of Object.entries(mod)) {
-      if (typeof value === "function") {
-        try {
-          // Call as legacy loader does: fn(input)
-          const result = await value(ctx)
-          // For default, result should be hooks object; for helpers, guard returns {} or valid:false object
-          // We only assert no throw containing token.startsWith
-          if (result && typeof result === "object" && "token" in result) {
-            // ignore
-          }
-        } catch (err) {
-          if (String(err.message).includes("token.startsWith") || String(err.stack).includes("token.startsWith")) {
-            failures.push(`${name}: ${err.message}`)
-          } else {
-            // Other throws are also failures for smoke, but we report
-            failures.push(`${name}: ${err.message}`)
-          }
-        }
-      } else if (value && typeof value === "object" && "server" in value) {
-        try {
-          const serverFn = value.server
-          if (typeof serverFn === "function") {
-            await serverFn(ctx)
-          }
-        } catch (err) {
-          failures.push(`${name}.server: ${err.message}`)
-        }
+      // `default` is the plugin object under V2 and is never invoked here.
+      if (name === "default") continue
+      if (typeof value !== "function") continue
+      try {
+        await value(ctx)
+      } catch (err) {
+        failures.push(`${name}: ${err.message}`)
       }
     }
     try { ctx.cleanup() } catch { /* ignore cleanup */ }
-    assert.equal(failures.length, 0, `loader simulation must not throw, failures: ${failures.join("; ")}`)
-  })
-
-  it("every export is Wy-compatible (function or {server:function})", async () => {
-    function isFn(v) { return typeof v === "function" }
-    function gy(v) {
-      if (isFn(v)) return v
-      if (!v || typeof v !== "object" || !("server" in v)) return undefined
-      if (!isFn(v.server)) return undefined
-      return v.server
-    }
-    const bad = []
-    for (const [k, v] of Object.entries(mod)) {
-      if (!gy(v)) bad.push(k)
-    }
-    assert.equal(bad.length, 0, `all exports must be Wy-compatible, bad: ${bad.join(",")}`)
+    assert.equal(failures.length, 0, `helper exports must not throw when invoked directly, failures: ${failures.join("; ")}`)
   })
 })

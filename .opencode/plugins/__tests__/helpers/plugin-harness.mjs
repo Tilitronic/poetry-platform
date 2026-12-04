@@ -65,9 +65,244 @@ export function mockOpencodePlugin() {
   _mock.module("@opencode-ai/plugin", () => ({ tool: toolFn }))
 }
 
-export async function createHarness(directory) {
-  const { default: createDelegationObserver } = await import("../../delegation-observer.ts")
-  return createDelegationObserver({ directory, client: { app: { log: async () => {} } } })
+// ---------------------------------------------------------------------------
+// V2 plugin harness (DIA-261112-exon / DIA-261119-ui01)
+// ---------------------------------------------------------------------------
+// The 2.3.2 loader hands setup() a live ctx and the plugin REGISTERS its work:
+// tool hooks are captured by name, bus events arrive from an async iterable,
+// and tools are added through a transform editor. The setup return value is
+// cleanup for plugin-OWNED resources only - it is not a hooks object.
+//
+// The fake ctx deliberately has NO `client` and no top-level `directory`:
+// both are V1-only surfaces, so a plugin that still reaches for one fails
+// loudly here instead of silently degrading.
+
+function createEventStream() {
+  const subscriptions = new Set()
+
+  function finish(sub) {
+    if (sub.done) return
+    sub.done = true
+    subscriptions.delete(sub)
+    if (sub.waiter) {
+      const resolve = sub.waiter
+      sub.waiter = null
+      resolve({ done: true, value: undefined })
+    }
+  }
+
+  return {
+    subscribe(options = {}) {
+      const types =
+        options.types === undefined
+          ? undefined
+          : Array.isArray(options.types)
+            ? [...options.types]
+            : [options.types]
+      const sub = { queue: [], waiter: null, done: false, types }
+      subscriptions.add(sub)
+      if (options.signal) {
+        if (options.signal.aborted) finish(sub)
+        else options.signal.addEventListener("abort", () => finish(sub), { once: true })
+      }
+      return {
+        [Symbol.asyncIterator]() {
+          return {
+            next() {
+              if (sub.done) return Promise.resolve({ done: true, value: undefined })
+              if (sub.queue.length > 0) {
+                return Promise.resolve({ done: false, value: sub.queue.shift() })
+              }
+              return new Promise((resolve) => {
+                sub.waiter = resolve
+              })
+            },
+            return() {
+              finish(sub)
+              return Promise.resolve({ done: true, value: undefined })
+            },
+          }
+        },
+      }
+    },
+    emit(event) {
+      let delivered = 0
+      for (const sub of subscriptions) {
+        if (sub.done) continue
+        if (sub.types !== undefined && !sub.types.includes(event.type)) continue
+        delivered += 1
+        if (sub.waiter) {
+          const resolve = sub.waiter
+          sub.waiter = null
+          resolve({ done: false, value: event })
+        } else {
+          sub.queue.push(event)
+        }
+      }
+      return delivered
+    },
+    closeAll() {
+      for (const sub of [...subscriptions]) finish(sub)
+    },
+  }
+}
+
+export async function createHarness(directory, options = {}) {
+  const hookHandlers = new Map()
+  const subscriptions = []
+  const transforms = []
+  const tools = new Map()
+  let eventSeq = 0
+
+  const stream = createEventStream()
+
+  const editor = {
+    list: () => [...tools.values()],
+    get: (id) => tools.get(id),
+    namespace: () => {},
+    add: (definition) => {
+      tools.set(definition.name, definition)
+    },
+    update: (id, update) => {
+      const definition = tools.get(id)
+      if (definition) update(definition)
+    },
+    remove: (id) => {
+      tools.delete(id)
+    },
+  }
+
+  const ctx = {
+    location: {
+      directory,
+      workspaceID: "wrk_plugin_harness",
+      project: { id: "prj_plugin_harness", directory, canonical: directory },
+    },
+    options: {},
+    event: {
+      subscribe: (options) => {
+        subscriptions.push(options ?? {})
+        return stream.subscribe(options)
+      },
+    },
+    tool: {
+      reload: async () => {},
+      list: async () => [...tools.values()],
+      transform: (callback) => {
+        transforms.push(callback)
+        callback(editor)
+        return Promise.resolve({ dispose: async () => {} })
+      },
+      hook: (name, callback) => {
+        const handlers = hookHandlers.get(name) ?? []
+        handlers.push(callback)
+        hookHandlers.set(name, handlers)
+        return Promise.resolve({
+          dispose: async () => {
+            const index = handlers.indexOf(callback)
+            if (index >= 0) handlers.splice(index, 1)
+          },
+        })
+      },
+    },
+    permission: {
+      list: async () => [],
+      get: async () => undefined,
+      reply: async () => {},
+      assert: async () => {},
+      hook: () => Promise.resolve({ dispose: async () => {} }),
+    },
+    session: {
+      list: async () => ({ data: [], cursor: {} }),
+      create: async () => ({ data: { id: "ses_plugin_harness" } }),
+      prompt: async () => ({ data: {} }),
+    },
+    provider: {
+      list: async () => ({ data: { all: [] } }),
+    },
+    storage: {
+      get: async () => undefined,
+      set: async () => {},
+      remove: async () => {},
+      scan: async () => ({ data: [] }),
+    },
+  }
+
+  // The lane-worktree seam still reads ctx.worktree as a path string (V1
+  // factory contract). Only tests that need that seam pass it in, so the
+  // default fake ctx stays strictly V2-shaped.
+  if (options.worktree !== undefined) {
+    ctx.worktree = options.worktree
+  }
+
+  const mod = await import("../../delegation-observer.ts")
+  // No shape guard here on purpose: a V1 bare-function default surfaces as
+  // "setup is not a function", which is exactly the contract break the suite
+  // must report.
+  const cleanup = await mod.default.setup(ctx)
+
+  function handlersFor(name) {
+    return hookHandlers.get(name) ?? []
+  }
+
+  async function invoke(name, event) {
+    const handlers = handlersFor(name)
+    if (handlers.length === 0) {
+      throw new Error(`no "${name}" handler was registered by setup`)
+    }
+    // Sequential await: a throw is the V2 block contract, so it must propagate.
+    for (const handler of [...handlers]) await handler(event)
+  }
+
+  async function before(event) {
+    return invoke("execute.before", event)
+  }
+
+  async function after(event) {
+    return invoke("execute.after", event)
+  }
+
+  async function emit(kind, data) {
+    eventSeq += 1
+    const event = { id: `evt_${kind}_${eventSeq}`, type: kind, data }
+    if (stream.emit(event) === 0) {
+      throw new Error(`no live event subscription accepted "${kind}"`)
+    }
+    // Let the plugin's background drain reach the handler (handlers may await).
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    return event
+  }
+
+  async function dispose() {
+    stream.closeAll()
+    if (typeof cleanup === "function") await cleanup()
+    hookHandlers.clear()
+  }
+
+  const registrations = {
+    get before() {
+      return handlersFor("execute.before").length
+    },
+    get after() {
+      return handlersFor("execute.after").length
+    },
+    get subscriptions() {
+      return subscriptions.length
+    },
+    get transforms() {
+      return transforms.length
+    },
+  }
+
+  return {
+    ctx,
+    before,
+    after,
+    emit,
+    tools: () => Object.fromEntries(tools),
+    dispose,
+    registrations,
+  }
 }
 
 export function mockChildProcess(behavior) {

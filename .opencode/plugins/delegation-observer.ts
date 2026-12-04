@@ -4,29 +4,30 @@
  * DIA-261112-exon (ADR 16, .sdd/dev-infra/architecture.md:168): the file-locked
  * JSONL journal (registry.jsonl / messages.jsonl) is retired. This plugin now
  * enforces gates only — it writes no session log. The remaining state is
- * in-memory (adaptive routing, context policy, apoptosis, batch tracking) or
- * the small JSON markers under .opencode/session/ (boot marker, conspect /
- * analysis pending).
+ * in-memory (adaptive routing, apoptosis, batch tracking) or the small JSON
+ * markers under .opencode/session/ (boot marker, conspect / analysis pending).
  *
- * Hook surface (real @opencode-ai/plugin@1.18.10 shapes):
- *  - "tool.execute.before"  (input, output) - A1 batch-dispatch check (warns
- *    on unsafe parallel task() batches per DIA-144/BATCH-DISPATCH A/B/C)
- *  - "tool.execute.after"   (input, output) — A2 task_id capture (parsed from
- *    output.output, a text string; input.result does not exist) + DIA-105
+ * Hook surface (OpenCode 2.3.2 V2 contract, DIA-261119-ui01):
+ *  - "execute.before" (ctx.tool.hook) - A1 batch-dispatch check (warns on
+ *    unsafe parallel subagent batches per DIA-144/BATCH-DISPATCH A/B/C); the
+ *    event carries sessionID/tool/id at top level and the tool args as
+ *    `input` (V1 read them from output.args).
+ *  - "execute.after" (ctx.tool.hook) - A2 child-session capture (from
+ *    result.metadata.sessionID, with the V1 text parser as fallback) + DIA-105
  *    edit-time formatter hook (PostToolUse pattern): after an agent edits a
- *    file via edit/write/apply_patch, run `npx --no-install prettier --write`
- *    on the touched file(s) so formatting diffs do not accumulate until the
- *    DIA-094 commit gate. NON-FATAL by construction: a missing/erroring
- *    formatter warns and never blocks the edit.
+ *    file via edit/write/patch, run `npx --no-install prettier --write` on the
+ *    touched file(s) so formatting diffs do not accumulate until the DIA-094
+ *    commit gate. NON-FATAL by construction: a missing/erroring formatter
+ *    warns and never blocks the edit.
  *    Deliberately prettier-only (no eslint --fix) and repo-config-respecting
  *    (prettier natively honors .prettierignore/.prettierrc). The seam lives in
  *    lib/formatter.ts (ADR 16 keeps the formatter, retires its journal row).
- *  - "event"                (input) — C1 session lifecycle catch-all:
- *    session.created → role/lane capture, session.idle → apoptosis + S6 gate,
- *    session.error → apoptosis
+ *  - bus events (ctx.event.subscribe) - C1 session lifecycle: session.created
+ *    role/lane capture, session.idle apoptosis + S6 gate,
+ *    session.execution.failed apoptosis (V1 session.error does not exist).
  *
  * Design rules enforced: A1 batch-dispatch check (warns on unsafe parallel
- * task() batches; advisory not blocking), A2 task_id capture, DIA-105
+ * subagent batches; advisory not blocking), A2 child-session capture, DIA-105
  * edit-time format (non-fatal, ignore-set-scoped, deterministic local
  * prettier). A5 final-message quality is orchestrator self-discipline only:
  * ADR 16 removed its journal row and this plugin never gates it.
@@ -44,7 +45,9 @@ import {
   writeFileSync,
 } from "node:fs"
 import { join } from "node:path"
-import { tool, type Hooks, type Plugin } from "@opencode-ai/plugin"
+// V2 authoring SDK (DIA-261119-ui01). `@opencode-ai/plugin` is the V1 compat
+// bridge; its `tool()` helper and `tool.schema` do not exist on 2.3.2.
+import type { Plugin } from "@opencode/plugin"
 // Shared error helpers consolidated from this file + needs-input-observer
 // (DIA-260825-oyh). Explicit .ts extension: plugins load via
 // node --experimental-strip-types as individual files (no bundler).
@@ -95,9 +98,12 @@ const ROUTING_WRITE_KEY = Symbol.for("delegation-observer.routingWriteTimer")
 
 /**
  * Parse a task() tool result to recover the child session id.
- * Mirrors the established parser (oh-my-opencode-slim/src/utils/task.ts:20-38):
- * the task() tool returns `task_id: ses_123` and/or XML `<task id="...">`.
- * In OpenCode the task_id IS the spawned child session id.
+ * SECONDARY fallback only (DIA-261119-ui01): on 2.3.2 the authoritative id is
+ * `event.result.metadata.sessionID` - a completed subagent result carries none
+ * of these markers. Kept for providers/tests that still wrap the id in the
+ * result text. Mirrors the established parser
+ * (oh-my-opencode-slim/src/utils/task.ts:20-38): `task_id: ses_123` and/or XML
+ * `<task id="...">`. In OpenCode the task_id IS the spawned child session id.
  */
 function parseTaskIdFromTaskOutput(output: string): string | undefined {
   const xmlMatch = /<task\s+[^>]*\bid=["']([^"']+)["'][^>]*>/i.exec(output)
@@ -182,8 +188,8 @@ const routingWriteStore = globalThis as unknown as Record<symbol, ReturnType<typ
 //    edit.
 //  - Performance: files larger than FORMATTER_MAX_BYTES are skipped (binary /
 //    generated blobs are never worth reformatting).
-//  - Scope: only files the agent ACTUALLY touched (edit/write filePath,
-//    apply_patch paths extracted from the patch). No whole-tree passes.
+//  - Scope: only files the agent ACTUALLY touched (edit/write path, patch
+//    paths extracted from the patch). No whole-tree passes.
 
 // DIA-144/DIA-172: approved conflict-free parallel task() batch patterns
 // (mirror of the BATCH-DISPATCH rule in oh-my-opencode-slim.jsonc).
@@ -275,34 +281,46 @@ function isSafeTaskBatch(
 // Phase 3b) which tracks task-level completion. This breaker tracks
 // per-tool execution errors at a finer granularity.
 
-const delegationObserver: Plugin = async (ctx) => {
+// V2 types a tool's execute as returning Tool.Result, but the host adapter
+// forwards the return value verbatim. A tool with no declared output schema
+// must hand back an object carrying a non-empty string `content`; one narrow
+// shape keeps the SDK cast in a single place at the ctx.tool.transform
+// registration.
+interface PlainTool {
+  name: string
+  description: string
+  input: Record<string, unknown>
+  execute: (
+    args: Record<string, unknown>,
+    context: { sessionID?: string }
+  ) => Promise<{ content: string }>
+}
+
+// Payload fields this plugin reads from the bus. Optional on purpose: the real
+// union carries ~90 event members and only these are ever touched.
+type BusEvent = {
+  type: string
+  data?: {
+    sessionID?: string
+    parentID?: string
+    title?: string
+    agent?: string
+    error?: unknown
+  }
+}
+
+// Live 2.3.2 tool ids (DIA-261119-ui01). The V1 ids task/bash/apply_patch are
+// deliberately NOT accepted as aliases: the drift-guard tests assert they stay
+// inert, because a host that emitted them would be a different contract and
+// silently matching both would hide a real id change.
+const TOOL_SUBAGENT = "subagent"
+const TOOL_SHELL = "shell"
+const TOOL_PATCH = "patch"
+
+async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
   // Session state root: adaptive routing state + the small pending markers
   // live here. Under .opencode/session/ (gitignored via .gitignore:82).
-  const handoffDir = join(ctx.directory, ".opencode/session")
-
-  // DIA-080 (Option A): in-memory per-session counters powering the
-  // context_usage estimate, keyed by the session that triggers the activity.
-  // The estimate must scope to the CURRENT orchestrator session. Non-
-  // persistent by design: a plugin restart resets the counters, and the
-  // estimate is a proxy signal anyway (not token-accurate).
-  const sessionDelegationCount = new Map<string, number>()
-
-  // DIA-219: per-session context growth velocity tracking. Stores the last
-  // usage_fraction reported for each session so the next context_usage call
-  // can compute delta (velocity). Keys match the callingSession used by
-  // sessionDelegationCount (the orchestrator's own session).
-  const lastContextUsage = new Map<string, number>()
-
-  // DIA-260822-medh: adaptive session-compaction policy state. Reuses
-  // lastContextUsage (above) for the previous usage_fraction rather than
-  // duplicating usage state; the remaining fields are minimal flags. In-memory
-  // only since ADR 16 retired the journal that used to seed it at boot.
-  interface ContextPolicyState {
-    warned60: boolean
-    compacted: boolean
-    warned85PostCompact: boolean
-  }
-  const contextPolicyState = new Map<string, ContextPolicyState>()
+  const handoffDir = join(ctx.location.directory, ".opencode/session")
 
   // Child session id (task_id) -> agent name captured at dispatch. Used for
   // lane attribution (researcher/conspecter gates, read-only classification,
@@ -343,15 +361,15 @@ const delegationObserver: Plugin = async (ctx) => {
   // heuristic). There is no message_id in the hook input, so we group by
   // session and reset on tool.execute.after. Parallel tool calls fire all
   // `before` hooks before any `after` hook, so task()+other tools in one
-  // message is still detected. Each entry also carries the task()
-  // subagent_type (DIA-144) so the A1 batch check can classify the parallel
-  // task() lanes against the approved BATCH-DISPATCH patterns, plus the
+  // message is still detected. Each entry also carries the dispatch lane
+  // (input.agent, DIA-144) so the A1 batch check can classify the parallel
+  // subagent lanes against the approved BATCH-DISPATCH patterns, plus the
   // worktree assertion extracted from the task payload (DIA-172 batch D -
   // /WORKTREE:\s*(\S+)/i against description+prompt; only task() calls carry
   // a meaningful value).
   const turnToolCalls = new Map<
     string,
-    Array<{ tool: string; subagent_type?: string; worktree?: string }>
+    Array<{ tool: string; agent?: string; worktree?: string }>
   >()
 
   // sessionID -> lifecycle metadata captured at session.created. Used to
@@ -477,7 +495,7 @@ const delegationObserver: Plugin = async (ctx) => {
     const worktrees = sessionWorktrees.get(sessionID)
     if (worktrees && worktrees.size > 0) {
       for (const wtPath of worktrees) {
-        safeRemoveWorktree(wtPath, ctx.directory)
+        safeRemoveWorktree(wtPath, ctx.location.directory)
       }
       sessionWorktrees.delete(sessionID)
     }
@@ -637,11 +655,11 @@ const delegationObserver: Plugin = async (ctx) => {
     if (Date.now() - gitCache.updated > GIT_CACHE_TTL_MS) {
       try {
         gitCache.hash = readFileSync(
-          join(ctx.directory, ".git/HEAD"),
+          join(ctx.location.directory, ".git/HEAD"),
           "utf-8"
         ).trim()
         if (gitCache.hash.startsWith("ref: ")) {
-          const refPath = join(ctx.directory, ".git", gitCache.hash.slice(5))
+          const refPath = join(ctx.location.directory, ".git", gitCache.hash.slice(5))
           try {
             gitCache.hash = readFileSync(refPath, "utf-8").trim()
           } catch {
@@ -835,8 +853,9 @@ const delegationObserver: Plugin = async (ctx) => {
    * formatter failure cannot break the agent's edit or the session.
    *
    * Scope resolution (each step may short-circuit):
-   *   1. Touched paths: edit/write -> args.filePath; apply_patch -> every
-   *      path extracted from the patch markers (extractPatchPaths).
+   *   1. Touched paths: edit/write -> args.path (V1: args.filePath); patch
+   *      (V1: apply_patch) -> every path extracted from the patch markers
+   *      (extractPatchPaths).
    *   2. Ignore set (FORMATTER_IGNORE_PREFIXES): silent skip — session
    *      artifacts, research artifacts, hand-controlled ticket ledger and
    *      archived specs are explicitly out of the formatter's scope.
@@ -855,133 +874,26 @@ const delegationObserver: Plugin = async (ctx) => {
    * The seam lives in lib/formatter.ts; this file only invokes it.
    */
 
-  // DIA-260822-medh: token-accurate context measurement, shared by the
-  // context_usage tool AND the adaptive session-compaction policy so both
-  // report the SAME usage_fraction (same computation as the TUI). Direct
-  // live read of the last assistant message's tokens / model context limit.
-  // Returns undefined when no token-accurate signal exists (fresh session);
-  // throws on client-call failure so callers can fail-soft.
-  async function measureUsageFraction(
-    sessionID: string
-  ): Promise<number | undefined> {
-    const messagesRes = await ctx.client.session.messages({
-      path: { id: sessionID },
-    })
-    const messages = messagesRes.data
-    let directTokens: number | undefined
-    let contextWindow = 1_000_000
-    if (messages && messages.length > 0) {
-      for (let i = messages.length - 1; i >= 0; i--) {
-        const info = messages[i].info
-        if (info.role !== "assistant") continue
-        const t = info.tokens as
-          | Partial<{
-              input: number
-              output: number
-              reasoning: number
-              cache: Partial<{ read: number; write: number }>
-            }>
-          | undefined
-        const total =
-          (typeof t?.input === "number" ? t.input : 0) +
-          (typeof t?.output === "number" ? t.output : 0) +
-          (typeof t?.reasoning === "number" ? t.reasoning : 0) +
-          (typeof t?.cache?.read === "number" ? t.cache.read : 0) +
-          (typeof t?.cache?.write === "number" ? t.cache.write : 0)
-        if (total > 0) {
-          directTokens = total
-          try {
-            const provRes = await ctx.client.provider.list()
-            const provider = provRes.data?.all.find(
-              (p) => p.id === info.providerID
-            )
-            const limit = provider?.models[info.modelID]?.limit?.context
-            if (typeof limit === "number" && limit > 0) {
-              contextWindow = limit
-            }
-          } catch {
-            // provider.list() failure -> keep the 1M fallback.
-          }
-          break
-        }
-      }
+  // The edit-time formatter seam lives in lib/formatter.ts; this file only
+  // invokes it. (The context-measurement / adaptive-compaction surface was
+  // retired under DIA-261119-ui01: handoffs and compaction are strictly manual
+  // on V2, so there is no token read, policy, or usage cache here anymore.)
+
+  // === tool.execute.before registration (A1 + gates) ===
+  // V2 carries the tool args on `event.input` and the call id on `event.id`
+  // (V1 read `output.args` / `input.callID`). The two aliases below keep every
+  // gate body in this block byte-identical to its V1 form.
+  await ctx.tool.hook("execute.before", async (event) => {
+    const input = {
+      sessionID: event.sessionID,
+      tool: event.tool,
+      callID: event.id,
     }
-    if (directTokens === undefined) return undefined
-    return Math.min(directTokens / contextWindow, 1)
-  }
-
-  // DIA-260822-medh: adaptive session-compaction policy. Driven by the
-  // session.status lifecycle event. Measures token-accurately, then emits
-  // advisory events + user messages at 60% (rate-limited), first 85%
-  // (/compact), and post-first-compaction 85% (new-session handoff).
-  // Fail-soft: a measurement error emits context-policy-error and never
-  // blocks the session. Reuses lastContextUsage for the previous fraction.
-  async function runContextPolicy(sessionID: string): Promise<void> {
-    if (!sessionID) return
-    let state = contextPolicyState.get(sessionID)
-    if (!state) {
-      state = { warned60: false, compacted: false, warned85PostCompact: false }
-      contextPolicyState.set(sessionID, state)
-    }
-
-    let currentUsage: number
-    try {
-      const measured = await measureUsageFraction(sessionID)
-      if (measured === undefined) return // no token-accurate signal; skip
-      currentUsage = measured
-    } catch {
-      // Fail-soft: measurement error must not block the session.
-      tuiSafeWarn(
-        `[delegation-observer] context policy measurement failed for ${sessionID}`
-      )
-      return
-    }
-
-    const prevUsage = lastContextUsage.get(sessionID)
-
-    // 60% readiness warning (rate-limited via warned60 flag).
-    if (currentUsage > 0.6) {
-      if (!state.warned60) {
-        state.warned60 = true
-        tuiSafeWarn(
-          `[delegation-observer] CONTEXT 60%: session ${sessionID} at ${Math.round(
-            currentUsage * 100
-          )}% - consider wrapping up the current turn; a /compact may be near.`
-        )
-      }
-    } else {
-      state.warned60 = false // dropped below 60% -> reset rate limit
-    }
-
-    // 85% proactive compaction (first crossing) or post-compaction handoff.
-    if (currentUsage > 0.85 && (prevUsage === undefined || prevUsage <= 0.85)) {
-      if (state.compacted) {
-        if (!state.warned85PostCompact) {
-          state.warned85PostCompact = true
-          tuiSafeWarn(
-            `[delegation-observer] CONTEXT 85% (post-compaction): session ${sessionID} at ${Math.round(
-              currentUsage * 100
-            )}% - start a new session; carry forward via handoff.`
-          )
-        }
-      } else {
-        tuiSafeWarn(
-          `[delegation-observer] CONTEXT 85%: session ${sessionID} at ${Math.round(
-            currentUsage * 100
-          )}% - run /compact to reclaim context before it degrades.`
-        )
-      }
-    }
-
-    lastContextUsage.set(sessionID, currentUsage)
-  }
-
-  const hooks: Hooks = {
+    const output = { args: event.input }
     // A1: warn on task() calls sharing a message when the parallel task()
     // batch is not an approved conflict-free pattern (DIA-144; BATCH-DISPATCH
     // rule A/B/C). Grouped per session (message_id does not exist in the
     // input); the per-session list is reset on tool.execute.after.
-    "tool.execute.before": async (input, output) => {
       // DIA-220 FIX 1: apoptosis short-circuit. If this session has
       // undergone apoptosis (circuit.open + session.error/idle), block all
       // further dispatches. The session is effectively dead.
@@ -993,23 +905,23 @@ const delegationObserver: Plugin = async (ctx) => {
       }
 
       const calls = turnToolCalls.get(input.sessionID) ?? []
-      // Capture subagent_type alongside the tool name — same runtime args
-      // contract as the ticket-gate block below (task args live in
-      // output.args, read through unknown) — so the DIA-144 batch check can
-      // classify the parallel task() lanes. Non-task tools carry no agent.
+      // Capture the dispatch lane alongside the tool name - the live host
+      // carries it in input.agent (V1: input.subagent_type) - so the DIA-144
+      // batch check can classify the parallel subagent lanes. Non-subagent
+      // tools carry no lane.
       const taskArgs =
-        input.tool === "task"
+        input.tool === TOOL_SUBAGENT
           ? ((output as unknown as { args?: unknown }).args ?? {})
           : {}
       const taskArgRecord = taskArgs as Record<string, unknown>
       const taskSubagent =
-        typeof taskArgRecord.subagent_type === "string"
-          ? taskArgRecord.subagent_type
+        typeof taskArgRecord.agent === "string"
+          ? taskArgRecord.agent
           : undefined
       // DIA-172 batch D: extract the WORKTREE assertion from the task payload
       // via the shared extractor (single-marker contract, see function doc).
       let worktree: string | undefined
-      if (input.tool === "task") {
+      if (input.tool === TOOL_SUBAGENT) {
         const description =
           typeof taskArgRecord.description === "string"
             ? taskArgRecord.description
@@ -1018,7 +930,7 @@ const delegationObserver: Plugin = async (ctx) => {
           typeof taskArgRecord.prompt === "string" ? taskArgRecord.prompt : ""
         worktree = extractWorktreeMarker(description, prompt)
       }
-      calls.push({ tool: input.tool, subagent_type: taskSubagent, worktree })
+      calls.push({ tool: input.tool, agent: taskSubagent, worktree })
       turnToolCalls.set(input.sessionID, calls)
       // DIA-260827-4q3h: reviewer immutable git envelope. The reviewer lane
       // runs bash-denied (opencode.jsonc agent reviewer: edit/bash/task deny),
@@ -1032,7 +944,7 @@ const delegationObserver: Plugin = async (ctx) => {
       // unresolvable/empty with actionable errors leaving the prompt
       // unchanged. Reviewer-only: every other lane skips this block (inert).
       // Rollback = delete this block (reviewer falls back to file inspection).
-      if (input.tool === "task" && taskSubagent === "reviewer") {
+      if (input.tool === TOOL_SUBAGENT && taskSubagent === "reviewer") {
         const reviewDescription =
           typeof taskArgRecord.description === "string"
             ? taskArgRecord.description
@@ -1078,7 +990,7 @@ const delegationObserver: Plugin = async (ctx) => {
         // ctx.worktree is the lane worktree in production; the bun harness
         // only supplies directory, so fall back to it.
         const gitCwd =
-          (ctx as unknown as { worktree?: string }).worktree ?? ctx.directory
+          (ctx as unknown as { worktree?: string }).worktree ?? ctx.location.directory
         const runGit = (args: string[]): string | null => {
           try {
             const res = spawnSync("git", args, {
@@ -1155,13 +1067,13 @@ const delegationObserver: Plugin = async (ctx) => {
       // holds MORE than one task() call. A single task() alongside semantic
       // tools is a lone delegation, not a parallel batch -
       // classifying it produced false positives (F4).
-      const taskCalls = calls.filter((c) => c.tool === "task")
-      if (input.tool === "task" && taskCalls.length > 1) {
+      const taskCalls = calls.filter((c) => c.tool === TOOL_SUBAGENT)
+      if (input.tool === TOOL_SUBAGENT && taskCalls.length > 1) {
         // DIA-144/DIA-172: warn only when the parallel task() batch is UNSAFE.
         // Approved conflict-free batches (BATCH-DISPATCH rule A/B/C/D) pass
         // silently; unrecognized/unknown lanes keep the default warn.
         const taskPayloads = taskCalls.map((c) => ({
-          agent: c.subagent_type ?? "",
+          agent: c.agent ?? "",
           worktree: c.worktree,
         }))
         if (!isSafeTaskBatch(taskPayloads)) {
@@ -1176,7 +1088,7 @@ const delegationObserver: Plugin = async (ctx) => {
       // DIA-211 Phase 3c: resource pressure adaptation runs BEFORE adaptive
       // dispatch -- it may modify the prompt (YAGNI constraints) or throw
       // (critical pressure blocks non-critical dispatches).
-      if (input.tool === "task") {
+      if (input.tool === TOOL_SUBAGENT) {
         // === DIA-218: Circuit breaker gate ===
         // When the circuit for this session is OPEN, block the dispatch to
         // prevent infinite error loops. The circuit opens after 3 errors in
@@ -1225,7 +1137,7 @@ const delegationObserver: Plugin = async (ctx) => {
       // Fail-soft on scan errors: a missing/unreadable tickets directory is
       // treated as "ticket not found" (warn, not block) -- a broken gate is
       // worse than no gate (fail-soft, like the other gates).
-      if (input.tool === "task") {
+      if (input.tool === TOOL_SUBAGENT) {
         // === Capability token bypass (DIA-260820-jlu0) ===
         // A valid HMAC-signed capability token in the dispatch text bypasses
         // the DIA-217 ticket gate. Scoped to specific operations to limit
@@ -1277,7 +1189,7 @@ const delegationObserver: Plugin = async (ctx) => {
         // F2: it sets `metaTaskBypass` and does NOT early-return from the whole
         // hook -- so the dispatch still flows through the §10 TICKET GATE
         // (DIA-063, ~line 3156) and the DIA-230 routing-order gate (~line 3193),
-        // which are separate `if (input.tool === "task")` blocks after this one.
+        // which are separate `if (input.tool === TOOL_SUBAGENT)` blocks after this one.
         // Only the DIA-217 resolution block below is skipped.
         // DIA-260831-h3i4 F3 (developer-directed, cycle 2): prompt and
         // description are checked SEPARATELY against the strict procedural
@@ -1359,7 +1271,7 @@ const delegationObserver: Plugin = async (ctx) => {
         // (scanTickets is the single ticket scanner), then
         // require the resolved ticket to be OPEN. FAIL CLOSED: not found, not
         // OPEN, or scan/read error all hard-block the dispatch.
-        const ticketsDir = join(ctx.directory, TICKETS_DIR_REL)
+        const ticketsDir = join(ctx.location.directory, TICKETS_DIR_REL)
         const normalizedId = ticketId.toUpperCase()
         let ticketStatus: string | null = null
         try {
@@ -1403,7 +1315,7 @@ const delegationObserver: Plugin = async (ctx) => {
       //      by the same sessionAgent backfill.
       // The backfill covers cases 1 and 4, NOT cases 2 and 3. Nobody may
       // read this tripwire as covering pre-restart or revived sessions.
-      if (input.tool === "bash") {
+      if (input.tool === TOOL_SHELL) {
         // Same runtime args contract as the gates above: tool args live in
         // output.args, read through unknown.
         const bashArgs =
@@ -1440,7 +1352,7 @@ const delegationObserver: Plugin = async (ctx) => {
       // it is the correlation signal, finding A).
       // Fail-soft: any scan error (missing dir included, finding D) allows the
       // dispatch — a broken gate is worse than no gate.
-      if (input.tool === "task") {
+      if (input.tool === TOOL_SUBAGENT) {
         let subagentType = ""
         let description = ""
         try {
@@ -1450,7 +1362,7 @@ const delegationObserver: Plugin = async (ctx) => {
             ((output as unknown as { args?: unknown }).args ??
               {}) as Record<string, unknown>
           subagentType =
-            typeof args.subagent_type === "string" ? args.subagent_type : ""
+            typeof args.agent === "string" ? args.agent : ""
           description =
             typeof args.description === "string" ? args.description : ""
           const prompt =
@@ -1461,7 +1373,7 @@ const delegationObserver: Plugin = async (ctx) => {
           // Decision logic lives in ./lib/routing-gate.ts (DIA-260827-uv:
           // single source of truth shared with the node:test suite).
           // Runs BEFORE the ticket-gate early returns so it fires for ALL
-          // task() calls where subagent_type is coder and
+          // subagent calls where the dispatch lane (input.agent) is coder and
           // prompt contains config-work paths. BLOCKING: the dispatch is
           // rejected when no on-disk ai-specialist gate record exists for the
           // dispatch's DIA ticket (DIA-261112-exon, ADR 16). Same blocking
@@ -1470,8 +1382,8 @@ const delegationObserver: Plugin = async (ctx) => {
             const gateResult = evaluateRoutingGate({
               subagentType,
               dispatchText,
-              learningsDir: join(ctx.directory, LEARNINGS_DIR_REL),
-              learningsIndexPath: join(ctx.directory, LEARNINGS_INDEX_REL),
+              learningsDir: join(ctx.location.directory, LEARNINGS_DIR_REL),
+              learningsIndexPath: join(ctx.location.directory, LEARNINGS_INDEX_REL),
             })
             if (gateResult.violation) {
                 rollbackAdaptiveDispatch(input.callID)
@@ -1527,7 +1439,7 @@ const delegationObserver: Plugin = async (ctx) => {
           // tickets directory (finding D) — and the catch below converts any
           // non-gate throw into warn + allow (fail-soft: a broken gate is
           // worse than no gate).
-          const ticketsDir = join(ctx.directory, TICKETS_DIR_REL)
+          const ticketsDir = join(ctx.location.directory, TICKETS_DIR_REL)
           const diaIds =
             // DIA-234: accept both sequential (DIA-NNN) and datetime (DIA-YYMMDD-XXXX) formats.
             // Lowercase-only enforcement: generator produces lowercase suffixes, no /gi flag.
@@ -1588,42 +1500,64 @@ const delegationObserver: Plugin = async (ctx) => {
           )
         }
       }
-    },
+    })
 
-    // A2 (B3): capture task_id from the task() tool RESULT. Per the d.ts the
-    // result is the SECOND argument output.output — a text string; input.result
-    // does not exist. Parse with the established parser pattern.
-    "tool.execute.after": async (input, output) => {
-      // DIA-220 FIX 1: apoptosis short-circuit. Same check as
-      // tool.execute.before — if the session is dead, skip all processing.
-      if (apoptosisSessions.has(input.sessionID)) {
-        return
-      }
-
-      // Reset the per-session turn-tracking list (message-boundary heuristic).
-      turnToolCalls.delete(input.sessionID)
-
-      // === DIA-218: Tool-level circuit breaker error tracking ===
-      // Detect tool execution errors and feed the circuit breaker. An error
-      // is: (a) for task() calls, the output does NOT match the completed
-      // state regex; (b) for all other tools, an empty or missing output
-      // indicates failure. The circuit breaker tracks a sliding window of
-      // the last 5 calls per session.
-      {
-        const text = typeof output?.output === "string" ? output.output : ""
-        let isError: boolean
-        if (input.tool === "task") {
-          // task() success is detected by the state attribute in the output.
-          isError = !/state\b\s*[:=]\s*["']?completed["']?/i.test(text)
-        } else {
-          // Non-task tools: empty output = likely error (tool produced
-          // nothing). Non-empty = likely success. This is a heuristic --
-          // some tools legitimately return empty on success, but the
-          // circuit breaker is a safety net, not a precision instrument.
-          isError = text.trim().length === 0
+  // === tool.execute.after registration (A2 + DIA-105 formatter) ===
+  // Same alias trick: the call args are event.input, and the tool result (or
+  // the failure, on status "error") rides on the event itself.
+  await ctx.tool.hook("execute.after", async (event) => {
+    const input = {
+      sessionID: event.sessionID,
+      tool: event.tool,
+      callID: event.id,
+      args: event.input,
+    }
+    // Live 2.3.2 result: output is the tool's own output and metadata.sessionID
+    // is the child session id for a subagent dispatch. A completed dispatch
+    // carries NO state="completed" / <task id= / task_id: / <task_result>
+    // marker, and metadata.status stays "running" forever - success is ONLY
+    // event.status. `result` is absent on the error arm of the union.
+    const output = (
+      event as {
+        result?: {
+          output?: unknown
+          metadata?: { sessionID?: unknown }
         }
-        toolCircuitBreaker.record(input.sessionID, isError)
       }
+    ).result
+    const succeeded = event.status !== "error"
+    const metaSessionID =
+      typeof output?.metadata?.sessionID === "string"
+        ? output.metadata.sessionID
+        : undefined
+
+    // DIA-220 FIX 1: apoptosis short-circuit. Same check as
+    // tool.execute.before - if the session is dead, skip all processing.
+    if (apoptosisSessions.has(input.sessionID)) {
+      return
+    }
+
+    // Reset the per-session turn-tracking list (message-boundary heuristic).
+    turnToolCalls.delete(input.sessionID)
+
+    // === DIA-218: Tool-level circuit breaker error tracking ===
+    // An error is the host-reported status:"error", or (for non-dispatch tools
+    // only) an empty output. Subagent success is NEVER inferred from the
+    // result text: three real completed dispatches used to grep for a V1
+    // marker, miss it, and open the breaker.
+    {
+      const text = typeof output?.output === "string" ? output.output : ""
+      let isError: boolean
+      if (input.tool === TOOL_SUBAGENT) {
+        isError = !succeeded
+      } else {
+        // Non-dispatch tools: empty output = likely error (tool produced
+        // nothing). This is a heuristic -- some tools legitimately return
+        // empty on success, but the circuit breaker is a safety net.
+        isError = !succeeded || text.trim().length === 0
+      }
+      toolCircuitBreaker.record(input.sessionID, isError)
+    }
 
       // === PARACRINE MODULE -- Local non-lethal signals ===
       // These hooks modify behavior but don't block execution.
@@ -1638,10 +1572,10 @@ const delegationObserver: Plugin = async (ctx) => {
       if (
         input.tool === "edit" ||
         input.tool === "write" ||
-        input.tool === "apply_patch"
+        input.tool === TOOL_PATCH
       ) {
         try {
-          runEditTimeFormatter(input, { spawnSync, workspaceRoot: ctx.directory } as any)
+          runEditTimeFormatter(input, { spawnSync, workspaceRoot: ctx.location.directory } as any)
         } catch (err) {
           // Absolute last resort — never let a formatter defect reach the
           // tool result / session. warn + continue is the DIA-105 contract.
@@ -1652,20 +1586,23 @@ const delegationObserver: Plugin = async (ctx) => {
         return
       }
 
-      if (input.tool !== "task") return
+      if (input.tool !== TOOL_SUBAGENT) return
 
-      // The session that calls task() is an orchestrator (runtime source for
-      // S6's "parent_session matches" recognition). Registered per session
-      // (DIA-260827-y9n9) so parallel orchestrators each keep their identity.
+      // The session that calls the dispatch tool is an orchestrator (runtime
+      // source for S6's "parent_session matches" recognition). Registered per
+      // session (DIA-260827-y9n9) so parallel orchestrators keep their identity.
       rootSessionIds.add(input.sessionID)
 
       const text = typeof output?.output === "string" ? output.output : ""
-      const taskId = parseTaskIdFromTaskOutput(text)
+      // A2 (B3): child identity is result.metadata.sessionID on 2.3.2. The V1
+      // text parser stays as a fallback for providers that still wrap the
+      // child id in the result text, but it never decides success.
+      const taskId = metaSessionID ?? parseTaskIdFromTaskOutput(text)
 
       const taskArgs = (input.args ?? {}) as Record<string, unknown>
       const agentName =
-        typeof taskArgs.subagent_type === "string" && taskArgs.subagent_type
-          ? taskArgs.subagent_type
+        typeof taskArgs.agent === "string" && taskArgs.agent
+          ? taskArgs.agent
           : "subagent"
       if (taskId) childSessionAgent.set(taskId, agentName)
       // DIA-220: track worktree for this child session (apoptosis cleanup).
@@ -1696,18 +1633,11 @@ const delegationObserver: Plugin = async (ctx) => {
           wtSet.add(dispatchWorktree)
         }
       }
-      // DIA-080: per-session delegation counter for the context_usage
-      // estimate. input.sessionID is the session that calls task() - the
-      // orchestrator session (registered in rootSessionIds above).
-      sessionDelegationCount.set(
-        input.sessionID,
-        (sessionDelegationCount.get(input.sessionID) ?? 0) + 1
-      )
 
-      // DIA-211 Phase 3b: adaptive-routing completion handler. Detect success/failure
-      // from the task() output and update performance EMA + circuit-breaker-recovery state.
+      // DIA-211 Phase 3b: adaptive-routing completion handler. Success is the
+      // host-reported status, never a text marker; update the performance EMA
+      // and the circuit-breaker-recovery state.
       if (taskId && input.callID) {
-        const bioSuccess = /state\b\s*[:=]\s*["']?completed["']?/i.test(text)
         const pending = pendingAdaptiveDispatches.get(input.callID)
         if (pending) {
           routingState.activeTasks[taskId] = {
@@ -1716,7 +1646,7 @@ const delegationObserver: Plugin = async (ctx) => {
           }
           saveRoutingState()
         }
-        onTaskComplete(taskId, bioSuccess, pending?.agentId ?? agentName)
+        onTaskComplete(taskId, succeeded, pending?.agentId ?? agentName)
         pendingAdaptiveDispatches.delete(input.callID)
       }
 
@@ -1732,7 +1662,7 @@ const delegationObserver: Plugin = async (ctx) => {
       // below therefore tolerates both `state=`/`state:` and optional
       // quotes). Researcher lane only — avoids false positives from other
       // agents quoting the flag string in a prompt or meta-comment: the lane
-      // check uses input.args.subagent_type (falling back to the resolved
+      // check uses input.args.agent (falling back to the resolved
       // child session agent), and the flag regex is applied to the
       // <task_result> payload segment only. Pure additive — no changes to
       // checksum logic, gate logic, or other hooks. Same failure policy as
@@ -1754,7 +1684,7 @@ const delegationObserver: Plugin = async (ctx) => {
         /PERSISTENCE_RECOMMENDED:\s*true/i.test(flagText)
       ) {
         try {
-          mkdirSync(join(ctx.directory, ".opencode/session"), {
+          mkdirSync(join(ctx.location.directory, ".opencode/session"), {
             recursive: true,
           })
           // DIA-260928-f3c4: carry the knowledge/<res-id>/ artifact id on the
@@ -1771,7 +1701,7 @@ const delegationObserver: Plugin = async (ctx) => {
           const resIdMatch = flagText.match(/knowledge\/([A-Za-z0-9._-]+)\//)
           if (resIdMatch) payload.res_id = resIdMatch[1]
           writeFileSync(
-            join(ctx.directory, ".opencode/session/conspect-pending.json"),
+            join(ctx.location.directory, ".opencode/session/conspect-pending.json"),
             JSON.stringify(payload, null, 2)
           )
           // res007: stdout is the TUI's channel, so this diagnostic goes to
@@ -1797,7 +1727,7 @@ const delegationObserver: Plugin = async (ctx) => {
       // JSON to { "status": "verified" } (or "skipped" on developer skip) to
       // clear the gate. Conspecter lane only - avoids false positives from
       // other agents quoting the word in prompts or meta-comments; the lane
-      // check uses input.args.subagent_type (falling back to the resolved
+      // check uses input.args.agent (falling back to the resolved
       // child session agent), and the completion regex is applied to the
       // <task_result> payload segment only. Same write path (mkdirSync +
       // writeFileSync into .opencode/session/), same tuiSafeWarn sink, same
@@ -1812,11 +1742,11 @@ const delegationObserver: Plugin = async (ctx) => {
         /conspect/i.test(flagText)
       ) {
         try {
-          mkdirSync(join(ctx.directory, ".opencode/session"), {
+          mkdirSync(join(ctx.location.directory, ".opencode/session"), {
             recursive: true,
           })
           writeFileSync(
-            join(ctx.directory, ".opencode/session/analysis-pending.json"),
+            join(ctx.location.directory, ".opencode/session/analysis-pending.json"),
             JSON.stringify(
               {
                 session_id: taskId ?? "",
@@ -1838,325 +1768,210 @@ const delegationObserver: Plugin = async (ctx) => {
           )
         }
       }
-    },
+  })
 
-    // === ENDOCRINE MODULE -- Systemic broadcast ===
-    // These hooks affect the entire system state.
-    // Biological equivalent: hormones via bloodstream.
-    //
-    // DIA-260822-medh: detect ACTUAL compaction via the native auto-continue
-    // hook and mark the session compacted, so the next 85% crossing triggers a
-    // post-compaction handoff instead of a second /compact. In-memory only
-    // (ADR 16 retired the journal row that used to persist it). Never throws.
-    "experimental.compaction.autocontinue": async (input: {
-      sessionID?: string
-    }) => {
-      const sessionID = input?.sessionID
-      if (!sessionID) return
-      const st =
-        contextPolicyState.get(sessionID) ??
-        ({ warned60: false, compacted: false, warned85PostCompact: false } as ContextPolicyState)
-      st.compacted = true
-      st.warned85PostCompact = false
-      contextPolicyState.set(sessionID, st)
-    },
-
-    // C1: session lifecycle events arrive via the generic `event` catch-all —
-    // session.created / session.idle / session.error are NOT named hooks.
-    event: async (input) => {
-      const event = input.event as {
-        type: string
-        properties?: {
-          info?: { id?: string; parentID?: string; title?: string; agent?: string }
-          sessionID?: string
-          error?: unknown
+  // === ENDOCRINE MODULE -- Systemic broadcast ===
+  // These handlers affect the entire system state.
+  // Biological equivalent: hormones via bloodstream.
+  //
+  // C1: session lifecycle events arrive through the bus subscription below;
+  // session.created / session.idle / session.execution.failed are NOT named
+  // hooks. V2 nests payloads under event.data (V1 used event.properties).
+  // The context-usage and auto-compaction branches are gone: handoffs and
+  // compaction are strictly manual on V2 (DIA-261119-ui01).
+  async function handleBusEvent(event: BusEvent): Promise<void> {
+    const data = event.data
+    switch (event.type) {
+      case "session.created": {
+        if (!data?.sessionID) return
+        const role = data.parentID ? "subagent" : "orchestrator"
+        sessionMeta.set(data.sessionID, { parentID: data.parentID, role })
+        // DIA-260827-ft3z task 4.3: lane backfill for the bash write
+        // tripwire (precedent: needs-input-observer.ts sessionMeta.agent).
+        // Covers sessions created after plugin load - root sessions and
+        // dispatches whose task() output carried no parseable id - and only
+        // those; pre-restart and task_revive sessions stay fail-open.
+        if (typeof data.agent === "string" && data.agent) {
+          sessionAgent.set(data.sessionID, data.agent)
         }
+        return
       }
 
-      switch (event.type) {
-        case "session.status": {
-          // DIA-260822-medh: drive the adaptive session-compaction policy on
-          // each session status update. Fail-soft: a policy error must never
-          // break the session lifecycle hook.
-          const policySessionID =
-            event.properties?.sessionID ?? event.properties?.info?.id
-          if (policySessionID) {
-            try {
-              await runContextPolicy(policySessionID)
-            } catch {
-              // Policy must never break the session lifecycle hook.
-            }
-          }
-          return
+      case "session.idle": {
+        const sessionID = data?.sessionID
+        if (!sessionID) return
+        const meta = sessionMeta.get(sessionID)
+        // Role resolution: lifecycle registration (session.created parentID)
+        // outranks the task-caller inference. The task-caller signal alone
+        // misclassifies registered children that dispatch nested task()
+        // calls as "orchestrator" (DIA-260826-jcte: that misclassification
+        // routed their idle event into the a5 branch, skipping apoptosis).
+        const role =
+          meta?.role ?? (rootSessionIds.has(sessionID) ? "orchestrator" : "unknown")
+
+        // The orchestrator's own session (root / no parent) has no delegation
+        // lifecycle to resolve on idle: repeated idles are not anomalies.
+        if (role !== "subagent") return
+
+        // DIA-260826-jcte: the idle-apoptosis dual-key check (circuit OPEN +
+        // idle) marks the session dead and blocks its later dispatches.
+        if (toolCircuitBreaker.getState(sessionID) === "OPEN") {
+          runApoptosis(sessionID)
         }
-
-        case "session.created": {
-          const info = event.properties?.info
-          if (!info?.id) return
-          const role = info.parentID ? "subagent" : "orchestrator"
-          sessionMeta.set(info.id, { parentID: info.parentID, role })
-          // DIA-260827-ft3z task 4.3: lane backfill for the bash write
-          // tripwire (precedent: needs-input-observer.ts sessionMeta.agent).
-          // Covers sessions created after plugin load - root sessions and
-          // dispatches whose task() output carried no parseable id - and only
-          // those; pre-restart and task_revive sessions stay fail-open.
-          if (typeof info.agent === "string" && info.agent) {
-            sessionAgent.set(info.id, info.agent)
-          }
-          return
-        }
-
-        case "session.idle": {
-          const sessionID = event.properties?.sessionID
-          if (!sessionID) return
-          const meta = sessionMeta.get(sessionID)
-          // Role resolution: lifecycle registration (session.created parentID)
-          // outranks the task-caller inference. The task-caller signal alone
-          // misclassifies registered children that dispatch nested task()
-          // calls as "orchestrator" (DIA-260826-jcte: that misclassification
-          // routed their idle event into the a5 branch, skipping apoptosis).
-          const role =
-            meta?.role ?? (rootSessionIds.has(sessionID) ? "orchestrator" : "unknown")
-
-          // The orchestrator's own session (root / no parent) has no delegation
-          // lifecycle to resolve on idle: repeated idles are not anomalies.
-          if (role !== "subagent") return
-
-          // DIA-260826-jcte: the idle-apoptosis dual-key check (circuit OPEN +
-          // idle) marks the session dead and blocks its later dispatches.
-          if (toolCircuitBreaker.getState(sessionID) === "OPEN") {
-            runApoptosis(sessionID)
-          }
-          return
-        }
-
-        case "session.error": {
-          const sessionID = event.properties?.sessionID
-          if (!sessionID) return
-
-          // DIA-260827-xsah: the dual-key check (circuit OPEN + session.error)
-          // marks the session dead so its later dispatches are blocked.
-          if (toolCircuitBreaker.getState(sessionID) === "OPEN") {
-            runApoptosis(sessionID)
-          }
-          return
-        }
-
-        default:
-          return
+        return
       }
-    },
 
-    // Registered via Hooks.tool (the @opencode-ai/plugin@1.18.10 Hooks
-    // interface already carries `tool`), so the approved "{hooks, tool}"
-    // return shape maps to `Hooks.tool` — the delegation-observer is a
-    // standalone hooks-style plugin and must keep returning the Hooks
-    // contract its file already uses.
-    tool: {
-      // context_usage — context-window usage estimate (approved plugin-removal
-      // campaign §10 Phase 3 design, option (e)). Replaces the removed
-      // token_stats tool for the orchestrator self-rerun safety mechanism.
-      // DIA-191: PRIMARY path is a DIRECT live read of the session's last
-      // completed assistant message tokens (input + output + reasoning +
-      // cache.read + cache.write) divided by the model's context limit —
-      // token-accurate, the same computation the TUI renders, and
-      // compaction-aware by construction (a compacted session reports its
-      // post-compaction footprint). The in-memory delegation-count proxy is
-      // the FALLBACK only: fresh sessions with no completed assistant message
-      // yet, or a client-call failure. It deliberately UNDER-estimates
-      // (conservative): the self-rerun thresholds fire on the estimated
-      // fraction, so a low estimate keeps the orchestrator rerunning earlier
-      // rather than risking context degradation (campaign-critical state loss).
-      // DIA-261112-exon (ADR 16): the council scope died with the journal — it
-      // was derived from the session-log rows. The one remaining scope value
-      // is accepted explicitly so existing callers keep validating.
-      context_usage: tool({
-        description:
-          "Estimate context-window usage for the current session. Returns JSON with usage fraction and delegation counts. PRIMARY: direct live read of the last completed assistant message's tokens (input + output + reasoning + cache.read + cache.write) divided by the model's context limit — token-accurate, same computation as the TUI, compaction-aware. FALLBACK (fresh session with no completed assistant message, or client-call failure): in-memory delegation-count proxy. Output includes dual self-rerun flags threshold_15pct (primary, >=15%) and threshold_25pct (safety-net, >=25%) per NEXT-RUN.md; sufficient for self-rerun decisions. Also tracks context growth velocity (delta between consecutive measurements): velocity_percent_per_cycle, velocity_crisis (>15% per cycle), velocity_emergency (>25% per cycle).",
-        args: {
-          scope: tool.schema
-            .enum(["session"])
-            .optional()
-            .describe(
-              "Scope: 'session' (default) = full session. (The council scope was retired with the JSONL journal.)"
-            ),
-        },
-        async execute(_args, context) {
-          // DIA-080 (Option A): the estimate uses in-memory per-session
-          // counters instead of reading a session log. The counters are keyed
-          // by the orchestrator session - the CURRENT calling session comes
-          // from the tool invocation context (ToolContext.sessionID), NEVER a
-          // process-global capture of the first task() dispatcher: with
-          // multiple orchestrator sessions in one process that capture would
-          // report the FIRST orchestrator's counts (DIA-080 review nit; the
-          // fallback itself removed by DIA-260827-y9n9).
-          // "unidentified-session" covers pre-session calls.
-          const callingSession =
-            context?.sessionID ?? "unidentified-session"
+      case "session.execution.failed": {
+        // V2 replacement for the removed session.error kind (contract section 4).
+        const sessionID = data?.sessionID
+        if (!sessionID) return
 
-          // Session count scoped to the calling session: the orchestrator's
-          // own session plus its direct children (sessionMeta entries whose
-          // parentID is the calling session).
-          const delegationCount = sessionDelegationCount.get(callingSession) ?? 0
-          let sessionCount = 0
-          for (const meta of sessionMeta.values()) {
-            if (meta.parentID === callingSession) sessionCount++
-          }
-          if (sessionMeta.has(callingSession)) sessionCount++
-
-          // DIA-191: PRIMARY PATH — direct live in-context read (token-
-          // accurate). Mirrors the TUI algorithm (s7e): scan the session's
-          // messages from the END for the LAST assistant message with nonzero
-          // tokens, where nY = input + output + reasoning + cache.read +
-          // cache.write. Compaction-aware by construction (reads the live
-          // session state, so a compacted session reports its post-compaction
-          // footprint). The model's context limit comes from provider.list()
-          // (Provider.models[modelID].limit.context), falling back to the
-          // hardcoded 1M when unavailable. The in-memory proxy formula below
-          // is the FALLBACK only — fresh sessions with no completed assistant
-          // message yet, or a client-call failure.
-          let usageFraction: number
-          let usagePercent: string
-          let confidence: string
-          let contextWindow = 1_000_000
-          let estimatedTokens = 0
-          let directTokens: number | undefined
-
-          try {
-            const measured = await measureUsageFraction(callingSession)
-            if (measured === undefined) throw new Error("no direct token signal")
-            // Reconstruct the raw token count from the fraction so the
-            // downstream direct-path branch (estimatedTokens / usageFraction)
-            // is unchanged.
-            directTokens = Math.round(measured * contextWindow)
-          } catch {
-            directTokens = undefined
-          }
-
-          if (directTokens !== undefined) {
-            estimatedTokens = directTokens
-            usageFraction = Math.min(directTokens / contextWindow, 1)
-            usagePercent = `${Math.round(usageFraction * 100)}%`
-            confidence =
-              "direct read - token-accurate (same computation as TUI)"
-          } else {
-            // V1 proxy fallback (DIA-191 / ana025 V1 reweight): per-delegation
-            // weight 5000 plus a flat 30000 ONE-TIME system-prompt term (that
-            // term replaces the old per-session weight 10000, which was 70% of
-            // the estimate and over-counted child-session overhead as if it
-            // lived in the orchestrator's context window — the DIA-191
-            // divergence cause). Context window 1M — the orchestrator models
-            // are the deepseek-v4-flash / qwen3.7-max 1M-window class.
-            estimatedTokens = delegationCount * 5000 + 30000
-            usageFraction = Math.min(estimatedTokens / contextWindow, 1)
-            usagePercent = `${Math.round(usageFraction * 100)}%`
-            confidence = "low - proxy fallback"
-          }
-
-          // DIA-219: compute context growth velocity (delta between this
-          // measurement and the last one for the same session). Velocity is
-          // expressed as integer percentage points (-100 to 100), not fractional.
-          // Positive = context grew (e.g. going from 10% to 35% = +25).
-          // Negative = compaction occurred (e.g. going from 40% to 15% = -25).
-          const prevUsage = lastContextUsage.get(callingSession)
-          const velocityPercent =
-            prevUsage !== undefined
-              ? Math.round((usageFraction - prevUsage) * 100)
-              : 0
-          lastContextUsage.set(callingSession, usageFraction)
-
-          // DIA-219 threshold events: crisis (>15%/cycle) and emergency
-          // (>25%/cycle), surfaced without blocking the tool response.
-          if (velocityPercent > 25) {
-            tuiSafeWarn(
-              `[delegation-observer] CONTEXT EMERGENCY: session ${callingSession} velocity ${velocityPercent}% (threshold 25%)`
-            )
-          } else if (velocityPercent > 15) {
-            tuiSafeWarn(
-              `[delegation-observer] CONTEXT CRISIS: session ${callingSession} velocity ${velocityPercent}% (threshold 15%)`
-            )
-          }
-
-          const result: Record<string, unknown> = {
-            scope: "session",
-            estimated_tokens: estimatedTokens,
-            context_window: contextWindow,
-            usage_fraction: Number(usageFraction.toFixed(6)),
-            usage_percent: usagePercent,
-            delegation_count: delegationCount,
-            session_count: sessionCount,
-            threshold_15pct: usageFraction >= 0.15,
-            threshold_25pct: usageFraction >= 0.25,
-            confidence,
-            /** Velocity of context growth in percentage points per cycle. Negative values indicate compaction occurred. */
-            velocity_percent_per_cycle: velocityPercent,
-            velocity_crisis: velocityPercent > 15,
-            velocity_emergency: velocityPercent > 25,
-          }
-          if (directTokens === undefined) {
-            result.fallback_note =
-              "If this seems inaccurate, the estimate covers only in-session activity of the current orchestrator session"
-          }
-          return JSON.stringify(result, null, 2)
-        },
-      }),
-
-      // mint_capability — HMAC-signed capability token for gate bypass
-      // (DIA-260820-jlu0). Provides a short-lived (5 min) signed token that
-      // bypasses the DIA-217 ticket gate and §10 routing gates. Scoped to
-      // specific operations (ticket-creation, ai-infra-application, bootstrap)
-      // to limit blast radius. Token is process-scoped (ephemeral secret),
-      // so restart invalidates all outstanding tokens by design.
-      mint_capability: tool({
-        description:
-          "Mint a short-lived capability token (5 min TTL) to bypass ticket gates. Use ONLY for ticket creation, bootstrap operations, or applying ai-auditor recommendations.",
-        args: {
-          scope: tool.schema.enum([
-            "ticket-creation",
-            "ai-infra-application",
-            "bootstrap",
-          ]),
-          reason: tool.schema.string(),
-        },
-        async execute(args, _ctx) {
-          const token = mintCapabilityToken(args.scope, args.reason)
-          return JSON.stringify({
-            token,
-            instruction: `Embed this token anywhere in your task dispatch text exactly as: [CAPABILITY: ${token}]`,
-          })
-        },
-      }),
-    },
-
-    // DIA-211 fix #6: hooks cleanup — flush any pending debounced routing-state
-    // write before clearing the timer, so a plugin unload does not lose <1s of
-    // state or orphan the timer on reload.
-    dispose: async () => {
-      if (routingWriteTimer) {
-        clearTimeout(routingWriteTimer)
-        routingWriteTimer = null
-        // DIA-260821-5r03: also clear the globalThis singleton handle so a
-        // reload does not orphan the timer.
-        routingWriteStore[ROUTING_WRITE_KEY] = undefined
-        try {
-          writeFileSync(
-            ADAPTIVE_ROUTING_STATE_PATH,
-            JSON.stringify(routingState, null, 2)
-          )
-        } catch (err) {
-          tuiSafeWarn(
-            `[delegation-observer] adaptive-routing-state flush-on-dispose failed: ${errorMessage(err)}`
-          )
+        // DIA-260827-xsah: the dual-key check (circuit OPEN + fatal event)
+        // marks the session dead so its later dispatches are blocked.
+        if (toolCircuitBreaker.getState(sessionID) === "OPEN") {
+          runApoptosis(sessionID)
         }
+        return
       }
-    },
+
+      case "session.deleted": {
+        // V2 setup runs ONCE per location, so every per-session map is
+        // process-global. Without this eviction a finished session's state
+        // lives for the host lifetime (contract section 7 state-lifetime inversion).
+        const sessionID = data?.sessionID
+        if (!sessionID) return
+        childSessionAgent.delete(sessionID)
+        sessionAgent.delete(sessionID)
+        sessionWorktrees.delete(sessionID)
+        apoptosisSessions.delete(sessionID)
+        turnToolCalls.delete(sessionID)
+        sessionMeta.delete(sessionID)
+        rootSessionIds.delete(sessionID)
+        return
+      }
+
+      default:
+        return
+    }
   }
 
-  return hooks
+  // === tool.transform registration (mint_capability) ===
+  // V2 registers tools through a transform editor with plain definitions
+  // ({name, description, input, execute}); there is no `tool()` helper and no
+  // tool.schema. `input` is a ValueSchema: a plain JSON Schema object is one of
+  // its accepted arms, so the scope enum keeps its validation behaviour.
+  await ctx.tool.transform((editor) => {
+    const add = editor.add as unknown as (definition: PlainTool) => void
+    // mint_capability - HMAC-signed capability token for gate bypass
+    // (DIA-260820-jlu0). Provides a short-lived (5 min) signed token that
+    // bypasses the DIA-217 ticket gate and section-10 routing gates. Scoped to
+    // specific operations (ticket-creation, ai-infra-application, bootstrap)
+    // to limit blast radius. Token is process-scoped (ephemeral secret),
+    // so restart invalidates all outstanding tokens by design.
+    add({
+      name: "mint_capability",
+      description:
+        "Mint a short-lived capability token (5 min TTL) to bypass ticket gates. Use ONLY for ticket creation, bootstrap operations, or applying ai-auditor recommendations.",
+      input: {
+        type: "object",
+        properties: {
+          scope: {
+            type: "string",
+            enum: ["ticket-creation", "ai-infra-application", "bootstrap"],
+          },
+          reason: { type: "string" },
+        },
+        required: ["scope", "reason"],
+        additionalProperties: false,
+      },
+      async execute(args, _ctx) {
+        const token = mintCapabilityToken(
+          String(args.scope),
+          String(args.reason)
+        )
+        // Host envelope (2.3.2): a tool with no declared output schema must
+        // return an object with a non-empty string `content`; a bare string
+        // throws `"output" in a` in the host wrapper. The semantic payload is
+        // unchanged - it is the same JSON, now carried in `content`.
+        return {
+          content: JSON.stringify({
+            token,
+            instruction: `Embed this token anywhere in your task dispatch text exactly as: [CAPABILITY: ${token}]`,
+          }),
+        }
+      },
+    })
+  })
+
+  // Event drain: `subscribe` is an AsyncIterable, never awaited in setup (a
+  // pending next() would hold setup open forever). `stopped` plus the
+  // iterator's return() ends the loop on reload; the cleanup below owns both.
+  let stopped = false
+  const iterator = ctx.event
+    .subscribe({
+      types: [
+        "session.created",
+        "session.idle",
+        "session.execution.failed",
+        "session.deleted",
+      ],
+    })
+    [Symbol.asyncIterator]()
+  void (async () => {
+    try {
+      while (!stopped) {
+        const next = await iterator.next()
+        if (stopped || next.done) return
+        await handleBusEvent(next.value as BusEvent)
+      }
+    } catch (err) {
+      // Fail-soft: a broken stream must not surface as an unhandled rejection.
+      if (!stopped) {
+        tuiSafeWarn(
+          `[delegation-observer] event drain failed: ${errorMessage(err)}`
+        )
+      }
+    }
+  })()
+
+  // DIA-211 fix #6: cleanup - flush any pending debounced routing-state write
+  // before clearing the timer, so an unload does not lose <1s of state or
+  // orphan the timer on reload. Idempotent: hot reload may run it twice.
+  let closed = false
+  const cleanup = async (): Promise<void> => {
+    if (closed) return
+    closed = true
+    stopped = true
+    try {
+      await iterator.return?.()
+    } catch {
+      // The drain may already have finished; nothing left to unwind.
+    }
+    if (routingWriteTimer) {
+      clearTimeout(routingWriteTimer)
+      routingWriteTimer = null
+      // DIA-260821-5r03: also clear the globalThis singleton handle so a
+      // reload does not orphan the timer.
+      routingWriteStore[ROUTING_WRITE_KEY] = undefined
+      try {
+        writeFileSync(
+          ADAPTIVE_ROUTING_STATE_PATH,
+          JSON.stringify(routingState, null, 2)
+        )
+      } catch (err) {
+        tuiSafeWarn(
+          `[delegation-observer] adaptive-routing-state flush-on-dispose failed: ${errorMessage(err)}`
+        )
+      }
+    }
+  }
+
+  return cleanup
 }
 
+const delegationObserver = {
+  id: "delegation-observer",
+  setup,
+} satisfies Plugin.Plugin
+
 export default delegationObserver
-// DIA-260829-kxqu: make `import m from` satisfy `typeof m.default === 'function'`
-// (Bun binds default import directly to m, so m.default is otherwise undefined;
-// the task's literal validation checks m.default, so alias it for that check)
-;(delegationObserver as unknown as Record<string, unknown>).default = delegationObserver

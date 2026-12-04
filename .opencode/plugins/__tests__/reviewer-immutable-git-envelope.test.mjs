@@ -50,6 +50,7 @@ import { test, expect, mock, afterEach, afterAll } from "bun:test"
 import { mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import {
+  createHarness,
   createTempWorkspace,
   mockOpencodePlugin,
 } from "./helpers/plugin-harness.mjs"
@@ -148,33 +149,22 @@ function writeOpenTicket(directory, id) {
   )
 }
 
-async function makeHarnessAt(directory) {
-  return makeHarnessWithCtx({ directory })
-}
-
-/** Harness with an explicit ctx (e.g. { directory, worktree }). */
-async function makeHarnessWithCtx(ctx) {
-  const { default: createObserver } = await import(
-    "../delegation-observer.ts"
-  )
-  return createObserver({
-    ...ctx,
-    client: { app: { log: async () => {} } },
-  })
-}
-
 /**
- * Drive the real tool.execute.before hook with a task() call.
+ * Drive the real execute.before registration with a task() call.
  * Returns { error }. taskArgs.prompt is read back after the call so the test
  * can assert injection (in-memory mutation) or invariance.
  */
-async function runTaskDispatch(hooks, ctx, taskArgs, sessionID, callID) {
+async function runTaskDispatch(harness, taskArgs, sessionID, callID, tool = "subagent") {
   let error = null
   try {
-    await hooks["tool.execute.before"](
-      { tool: "task", sessionID, callID },
-      { args: taskArgs }
-    )
+    await harness.before({
+      tool,
+      sessionID,
+      agent: "orchestrator",
+      messageID: `msg_${callID}`,
+      id: callID,
+      input: taskArgs,
+    })
   } catch (err) {
     error = err instanceof Error ? err : new Error(String(err))
   }
@@ -206,20 +196,19 @@ const TICKET_ID = "DIA-260827-4q3h"
 test("4q3h valid: reviewer + one FIXED_POINT marker receives the fenced envelope", async () => {
   const { directory, baseOid, headOid } = initTwoCommitRepo()
   writeOpenTicket(directory, TICKET_ID)
-  const hooks = await makeHarnessAt(directory)
-  const ctx = { directory }
+  const harness = await createHarness(directory)
+
   const { sessionID, callID } = freshSession()
   const originalPrompt = `Review the delta. FIXED_POINT: ${baseOid}`
   const taskArgs = {
-    subagent_type: "reviewer",
+    agent: "reviewer",
     description: "reviewer delta check",
     prompt: originalPrompt,
     ticket_id: TICKET_ID,
   }
 
   const { error } = await runTaskDispatch(
-    hooks,
-    ctx,
+    harness,
     taskArgs,
     sessionID,
     callID
@@ -253,19 +242,18 @@ test("4q3h valid: reviewer + one FIXED_POINT marker receives the fenced envelope
 test("4q3h missing: reviewer without FIXED_POINT hard-blocks, prompt unchanged", async () => {
   const { directory } = initTwoCommitRepo()
   writeOpenTicket(directory, TICKET_ID)
-  const hooks = await makeHarnessAt(directory)
-  const ctx = { directory }
+  const harness = await createHarness(directory)
+
   const { sessionID, callID } = freshSession()
   const taskArgs = {
-    subagent_type: "reviewer",
+    agent: "reviewer",
     description: "reviewer delta check",
     prompt: "Review the delta.",
     ticket_id: TICKET_ID,
   }
 
   const { error } = await runTaskDispatch(
-    hooks,
-    ctx,
+    harness,
     taskArgs,
     sessionID,
     callID
@@ -280,20 +268,19 @@ test("4q3h missing: reviewer without FIXED_POINT hard-blocks, prompt unchanged",
 test("4q3h multiple: reviewer with two FIXED_POINT markers hard-blocks, prompt unchanged", async () => {
   const { directory, baseOid } = initTwoCommitRepo()
   writeOpenTicket(directory, TICKET_ID)
-  const hooks = await makeHarnessAt(directory)
-  const ctx = { directory }
+  const harness = await createHarness(directory)
+
   const { sessionID, callID } = freshSession()
   const originalPrompt = `Review. FIXED_POINT: ${baseOid} plus FIXED_POINT: HEAD`
   const taskArgs = {
-    subagent_type: "reviewer",
+    agent: "reviewer",
     description: "reviewer delta check",
     prompt: originalPrompt,
     ticket_id: TICKET_ID,
   }
 
   const { error } = await runTaskDispatch(
-    hooks,
-    ctx,
+    harness,
     taskArgs,
     sessionID,
     callID
@@ -308,20 +295,19 @@ test("4q3h multiple: reviewer with two FIXED_POINT markers hard-blocks, prompt u
 test("4q3h unresolvable: bad base ref hard-blocks, prompt unchanged", async () => {
   const { directory } = initTwoCommitRepo()
   writeOpenTicket(directory, TICKET_ID)
-  const hooks = await makeHarnessAt(directory)
-  const ctx = { directory }
+  const harness = await createHarness(directory)
+
   const { sessionID, callID } = freshSession()
   const originalPrompt = "Review. FIXED_POINT: nope-not-a-ref"
   const taskArgs = {
-    subagent_type: "reviewer",
+    agent: "reviewer",
     description: "reviewer delta check",
     prompt: originalPrompt,
     ticket_id: TICKET_ID,
   }
 
   const { error } = await runTaskDispatch(
-    hooks,
-    ctx,
+    harness,
     taskArgs,
     sessionID,
     callID
@@ -336,20 +322,19 @@ test("4q3h unresolvable: bad base ref hard-blocks, prompt unchanged", async () =
 test("4q3h empty: base == HEAD hard-blocks (nothing to review), prompt unchanged", async () => {
   const { directory, headOid } = initTwoCommitRepo()
   writeOpenTicket(directory, TICKET_ID)
-  const hooks = await makeHarnessAt(directory)
-  const ctx = { directory }
+  const harness = await createHarness(directory)
+
   const { sessionID, callID } = freshSession()
   const originalPrompt = `Review. FIXED_POINT: ${headOid}`
   const taskArgs = {
-    subagent_type: "reviewer",
+    agent: "reviewer",
     description: "reviewer delta check",
     prompt: originalPrompt,
     ticket_id: TICKET_ID,
   }
 
   const { error } = await runTaskDispatch(
-    hooks,
-    ctx,
+    harness,
     taskArgs,
     sessionID,
     callID
@@ -364,20 +349,19 @@ test("4q3h empty: base == HEAD hard-blocks (nothing to review), prompt unchanged
 test("4q3h non-git: ctx.directory outside any repo hard-blocks (unresolvable)", async () => {
   const { directory, cleanup } = createTempWorkspace("4q3h-nogit-")
   workspaceCleanups.push(cleanup)
-  const hooks = await makeHarnessAt(directory)
-  const ctx = { directory }
+  const harness = await createHarness(directory)
+
   const { sessionID, callID } = freshSession()
   const originalPrompt = "Review. FIXED_POINT: main"
   const taskArgs = {
-    subagent_type: "reviewer",
+    agent: "reviewer",
     description: "reviewer delta check",
     prompt: originalPrompt,
     ticket_id: TICKET_ID,
   }
 
   const { error } = await runTaskDispatch(
-    hooks,
-    ctx,
+    harness,
     taskArgs,
     sessionID,
     callID
@@ -404,20 +388,19 @@ test("4q3h unrelated: refs resolve but share no merge-base -> hard-block, prompt
   git(directory, "add", "b.txt")
   git(directory, "commit", "-q", "-m", "unrelated root")
   writeOpenTicket(directory, TICKET_ID)
-  const hooks = await makeHarnessAt(directory)
-  const ctx = { directory }
+  const harness = await createHarness(directory)
+
   const { sessionID, callID } = freshSession()
   const originalPrompt = `Review. FIXED_POINT: ${rootOid}`
   const taskArgs = {
-    subagent_type: "reviewer",
+    agent: "reviewer",
     description: "reviewer delta check",
     prompt: originalPrompt,
     ticket_id: TICKET_ID,
   }
 
   const { error } = await runTaskDispatch(
-    hooks,
-    ctx,
+    harness,
     taskArgs,
     sessionID,
     callID
@@ -432,12 +415,12 @@ test("4q3h unrelated: refs resolve but share no merge-base -> hard-block, prompt
 test("4q3h capture-fail: refs resolve but diff/log capture fails -> hard-block, prompt unchanged", async () => {
   const { directory, baseOid } = initTwoCommitRepo()
   writeOpenTicket(directory, TICKET_ID)
-  const hooks = await makeHarnessAt(directory)
-  const ctx = { directory }
+  const harness = await createHarness(directory)
+
   const { sessionID, callID } = freshSession()
   const originalPrompt = `Review. FIXED_POINT: ${baseOid}`
   const taskArgs = {
-    subagent_type: "reviewer",
+    agent: "reviewer",
     description: "reviewer delta check",
     prompt: originalPrompt,
     ticket_id: TICKET_ID,
@@ -461,8 +444,7 @@ test("4q3h capture-fail: refs resolve but diff/log capture fails -> hard-block, 
   }))
   try {
     const { error } = await runTaskDispatch(
-      hooks,
-      ctx,
+      harness,
       taskArgs,
       sessionID,
       callID
@@ -488,17 +470,16 @@ test("4q3h worktree: ctx.worktree takes precedence over a non-git ctx.directory"
 
   // Negative control: directory alone (non-git, no worktree) hard-blocks.
   {
-    const hooks = await makeHarnessWithCtx({ directory: plainDir })
+    const harness = await createHarness(plainDir)
     const { sessionID, callID } = freshSession()
     const taskArgs = {
-      subagent_type: "reviewer",
+      agent: "reviewer",
       description: "reviewer delta check",
       prompt: originalPrompt,
       ticket_id: TICKET_ID,
     }
     const { error } = await runTaskDispatch(
-      hooks,
-      { directory: plainDir },
+      harness,
       taskArgs,
       sessionID,
       callID
@@ -511,20 +492,16 @@ test("4q3h worktree: ctx.worktree takes precedence over a non-git ctx.directory"
   // With worktree set, the envelope is captured from the repo even though
   // ctx.directory is not a git checkout.
   {
-    const hooks = await makeHarnessWithCtx({
-      directory: plainDir,
-      worktree: repoDir,
-    })
+    const harness = await createHarness(plainDir, { worktree: repoDir })
     const { sessionID, callID } = freshSession()
     const taskArgs = {
-      subagent_type: "reviewer",
+      agent: "reviewer",
       description: "reviewer delta check",
       prompt: originalPrompt,
       ticket_id: TICKET_ID,
     }
     const { error } = await runTaskDispatch(
-      hooks,
-      { directory: plainDir },
+      harness,
       taskArgs,
       sessionID,
       callID
@@ -541,8 +518,7 @@ test("4q3h worktree: ctx.worktree takes precedence over a non-git ctx.directory"
 test("d6b9 authored fence: hard-block with count, prompt unchanged, rollback lands", async () => {
   const { directory, baseOid } = initTwoCommitRepo()
   writeOpenTicket(directory, TICKET_ID)
-  const hooks = await makeHarnessAt(directory)
-  const ctx = { directory }
+  const harness = await createHarness(directory)
 
   // Seed: a clean coder dispatch reaches adaptiveDispatch, reserving a
   // pending entry for its callID (with its idempotency hash). The violation
@@ -551,15 +527,14 @@ test("d6b9 authored fence: hard-block with count, prompt unchanged, rollback lan
   // reservation happens AFTER the envelope block, so only a re-used callID
   // makes the rollback observable.
   const seedArgs = {
-    subagent_type: "coder",
+    agent: "coder",
     description: "coder slice",
     prompt: "Carry out the rollback-seed slice for DIA-261023-d6b9.",
     ticket_id: TICKET_ID,
   }
   const seedSession = freshSession()
   const seedResult = await runTaskDispatch(
-    hooks,
-    ctx,
+    harness,
     seedArgs,
     seedSession.sessionID,
     seedSession.callID
@@ -575,15 +550,14 @@ test("d6b9 authored fence: hard-block with count, prompt unchanged, rollback lan
   ].join("\n")
   const originalPrompt = `Review the delta. FIXED_POINT: ${baseOid}\n\n${authoredFence}`
   const taskArgs = {
-    subagent_type: "reviewer",
+    agent: "reviewer",
     description: "reviewer delta check",
     prompt: originalPrompt,
     ticket_id: TICKET_ID,
   }
   const violationSession = freshSession()
   const { error } = await runTaskDispatch(
-    hooks,
-    ctx,
+    harness,
     taskArgs,
     violationSession.sessionID,
     seedSession.callID
@@ -602,8 +576,7 @@ test("d6b9 authored fence: hard-block with count, prompt unchanged, rollback lan
   // "Idempotent duplicate dispatch blocked".
   const probeSession = freshSession()
   const probe = await runTaskDispatch(
-    hooks,
-    ctx,
+    harness,
     { ...seedArgs },
     probeSession.sessionID,
     probeSession.callID
@@ -614,20 +587,19 @@ test("d6b9 authored fence: hard-block with count, prompt unchanged, rollback lan
 test("d6b9 control: clean authored payload (one bare marker) still passes", async () => {
   const { directory, baseOid } = initTwoCommitRepo()
   writeOpenTicket(directory, TICKET_ID)
-  const hooks = await makeHarnessAt(directory)
-  const ctx = { directory }
+  const harness = await createHarness(directory)
+
   const { sessionID, callID } = freshSession()
   const originalPrompt = `Review the delta. FIXED_POINT: ${baseOid}`
   const taskArgs = {
-    subagent_type: "reviewer",
+    agent: "reviewer",
     description: "reviewer delta check",
     prompt: originalPrompt,
     ticket_id: TICKET_ID,
   }
 
   const { error } = await runTaskDispatch(
-    hooks,
-    ctx,
+    harness,
     taskArgs,
     sessionID,
     callID
@@ -648,22 +620,21 @@ test("d6b9 control: clean authored payload (one bare marker) still passes", asyn
 test("4q3h inert: non-reviewer lanes skip the envelope (with and without marker)", async () => {
   const { directory, baseOid } = initTwoCommitRepo()
   writeOpenTicket(directory, TICKET_ID)
-  const hooks = await makeHarnessAt(directory)
-  const ctx = { directory }
+  const harness = await createHarness(directory)
+
   for (const prompt of [
     "Carry out the slice.",
     `Carry out the slice. FIXED_POINT: ${baseOid}`,
   ]) {
     const { sessionID, callID } = freshSession()
     const taskArgs = {
-      subagent_type: "coder",
+      agent: "coder",
       description: "coder slice",
       prompt,
       ticket_id: TICKET_ID,
     }
     const { error } = await runTaskDispatch(
-      hooks,
-      ctx,
+      harness,
       taskArgs,
       sessionID,
       callID
@@ -681,17 +652,17 @@ test("4q3h inert: non-reviewer lanes skip the envelope (with and without marker)
 test("4q3h immutability: envelope keeps original OIDs after the branch moves", async () => {
   const { directory, baseOid, headOid } = initTwoCommitRepo()
   writeOpenTicket(directory, TICKET_ID)
-  const hooks = await makeHarnessAt(directory)
-  const ctx = { directory }
+  const harness = await createHarness(directory)
+
   const { sessionID, callID } = freshSession()
   const taskArgs = {
-    subagent_type: "reviewer",
+    agent: "reviewer",
     description: "reviewer delta check",
     prompt: `Review the delta. FIXED_POINT: ${baseOid}`,
     ticket_id: TICKET_ID,
   }
 
-  const { error } = await runTaskDispatch(hooks, ctx, taskArgs, sessionID, callID)
+  const { error } = await runTaskDispatch(harness, taskArgs, sessionID, callID)
   expect(error).toBeNull()
   const injectedPrompt = taskArgs.prompt
 
@@ -728,4 +699,53 @@ test("regression: realCp snapshot does not self-recurse (one bounded git call)",
   expect(String(res.stdout)).toContain("git version")
   // Direct snapshot call bypasses the wrapper: no new recording, bounded.
   expect(spawnCalls.length).toBe(before)
+})
+
+// ---------------------------------------------------------------------------
+// DIA-261119-ui01 B4: live tool-id drift guard.
+// The 2.3.2 host names the dispatch tool "subagent" and carries the lane in
+// input.agent (V1: tool "task", input.subagent_type). One fixture pair: the V1
+// identifiers must be inert, the live identifiers must inject.
+// ---------------------------------------------------------------------------
+test("DIA-261119-ui01 B4: V1 'task'+subagent_type does NOT inject; live 'subagent'+agent DOES", async () => {
+  const { directory, baseOid } = initTwoCommitRepo()
+  writeOpenTicket(directory, TICKET_ID)
+  const harness = await createHarness(directory)
+  const originalPrompt = `Review the delta. FIXED_POINT: ${baseOid}`
+
+  // Negative: the V1 identifier pair must not reach the envelope branch.
+  const v1Args = {
+    subagent_type: "reviewer",
+    description: "reviewer delta check",
+    prompt: originalPrompt,
+    ticket_id: TICKET_ID,
+  }
+  const v1Session = freshSession()
+  const v1 = await runTaskDispatch(
+    harness,
+    v1Args,
+    v1Session.sessionID,
+    v1Session.callID,
+    "task"
+  )
+  expect(v1.error).toBeNull()
+  expect(v1Args.prompt).toBe(originalPrompt)
+  expect(v1Args.prompt).not.toContain("IMMUTABLE_GIT_ENVELOPE")
+
+  // Positive control: the live identifier pair injects in the same fixture.
+  const liveArgs = {
+    agent: "reviewer",
+    description: "reviewer delta check",
+    prompt: originalPrompt,
+    ticket_id: TICKET_ID,
+  }
+  const liveSession = freshSession()
+  const live = await runTaskDispatch(
+    harness,
+    liveArgs,
+    liveSession.sessionID,
+    liveSession.callID
+  )
+  expect(live.error).toBeNull()
+  expect(liveArgs.prompt).toContain("```IMMUTABLE_GIT_ENVELOPE")
 })

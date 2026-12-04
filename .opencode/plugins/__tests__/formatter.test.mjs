@@ -724,3 +724,71 @@ describe("lib/formatter — guard: non-edit tools produce no spawn", () => {
     }
   })
 })
+
+// ---------------------------------------------------------------------------
+// DIA-261119-ui01: live tool ids and arg keys
+//   shell -> command, edit -> path, write -> path + content, patch -> patchText
+// V1 names (`apply_patch`, `args.filePath`) must not be required.
+// ---------------------------------------------------------------------------
+describe("lib/formatter - DIA-261119-ui01 live tool ids and arg keys", () => {
+  it("D1: patch tool with args.patchText is recognised and formatted", () => {
+    const root = freshTmpWorkspace()
+    mkdirSync(join(root, "src"), { recursive: true })
+    writeFileSync(join(root, "src/a.ts"), "x")
+    const calls = []
+    const fakeSpawn = (cmd, args) => {
+      calls.push(args[args.length - 1])
+      return { status: 0 }
+    }
+    const fakes = {
+      spawnSync: fakeSpawn,
+      existsSync: () => true,
+      statSync: () => ({ size: 100 }),
+      workspaceRoot: root,
+    }
+    const patch = "*** Add File: src/a.ts\n"
+    const result = callRunEditTimeFormatter(
+      { tool: "patch", sessionID: "ses_test", args: { patchText: patch } },
+      fakes
+    )
+    assert.equal(
+      calls.length,
+      1,
+      `patch must format one extracted path, got ${JSON.stringify(result)}`
+    )
+    assert.ok(result.formatted[0].includes("a.ts"))
+  })
+
+  it("D2: edit/write read args.path (live key), not args.filePath", () => {
+    const root = freshTmpWorkspace()
+    mkdirSync(join(root, "src"), { recursive: true })
+    writeFileSync(join(root, "src/app.ts"), "x")
+    for (const tool of ["edit", "write"]) {
+      const calls = []
+      const fakeSpawn = (cmd, args) => {
+        calls.push(args[args.length - 1])
+        return { status: 0 }
+      }
+      const fakes = {
+        spawnSync: fakeSpawn,
+        existsSync: () => true,
+        statSync: () => ({ size: 100 }),
+        workspaceRoot: root,
+      }
+      const result = callRunEditTimeFormatter(
+        {
+          tool,
+          sessionID: "ses_test",
+          args: { path: "src/app.ts", oldString: "a", newString: "b" },
+        },
+        fakes
+      )
+      assert.equal(
+        calls.length,
+        1,
+        `${tool} must format args.path, got ${JSON.stringify(result)}`
+      )
+      assert.ok(result.formatted[0].includes("app.ts"))
+    }
+  })
+})

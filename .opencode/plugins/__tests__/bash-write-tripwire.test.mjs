@@ -2,9 +2,11 @@
  * DIA-260827-ft3z task 4.4: hook-level bash write-tripwire harness.
  *
  * Seam under test: the bash branch in the delegation-observer plugin's
- * tool.execute.before hook (design D5, tasks 4.2/4.3) - lane resolution
+ * execute.before registration (design D5, tasks 4.2/4.3) - lane resolution
  * through childSessionAgent ?? sessionAgent plus the pure classifier in
- * .opencode/plugins/lib/bash-write-gate.ts. Scenarios (pre-authored in the
+ * .opencode/plugins/lib/bash-write-gate.ts. V2 (DIA-261119-ui01) registers it
+ * via ctx.tool.hook("execute.before", fn); the event carries tool args as
+ * `input` and `sessionID` at top level. Scenarios (pre-authored in the
  * dispatch):
  *   1. redirection into .opencode/session/ with a coder lane -> throws
  *      before execution, the error naming target and rule;
@@ -22,7 +24,7 @@
  *      cases 1/2, not some other signal).
  *
  * The tests drive the REAL plugin (dynamic import) through the real
- * tool.execute.before handler, exactly like the dia217-ticket-gate harness.
+ * execute.before handler, exactly like the dia217-ticket-gate harness.
  * The only external module is @opencode-ai/plugin, mocked BEFORE the plugin
  * import (ESM hoisting).
  *
@@ -72,60 +74,61 @@ await import("../delegation-observer.ts")
 function freshCtx() {
   const { directory, cleanup } = createTempWorkspace("ft3z-tripwire-")
   workspaceCleanups.push(cleanup)
-  return {
-    directory,
-    client: { app: { log: async () => {} } },
-  }
+  return { directory }
 }
 
 async function makeHarness() {
   const ctx = freshCtx()
-  const hooks = await createHarness(ctx.directory)
-  return { hooks, ctx }
+  const harness = await createHarness(ctx.directory)
+  return { harness, ctx }
 }
 
 /** Seed the sessionAgent backfill (task 4.3) from a real session.created. */
-async function driveSessionCreated(hooks, { id, agent, parentID }) {
-  await hooks.event({
-    event: {
-      type: "session.created",
-      properties: { info: { id, agent, parentID } },
-    },
+async function driveSessionCreated(harness, { id, agent, parentID }) {
+  await harness.emit("session.created", {
+    sessionID: id,
+    parentID,
+    agent,
   })
 }
 
 /**
  * Seed the primary lane leg (childSessionAgent): a task() result whose
- * output carries a parseable child session id, exactly as tool.execute.after
- * consumes it in production.
+ * result.output carries a parseable child session id, exactly as
+ * execute.after consumes it in production.
  */
-async function driveTaskDispatch(hooks, { parentID, childID, agent }) {
-  await hooks["tool.execute.after"](
-    {
-      tool: "task",
-      sessionID: parentID,
-      callID: `call_${childID}`,
-      args: { subagent_type: agent, prompt: "implement campaign ticket DIA-260827-ft3z" },
-    },
-    {
+async function driveTaskDispatch(harness, { parentID, childID, agent }) {
+  await harness.after({
+    tool: "subagent",
+    sessionID: parentID,
+    agent: "orchestrator",
+    messageID: `msg_${childID}`,
+    id: `call_${childID}`,
+    input: { agent, prompt: "implement campaign ticket DIA-260827-ft3z" },
+    status: "completed",
+    result: {
       output:
         `<task id="${childID}"><state>completed</state>` +
         `<task_result>done</task_result></task>`,
-    }
-  )
+    },
+  })
 }
 
 /**
- * Drive the REAL tool.execute.before with a bash call.
+ * Drive the real execute.before registration with a bash call.
  * Returns { error? }: the thrown Error, if the tripwire denied the call.
  */
-async function runBash(hooks, _ctx, { sessionID, command, callID }) {
+async function runBash(harness, _ctx, { sessionID, command, callID, agent }) {
   let error = null
   try {
-    await hooks["tool.execute.before"](
-      { tool: "bash", sessionID, callID: callID ?? "call_bash" },
-      { args: { command } }
-    )
+    await harness.before({
+      tool: "shell",
+      sessionID,
+      agent: agent ?? "orchestrator",
+      messageID: callID ? `msg_${callID}` : "msg_bash",
+      id: callID ?? "call_bash",
+      input: { command },
+    })
   } catch (err) {
     error = err instanceof Error ? err : new Error(String(err))
   }
@@ -141,18 +144,19 @@ async function runBash(hooks, _ctx, { sessionID, command, callID }) {
 // ORIGINAL scenario and assert the surviving signal: the pre-execution throw
 // plus the rule/target named in its message.
 test("coder + redirection into .opencode/session/ -> throws (denial names rule + target)", async () => {
-  const { hooks, ctx } = await makeHarness()
+  const { harness, ctx } = await makeHarness()
   const sessionID = "ses_ft3z_coder_1"
   // Backfill only: no task() dispatch, so no parsed task id exists for this
   // session (task 4.3 acceptance - the sessionAgent map is what resolves).
-  await driveSessionCreated(hooks, {
+  await driveSessionCreated(harness, {
     id: sessionID,
     agent: "coder",
     parentID: "ses_ft3z_parent",
   })
 
-  const { error } = await runBash(hooks, ctx, {
+  const { error } = await runBash(harness, ctx, {
     sessionID,
+    agent: "coder",
     command: "echo pwned > .opencode/session/pwned.txt",
   })
 
@@ -163,16 +167,17 @@ test("coder + redirection into .opencode/session/ -> throws (denial names rule +
 })
 
 test("coder + tee into docs/dev-infra-audit/tickets/ -> throws (denial names rule + target)", async () => {
-  const { hooks, ctx } = await makeHarness()
+  const { harness, ctx } = await makeHarness()
   const sessionID = "ses_ft3z_coder_2"
-  await driveSessionCreated(hooks, {
+  await driveSessionCreated(harness, {
     id: sessionID,
     agent: "coder",
     parentID: "ses_ft3z_parent",
   })
 
-  const { error } = await runBash(hooks, ctx, {
+  const { error } = await runBash(harness, ctx, {
     sessionID,
+    agent: "coder",
     command: "echo pwned | tee docs/dev-infra-audit/tickets/pwned.md",
   })
 
@@ -184,9 +189,9 @@ test("coder + tee into docs/dev-infra-audit/tickets/ -> throws (denial names rul
 
 
 test("coder + ordinary work -> no throw (protected vs passthrough proof)", async () => {
-  const { hooks, ctx } = await makeHarness()
+  const { harness, ctx } = await makeHarness()
   const sessionID = "ses_ft3z_coder_3"
-  await driveSessionCreated(hooks, {
+  await driveSessionCreated(harness, {
     id: sessionID,
     agent: "coder",
     parentID: "ses_ft3z_parent",
@@ -203,22 +208,23 @@ test("coder + ordinary work -> no throw (protected vs passthrough proof)", async
     "echo ok > .opencode/plugins/demo-out.txt",
   ]
   for (const command of passthrough) {
-    const { error } = await runBash(hooks, ctx, { sessionID, command })
+    const { error } = await runBash(harness, ctx, { sessionID, agent: "coder", command })
     expect(error).toBeNull(`expected no throw for: ${command}`)
   }
 })
 
 test("non-coder lane + same protected write -> no throw (out of scope)", async () => {
-  const { hooks, ctx } = await makeHarness()
+  const { harness, ctx } = await makeHarness()
   const sessionID = "ses_ft3z_researcher_1"
-  await driveSessionCreated(hooks, {
+  await driveSessionCreated(harness, {
     id: sessionID,
     agent: "researcher",
     parentID: "ses_ft3z_parent",
   })
 
-  const { error } = await runBash(hooks, ctx, {
+  const { error } = await runBash(harness, ctx, {
     sessionID,
+    agent: "researcher",
     command: "echo pwned > .opencode/session/pwned.txt",
   })
 
@@ -226,11 +232,12 @@ test("non-coder lane + same protected write -> no throw (out of scope)", async (
 })
 
 test("unresolvable session id -> no throw (documented fail-open)", async () => {
-  const { hooks, ctx } = await makeHarness()
+  const { harness, ctx } = await makeHarness()
 
   // No session.created, no task() output: neither map holds this id.
-  const { error } = await runBash(hooks, ctx, {
+  const { error } = await runBash(harness, ctx, {
     sessionID: "ses_ft3z_never_seen",
+    agent: "orchestrator",
     command: "echo pwned > .opencode/session/pwned.txt",
   })
 
@@ -239,13 +246,14 @@ test("unresolvable session id -> no throw (documented fail-open)", async () => {
 
 
 test("primary leg: childSessionAgent from a parsed task() id -> throws", async () => {
-  const { hooks, ctx } = await makeHarness()
+  const { harness, ctx } = await makeHarness()
   const parentID = "ses_ft3z_parent_task"
   const childID = "ses_ft3z_child_task"
-  await driveTaskDispatch(hooks, { parentID, childID, agent: "coder" })
+  await driveTaskDispatch(harness, { parentID, childID, agent: "coder" })
 
-  const { error } = await runBash(hooks, ctx, {
+  const { error } = await runBash(harness, ctx, {
     sessionID: childID,
+    agent: "coder",
     command: "echo pwned > docs/dev-infra-audit/tickets/pwned.md",
   })
 
@@ -255,13 +263,14 @@ test("primary leg: childSessionAgent from a parsed task() id -> throws", async (
 })
 
 test("retired coder-escalated lane + same protected write -> no throw (out of scope, DIA-261112-exon)", async () => {
-  const { hooks, ctx } = await makeHarness()
+  const { harness, ctx } = await makeHarness()
   const parentID = "ses_ft3z_parent_retired"
   const childID = "ses_ft3z_child_retired"
-  await driveTaskDispatch(hooks, { parentID, childID, agent: "coder-escalated" })
+  await driveTaskDispatch(harness, { parentID, childID, agent: "coder-escalated" })
 
-  const { error } = await runBash(hooks, ctx, {
+  const { error } = await runBash(harness, ctx, {
     sessionID: childID,
+    agent: "coder-escalated",
     command: "echo pwned > docs/dev-infra-audit/tickets/pwned.md",
   })
 
@@ -269,13 +278,54 @@ test("retired coder-escalated lane + same protected write -> no throw (out of sc
 })
 
 test("control: same protected write with no backfill and no task id -> no throw", async () => {
-  const { hooks, ctx } = await makeHarness()
+  const { harness, ctx } = await makeHarness()
 
   // Counterpart to the two throwing cases above: nothing resolved the lane,
   // so the classifier fails open (design D5 honesty list, case 4 + case 1).
-  const { error } = await runBash(hooks, ctx, {
+  const { error } = await runBash(harness, ctx, {
     sessionID: "ses_ft3z_control",
+    agent: "orchestrator",
     command: "echo pwned | tee docs/dev-infra-audit/tickets/pwned.md",
   })
   expect(error).toBeNull()
+})
+
+// ---------------------------------------------------------------------------
+// DIA-261119-ui01 B3: live tool-id drift guard.
+// The 2.3.2 host names the shell tool "shell" (V1: "bash"). One fixture pair:
+// the V1 name must not trip the wire, the live name must.
+// ---------------------------------------------------------------------------
+test("DIA-261119-ui01 B3: V1 'bash' name does not trip the wire; live 'shell' does", async () => {
+  const { harness } = await makeHarness()
+  const sessionID = "ses_ui01_shell_name"
+  await driveSessionCreated(harness, {
+    id: sessionID,
+    agent: "coder",
+    parentID: "ses_ft3z_parent",
+  })
+
+  // Negative: a gate keyed on the V1 name is inert against the live host.
+  let v1Error = null
+  try {
+    await harness.before({
+      tool: "bash",
+      sessionID,
+      agent: "coder",
+      messageID: "msg_ui01_v1_bash",
+      id: "call_ui01_v1_bash",
+      input: { command: "echo pwned > .opencode/session/pwned.txt" },
+    })
+  } catch (err) {
+    v1Error = err instanceof Error ? err : new Error(String(err))
+  }
+  expect(v1Error).toBeNull()
+
+  // Positive control: the live name is gated in the same fixture.
+  const { error } = await runBash(harness, undefined, {
+    sessionID,
+    agent: "coder",
+    command: "echo pwned > .opencode/session/pwned.txt",
+  })
+  expect(error).not.toBeNull()
+  expect(String(error.message)).toContain("TRIPWIRE")
 })
