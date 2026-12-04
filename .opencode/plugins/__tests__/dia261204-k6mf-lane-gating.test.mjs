@@ -346,7 +346,7 @@ test("DIA-261204-k6mf: capability-token dispatch does not reach the retired sect
   // Control: the same text without the token is blocked (DIA-217 fires first,
   // proving the hook is live for this harness and this session path).
   const control = await dispatch(harness, {
-    agent: "ai-specialist",
+    agent: "coder",
     prompt: "Apply the approved recommendation to the AGENTS.md config. History: DIA-260101-aaaa.",
     description: "capability dispatch",
   })
