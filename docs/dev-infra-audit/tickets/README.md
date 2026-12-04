@@ -421,6 +421,7 @@
 | DIA-261203-j8zz | OMO-Slim prompt surface: reviewer desync, missing per-agent body files, and 56 KB orchestrator routing duplication | scripts | Medium | CLOSED | [DIA-261203-j8zz-omo-slim-prompt-surface-reviewer-desync-missing-per-agent-body-files-and-56-kb-orchestrator-routing-duplication.md](DIA-261203-j8zz-omo-slim-prompt-surface-reviewer-desync-missing-per-agent-body-files-and-56-kb-orchestrator-routing-duplication.md) |
 | DIA-261203-qw3j | Ponytail skill and AGENTS.md section 5.1 disagree on the shortcut-marker prefix, so markers written from the skill are never harvested | scripts | Medium | OPEN | [DIA-261203-qw3j-ponytail-skill-and-agents-md-section-5-1-disagree-on-the-shortcut-marker-prefix-so-markers-written-from-the-skill-are-never-harvested.md](DIA-261203-qw3j-ponytail-skill-and-agents-md-section-5-1-disagree-on-the-shortcut-marker-prefix-so-markers-written-from-the-skill-are-never-harvested.md) |
 | DIA-261203-uwmi | ADR 16 lines 166-167 cancelled surfaces remain implemented and untracked: capability.ts, mint_capability, isMetaTaskBypass, lane-0 checksum exemption, weak/keyword correlation, and the routing gate's tickets-directory half | scripts | Medium | OPEN | [DIA-261203-uwmi-adr-16-lines-166-167-cancelled-surfaces-remain-implemented-and-untracked-capability-ts-mint-capability-ismetataskbypass-lane-0-checksum-exemption-weak-keyword-correlation-and-the-routing-gate-s-tickets-directory-half.md](DIA-261203-uwmi-adr-16-lines-166-167-cancelled-surfaces-remain-implemented-and-untracked-capability-ts-mint-capability-ismetataskbypass-lane-0-checksum-exemption-weak-keyword-correlation-and-the-routing-gate-s-tickets-directory-half.md) |
+| DIA-261204-l2kw | opencode deps durability: track .opencode/package.json and .opencode/.gitignore, keep the lockfile and node_modules ignored, and wire npm --prefix .opencode install into make install and devcontainer postCreateCommand | scripts | Medium | OPEN | [DIA-261204-l2kw-opencode-deps-durability-track-opencode-package-json-and-opencode-gitignore-keep-the-lockfile-and-node-modules-ignored-and-wire-npm-prefix-opencode-install-into-make-install-and-devcontainer-postcreatecommand.md](DIA-261204-l2kw-opencode-deps-durability-track-opencode-package-json-and-opencode-gitignore-keep-the-lockfile-and-node-modules-ignored-and-wire-npm-prefix-opencode-install-into-make-install-and-devcontainer-postcreatecommand.md) |
 | DIA-261204-mymx | Drift-gate hardening round 2: shared JSONC stripper, aggregate routing cap, indented-template stripping, and literal double-escape detection | scripts | Major | OPEN | [DIA-261204-mymx-drift-gate-hardening-round-2-shared-jsonc-stripper-aggregate-routing-cap-indented-template-stripping-and-literal-double-escape-detection.md](DIA-261204-mymx-drift-gate-hardening-round-2-shared-jsonc-stripper-aggregate-routing-cap-indented-template-stripping-and-literal-double-escape-detection.md) |
 
 ## Status summary
@@ -430,7 +431,7 @@
 | Blocker  | 9     |
 | Critical | 20    |
 | Major    | 104   |
-| Medium   | 224   |
+| Medium   | 225   |
 | Minor    | 2     |
 | Low      | 39    |
 | Info     | 2     |
@@ -438,7 +439,7 @@
 
 | Status      | Count |
 | ----------- | ----- |
-| OPEN        | 105   |
+| OPEN        | 106   |
 | DONE        | 15    |
 | VALIDATE    | 0     |
 | E2E         | 0     |
