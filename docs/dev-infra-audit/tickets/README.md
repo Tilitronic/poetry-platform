@@ -422,8 +422,8 @@
 | DIA-261203-qw3j | Ponytail skill and AGENTS.md section 5.1 disagree on the shortcut-marker prefix, so markers written from the skill are never harvested | scripts | Medium | OPEN | [DIA-261203-qw3j-ponytail-skill-and-agents-md-section-5-1-disagree-on-the-shortcut-marker-prefix-so-markers-written-from-the-skill-are-never-harvested.md](DIA-261203-qw3j-ponytail-skill-and-agents-md-section-5-1-disagree-on-the-shortcut-marker-prefix-so-markers-written-from-the-skill-are-never-harvested.md) |
 | DIA-261203-uwmi | ADR 16 lines 166-167 cancelled surfaces remain implemented and untracked: capability.ts, mint_capability, isMetaTaskBypass, lane-0 checksum exemption, weak/keyword correlation, and the routing gate's tickets-directory half | scripts | Medium | OPEN | [DIA-261203-uwmi-adr-16-lines-166-167-cancelled-surfaces-remain-implemented-and-untracked-capability-ts-mint-capability-ismetataskbypass-lane-0-checksum-exemption-weak-keyword-correlation-and-the-routing-gate-s-tickets-directory-half.md](DIA-261203-uwmi-adr-16-lines-166-167-cancelled-surfaces-remain-implemented-and-untracked-capability-ts-mint-capability-ismetataskbypass-lane-0-checksum-exemption-weak-keyword-correlation-and-the-routing-gate-s-tickets-directory-half.md) |
 | DIA-261204-b5we | V2 pending-marker detectors are dead: conspect-pending and analysis-pending never arm on 2.3.2 | plugins | Major | OPEN | [DIA-261204-b5we-v2-pending-marker-detectors-are-dead-conspect-pending-and-analysis-pending-never-arm-on-2-3-2.md](DIA-261204-b5we-v2-pending-marker-detectors-are-dead-conspect-pending-and-analysis-pending-never-arm-on-2-3-2.md) |
-| DIA-261204-bnr2 | headless permission: bash ask resolves to allow under the unattended ruleset - convert ask rules to explicit deny/allow | plugins | Critical | OPEN | [DIA-261204-bnr2-headless-permission-bash-ask-resolves-to-allow-under-the-unattended-ruleset-convert-ask-rules-to-explicit-deny-allow.md](DIA-261204-bnr2-headless-permission-bash-ask-resolves-to-allow-under-the-unattended-ruleset-convert-ask-rules-to-explicit-deny-allow.md) |
-| DIA-261204-k6mf | gate ergonomics: DIA-217 coder-only gating, deterministic governing-ID resolution, deterministic handoff discovery, ToolCircuitBreaker false positives | opencode-config | Medium | OPEN | [DIA-261204-k6mf-gate-ergonomics-dia-217-coder-only-gating-deterministic-governing-id-resolution-deterministic-handoff-discovery-toolcircuitbreaker-false-positives.md](DIA-261204-k6mf-gate-ergonomics-dia-217-coder-only-gating-deterministic-governing-id-resolution-deterministic-handoff-discovery-toolcircuitbreaker-false-positives.md) |
+| DIA-261204-bnr2 | headless permission: bash ask resolves to allow under the unattended ruleset - convert ask rules to explicit deny/allow | plugins | Critical | CLOSED | [DIA-261204-bnr2-headless-permission-bash-ask-resolves-to-allow-under-the-unattended-ruleset-convert-ask-rules-to-explicit-deny-allow.md](DIA-261204-bnr2-headless-permission-bash-ask-resolves-to-allow-under-the-unattended-ruleset-convert-ask-rules-to-explicit-deny-allow.md) |
+| DIA-261204-k6mf | gate ergonomics: DIA-217 coder-only gating, deterministic governing-ID resolution, deterministic handoff discovery, ToolCircuitBreaker false positives | opencode-config | Medium | CLOSED | [DIA-261204-k6mf-gate-ergonomics-dia-217-coder-only-gating-deterministic-governing-id-resolution-deterministic-handoff-discovery-toolcircuitbreaker-false-positives.md](DIA-261204-k6mf-gate-ergonomics-dia-217-coder-only-gating-deterministic-governing-id-resolution-deterministic-handoff-discovery-toolcircuitbreaker-false-positives.md) |
 | DIA-261204-l2kw | opencode deps durability: track .opencode/package.json and .opencode/.gitignore, keep the lockfile and node_modules ignored, and wire npm --prefix .opencode install into make install and devcontainer postCreateCommand | scripts | Medium | OPEN | [DIA-261204-l2kw-opencode-deps-durability-track-opencode-package-json-and-opencode-gitignore-keep-the-lockfile-and-node-modules-ignored-and-wire-npm-prefix-opencode-install-into-make-install-and-devcontainer-postcreatecommand.md](DIA-261204-l2kw-opencode-deps-durability-track-opencode-package-json-and-opencode-gitignore-keep-the-lockfile-and-node-modules-ignored-and-wire-npm-prefix-opencode-install-into-make-install-and-devcontainer-postcreatecommand.md) |
 | DIA-261204-mymx | Drift-gate hardening round 2: shared JSONC stripper, aggregate routing cap, indented-template stripping, and literal double-escape detection | scripts | Major | OPEN | [DIA-261204-mymx-drift-gate-hardening-round-2-shared-jsonc-stripper-aggregate-routing-cap-indented-template-stripping-and-literal-double-escape-detection.md](DIA-261204-mymx-drift-gate-hardening-round-2-shared-jsonc-stripper-aggregate-routing-cap-indented-template-stripping-and-literal-double-escape-detection.md) |
 
@@ -442,7 +442,7 @@
 
 | Status      | Count |
 | ----------- | ----- |
-| OPEN        | 107   |
+| OPEN        | 105   |
 | DONE        | 15    |
 | VALIDATE    | 0     |
 | E2E         | 0     |
@@ -451,7 +451,7 @@
 | FIXED       | 2     |
 | IMPLEMENTED | 2     |
 | VERIFIED    | 29    |
-| CLOSED      | 266   |
+| CLOSED      | 268   |
 | BLOCKED     | 0     |
 | DISPATCHED  | 0     |
 | RUNNING     | 0     |

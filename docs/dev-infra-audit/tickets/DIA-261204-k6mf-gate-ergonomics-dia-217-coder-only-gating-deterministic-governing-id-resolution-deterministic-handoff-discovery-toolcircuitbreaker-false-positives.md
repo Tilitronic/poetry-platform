@@ -6,7 +6,7 @@ id: DIA-261204-k6mf
 title: "gate ergonomics: DIA-217 coder-only gating, deterministic governing-ID resolution, deterministic handoff discovery, ToolCircuitBreaker false positives"
 area: opencode-config
 severity: Medium
-status: OPEN
+status: CLOSED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: ""
 gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
@@ -119,8 +119,41 @@ plugin's own state-lifecycle test documents that the breaker exposes no delete.
 
 ## Fix
 
-> To be filled at fix time.
+CLOSED 2026-12-04 with captured gate evidence. All three parts (A gate
+ergonomics, B deterministic handoff discovery, C circuit-breaker false
+positives) landed across five commits: tests RED d6e3399d, implementation
+e0b692aa, lane-semantics fix 73e6e8c2, control-probe fix 0a47f236, review-fix
+commit a4c1894f.
+
+Captured evidence, one entry each:
+
+- Plugin suite (in-container `bun test` over the plugin tests directory):
+  407 pass / 0 fail across 30 files.
+- `make test-config`: exit 0.
+- `make test-shell`: exit 0, 745 ok / 0 not ok.
+- `make test-typecheck`: exit 0, no diagnostics.
+- Two-axis review at fixed point 1418181: SOUND, spec axis zero findings; five
+  findings accepted and all verified-closed at re-review cycle 2/2.
+- Advisory config audit: conditional pass, two Mediums, both verified closed.
+- Test-count reconciliation: 422 -> 407 = minus 17 cases whose only subject was
+  deleted dead code, plus 2 new breaker regressions; no live gate property lost
+  its last test.
+
+Decisions recorded while closing:
+
+- (a) The reviewer case-B assertion was SUPERSEDED, not weakened: a reviewer
+  dispatch with no authored id is now allowed, and the case was renamed to say
+  so rather than having its assertion relaxed.
+- (b) Exempt lanes carry no ticket requirement at all - no id resolution, no
+  status lookup, no block. Only `coder`, and any absent, empty or unlisted
+  lane, must resolve a governing id and find it OPEN.
 
 ## Re-verify
 
-> To be filled at re-verify time.
+Verified against review fixed point 1418181 ("docs(tickets): block kq8x on bnr2
+and pin the bash write-gate retain constraint"), re-review cycle 2/2: five
+accepted findings verified-closed, none still-open, none partial.
+
+Acceptance A, B and C each carry a live assertion in the plugin suite; the
+test-count reconciliation above states explicitly that no live gate property
+lost its last test.

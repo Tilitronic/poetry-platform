@@ -1421,3 +1421,15 @@
 - **Change:** V2 plugin-layer port closed: delegation-observer and permission-ask-watchdog on the V2 { id, setup } contract, reviewer envelope injected after the pre-dispatch gates, compaction made manual-only.
 - **Files:** .opencode/plugins/delegation-observer.ts - .opencode/plugins/permission-ask-watchdog.ts - .opencode/plugins/lib/formatter.ts - .opencode/oh-my-opencode-slim/orchestrator.md - .opencode/opencode.jsonc
 - **Verification:** manual
+
+## 2026-12-04 - DIA-261204-k6mf: opencode-config
+
+- **Change:** Gate ergonomics closed with captured gates: DIA-217 now gates coder dispatches only, governing-id resolution is deterministic, handoff discovery uses a dateless LATEST.md mirror, and the ToolCircuitBreaker stops locking out on empty results and permission denials.
+- **Files:** .opencode/plugins/delegation-observer.ts - .opencode/plugins/lib/ticket-gate.ts - .opencode/plugins/lib/circuit-breaker.ts - .opencode/plugins/lib/routing-gate.ts - .opencode/plugins/__tests__/dia261204-k6mf-lane-gating.test.mjs - .opencode/plugins/__tests__/dia261204-k6mf-circuit-breaker.test.mjs - .opencode/commands/make-handoff.md - .opencode/commands/read-handoff.md - .opencode/opencode.jsonc
+- **Verification:** captured: plugin suite 407 pass / 0 fail over 30 files; make test-config exit 0; make test-shell exit 0 (745 ok / 0 not ok); make test-typecheck exit 0; two-axis review at 1418181 SOUND with five findings verified-closed at re-review cycle 2/2
+
+## 2026-12-04 - DIA-261204-bnr2: opencode-config
+
+- **Change:** Headless permission ask-to-deny closed with captured gates: all five global shell ask rules converted to explicit deny with an assertion that fails if ask returns, plus the retained bash write-gate constraint recorded on the dependent ticket.
+- **Files:** .opencode/opencode.jsonc - .opencode/opencode-overnight.jsonc - scripts/__tests__/batch-d-infra.test.mjs - .opencode/skills/git-permissions/SKILL.md - scripts/overnight.sh - .opencode/learnings/external-patterns/2026-12-04-dia-261204-bnr2-ask-to-deny-permission-conversion-findings.md
+- **Verification:** captured: zero ask values in the merged jsonc surface and all five rules resolve to effect deny; guard bites (revert-to-ask fails, restore passes); make test-config exit 0; make test-shell exit 0; make test-typecheck exit 0

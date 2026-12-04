@@ -6,7 +6,7 @@ id: DIA-261204-bnr2
 title: "headless permission: bash ask resolves to allow under the unattended ruleset - convert ask rules to explicit deny/allow"
 area: plugins
 severity: Critical
-status: OPEN
+status: CLOSED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: ""
 gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
@@ -63,8 +63,31 @@ no High level, so it is filed as Critical (the next level above Major).
 
 ## Fix
 
-> To be filled at fix time.
+CLOSED 2026-12-04 with captured gate evidence. Converted in d5347050, with the
+tracked truth-corrections in f7ec5e65.
+
+Captured evidence, one entry each:
+
+- Before: 5 `ask` values, all in the global shell map. After: 0 `ask` values
+  anywhere in the jsonc surface.
+- Merged runtime config proof: all five rules resolve with effect `deny`, and
+  the merged document contains zero `effect: ask` entries.
+- Guard proof: temporarily reverting one rule to `ask` makes the new assertion
+  fail; restoring it passes - the guard bites.
+- Overnight profile: its own rules already denied the same five; comment-only
+  corrections applied, no rule changed.
+- `make test-config` exit 0, `make test-shell` exit 0, `make test-typecheck`
+  exit 0.
+- Documentation truth-corrections: the git-permissions skill, the overnight
+  script header, and the gate working set. The two ai-specialist research
+  records are tracked in git.
+
+Task (b), the retain-constraint for the bash write gate module, was recorded on
+DIA-261119-kq8x at 1418181 (that ticket is blocked on this one).
 
 ## Re-verify
 
-> To be filled at re-verify time.
+Verified 2026-12-04: zero `ask` values remain in the jsonc surface (checked
+against the merged document, not only the source files), every converted rule
+carries its rationale comment, and the retain-constraint for the bash write gate
+module is present on DIA-261119-kq8x.

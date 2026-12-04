@@ -17,7 +17,7 @@ discovered: 2026-12-03
 source: inventory
 date: 2026-12-03
 created: 2026-12-03
-updated: 2026-12-03
+updated: 2026-12-04
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -92,3 +92,32 @@ Items 1-7 describe narrower, simpler governance code than what runs today. Leavi
   doc as written causes a hard ROUTING GATE block. Fix is doc-only and must NOT
   move the byte-pinned orchestrator prompt surface without a fresh config
   review.
+
+- 2026-12-04 residual doc-drift notes carried out of the k6mf and bnr2
+  closeouts. Three items, all tracked here so the retired rule text and its
+  stale probes get one sweep when this record is worked:
+
+  (a) The retired DIA-063 keyword-correlation rule is still documented as live
+  in AGENTS.md around line 28 - the weak-correlation, warns-and-allows
+  path. No implementation and no cover remain behind it. Fix is doc-only
+  and must NOT move the byte-pinned orchestrator prompt surface without a
+  fresh config review.
+
+  (b) Two static probes still reference the retired section-10 rule: the
+  routing-order test asserts a mocked section-10 error prefix that
+  production can no longer emit, and the plugin-structure bats fixture
+  still lists the retired symbol names. Both are stale references, not live
+  rules - repoint or delete them when this record is worked.
+
+  (c) The no-ask guard inspects bash maps only. An ask value on a non-shell
+  permission key, in the policies block, or in the model-preset config
+  would be invisible to it. Currently zero ask values exist in any of those
+  surfaces, so this is coverage breadth, not an active violation.
+
+- 2026-12-04 breaker denial-prefix trust basis (carried out of k6mf): live tool
+  denials in the 2026-12-04 session arrived as a permission-rejected error
+  whose message is exactly "Permission denied: " followed by the operation
+  (observed for read, glob and edit). The breaker exclusion matches that exact
+  prefix on the structured error message only. The remaining unverified point
+  is that the host delivers it on the after-hook error channel rather than only
+  in free-form output - verify that before widening the exclusion.
