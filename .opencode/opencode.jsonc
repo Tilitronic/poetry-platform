@@ -174,8 +174,10 @@
       "disable": true
     },
     // Agent modes/colors + permissions (merged from the old opencode.json)
-    // The orchestrator is the plugin's real delegating agent (oh-my-opencode-slim@2.2.19
-    // registers it as `orchestrator`). It must NEVER perform engineering work itself:
+    // The orchestrator is the plugin's real delegating agent (oh-my-opencode-slim@3.0.7
+    // registers it as `orchestrator`). The 2.2.19 to 3.0.7 step is behavioural, not
+    // cosmetic: the v2 bridge merge direction inverted, so 3.0.7 merges host fields
+    // per-field and host wins. It must NEVER perform engineering work itself:
     // bash/apply_patch/ast_grep_replace/webfetch/envsitter are denied so delegation
     // is mechanically enforced. DIA-036 + DIA-060: read is path-scoped to the session dir
     // + boot/rules files + ticket ledger (the orchestrator knows NOTHING about the

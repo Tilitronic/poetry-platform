@@ -65,6 +65,11 @@ shelf-registration: memory-shelf.yaml (shelf.analyses), delegated to memory-mana
 ## Ownership
 
 - Ownership tracking: tracks who authored practice-protected zone artifacts.
+- Alongside the existing metrics (retry counts, token cost, failure patterns),
+  track for each session touching a practice-protected zone: who authored the
+  artifact (person vs agent) and how much of it. If the agent authored it
+  despite the zone being protected, flag that explicitly in your analysis
+  report as its own finding.
 
 ## Boundaries
 

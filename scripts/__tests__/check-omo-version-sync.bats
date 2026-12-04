@@ -18,7 +18,7 @@ setup() {
   local omo="$OMO_SYNC_ROOT/.opencode/oh-my-opencode-slim"
   mkdir -p "$omo/knowledge"
   local name
-  for name in analyzer_append.md coder.md coder_append.md orchestrator.md orchestrator_append.md reviewer.md; do
+  for name in architector.md coder.md coder_append.md openspec-plan.md orchestrator.md orchestrator_append.md reviewer.md; do
     printf 'prompt\n' > "$omo/$name"
   done
   printf 'sources\n' > "$omo/knowledge/ai-assist-sources.yaml"
@@ -112,7 +112,7 @@ setup() {
   # is the reported failure class.
   printf '%s\n' 'ARG OMO_VERSION=3.0.7' > "$OMO_SYNC_ROOT/.worktrees/opencode-v2/Dockerfile.dev"
   local name
-  for name in analyzer_append.md coder.md coder_append.md orchestrator.md orchestrator_append.md reviewer.md; do
+  for name in architector.md coder.md coder_append.md openspec-plan.md orchestrator.md orchestrator_append.md reviewer.md; do
     printf 'prompt\n' > "$v2opencode/oh-my-opencode-slim/$name"
   done
   printf 'sources\n' > "$v2opencode/oh-my-opencode-slim/knowledge/ai-assist-sources.yaml"
@@ -155,7 +155,7 @@ setup() {
   printf '%s\n' '{"plugin":["oh-my-opencode-slim@3.0.7"]}' > "$v2/.opencode/tui.json"
   printf '%s\n' 'ARG OMO_VERSION=3.0.7' > "$v2/Dockerfile.dev"
   local name
-  for name in analyzer_append.md coder.md coder_append.md orchestrator.md orchestrator_append.md reviewer.md; do
+  for name in architector.md coder.md coder_append.md openspec-plan.md orchestrator.md orchestrator_append.md reviewer.md; do
     printf 'prompt\n' > "$v2omo/$name"
   done
   printf 'sources\n' > "$v2omo/knowledge/ai-assist-sources.yaml"

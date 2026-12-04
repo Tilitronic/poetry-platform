@@ -11,6 +11,33 @@
 # hermetically testable against fixture trees (same pattern as
 # validate-decision-variants.sh).
 #
+# ROUTING-LAYER AUDIT (DIA-261203-j8zz). The marker check above guards the
+# delegation RULES; it cannot see the routing layer, where a lane body can sit
+# in agents.<lane>.orchestratorPrompt (routing text is what the ORCHESTRATOR
+# needs; a lane body is what the LANE needs), a routed lane can have no body
+# file at all (silent generic fallback), and the FIXED_POINT contract can fork
+# into a second block. The gate additionally fails when:
+#   A1 routing completeness - a lane carrying agents.<lane>.orchestratorPrompt
+#      is absent from the `## DELEGATION DIRECTORY` section of the prompt.
+#   A2 routing-only shape - an orchestratorPrompt carries a markdown `#` header
+#      or exceeds 3 lines, or lives preset-scoped under presets.<p>.<lane>
+#      (preset switching then silently drops it).
+#   A3 body-less lanes - a lane listed in DELEGATION DIRECTORY has no
+#      non-empty <lane>.md in OMO_PROMPTS_DIR or AGENTS_DIR (designer /
+#      observer / code-navigator are exempt: OMO ships their bodies).
+#   A4 one FIXED_POINT contract - no orchestratorPrompt mentions FIXED_POINT,
+#      and `## Dispatch payload contract` appears exactly once across
+#      orchestrator.md + orchestrator_append.md, whose copy carries the marker.
+#   A5 dead inline prompt - agents.<lane>.prompt coexists with a real body
+#      file (the inline copy silently wins; delete it).
+# Every routing input has its own override, defaulting to the live tree:
+#   ORCH_APPEND_MD    default .opencode/oh-my-opencode-slim/orchestrator_append.md
+#   OMO_PROMPTS_DIR   default .opencode/oh-my-opencode-slim
+#   AGENTS_DIR        default .opencode/agents
+# An absent `agents` key, an absent DELEGATION DIRECTORY section, and no
+# resolvable body directory all mean "nothing to check" - never a defect, so
+# older minimal fixture trees keep passing.
+#
 # WHY this gate exists: the orchestrator prompt is the only enforcement
 # surface for the delegation-only operating rules (DIA-082/083/091/093/097).
 # When a rule lands in AGENTS.md/NEXT-RUN.md but is never mirrored into the
@@ -60,6 +87,13 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SLIM_JSONC="${SLIM_JSONC:-$ROOT/.opencode/oh-my-opencode-slim.jsonc}"
 # Single source of truth for the orchestrator prompt (ADR 16 hoist).
 ORCH_PROMPT_MD="${ORCH_PROMPT_MD:-$ROOT/.opencode/oh-my-opencode-slim/orchestrator.md}"
+# Routing-layer inputs (DIA-261203-j8zz): the dispatch-payload contract file,
+# the OMO prompt-override dir (lane bodies resolved by filename), and the
+# native agent-body dir. Defaults are the live tree; a fixture can pin all
+# three to stay hermetic.
+ORCH_APPEND_MD="${ORCH_APPEND_MD:-$ROOT/.opencode/oh-my-opencode-slim/orchestrator_append.md}"
+OMO_PROMPTS_DIR="${OMO_PROMPTS_DIR:-$ROOT/.opencode/oh-my-opencode-slim}"
+AGENTS_DIR="${AGENTS_DIR:-$ROOT/.opencode/agents}"
 # The 2 presets that used to carry inline orchestrator prompts (DIA-097).
 # Inventory truth (DIA-260929-5c6m, 2026-09-29): the config carries exactly
 # these 2 presets. They must still exist AND must not carry an inline prompt.
@@ -228,5 +262,240 @@ if [ "$missing" -gt 0 ]; then
   exit 1
 fi
 
-echo "ok: check-orchestrator-prompt-drift: $preset_count preset(s) checked, ${#MARKERS[@]} markers each, 0 gaps, single source orchestrator.md, no inline prompt"
+# ---- Routing-layer audit (DIA-261203-j8zz) ---------------------------------
+# Emits only the statistics line on success; every defect goes to stderr as a
+# `FAIL:` line. Exit 1 is a config defect (same class as a marker gap).
+routing_stats=""
+if ! routing_stats="$(python3 - "$SLIM_JSONC" "$ORCH_PROMPT_MD" "$ORCH_APPEND_MD" \
+  "$OMO_PROMPTS_DIR" "$AGENTS_DIR" <<'PYROUT'
+import json
+import os
+import re
+import sys
+
+
+def strip_jsonc(src):
+    """Char-level JSONC comment/trailing-comma stripper (string-aware)."""
+    out = []
+    i = 0
+    n = len(src)
+    in_string = None
+    while i < n:
+        c = src[i]
+        nxt = src[i + 1] if i + 1 < n else ""
+        if in_string:
+            out.append(c)
+            if c == "\\":
+                i += 1
+                if i < n:
+                    out.append(src[i])
+            elif c == in_string:
+                in_string = None
+            i += 1
+            continue
+        if c in "\"'":
+            in_string = c
+            out.append(c)
+            i += 1
+            continue
+        if c == "/" and nxt == "/":
+            while i < n and src[i] != "\n":
+                i += 1
+            continue
+        if c == "/" and nxt == "*":
+            i += 2
+            while i + 1 < n and not (src[i] == "*" and src[i + 1] == "/"):
+                i += 1
+            i += 2
+            continue
+        if c == ",":
+            j = i + 1
+            while j < n and src[j].isspace():
+                j += 1
+            if j < n and src[j] in "}]":
+                i += 1
+                continue
+        out.append(c)
+        i += 1
+    return "".join(out)
+
+
+def read_text(path):
+    try:
+        with open(path, encoding="utf-8") as fh:
+            return fh.read()
+    except OSError:
+        return None
+
+
+config_path, prompt_path, append_path, prompts_dir, agents_dir = sys.argv[1:6]
+
+try:
+    with open(config_path, encoding="utf-8") as fh:
+        data = json.loads(strip_jsonc(fh.read()))
+except Exception as exc:
+    print(f"FAIL: routing: JSONC parse failed: {exc}", file=sys.stderr)
+    sys.exit(1)
+
+bad = 0
+
+# A lane's body lives in a file, never in routing text. A body counts only when
+# the file exists AND is non-empty (an emptied body silently falls back).
+body_dirs = [d for d in (prompts_dir, agents_dir) if d and os.path.isdir(d)]
+
+
+def has_body(lane):
+    for directory in body_dirs:
+        path = os.path.join(directory, lane + ".md")
+        try:
+            if os.path.getsize(path) > 0:
+                return True
+        except OSError:
+            continue
+    return False
+
+
+def prompt_of(entry):
+    if isinstance(entry, dict):
+        return entry.get("orchestratorPrompt")
+    return None
+
+
+agents = data.get("agents") or {}
+presets = data.get("presets") or {}
+routing_lanes = {
+    lane: prompt_of(entry)
+    for lane, entry in agents.items()
+    if isinstance(prompt_of(entry), str) and prompt_of(entry)
+}
+
+# DELEGATION DIRECTORY lanes: `- <lane>: <description>` lines between the
+# section header and the next `## ` heading.
+prompt_text = read_text(prompt_path) or ""
+directory = []
+in_section = False
+for line in prompt_text.splitlines():
+    if line.strip() == "## DELEGATION DIRECTORY":
+        in_section = True
+        continue
+    if not in_section:
+        continue
+    if line.startswith("## "):
+        break
+    match = re.match(r"^-\s+([A-Za-z0-9_.-]+)\s*:", line)
+    if match:
+        directory.append(match.group(1))
+
+# A1: every lane that carries routing text is reachable through the directory.
+for lane in routing_lanes:
+    if lane not in directory:
+        print(
+            f"FAIL: routing: '{lane}' carries an orchestratorPrompt but is not "
+            f"listed in the DELEGATION DIRECTORY of {prompt_path}",
+            file=sys.stderr,
+        )
+        bad += 1
+
+# A2: routing text is 2-3 lines, header-free, and never preset-scoped.
+for lane, text in routing_lanes.items():
+    lines = text.rstrip("\n").split("\n")
+    if len(lines) > 3:
+        print(
+            f"FAIL: routing: '{lane}'.orchestratorPrompt is {len(lines)} lines - "
+            f"routing text is at most 3; the lane body belongs in a body file",
+            file=sys.stderr,
+        )
+        bad += 1
+    if any(line.lstrip().startswith("#") for line in lines):
+        print(
+            f"FAIL: routing: '{lane}'.orchestratorPrompt carries a markdown "
+            f"header - routing text only; the lane body belongs in a body file",
+            file=sys.stderr,
+        )
+        bad += 1
+
+for preset_name, block in presets.items():
+    if not isinstance(block, dict):
+        continue
+    for lane, entry in block.items():
+        if isinstance(prompt_of(entry), str) and prompt_of(entry):
+            print(
+                f"FAIL: routing: preset-scoped orchestratorPrompt at "
+                f"presets.{preset_name}.{lane} - hoist it to agents.{lane} "
+                f"(preset switching silently drops it)",
+                file=sys.stderr,
+            )
+            bad += 1
+
+# A3: a routed lane with no body file runs on the generic fallback sentence.
+EXEMPT = {"designer", "observer", "code-navigator"}
+if directory and body_dirs:
+    for lane in directory:
+        if lane in EXEMPT:
+            continue
+        if not has_body(lane):
+            print(
+                f"FAIL: routing: '{lane}' is in the DELEGATION DIRECTORY but has "
+                f"no non-empty body file in {prompts_dir} or {agents_dir}",
+                file=sys.stderr,
+            )
+            bad += 1
+
+# A4: one FIXED_POINT contract, in one place, and no copy in routing text.
+for lane, text in routing_lanes.items():
+    if "FIXED_POINT" in text:
+        print(
+            f"FAIL: routing: '{lane}'.orchestratorPrompt mentions FIXED_POINT - "
+            f"the contract lives only in {append_path}",
+            file=sys.stderr,
+        )
+        bad += 1
+
+header = "## Dispatch payload contract"
+header_count = 0
+for path in (prompt_path, append_path):
+    text = read_text(path)
+    if text is not None:
+        header_count += text.count(header)
+append_text = read_text(append_path) or ""
+if header_count != 1:
+    print(
+        f"FAIL: routing: expected exactly one '{header}' header across "
+        f"{prompt_path} + {append_path}, found {header_count}",
+        file=sys.stderr,
+    )
+    bad += 1
+if "FIXED_POINT:" not in append_text:
+    print(
+        f"FAIL: routing: {append_path} carries no FIXED_POINT: marker for the "
+        f"reviewer envelope",
+        file=sys.stderr,
+    )
+    bad += 1
+
+# A5: an inline agents.<lane>.prompt beside a real body is dead config that
+# silently wins at runtime (OMO resolves inlinePrompt before filePrompt).
+for lane, entry in agents.items():
+    if isinstance(entry, dict) and "prompt" in entry and has_body(lane):
+        print(
+            f"FAIL: routing: '{lane}' has an inline agents.prompt coexisting "
+            f"with a body file - the inline copy silently wins; delete it",
+            file=sys.stderr,
+        )
+        bad += 1
+
+if bad:
+    sys.exit(1)
+
+print(
+    f"routing: {len(routing_lanes)} lane(s), {len(directory)} directory "
+    f"lane(s), 0 defect(s)"
+)
+PYROUT
+)"; then
+  echo "FAIL: check-orchestrator-prompt-drift: routing-layer defect(s) found" >&2
+  exit 1
+fi
+
+echo "ok: check-orchestrator-prompt-drift: $preset_count preset(s) checked, ${#MARKERS[@]} markers each, 0 gaps, single source orchestrator.md, no inline prompt, $routing_stats"
 exit 0

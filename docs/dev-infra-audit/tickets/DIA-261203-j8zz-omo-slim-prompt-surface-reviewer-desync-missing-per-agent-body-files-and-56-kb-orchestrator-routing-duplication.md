@@ -71,7 +71,59 @@ is CLI-created.
 
 ## Fix
 
-> To be filled at fix time.
+Source of truth after this lane: lane BODIES live in
+`.opencode/oh-my-opencode-slim/<lane>.md` or `.opencode/agents/<lane>.md`; the
+jsonc `agents.<lane>.orchestratorPrompt` carries 2-3 lines of ROUTING text only
+(what the ORCHESTRATOR needs), and the DELEGATION DIRECTORY in orchestrator.md
+is the single routing table.
+
+PROBE CORRECTION (campaign probe, byte-exact `opencode debug agents`): the
+ticket's line-121 correction is CONFIRMED, not refuted. `.opencode/agents/*.md`
+is live for analyzer, researcher, conspecter, memory-manager, ai-specialist and
+ai-auditor, so no extra body moves are needed for those lanes.
+
+SCOPE ADDED (developer-approved): analyzer_append.md `## OWNERSHIP TRACKING`
+folded into `.opencode/agents/analyzer.md` and the dead file deleted; the dead
+2991 B inline ai-specialist `prompt` key deleted from the jsonc.
+
+SCOPE EXCLUDED: code-navigator (143 B generic fallback), plus designer and
+observer (OMO package built-ins), stay out of j8zz.
+
+DISPOSITIONS:
+
+- reviewer.md: `## Falsification` stays CANONICAL; `## VERIFICATION EVIDENCE`
+  was coalesced into it as one falsification bullet (no second contract
+  section, no duplicated prose).
+- `## RE-REVIEW MODE` reconciled against reviewer.md:37 - the section-scoped
+  protocol and the cycle N/2 dispatch contract were added without repeating
+  the verified-closed / still-open / partial semantics line 37 already states.
+- OWNERSHIP keeps reviewer.md's "Do not run git blame"; the jsonc copy's
+  "Check git blame / CODEOWNERS" instruction was NOT imported.
+- FIXED_POINT: the jsonc reviewer wording was diffed against the existing
+  `## Dispatch payload contract (DIA-261021-cs3v)` section in
+  orchestrator_append.md BEFORE the trim. Every constraint it carried is
+  already covered - in that section, or (the missing/malformed-envelope stop
+  rule) in reviewer.md INPUTS - so NOTHING was merged and no second block was
+  added. The jsonc now carries zero FIXED_POINT occurrences and the header
+  appears exactly once across orchestrator.md + orchestrator_append.md.
+- researcher hoisted to top-level `agents.researcher.orchestratorPrompt`; only
+  the preset-scoped `presets.mimo-balanced.researcher.orchestratorPrompt` key
+  was deleted (model/temperature/skills/mcps untouched).
+
+BODY MOVE ORDER: the architector (3055 B) and openspec-plan (8561 B) bodies
+were extracted verbatim from the jsonc and byte-compared BEFORE any trim ran,
+so no lane body was destroyed.
+
+Also landed: REFERENCE-ONLY.md:6,20, coder.md:2 and opencode.jsonc:177 now say
+3.0.7 with a one-clause behavioural note (the v2 bridge merge direction
+inverted: 2.2.19 clobbered native prompts, 3.0.7 merges host fields per-field
+and host wins). scripts/check-omo-version-sync.sh required-override set updated
+(analyzer_append.md out; architector.md + openspec-plan.md in) and its bats
+fixtures follow the new set.
+
+VERIFICATION (measured): check-orchestrator-prompt-drift.bats 33 ok / 0 not ok;
+make test-config exit 0; make test-shell exit 0; real-tree checker output
+`9 lane(s), 13 directory lane(s), 0 defect(s)`.
 
 ## Re-verify
 

@@ -33,8 +33,11 @@ Challenge the lane's own claims -- after the Standards and Spec axes, try to bre
 - N runs 1..3 -- exactly 3 claims per full review, no more, no fewer.
 - Claims carry claim + severity ONLY -- no fix-direction field. Fix direction belongs in the practice-protected section-4 disposition loop, where the developer decides accept/reject per finding.
 - Falsification findings flow into the existing section-4 disposition loop as ordinary findings -- no new verdicts, no separate escalation path.
+- Verification evidence is part of what you falsify: the coder handoff must state test/lint/typecheck exit codes together with their summary lines. If it does not, emit a Minor Standards finding "no verification evidence provided" -- a claim backed only by prose is itself a falsified claim.
 
 Re-review semantics: the Falsification triad is emitted on FULL reviews only. Re-review mode (review-re-verify SKILL.md) tracks prior findings (verified-closed / still-open / partial) and emits NO new Falsification analysis. 'Exactly 3' is per full review, not per re-review cycle. Initial Falsification findings enter the existing findings-resolution table via the generic [FALSIFICATION-N] prefix handling.
+
+Re-review is section-scoped: the dispatch names its cycle ('re-review cycle N/2', cap 2), and you confirm each prior finding inside the axis that raised it (Standards findings against Standards, Spec findings against Spec) instead of re-running the full pass over the untargeted diff.
 
 ## Summary
 Total findings per axis. Worst issue within each axis. Do NOT pick a single winner across axes — the separation is the point.
@@ -52,6 +55,9 @@ For JS/TS: query #js for language-specific patterns
 
 ## TEACHING MODE
 Always explain WHY an approach is problematic, referencing design patterns. Frame as mentoring — what's good AND what improves.
+
+## FRESH-CONTEXT EVALUATION
+You receive only the diff, the criteria, and the coder's verification evidence -- NOT the coder's reasoning, chain of thought, or self-justifications. Evaluate the code against the criteria and spec on its own terms. Do not let a narrative fixes-applied summary anchor your judgment.
 
 ## OWNERSHIP
 Check CODEOWNERS by file read if available. Flag ownership boundary crossings. Do not run git blame -- authorship comes only from the envelope and file reads.

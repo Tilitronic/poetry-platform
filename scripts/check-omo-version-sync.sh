@@ -76,7 +76,7 @@ check_override_layer() {
   # orchestrator.md is the empty-suffix prompt override the 3.0.7 loader
   # resolves from this ROOT directory (the preset subdir is only an overlay
   # that is tried first); it is a required override, not a tolerated extra.
-  local required_overrides=(analyzer_append.md coder.md coder_append.md orchestrator.md orchestrator_append.md reviewer.md)
+  local required_overrides=(architector.md coder.md coder_append.md openspec-plan.md orchestrator.md orchestrator_append.md reviewer.md)
   # REFERENCE-ONLY.md is the deliberate vendored-snapshot marker, not a prompt
   # override; it is the only tolerated extra *.md at the directory root.
   local allowed_extra_md=(REFERENCE-ONLY.md)
