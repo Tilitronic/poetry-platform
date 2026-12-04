@@ -38,7 +38,7 @@ evidence: []
 
 ADR 16 (`.sdd/dev-infra/architecture.md`, lines 158-185) defines the OpenCode V2 clean-core end state. Group 6 of the migration (DIA-261112-exon) implemented the journal-retirement half. Eight of the ADR's cancellations and amendments are still live in the tree and have NO open ticket owning them, so the end state can be lost by attrition.
 
-A re-run of the ledger search at creation time (2026-12-03) confirms no OPEN ticket owns any item: `scripts/tickets search` for capability / mint_capability / bypass / routing-gate / "ticket gate" / "ADR 16" / migration returns only CLOSED tickets (DIA-260902-eqgg, DIA-260825-n5x4, DIA-260901-s4ij) plus one OPEN ticket, DIA-261112-exon, which merely records these items in its own "2026-12-03 - OPEN items from ADR 16 not yet ticketed (P6)" section. One related OPEN ticket exists: DIA-261126-q9r9 (the ADR 16 authoring/policy ticket) whose binding decision 1 cancels the DIA-061 handoff checksum and the DIA-093 lane-0 _handoff_ dispatch - adjacent to, but not the same as, the ticket-gate lane-0 checksum exemption in item 6 below. `scripts/tickets list --status OPEN` shows no ticket for the capability surface, the bypass paths, the weak-correlation branch, or the routing-gate tickets-directory half.
+A re-run of the ledger search at creation time (2026-12-03) confirms no OPEN ticket owns any item: `scripts/tickets search` for capability / mint*capability / bypass / routing-gate / "ticket gate" / "ADR 16" / migration returns only CLOSED tickets (DIA-260902-eqgg, DIA-260825-n5x4, DIA-260901-s4ij) plus one OPEN ticket, DIA-261112-exon, which merely records these items in its own "2026-12-03 - OPEN items from ADR 16 not yet ticketed (P6)" section. One related OPEN ticket exists: DIA-261126-q9r9 (the ADR 16 authoring/policy ticket) whose binding decision 1 cancels the DIA-061 handoff checksum and the DIA-093 lane-0 \_handoff* dispatch - adjacent to, but not the same as, the ticket-gate lane-0 checksum exemption in item 6 below. `scripts/tickets list --status OPEN` shows no ticket for the capability surface, the bypass paths, the weak-correlation branch, or the routing-gate tickets-directory half.
 
 ## Untracked items (all anchors re-verified 2026-12-03)
 
@@ -81,3 +81,14 @@ Items 1-7 describe narrower, simpler governance code than what runs today. Leavi
 ## Re-verify
 
 > To be filled at re-verify time.
+
+## Updates
+
+- 2026-12-04 A1 doc drift - the orchestrator append doc still describes the
+  config-work routing gate as satisfied by a prior ai-specialist PARACRINE
+  dispatch.started row in the same session. The implemented gate reads the
+  on-disk learnings corpus for a record whose header names the ticket and
+  attributes the ai-specialist lane (the journal was deleted with ADR 16). The
+  doc as written causes a hard ROUTING GATE block. Fix is doc-only and must NOT
+  move the byte-pinned orchestrator prompt surface without a fresh config
+  review.

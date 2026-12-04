@@ -68,3 +68,12 @@ Sequencing, not abandonment: ADR 16 (.sdd/dev-infra/architecture.md:171) defers 
 ## Re-verify
 
 > To be filled at re-verify time.
+
+## Updates
+
+- 2026-12-04 A5 leftovers found in the V2 port review:
+  permission-fast-resolve.ts is imported only by the plugin slated for deletion
+  here, and the delegation-observer file still carries stale pre-port line
+  references (~line 3156 / ~line 3193 in a 2017-line file) and stale
+  `session.error` naming where V2 emits session.execution.failed. Delete and
+  refresh together with this ticket.

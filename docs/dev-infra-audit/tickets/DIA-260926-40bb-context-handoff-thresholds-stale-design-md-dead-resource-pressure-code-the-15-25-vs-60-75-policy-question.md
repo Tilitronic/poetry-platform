@@ -78,3 +78,9 @@ evidence: []
 > To be filled at re-verify time.
 
 Closed 2026-11-04: implemented (getContextPressure gone from delegation-observer.ts; design.md:44 points at NEXT-RUN.md); governing ticket DIA-261104-rhez.
+
+## Updates
+
+- 2026-12-04 Superseded in substance by the developer ruling of 2026-12-04:
+  handoff and compaction are strictly manual, and the automatic compaction
+  policy plus the context thresholds are retired. No further action.

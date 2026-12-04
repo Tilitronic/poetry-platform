@@ -400,10 +400,10 @@
 | DIA-261119-km3j | S5 (group 8): config dead weight and V2 key renames - provider, lsp, compaction, containers, tui | opencode-config | Medium | OPEN | [DIA-261119-km3j-s5-group-8-config-dead-weight-and-v2-key-renames-provider-lsp-compaction-containers-tui.md](DIA-261119-km3j-s5-group-8-config-dead-weight-and-v2-key-renames-provider-lsp-compaction-containers-tui.md) |
 | DIA-261119-kq8x | S2 (group 3): delete self-contained tier and explicit cuts; shrink structure gate | scripts | Medium | OPEN | [DIA-261119-kq8x-s2-group-3-delete-self-contained-tier-and-explicit-cuts-shrink-structure-gate.md](DIA-261119-kq8x-s2-group-3-delete-self-contained-tier-and-explicit-cuts-shrink-structure-gate.md) |
 | DIA-261119-qdek | S8 (group 11): permission conversion - remaining agents and final no-V1-key mode | opencode-config | Major | OPEN | [DIA-261119-qdek-s8-group-11-permission-conversion-remaining-agents-and-final-no-v1-key-mode.md](DIA-261119-qdek-s8-group-11-permission-conversion-remaining-agents-and-final-no-v1-key-mode.md) |
-| DIA-261119-ri5b | S10a (group 7): prove V2 runtime on dev-v2 - plugin load, extended docker smoke, gate record | docker | Medium | OPEN | [DIA-261119-ri5b-s10a-group-7-prove-v2-runtime-on-dev-v2-plugin-load-extended-docker-smoke-gate-record.md](DIA-261119-ri5b-s10a-group-7-prove-v2-runtime-on-dev-v2-plugin-load-extended-docker-smoke-gate-record.md) |
+| DIA-261119-ri5b | S10a (group 7): prove V2 runtime on dev-v2 - plugin load, extended docker smoke, gate record | docker | Medium | CLOSED | [DIA-261119-ri5b-s10a-group-7-prove-v2-runtime-on-dev-v2-plugin-load-extended-docker-smoke-gate-record.md](DIA-261119-ri5b-s10a-group-7-prove-v2-runtime-on-dev-v2-plugin-load-extended-docker-smoke-gate-record.md) |
 | DIA-261119-tnx5 | B4 (group 9): repair four V1-shaped validators and two vacuous readers; test-config checkpoint | scripts | Medium | OPEN | [DIA-261119-tnx5-b4-group-9-repair-four-v1-shaped-validators-and-two-vacuous-readers-test-config-checkpoint.md](DIA-261119-tnx5-b4-group-9-repair-four-v1-shaped-validators-and-two-vacuous-readers-test-config-checkpoint.md) |
 | DIA-261119-ud0v | S3.1-3.2 (group 4): delete needs-input tier; repair pre-push hook, bats, and batch-D manifest | scripts | Medium | OPEN | [DIA-261119-ud0v-s3-1-3-2-group-4-delete-needs-input-tier-repair-pre-push-hook-bats-and-batch-d-manifest.md](DIA-261119-ud0v-s3-1-3-2-group-4-delete-needs-input-tier-repair-pre-push-hook-bats-and-batch-d-manifest.md) |
-| DIA-261119-ui01 | S9 (group 6): port delegation-observer to V2 SDK - layout, dispatcher, tools, watchdog, layer-2 hook | delegation-observer | Major | OPEN | [DIA-261119-ui01-s9-group-6-port-delegation-observer-to-v2-sdk-layout-dispatcher-tools-watchdog-layer-2-hook.md](DIA-261119-ui01-s9-group-6-port-delegation-observer-to-v2-sdk-layout-dispatcher-tools-watchdog-layer-2-hook.md) |
+| DIA-261119-ui01 | S9 (group 6): port delegation-observer to V2 SDK - layout, dispatcher, tools, watchdog, layer-2 hook | delegation-observer | Major | CLOSED | [DIA-261119-ui01-s9-group-6-port-delegation-observer-to-v2-sdk-layout-dispatcher-tools-watchdog-layer-2-hook.md](DIA-261119-ui01-s9-group-6-port-delegation-observer-to-v2-sdk-layout-dispatcher-tools-watchdog-layer-2-hook.md) |
 | DIA-261119-vioa | S0+S1.1 (groups 0-1): migration bootstrap and dev-v2 parallel container - worktree, baseline, compose service, isolated volumes, pin asserts, container detection | docker | Major | CLOSED | [DIA-261119-vioa-s0-s1-1-groups-0-1-migration-bootstrap-and-dev-v2-parallel-container-worktree-baseline-compose-service-isolated-volumes-pin-asserts-container-detection.md](DIA-261119-vioa-s0-s1-1-groups-0-1-migration-bootstrap-and-dev-v2-parallel-container-worktree-baseline-compose-service-isolated-volumes-pin-asserts-container-detection.md) |
 | DIA-261119-xy1n | S6 (group 2): probe matrix on dev-v2 - OMO, Ponytail, envsitter pins, permission surfaces, path API | opencode-config | Medium | OPEN | [DIA-261119-xy1n-s6-group-2-probe-matrix-on-dev-v2-omo-ponytail-envsitter-pins-permission-surfaces-path-api.md](DIA-261119-xy1n-s6-group-2-probe-matrix-on-dev-v2-omo-ponytail-envsitter-pins-permission-surfaces-path-api.md) |
 | DIA-261119-yuv6 | S7 (group 10): permission conversion - V2 baseline, four critical agents, overnight profile | opencode-config | Major | OPEN | [DIA-261119-yuv6-s7-group-10-permission-conversion-v2-baseline-four-critical-agents-overnight-profile.md](DIA-261119-yuv6-s7-group-10-permission-conversion-v2-baseline-four-critical-agents-overnight-profile.md) |
@@ -421,6 +421,9 @@
 | DIA-261203-j8zz | OMO-Slim prompt surface: reviewer desync, missing per-agent body files, and 56 KB orchestrator routing duplication | scripts | Medium | CLOSED | [DIA-261203-j8zz-omo-slim-prompt-surface-reviewer-desync-missing-per-agent-body-files-and-56-kb-orchestrator-routing-duplication.md](DIA-261203-j8zz-omo-slim-prompt-surface-reviewer-desync-missing-per-agent-body-files-and-56-kb-orchestrator-routing-duplication.md) |
 | DIA-261203-qw3j | Ponytail skill and AGENTS.md section 5.1 disagree on the shortcut-marker prefix, so markers written from the skill are never harvested | scripts | Medium | OPEN | [DIA-261203-qw3j-ponytail-skill-and-agents-md-section-5-1-disagree-on-the-shortcut-marker-prefix-so-markers-written-from-the-skill-are-never-harvested.md](DIA-261203-qw3j-ponytail-skill-and-agents-md-section-5-1-disagree-on-the-shortcut-marker-prefix-so-markers-written-from-the-skill-are-never-harvested.md) |
 | DIA-261203-uwmi | ADR 16 lines 166-167 cancelled surfaces remain implemented and untracked: capability.ts, mint_capability, isMetaTaskBypass, lane-0 checksum exemption, weak/keyword correlation, and the routing gate's tickets-directory half | scripts | Medium | OPEN | [DIA-261203-uwmi-adr-16-lines-166-167-cancelled-surfaces-remain-implemented-and-untracked-capability-ts-mint-capability-ismetataskbypass-lane-0-checksum-exemption-weak-keyword-correlation-and-the-routing-gate-s-tickets-directory-half.md](DIA-261203-uwmi-adr-16-lines-166-167-cancelled-surfaces-remain-implemented-and-untracked-capability-ts-mint-capability-ismetataskbypass-lane-0-checksum-exemption-weak-keyword-correlation-and-the-routing-gate-s-tickets-directory-half.md) |
+| DIA-261204-b5we | V2 pending-marker detectors are dead: conspect-pending and analysis-pending never arm on 2.3.2 | plugins | Major | OPEN | [DIA-261204-b5we-v2-pending-marker-detectors-are-dead-conspect-pending-and-analysis-pending-never-arm-on-2-3-2.md](DIA-261204-b5we-v2-pending-marker-detectors-are-dead-conspect-pending-and-analysis-pending-never-arm-on-2-3-2.md) |
+| DIA-261204-bnr2 | headless permission: bash ask resolves to allow under the unattended ruleset - convert ask rules to explicit deny/allow | plugins | Critical | OPEN | [DIA-261204-bnr2-headless-permission-bash-ask-resolves-to-allow-under-the-unattended-ruleset-convert-ask-rules-to-explicit-deny-allow.md](DIA-261204-bnr2-headless-permission-bash-ask-resolves-to-allow-under-the-unattended-ruleset-convert-ask-rules-to-explicit-deny-allow.md) |
+| DIA-261204-k6mf | gate ergonomics: DIA-217 coder-only gating, deterministic governing-ID resolution, deterministic handoff discovery, ToolCircuitBreaker false positives | opencode-config | Medium | OPEN | [DIA-261204-k6mf-gate-ergonomics-dia-217-coder-only-gating-deterministic-governing-id-resolution-deterministic-handoff-discovery-toolcircuitbreaker-false-positives.md](DIA-261204-k6mf-gate-ergonomics-dia-217-coder-only-gating-deterministic-governing-id-resolution-deterministic-handoff-discovery-toolcircuitbreaker-false-positives.md) |
 | DIA-261204-l2kw | opencode deps durability: track .opencode/package.json and .opencode/.gitignore, keep the lockfile and node_modules ignored, and wire npm --prefix .opencode install into make install and devcontainer postCreateCommand | scripts | Medium | OPEN | [DIA-261204-l2kw-opencode-deps-durability-track-opencode-package-json-and-opencode-gitignore-keep-the-lockfile-and-node-modules-ignored-and-wire-npm-prefix-opencode-install-into-make-install-and-devcontainer-postcreatecommand.md](DIA-261204-l2kw-opencode-deps-durability-track-opencode-package-json-and-opencode-gitignore-keep-the-lockfile-and-node-modules-ignored-and-wire-npm-prefix-opencode-install-into-make-install-and-devcontainer-postcreatecommand.md) |
 | DIA-261204-mymx | Drift-gate hardening round 2: shared JSONC stripper, aggregate routing cap, indented-template stripping, and literal double-escape detection | scripts | Major | OPEN | [DIA-261204-mymx-drift-gate-hardening-round-2-shared-jsonc-stripper-aggregate-routing-cap-indented-template-stripping-and-literal-double-escape-detection.md](DIA-261204-mymx-drift-gate-hardening-round-2-shared-jsonc-stripper-aggregate-routing-cap-indented-template-stripping-and-literal-double-escape-detection.md) |
 
@@ -429,9 +432,9 @@
 | Severity | Count |
 | -------- | ----- |
 | Blocker  | 9     |
-| Critical | 20    |
-| Major    | 104   |
-| Medium   | 225   |
+| Critical | 21    |
+| Major    | 105   |
+| Medium   | 226   |
 | Minor    | 2     |
 | Low      | 39    |
 | Info     | 2     |
@@ -439,7 +442,7 @@
 
 | Status      | Count |
 | ----------- | ----- |
-| OPEN        | 106   |
+| OPEN        | 107   |
 | DONE        | 15    |
 | VALIDATE    | 0     |
 | E2E         | 0     |
@@ -448,7 +451,7 @@
 | FIXED       | 2     |
 | IMPLEMENTED | 2     |
 | VERIFIED    | 29    |
-| CLOSED      | 264   |
+| CLOSED      | 266   |
 | BLOCKED     | 0     |
 | DISPATCHED  | 0     |
 | RUNNING     | 0     |

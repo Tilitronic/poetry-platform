@@ -54,3 +54,9 @@ files and line references where known.>
 ## Resolution
 
 Obsolete 2026-11-04: 60/75 self-rerun thresholds never landed; live context_usage gates are 15/25 (delegation-observer.ts:4079-4080); closed by DIA-261104-rhez - no work required.
+
+## Updates
+
+- 2026-12-04 Superseded in substance by the developer ruling of 2026-12-04:
+  handoff and compaction are strictly manual, and the automatic compaction
+  policy plus the context thresholds are retired. No further action.

@@ -6,7 +6,7 @@ id: DIA-261119-ui01
 title: "S9 (group 6): port delegation-observer to V2 SDK - layout, dispatcher, tools, watchdog, layer-2 hook"
 area: delegation-observer
 severity: Major
-status: OPEN
+status: CLOSED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: DIA-261112-exon
 gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
@@ -17,7 +17,7 @@ discovered: 2026-11-19
 source: inventory
 date: 2026-11-19
 created: 2026-11-19
-updated: 2026-11-19
+updated: 2026-12-04
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -30,7 +30,16 @@ attempts: 0
 lease_expires_at: "" # ISO-8601; set on DISPATCHED, cleared on COMPLETE
 files_touched: []
 artifacts: []
-evidence: []
+evidence:
+
+- commit e8169c36b9dd638648bde898c78ac7759ff12c0e on branch migration/DIA-261112-exon
+- two-axis review PASS with no Blocker/Critical/Major
+- advisory config audit PASS with no security regression
+- decision-variants 458 checked / 458 passed / 0 failed
+- make test-config exit 0
+- plugin suite 383 pass / 0 fail across 25 files / 653 expects
+- make test-shell 745 ok / 0 not ok
+- make test-typecheck 0 diagnostics
 
 ---
 
@@ -81,4 +90,12 @@ Open risks carried into the port: V2 logging seam unverified; session.usage.upda
 
 ## Re-verify
 
-> To be filled at re-verify time.
+Closed 2026-12-04: V2 port committed and proven.
+
+- HEAD e8169c36b9dd638648bde898c78ac7759ff12c0e on branch migration/DIA-261112-exon.
+- Two-axis review PASS with no Blocker/Critical/Major.
+- Advisory config audit PASS with no security regression.
+- Captured gates: decision-variants 458 checked / 458 passed / 0 failed; make
+  test-config exit 0; plugin suite 383 pass / 0 fail across 25 files / 653
+  expects; make test-shell 745 ok / 0 not ok; make test-typecheck 0
+  diagnostics.
