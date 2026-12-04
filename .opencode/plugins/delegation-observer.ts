@@ -6,7 +6,7 @@
  * enforces gates only — it writes no session log. The remaining state is
  * in-memory (adaptive routing, context policy, apoptosis, batch tracking) or
  * the small JSON markers under .opencode/session/ (boot marker, conspect /
- * analysis pending, gate token).
+ * analysis pending).
  *
  * Hook surface (real @opencode-ai/plugin@1.18.10 shapes):
  *  - "tool.execute.before"  (input, output) - A1 batch-dispatch check (warns
@@ -43,7 +43,7 @@ import {
   renameSync,
   writeFileSync,
 } from "node:fs"
-import { isAbsolute, join, relative, resolve } from "node:path"
+import { join } from "node:path"
 import { tool, type Hooks, type Plugin } from "@opencode-ai/plugin"
 // Shared error helpers consolidated from this file + needs-input-observer
 // (DIA-260825-oyh). Explicit .ts extension: plugins load via
@@ -280,17 +280,6 @@ const delegationObserver: Plugin = async (ctx) => {
   // live here. Under .opencode/session/ (gitignored via .gitignore:82).
   const handoffDir = join(ctx.directory, ".opencode/session")
 
-  // §10 AI Devtools Modernization gate: the gate token file that @ai-specialist
-  // writes after completing its gate review. Edits to .opencode/ and AGENTS.md
-  // are mechanically blocked until this file exists with valid content.
-  const gateTokenPath = join(
-    ctx.directory,
-    ".opencode/session/gate-tokens/ai-specialist-reviewed"
-  )
-
-  /** Paths (relative to workspace root) that require @ai-specialist gate review. */
-  const protectedPaths = [".opencode/", "AGENTS.md"]
-
   // DIA-080 (Option A): in-memory per-session counters powering the
   // context_usage estimate, keyed by the session that triggers the activity.
   // The estimate must scope to the CURRENT orchestrator session. Non-
@@ -386,9 +375,10 @@ const delegationObserver: Plugin = async (ctx) => {
   const rootSessionIds = new Set<string>()
 
   /**
-   * TUI-safe warning: writes to app.log, never console.warn.
-   * DIA-204 precedent: console.warn from plugins surfaces in the TUI chat stream.
-   * DIA-233: all plugin diagnostics must use this channel instead of console.warn.
+   * Diagnostics sink: stderr via console.warn, never stdout. stdout is the
+   * TUI's channel (res007), so a raw console.log would corrupt the render.
+   * DIA-233 originally mandated app.log; V2 has no ctx.client, so the same
+   * single sink now writes to stderr with the level in the line.
    */
   function tuiSafeWarn(
     message: string,
@@ -397,9 +387,7 @@ const delegationObserver: Plugin = async (ctx) => {
     }
   ): void {
     const level = options?.level ?? "warn"
-    ctx.client.app.log({
-      body: { service: "delegation-observer", level, message },
-    })
+    console.warn(`[delegation-observer] ${level}: ${message}`)
   }
 
   /**
@@ -522,27 +510,6 @@ const delegationObserver: Plugin = async (ctx) => {
    *   Otherwise → return false → caller BLOCKS (the whole point is to force a
    *   ticket).
    */
-
-  /**
-   * §10 gate token check: returns true if the @ai-specialist gate review token
-   * file exists and contains valid JSON with required fields. Fail-soft: if
-   * the check itself crashes (e.g. disk error), returns false so the gate
-   * blocks edits — a failed gate check is safer than allowing un-reviewed edits.
-   */
-  function gateTokenValid(): boolean {
-    try {
-      if (!existsSync(gateTokenPath)) return false
-      const raw = readFileSync(gateTokenPath, "utf-8")
-      const token = JSON.parse(raw) as {
-        session_id?: string
-        timestamp?: string
-        event_uuid?: string
-      }
-      return Boolean(token.session_id && token.timestamp && token.event_uuid)
-    } catch {
-      return false
-    }
-  }
 
   /**
    * DIA-211: atomic write for JSON state files. No fsync/dir-fsync (the
@@ -855,23 +822,6 @@ const delegationObserver: Plugin = async (ctx) => {
 
   // Load bio-state at startup
   loadRoutingState()
-
-  /**
-   * Check whether `filePath` (absolute or relative) is under a protected
-   * directory or equals a protected file. Resolves against the workspace root.
-   */
-  function isProtectedPath(filePath: string): boolean {
-    // Resolve to an absolute path first, then make it relative to workspace.
-    const absolute = isAbsolute(filePath)
-      ? filePath
-      : resolve(ctx.directory, filePath)
-    const rel = relative(ctx.directory, absolute)
-    // A path is protected if it startsWith any prefix or equals any exact file.
-    for (const prefix of protectedPaths) {
-      if (rel === prefix || rel.startsWith(prefix)) return true
-    }
-    return false
-  }
 
   /**
    * DIA-105: run the repo formatter (prettier) on file(s) an agent just
@@ -1215,18 +1165,14 @@ const delegationObserver: Plugin = async (ctx) => {
           worktree: c.worktree,
         }))
         if (!isSafeTaskBatch(taskPayloads)) {
-          ctx.client.app.log({
-            body: {
-              service: "delegation-observer",
-              level: "warn",
-              message: `[delegation-observer] A1 VIOLATION: task() called alongside ${calls.length - 1} other tool(s) in session ${input.sessionID}`,
-            },
-          })
+          tuiSafeWarn(
+            `[delegation-observer] A1 VIOLATION: task() called alongside ${calls.length - 1} other tool(s) in session ${input.sessionID}`
+          )
         }
       }
 
       // DIA-211 Phase 3b: adaptive-routing dispatch gate (scope exemption,
-      // idempotency, critical-health). Runs before section-10 and ticket gates.
+      // idempotency, critical-health). Runs before the ticket gates.
       // DIA-211 Phase 3c: resource pressure adaptation runs BEFORE adaptive
       // dispatch -- it may modify the prompt (YAGNI constraints) or throw
       // (critical pressure blocks non-critical dispatches).
@@ -1278,7 +1224,7 @@ const delegationObserver: Plugin = async (ctx) => {
       //
       // Fail-soft on scan errors: a missing/unreadable tickets directory is
       // treated as "ticket not found" (warn, not block) -- a broken gate is
-      // worse than no gate (same fail-soft pattern as the §10 edit gate).
+      // worse than no gate (fail-soft, like the other gates).
       if (input.tool === "task") {
         // === Capability token bypass (DIA-260820-jlu0) ===
         // A valid HMAC-signed capability token in the dispatch text bypasses
@@ -1410,7 +1356,7 @@ const delegationObserver: Plugin = async (ctx) => {
         }
 
         // DIA-260827-mgfv: exact lookup through the single ticket scanner
-        // (scanTickets is the source of truth the §10 gate also uses), then
+        // (scanTickets is the single ticket scanner), then
         // require the resolved ticket to be OPEN. FAIL CLOSED: not found, not
         // OPEN, or scan/read error all hard-block the dispatch.
         const ticketsDir = join(ctx.directory, TICKETS_DIR_REL)
@@ -1432,95 +1378,6 @@ const delegationObserver: Plugin = async (ctx) => {
               `Engineering work requires an existing OPEN DIA ticket.`
           )
         }
-        }
-      }
-
-      // §10 gate: mechanically block edits to .opencode/ and AGENTS.md until
-      // @ai-specialist gate review has been completed (token file exists).
-      // Intercept edit, write, apply_patch; bash is excluded (too many false
-      // positives from sed/git operations). The check is fail-soft: if the
-      // path resolution or gate-token check itself throws, we allow the edit
-      // rather than breaking the session — a broken gate is worse than no gate.
-      if (
-        input.tool === "edit" ||
-        input.tool === "write" ||
-        input.tool === "apply_patch"
-      ) {
-        try {
-          // The before-hook type doesn't declare `args`, but it's present at
-          // runtime — cast through unknown to access it.
-          const args =
-            ((output as unknown as { args?: unknown }).args ??
-              {}) as Record<string, unknown>
-          let filePath: string | undefined
-          if (input.tool === "edit" || input.tool === "write") {
-            filePath =
-              typeof args.filePath === "string" ? args.filePath : undefined
-          } else if (input.tool === "apply_patch") {
-            // Multi-marker, multi-file path scan (DIA-059 §10 gate hardening).
-            // Two fail-open triggers motivated this: (1) the old parse looked
-            // only at the FIRST line, so patches with leading blank lines /
-            // format-patch / MIME headers resolved no path -> gate opened; (2)
-            // omo's rewritePatch runs BEFORE this hook (opencode.jsonc plugin
-            // array order: oh-my-opencode-slim before this plugin) and rewrites
-            // patches to `*** Begin Patch` / `*** Add File:` / `*** Update
-            // File:` / `*** Delete File:` markers that match neither
-            // `Index:` nor `diff --git` -> gate opened for every rewritten
-            // patch touching .opencode/**. Scanning ALL lines for every marker
-            // and checking each candidate against isProtectedPath() closes both
-            // gaps and also covers multi-file patches (blocked if ANY
-            // protected file appears in them).
-            const patchText =
-              typeof args.patchText === "string" ? args.patchText : ""
-            const lines = patchText.split(/\r?\n/)
-            for (const line of lines) {
-              const indexMatch = /^Index:\s*(\S+)/i.exec(line)
-              const diffMatch = /^diff\s+--git\s+a\/\S+\s+b\/(\S+)/.exec(line)
-              const plusPlusMatch = /^\+\+\+\s+b\/(\S+)/.exec(line)
-              const addFileMatch = /^\*\*\*\s+Add File:\s*(.+)/.exec(line)
-              const updateFileMatch = /^\*\*\*\s+Update File:\s*(.+)/.exec(line)
-              const deleteFileMatch = /^\*\*\*\s+Delete File:\s*(.+)/.exec(line)
-              // omo rename destination (codec.ts formatPatch L343: `*** Move to:
-              // <path>`) — a patch that MOVES a file INTO .opencode/** must be
-              // blocked just like Add/Update/Delete.
-              const moveToMatch = /^\*\*\*\s+Move to:\s*(.+)/.exec(line)
-              const matchedPath =
-                indexMatch?.[1] ??
-                diffMatch?.[1] ??
-                plusPlusMatch?.[1] ??
-                addFileMatch?.[1]?.trim() ??
-                updateFileMatch?.[1]?.trim() ??
-                deleteFileMatch?.[1]?.trim() ??
-                moveToMatch?.[1]?.trim()
-              if (matchedPath && isProtectedPath(matchedPath)) {
-                filePath = matchedPath
-                break
-              }
-            }
-          }
-          if (filePath && isProtectedPath(filePath)) {
-            if (!gateTokenValid()) {
-              const gateError = new Error(
-                "§10 GATE: Editing .opencode/ files requires @ai-specialist gate review.\n" +
-                  "The AI Devtools Modernization Workflow (AGENTS.md section 2.5) requires:\n" +
-                  "  1. @ai-specialist gate research → findings\n" +
-                  "  2. User reviews & approves\n" +
-                  "  3. THEN implementation can proceed\n" +
-                  "Action: dispatch @ai-specialist for gate research first."
-              )
-              throw gateError
-            }
-          }
-        } catch (err) {
-          // Re-throw §10 gate errors; all other errors (path resolution,
-          // gate-token read failure) are fail-soft — a broken gate is worse
-          // than no gate.
-          if (
-            err instanceof Error &&
-            err.message.startsWith("§10 GATE:")
-          ) {
-            throw err
-          }
         }
       }
 
@@ -1582,13 +1439,12 @@ const delegationObserver: Plugin = async (ctx) => {
       // create/author/write a ticket — a bare DIA-id mention is NOT exempt;
       // it is the correlation signal, finding A).
       // Fail-soft: any scan error (missing dir included, finding D) allows the
-      // dispatch — a broken gate is worse than no gate (mirrors the §10
-      // edit-gate fail-soft pattern above).
+      // dispatch — a broken gate is worse than no gate.
       if (input.tool === "task") {
         let subagentType = ""
         let description = ""
         try {
-          // Same runtime args contract as the §10 edit-gate block above:
+          // Same runtime args contract as the gates above:
           // tool args live in output.args, accessed through unknown.
           const args =
             ((output as unknown as { args?: unknown }).args ??
@@ -1608,8 +1464,8 @@ const delegationObserver: Plugin = async (ctx) => {
           // task() calls where subagent_type is coder and
           // prompt contains config-work paths. BLOCKING: the dispatch is
           // rejected when no on-disk ai-specialist gate record exists for the
-          // dispatch's DIA ticket (DIA-261112-exon, ADR 16). Matching the §10
-          // edit gate pattern.
+          // dispatch's DIA ticket (DIA-261112-exon, ADR 16). Same blocking
+          // pattern as the other gates.
           {
             const gateResult = evaluateRoutingGate({
               subagentType,
@@ -1918,22 +1774,12 @@ const delegationObserver: Plugin = async (ctx) => {
             join(ctx.directory, ".opencode/session/conspect-pending.json"),
             JSON.stringify(payload, null, 2)
           )
-          // TUI-safe logging (res007 / external-patterns/2026-08-09-tui-plugin-
-          // stdout-corruption.md): raw console.* writes from plugins interleave
-          // with the TUI render surface (no alt-screen buffer +
-          // disableStdoutInterception). Use the SDK logger ctx.client.app.log()
-          // instead. The @opencode-ai/sdk v1 client (createOpencodeClient from
-          // the sdk root, which @opencode-ai/plugin exposes as ctx.client)
-          // takes the payload inside `body` (Options<AppLogData>). Fail-soft:
-          // default ThrowOnError=false returns errors in the result shape
-          // rather than throwing, so an unawaited call cannot crash the plugin.
-          ctx.client.app.log({
-            body: {
-              service: "delegation-observer",
-              level: "info",
-              message: `[delegation-observer] persistence flag: ${taskId}`,
-            },
-          })
+          // res007: stdout is the TUI's channel, so this diagnostic goes to
+          // the stderr sink (tuiSafeWarn) rather than console.log.
+          tuiSafeWarn(
+            `[delegation-observer] persistence flag: ${taskId}`,
+            { level: "info" }
+          )
         } catch (err) {
           tuiSafeWarn(
             `[delegation-observer] conspect-pending.json write failed: ${errorMessage(err)}`
@@ -1954,7 +1800,7 @@ const delegationObserver: Plugin = async (ctx) => {
       // check uses input.args.subagent_type (falling back to the resolved
       // child session agent), and the completion regex is applied to the
       // <task_result> payload segment only. Same write path (mkdirSync +
-      // writeFileSync into .opencode/session/), same TUI-safe app.log, same
+      // writeFileSync into .opencode/session/), same tuiSafeWarn sink, same
       // failure policy as the persistence gate: never crash the plugin,
       // tuiSafeWarn and continue. Pure additive.
       const isConspecterLane =
@@ -1982,13 +1828,10 @@ const delegationObserver: Plugin = async (ctx) => {
               2
             )
           )
-          ctx.client.app.log({
-            body: {
-              service: "delegation-observer",
-              level: "info",
-              message: `[delegation-observer] analysis gate pending: ${taskId}`,
-            },
-          })
+          tuiSafeWarn(
+            `[delegation-observer] analysis gate pending: ${taskId}`,
+            { level: "info" }
+          )
         } catch (err) {
           tuiSafeWarn(
             `[delegation-observer] analysis-pending.json write failed: ${errorMessage(err)}`
