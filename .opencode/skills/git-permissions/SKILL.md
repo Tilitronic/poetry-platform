@@ -79,9 +79,12 @@ Branch deletion / history rewrite / destructive local ops:
 - `git tag -d *`
 - `git remote add/remove/set-url/prune/rename`
 
-Still interactive (ask):
+Explicitly denied, interactive and headless (DIA-261204-bnr2):
 
 - `rm -rf *`, `rm *`, `rmdir *`, `chmod *`, `chown *`
+
+These are explicit deny, not ask: under unattended runs an ask resolves to
+allow, so an ask rule would be a silent grant.
 
 ## Main-Branch Rule
 

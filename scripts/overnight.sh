@@ -13,16 +13,15 @@
 #
 # WHY (the DIA-126 overnight stall/destruction problem):
 #   An unattended run uses `opencode --auto`, which auto-approves every
-#   ASK-level permission. The interactive profile keeps rm / rm -rf / rmdir /
-#   chmod / chown at ASK so a human confirms destructive commands; under
-#   --auto that gate disappears. This wrapper re-asserts DENY for the full
-#   DIA-134 baseline v2 (15 rules - the five interactive-profile destructive
-#   rules plus docker volume rm / docker system prune / docker system prune
-#   -af / podman volume rm / podman system prune / podman system prune -af /
+#   ASK-level permission. The interactive profile now DENIES rm / rm -rf /
+#   rmdir / chmod / chown as well (DIA-261204-bnr2: under --auto an ask is a
+#   silent grant). This wrapper keeps those five at parity and re-asserts DENY
+#   for the full DIA-134 baseline v2 (15 rules - the five destructive rules
+#   plus docker volume rm / docker system prune / docker system prune -af /
+#   podman volume rm / podman system prune / podman system prune -af /
 #   podman compose down -v / git reset --hard / git clean -fd / git push
-#   --force). DENY is
-#   enforced even in auto mode (OpenCode short-circuits on deny before any
-#   auto-approval).
+#   --force). DENY is enforced even in auto mode (OpenCode short-circuits on
+#   deny before any auto-approval).
 #
 # WHY OPENCODE_PERMISSION (not a plain OPENCODE_CONFIG permission block):
 #   Config files are deep-merged in load order (global -> OPENCODE_CONFIG ->
