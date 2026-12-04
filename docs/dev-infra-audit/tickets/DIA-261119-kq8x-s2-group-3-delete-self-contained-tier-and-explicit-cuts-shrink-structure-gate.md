@@ -7,7 +7,7 @@ title: "S2 (group 3): delete self-contained tier and explicit cuts; shrink struc
 area: scripts
 severity: Medium
 status: OPEN
-blocked_by: [DIA-261119-xy1n] # DIA-NNN refs, or empty
+blocked_by: [DIA-261119-xy1n, DIA-261204-bnr2] # DIA-NNN refs, or empty
 parent_epic: DIA-261112-exon
 gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
 gate_triggers: [] # new-module | cross-boundary | schema-state | new-public-api | cross-cutting | hard-to-reverse | new-ui-component
@@ -17,7 +17,7 @@ discovered: 2026-11-19
 source: inventory
 date: 2026-11-19
 created: 2026-11-19
-updated: 2026-11-19
+updated: 2026-12-04
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -58,10 +58,14 @@ NOT landed - verified present on disk at 2026-12-04:
 - 3.2 .opencode/plugins/lib/circuit-breaker.ts PRESENT, 135 lines. The edit-time formatter half of 3.2 is superseded by ADR 16 (.sdd/dev-infra/architecture.md:175 retains lib/formatter.ts, 258 lines), so formatter is not work; circuit-breaker deletion is not superseded and remains outstanding.
 - 3.3 .opencode/plugins/lib/capability.ts PRESENT, 136 lines. ADR 16 cancels it (.sdd/dev-infra/architecture.md:166) and AGENTS.md:29 still documents the [CAPABILITY: CAP-...] bypass, so the doc half of 3.3 is also outstanding.
 - 3.4 .opencode/tools/get-my-session-id.ts PRESENT; ADR 16 (.sdd/dev-infra/architecture.md:172) schedules its deletion.
-- 3.5 .opencode/plugins/lib/bash-write-gate.ts PRESENT, 289 lines.
+- 3.5 .opencode/plugins/lib/bash-write-gate.ts PRESENT, 289 lines. EXCLUDED FROM THIS TICKET'S SCOPE (hard constraint, DIA-261204-bnr2, 2026-12-04): this module is RETAINED, not deleted. It is the real guard for writes, and the permission `ask` rule is not a substitute for it because headless unattended resolution turns `ask` into allow. Do not delete, shrink, re-point or disable it under this ticket.
 - 3.8 NOT shrunk: scripts/validate-plugin-structure.sh:31, :33 and :34 still map capability/formatter/circuit-breaker symbols, :37 keeps them in the `retained` array, and :63+ still lists the stall-sweep/formatter/circuit-breaker/capability symbols in `prohibited_symbols`.
 
 Nothing in this ticket was closed; a partial deletion set would leave the tree half-migrated.
+
+## Updates
+
+- 2026-12-04 (campaign DIA-261112-exon): blocked_by gains DIA-261204-bnr2, and item 3.5 is excluded from scope. HARD CONSTRAINT: the bash write gate is the real guard for writes and must be RETAINED; the permission `ask` rule is NOT a guard, because headless unattended resolution turns `ask` into allow - see DIA-261204-bnr2.
 
 ## Re-verify
 
