@@ -71,59 +71,107 @@ is CLI-created.
 
 ## Fix
 
-Source of truth after this lane: lane BODIES live in
-`.opencode/oh-my-opencode-slim/<lane>.md` or `.opencode/agents/<lane>.md`; the
-jsonc `agents.<lane>.orchestratorPrompt` carries 2-3 lines of ROUTING text only
-(what the ORCHESTRATOR needs), and the DELEGATION DIRECTORY in orchestrator.md
-is the single routing table.
+SPEC WAIVER (developer-approved, fast path): no openspec artifacts:
+prompt-surface deduplication and drift-gate hardening fully specified in the
+ticket.
 
-PROBE CORRECTION (campaign probe, byte-exact `opencode debug agents`): the
-ticket's line-121 correction is CONFIRMED, not refuted. `.opencode/agents/*.md`
-is live for analyzer, researcher, conspecter, memory-manager, ai-specialist and
-ai-auditor, so no extra body moves are needed for those lanes.
+VERIFICATION CLAIM AMENDMENT (manual follow-up): the Verification box line
+"No lane's behavior changes except the deliberate reviewer merge" is
+superseded. The change deliberately ACTIVATES two lanes: architector and
+openspec-plan previously ran on the generic fallback sentence and now receive
+their own bodies - which is the ticket's own Defect 2 intent ("instruction
+bodies live in the wrong place"). No other lane's behavior changes.
+`scripts/tickets update` has no CLI path that amends the `## Verification`
+section without clobbering it (`--fix-file` replaces `## Fix` only), so the
+amendment is recorded here and the box edit is a manual follow-up.
 
-SCOPE ADDED (developer-approved): analyzer_append.md `## OWNERSHIP TRACKING`
-folded into `.opencode/agents/analyzer.md` and the dead file deleted; the dead
-2991 B inline ai-specialist `prompt` key deleted from the jsonc.
+CYCLE 2 (review fixes on commit 73c27eeb):
 
-SCOPE EXCLUDED: code-navigator (143 B generic fallback), plus designer and
-observer (OMO package built-ins), stay out of j8zz.
+- DOUBLE-ESCAPE DEFECT (shipped): openspec-plan.md carried 6 literal \n
+  sequences - the jsonc source was double-escaped, so the cycle-1
+  "byte-identical" check faithfully copied corruption that had been reaching
+  the live orchestrator prompt. All 6 decoded to real newlines; the DIA-104
+  Gate Check and Depth Mode Selection headings now sit on their own lines with
+  no reflow or rewording. architector.md and reviewer.md had zero such
+  sequences. Re-verified against base 432552cc: equal after \n -> newline
+  normalization (8555 B).
+- reviewer.md D1: the missing-verification-evidence check moved OUT of
+  `## Falsification` (where it contradicted exactly-3, claim+severity-only and
+  no-Falsification-on-re-review) into a new `### Verification evidence`
+  subsection of `## Standards`, live in FULL reviews AND RE-REVIEW MODE.
+- reviewer.md D2: `## INPUTS` reconciled - the envelope is the sole source for
+  git and git-derived state (diff, log, stat, shas); spec text,
+  dispatch-supplied coder verification summaries and prior-cycle findings are
+  explicit admissible supplemental inputs. FRESH-CONTEXT EVALUATION aligned
+  with the same list.
+- Routing strings reduced to ONE role line per lane (9 lanes, 1030 B total,
+  was 2764 B): the Delegate when / Do not delegate lines duplicated both each
+  body's own DELEGATION section and the DELEGATION DIRECTORY. The DELEGATION
+  DIRECTORY in orchestrator.md is now the single routing table.
+- Drift gate hardened: A2e routing byte cap (1200 B, documented in the script
+  header), A3e whitespace-only body rejected (strip before measuring), A4e
+  FIXED_POINT must survive HTML-comment and fenced-block stripping (the real
+  file keeps its markers in prose bullets and has zero fenced blocks), A5c
+  preset-scoped inline prompt on a non-orchestrator lane rejected. 37/37 bats
+  tests green.
+- V2-only version sweep (V1 container support dropped): stale 2.2.19 corrected
+  to 3.0.7 and V1/dual-runtime commentary deleted in
+  scripts/check-omo-version-sync.sh, Makefile, Dockerfile.dev (COMMENTS only -
+  the live ARG values were already OMO_VERSION=3.0.7 and
+  OPENCODE_VERSION=2.3.2 and were NOT touched) and
+  .sdd/dev-infra/architecture.md (analyzer_append.md marked deleted).
+- The misapplied "host fields per-field merge" note added in cycle 1 was
+  REMOVED from REFERENCE-ONLY.md, coder.md and .opencode/opencode.jsonc:177:
+  it described the native agent channel, while those files are governed by the
+  OMO prompt-file channel (winner-take-all: inline beats file beats default).
+  The version numbers stay 3.0.7.
 
-DISPOSITIONS:
+CYCLE 1 (original fix, amended above where cycle 2 superseded it):
 
-- reviewer.md: `## Falsification` stays CANONICAL; `## VERIFICATION EVIDENCE`
-  was coalesced into it as one falsification bullet (no second contract
-  section, no duplicated prose).
-- `## RE-REVIEW MODE` reconciled against reviewer.md:37 - the section-scoped
-  protocol and the cycle N/2 dispatch contract were added without repeating
-  the verified-closed / still-open / partial semantics line 37 already states.
-- OWNERSHIP keeps reviewer.md's "Do not run git blame"; the jsonc copy's
-  "Check git blame / CODEOWNERS" instruction was NOT imported.
-- FIXED_POINT: the jsonc reviewer wording was diffed against the existing
-  `## Dispatch payload contract (DIA-261021-cs3v)` section in
-  orchestrator_append.md BEFORE the trim. Every constraint it carried is
-  already covered - in that section, or (the missing/malformed-envelope stop
-  rule) in reviewer.md INPUTS - so NOTHING was merged and no second block was
-  added. The jsonc now carries zero FIXED_POINT occurrences and the header
-  appears exactly once across orchestrator.md + orchestrator_append.md.
-- researcher hoisted to top-level `agents.researcher.orchestratorPrompt`; only
-  the preset-scoped `presets.mimo-balanced.researcher.orchestratorPrompt` key
-  was deleted (model/temperature/skills/mcps untouched).
+- Source of truth: lane BODIES in `.opencode/oh-my-opencode-slim/<lane>.md` or
+  `.opencode/agents/<lane>.md`; the jsonc `agents.<lane>.orchestratorPrompt`
+  carries ROUTING text only (what the ORCHESTRATOR needs); the DELEGATION
+  DIRECTORY in orchestrator.md is the single routing table.
+- PROBE CORRECTION (campaign probe, byte-exact `opencode debug agents`): the
+  ticket's line-121 correction is CONFIRMED, not refuted. `.opencode/agents/*.md`
+  is live for analyzer, researcher, conspecter, memory-manager, ai-specialist
+  and ai-auditor, so no extra body moves are needed for those lanes.
+- SCOPE ADDED (developer-approved): analyzer_append.md `## OWNERSHIP TRACKING`
+  folded into `.opencode/agents/analyzer.md` and the dead file deleted; the
+  dead 2991 B inline ai-specialist `prompt` key deleted from the jsonc.
+- SCOPE EXCLUDED: code-navigator (143 B generic fallback), plus designer and
+  observer (OMO package built-ins), stay out of j8zz.
+- DISPOSITIONS:
+  - `## Falsification` stayed CANONICAL; `## VERIFICATION EVIDENCE` was
+    coalesced into it (superseded in cycle 2 by D1: it became a Standards
+    subsection instead).
+  - `## RE-REVIEW MODE` reconciled against reviewer.md:37 - the section-scoped
+    protocol and the cycle N/2 dispatch contract were added without repeating
+    the verified-closed / still-open / partial semantics line 37 already states.
+  - OWNERSHIP keeps reviewer.md's "Do not run git blame"; the jsonc copy's
+    "Check git blame / CODEOWNERS" instruction was NOT imported.
+  - FIXED_POINT: the jsonc reviewer wording was diffed against the existing
+    `## Dispatch payload contract (DIA-261021-cs3v)` section in
+    orchestrator_append.md BEFORE the trim. Every constraint it carried was
+    already covered - in that section, or (the missing/malformed-envelope stop
+    rule) in reviewer.md INPUTS - so NOTHING was merged and no second block was
+    added. The jsonc now carries zero FIXED_POINT occurrences and the header
+    appears exactly once across orchestrator.md + orchestrator_append.md.
+  - researcher hoisted to top-level `agents.researcher.orchestratorPrompt`;
+    only the preset-scoped `presets.mimo-balanced.researcher.orchestratorPrompt`
+    key was deleted (model/temperature/skills/mcps untouched).
+- BODY MOVE ORDER: the architector (3055 B) and openspec-plan (8561 B) bodies
+  were extracted from the jsonc and byte-compared BEFORE any trim ran, so no
+  lane body was destroyed (the double-escape defect above was in the SOURCE,
+  not the move).
+- scripts/check-omo-version-sync.sh required-override set updated
+  (analyzer_append.md out; architector.md + openspec-plan.md in) and its bats
+  fixtures follow the new set.
 
-BODY MOVE ORDER: the architector (3055 B) and openspec-plan (8561 B) bodies
-were extracted verbatim from the jsonc and byte-compared BEFORE any trim ran,
-so no lane body was destroyed.
-
-Also landed: REFERENCE-ONLY.md:6,20, coder.md:2 and opencode.jsonc:177 now say
-3.0.7 with a one-clause behavioural note (the v2 bridge merge direction
-inverted: 2.2.19 clobbered native prompts, 3.0.7 merges host fields per-field
-and host wins). scripts/check-omo-version-sync.sh required-override set updated
-(analyzer_append.md out; architector.md + openspec-plan.md in) and its bats
-fixtures follow the new set.
-
-VERIFICATION (measured): check-orchestrator-prompt-drift.bats 33 ok / 0 not ok;
-make test-config exit 0; make test-shell exit 0; real-tree checker output
-`9 lane(s), 13 directory lane(s), 0 defect(s)`.
+VERIFICATION (measured, cycle 2): check-orchestrator-prompt-drift.bats 37 ok /
+0 not ok; check-omo-version-sync.bats 18 ok / 0; make test-config exit 0;
+make test-shell exit 0. Raw, unedited output:
+`.opencode/session/envelopes/DIA-261203-j8zz-cycle2-gates.txt`.
 
 ## Re-verify
 

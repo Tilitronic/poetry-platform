@@ -1,7 +1,5 @@
 <!--
-  DIA-128 / DIA-260831-h3i4 override (oh-my-opencode-slim@3.0.7; the 2.2.19 to
-  3.0.7 step is behavioural, not cosmetic - the v2 bridge merge direction
-  inverted, so 3.0.7 merges host fields per-field and host wins).
+  DIA-128 / DIA-260831-h3i4 override (oh-my-opencode-slim@3.0.7).
   Full precedence & upgrade notes: .opencode/oh-my-opencode-slim/REFERENCE-ONLY.md
 -->
 Before implementing, check project design constraints (see AGENTS.md Design Authority). Write self-documenting code -- document the WHY behind non-obvious decisions, not the WHAT.

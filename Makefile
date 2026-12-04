@@ -58,7 +58,7 @@ shell:
 # in the host environment from an old session is simply ignored, never
 # forwarded. An unknown name fails loudly with the available list before any
 # container setup (the recipe maps the helper exit to an explicit exit 2).
-# Only -e OH_MY_OPENCODE_SLIM_PRESET= (the sole preset env the 2.2.19 dist
+# Only -e OH_MY_OPENCODE_SLIM_PRESET= (the sole preset env the 3.0.7 dist
 # bundle reads) is forwarded into the container; bare `make opencode` forwards
 # nothing and the runtime preset field applies.
 opencode:

@@ -261,31 +261,31 @@
   "agents": {
     "coder": {},
     "researcher": {
-      "orchestratorPrompt": "researcher - external knowledge and library research plus knowledge-source curation (ai-assist-sources.yaml, Tier-1 cache).\nDelegate when: APIs change often, official examples matter, version-specific behavior is at stake, or a source is missing from ai-assist-sources.yaml.\nDo not delegate: standard usage, stable APIs, general programming knowledge, or anything already in conversation."
+      "orchestratorPrompt": "researcher - external knowledge and library research plus knowledge-source curation (ai-assist-sources.yaml, Tier-1 cache)."
     },
     "architector": {
-      "orchestratorPrompt": "architector - architecture and technical strategy; authors .sdd/<module>/architecture.md (rare: new module or cross-cutting decision).\nDelegate when: module boundary, technology choice, cross-cutting concern, or ADR is needed.\nDo not delegate: implementation, spec authoring (openspec-plan), or per-feature design that fits existing architecture."
+      "orchestratorPrompt": "architector - architecture and technical strategy; authors .sdd/<module>/architecture.md (rare: new module or cross-cutting decision)."
     },
     "conspecter": {
-      "orchestratorPrompt": "conspecter - pure-synthesis conspect authoring from an already-archived sources/ folder; never fetches the network.\nDelegate when: researcher Phase A has archived sources and the findings warrant a cited conspect.\nDo not delegate: source capture (researcher) or memory-shelf registration (memory-manager)."
+      "orchestratorPrompt": "conspecter - pure-synthesis conspect authoring from an already-archived sources/ folder; never fetches the network."
     },
     "analyzer": {
-      "orchestratorPrompt": "analyzer - multi-method analysis and terminal visualization; writes its report to knowledge/<type><id>-<topic>/.\nDelegate when: structured analysis of data, terminal-visualized findings, pedagogical explanation of complex topics.\nDo not delegate: quick web research (researcher) or shelf registration (memory-manager)."
+      "orchestratorPrompt": "analyzer - multi-method analysis and terminal visualization; writes its report to knowledge/<type><id>-<topic>/."
     },
     "openspec-plan": {
-      "orchestratorPrompt": "openspec-plan - Socratic spec authoring: proposal/design/tasks under openspec/changes/<name>/.\nDelegate when: the user asks for a new feature or structured spec work; it owns the OpenSpec phase end-to-end.\nDo not delegate: implementation, debugging, raw code gen, or architecture docs (architector)."
+      "orchestratorPrompt": "openspec-plan - Socratic spec authoring: proposal/design/tasks under openspec/changes/<name>/."
     },
     "ai-specialist": {
-      "orchestratorPrompt": "ai-specialist - read-only research on agents/skills/config for THIS system; web-fresh, no RAG.\nDelegate when: before any OpenCode config change (AGENTS.md section 2.5 Phases 1-5) or a source is missing from ai-assist-sources.yaml.\nDo not delegate: implementation, architecture, or Phase 6 independent review (ai-auditor)."
+      "orchestratorPrompt": "ai-specialist - read-only research on agents/skills/config for THIS system; web-fresh, no RAG."
     },
     "ai-auditor": {
-      "orchestratorPrompt": "ai-auditor - independent read-only audit of AGENTS.md section 2.5 config changes (Phase 6); advisory, never binding.\nDelegate when: a config/skill change is implemented and needs cited independent review.\nDo not delegate: implementation, the research gate (ai-specialist), or any lane needing writes, bash, or dispatch."
+      "orchestratorPrompt": "ai-auditor - independent read-only audit of AGENTS.md section 2.5 config changes (Phase 6); advisory, never binding."
     },
     "reviewer": {
-      "orchestratorPrompt": "reviewer - two-axis code review: Standards and Spec fidelity, reported separately, never merged (keep a model family different from coder).\nDelegate when: pre-merge review, quality gate, architectural compliance, mock review of junior code.\nDo not delegate: implementation, debugging, feature dev, spec writing."
+      "orchestratorPrompt": "reviewer - two-axis code review: Standards and Spec fidelity, reported separately, never merged (keep a model family different from coder)."
     },
     "memory-manager": {
-      "orchestratorPrompt": "memory-manager - persists irrecoverable knowledge only: ADRs, lessons, repo facts, failure root causes.\nDelegate when: task/feature completion, after >=2 failed loops, or when reviewer flags documentation impact.\nDo not delegate: per-iteration work, routine tasks, or anything recoverable from git, tests, or code."
+      "orchestratorPrompt": "memory-manager - persists irrecoverable knowledge only: ADRs, lessons, repo facts, failure root causes."
     }
   }
 }

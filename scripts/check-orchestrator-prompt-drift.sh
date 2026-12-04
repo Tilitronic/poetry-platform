@@ -19,17 +19,25 @@
 # into a second block. The gate additionally fails when:
 #   A1 routing completeness - a lane carrying agents.<lane>.orchestratorPrompt
 #      is absent from the `## DELEGATION DIRECTORY` section of the prompt.
-#   A2 routing-only shape - an orchestratorPrompt carries a markdown `#` header
-#      or exceeds 3 lines, or lives preset-scoped under presets.<p>.<lane>
+#   A2 routing-only shape - an orchestratorPrompt carries a markdown `#` header,
+#      exceeds 3 lines, exceeds the routing byte cap (ROUTING_MAX_BYTES = 1200:
+#      the longest live routing string is ~140 B, and line count alone does not
+#      bound context cost - three ~2 KB lines cost as much as the full body this
+#      gate exists to keep out), or lives preset-scoped under presets.<p>.<lane>
 #      (preset switching then silently drops it).
 #   A3 body-less lanes - a lane listed in DELEGATION DIRECTORY has no
-#      non-empty <lane>.md in OMO_PROMPTS_DIR or AGENTS_DIR (designer /
-#      observer / code-navigator are exempt: OMO ships their bodies).
+#      non-blank <lane>.md in OMO_PROMPTS_DIR or AGENTS_DIR (a whitespace-only
+#      body is not a body); designer / observer / code-navigator are exempt
+#      (OMO ships their bodies).
 #   A4 one FIXED_POINT contract - no orchestratorPrompt mentions FIXED_POINT,
 #      and `## Dispatch payload contract` appears exactly once across
-#      orchestrator.md + orchestrator_append.md, whose copy carries the marker.
-#   A5 dead inline prompt - agents.<lane>.prompt coexists with a real body
-#      file (the inline copy silently wins; delete it).
+#      orchestrator.md + orchestrator_append.md, whose copy carries a
+#      FIXED_POINT: marker that SURVIVES stripping HTML comments and fenced
+#      code blocks (a marker only in dead text gates nothing). The real file
+#      keeps its markers in prose bullets and has zero fenced blocks.
+#   A5 dead inline prompt - agents.<lane>.prompt, or a preset-scoped
+#      presets.<p>.<lane>.prompt on a non-orchestrator lane, coexists with a
+#      real body file (the inline copy silently wins; delete it).
 # Every routing input has its own override, defaulting to the live tree:
 #   ORCH_APPEND_MD    default .opencode/oh-my-opencode-slim/orchestrator_append.md
 #   OMO_PROMPTS_DIR   default .opencode/oh-my-opencode-slim
@@ -328,6 +336,25 @@ def read_text(path):
         return None
 
 
+# Routing text cap (A2e). Three lines is not enough of a bound: a 3-line prompt
+# can still carry a full lane body. The longest live routing string is ~140 B,
+# so 1200 B leaves ~8x headroom while keeping the per-session routing cost
+# negligible.
+ROUTING_MAX_BYTES = 1200
+
+# Dead-text stripper for the FIXED_POINT marker check (A4e): HTML comments and
+# fenced code blocks do not gate anything at dispatch time, so a marker that
+# lives only there must not satisfy the contract. Deliberately does NOT strip
+# indented templates - the real append file carries its templates as 4-space
+# indented blocks and its live prose markers as bullets.
+HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.S)
+FENCED_BLOCK_RE = re.compile(r"```.*?```", re.S)
+
+
+def strip_dead_text(text):
+    return FENCED_BLOCK_RE.sub("", HTML_COMMENT_RE.sub("", text))
+
+
 config_path, prompt_path, append_path, prompts_dir, agents_dir = sys.argv[1:6]
 
 try:
@@ -348,8 +375,11 @@ def has_body(lane):
     for directory in body_dirs:
         path = os.path.join(directory, lane + ".md")
         try:
-            if os.path.getsize(path) > 0:
-                return True
+            with open(path, encoding="utf-8", errors="replace") as fh:
+                # Non-blank, not merely non-empty: a lone newline still leaves
+                # the lane on the generic fallback sentence (A3e).
+                if fh.read().strip():
+                    return True
         except OSError:
             continue
     return False
@@ -396,13 +426,23 @@ for lane in routing_lanes:
         )
         bad += 1
 
-# A2: routing text is 2-3 lines, header-free, and never preset-scoped.
+# A2: routing text is 1-3 lines, header-free, byte-capped, and never
+# preset-scoped.
 for lane, text in routing_lanes.items():
     lines = text.rstrip("\n").split("\n")
     if len(lines) > 3:
         print(
             f"FAIL: routing: '{lane}'.orchestratorPrompt is {len(lines)} lines - "
             f"routing text is at most 3; the lane body belongs in a body file",
+            file=sys.stderr,
+        )
+        bad += 1
+    size = len(text.encode("utf-8"))
+    if size > ROUTING_MAX_BYTES:
+        print(
+            f"FAIL: routing: '{lane}'.orchestratorPrompt is {size} bytes - the "
+            f"routing cap is {ROUTING_MAX_BYTES}; a multi-KB prompt is a "
+            f"mini-body, not routing text",
             file=sys.stderr,
         )
         bad += 1
@@ -465,16 +505,18 @@ if header_count != 1:
         file=sys.stderr,
     )
     bad += 1
-if "FIXED_POINT:" not in append_text:
+if "FIXED_POINT:" not in strip_dead_text(append_text):
     print(
-        f"FAIL: routing: {append_path} carries no FIXED_POINT: marker for the "
-        f"reviewer envelope",
+        f"FAIL: routing: no FIXED_POINT: marker survives in {append_path} after "
+        f"stripping HTML comments and fenced blocks - dead text gates nothing",
         file=sys.stderr,
     )
     bad += 1
 
-# A5: an inline agents.<lane>.prompt beside a real body is dead config that
-# silently wins at runtime (OMO resolves inlinePrompt before filePrompt).
+# A5: an inline prompt beside a real body is dead config that silently wins at
+# runtime (OMO resolves inlinePrompt before filePrompt). That includes a
+# preset-scoped lane prompt: routing it per preset hides it from the top-level
+# scan while still overriding the body file.
 for lane, entry in agents.items():
     if isinstance(entry, dict) and "prompt" in entry and has_body(lane):
         print(
@@ -484,12 +526,28 @@ for lane, entry in agents.items():
         )
         bad += 1
 
+for preset_name, block in presets.items():
+    if not isinstance(block, dict):
+        continue
+    for lane, entry in block.items():
+        if lane == "orchestrator" or not isinstance(entry, dict):
+            continue
+        if "prompt" in entry and has_body(lane):
+            print(
+                f"FAIL: routing: preset-scoped inline prompt at "
+                f"presets.{preset_name}.{lane} coexists with a body file - the "
+                f"inline copy silently wins; delete it",
+                file=sys.stderr,
+            )
+            bad += 1
+
 if bad:
     sys.exit(1)
 
 print(
     f"routing: {len(routing_lanes)} lane(s), {len(directory)} directory "
-    f"lane(s), 0 defect(s)"
+    f"lane(s), {sum(len(t.encode('utf-8')) for t in routing_lanes.values())} "
+    f"routing bytes, 0 defect(s)"
 )
 PYROUT
 )"; then

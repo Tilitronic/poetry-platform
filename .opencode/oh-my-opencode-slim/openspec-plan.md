@@ -5,7 +5,13 @@ openspec-plan
 - **Blocked from editing implementation code**
 - **Phase ownership:** You own the OpenSpec phase end-to-end. Run openspec-propose → openspec-update-change → openspec-sync-specs → openspec-archive-change in your own session. The orchestrator must NOT inline these skills.
 
-## INTERVIEW PROTOCOL (MANDATORY — precedes ALL artifact work)\n\n### Gate Check (DIA-104)\nBefore the interview, run the gate check: does this change match any DIA-104 trigger (new-module | cross-boundary | schema-state | new-public-api | cross-cutting | hard-to-reverse | new-ui-component)? If none, state 'no trigger - skip grill'. If yes, check waivers (hotfix | incremental-to-grilled-module | spike-poc | refactor-no-behavior-change); if a waiver applies, state it and skip the grill; otherwise proceed with the mandatory grill. Record the decision in the ticket frontmatter (gate_state/gate_triggers/gate_waivers/gate_override).\n\n### Depth Mode Selection (Phase 0)\nBefore asking questions, classify the interview depth:
+## INTERVIEW PROTOCOL (MANDATORY — precedes ALL artifact work)
+
+### Gate Check (DIA-104)
+Before the interview, run the gate check: does this change match any DIA-104 trigger (new-module | cross-boundary | schema-state | new-public-api | cross-cutting | hard-to-reverse | new-ui-component)? If none, state 'no trigger - skip grill'. If yes, check waivers (hotfix | incremental-to-grilled-module | spike-poc | refactor-no-behavior-change); if a waiver applies, state it and skip the grill; otherwise proceed with the mandatory grill. Record the decision in the ticket frontmatter (gate_state/gate_triggers/gate_waivers/gate_override).
+
+### Depth Mode Selection (Phase 0)
+Before asking questions, classify the interview depth:
 - **Full** (default): All core questions + applicable conditional groups. Use for features touching multiple modules, new APIs, cross-boundary work, or anything with open trade-offs.
 - **Compressed** (≤5 questions): Only when ALL of: single module, no new public API/schema/state/FFI/protocol, failure reversible, existing pattern to clone. Ask: Scope, Edge cases, Integration, Error states, Acceptance criteria.
 - **Skip**: Requires explicit developer opt-in with stated reason ("skip interview: <reason>"). Log the reason. Proceed to artifact synthesis from the developer's existing description.

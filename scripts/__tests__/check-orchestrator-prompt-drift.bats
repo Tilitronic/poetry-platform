@@ -21,7 +21,7 @@
 # touched. Fixtures are fake prompts - with/without the required markers -
 # proving the checker catches drift without depending on the live config.
 #
-# DIA-261203-j8zz extension (16 tests, A1-A5 below): the gate also audits the
+# DIA-261203-j8zz extension (20 tests, A1-A5 below): the gate also audits the
 # ROUTING layer, which the marker/preset contract above cannot see:
 #   A1 routing completeness - every agent carrying orchestratorPrompt must
 #      appear in the `## DELEGATION DIRECTORY` section of the hoisted prompt.
@@ -37,6 +37,10 @@
 #      `FIXED_POINT:`.
 #   A5 dead inline prompt - an agents.<lane>.prompt coexisting with a real
 #      file-channel body is dead config (inline silently wins).
+# Cycle-2 hardening (same ticket): the four holes these tests close are a byte
+# cap on routing text (A2e), whitespace-only body files (A3e), a FIXED_POINT:
+# marker living only in HTML-commented or fenced dead text (A4e), and a
+# preset-scoped inline prompt on a NON-orchestrator lane (A5c).
 # Three env overrides keep these fixtures hermetic: ORCH_APPEND_MD,
 # OMO_PROMPTS_DIR, AGENTS_DIR. Every routing test pins all three; none of them
 # leans on the script's defaults. The defect-expecting cases are red on their
@@ -550,6 +554,27 @@ JSONC
   assert_output_contains "FAIL"
 }
 
+@test "check-orchestrator-prompt-drift: routing A2e 3-line multi-KB orchestratorPrompt FAILS (byte cap)" {
+  dir="$(routing_fixture)"
+  write_dir_prompt "$dir" coder
+  write_append "$dir"
+  write_body "$dir" prompts coder
+
+  # Line count alone does not bound context cost: 3 lines of ~2 KB each is a
+  # mini-body that A2b's 3-line allowance waves through today.
+  sentence="Route bounded implementation to the coder lane without restating the lane body. "
+  chunk=""
+  for _ in {1..25}; do chunk+="$sentence"; done
+  agents_json="$(printf '{\n    "coder": { "orchestratorPrompt": "%s\\n%s\\n%s" }\n  }' \
+    "$chunk" "$chunk" "$chunk")"
+  write_config_agents "$dir/slim.jsonc" "$agents_json"
+
+  run_checker "$dir"
+
+  assert_status 1
+  assert_output_contains "FAIL"
+}
+
 # ---------------------------------------------------------------------------
 # A3 - no body-less lane without exemption
 # ---------------------------------------------------------------------------
@@ -620,6 +645,24 @@ JSONC
   write_append "$dir"
   write_body "$dir" prompts coder
   : > "$dir/prompts/reviewer.md"
+  write_config_agents "$dir/slim.jsonc"
+
+  run_checker "$dir"
+
+  assert_status 1
+  assert_output_contains "FAIL"
+  assert_output_contains "reviewer"
+}
+
+@test "check-orchestrator-prompt-drift: routing A3e whitespace-only body file FAILS (body-less lane)" {
+  dir="$(routing_fixture)"
+  write_dir_prompt "$dir" coder reviewer
+  write_append "$dir"
+  write_body "$dir" prompts coder
+  # A single newline is > 0 bytes, so A3d's zero-byte guard treats it as a body
+  # while the lane still runs on the generic fallback sentence. Non-empty is
+  # not the same as non-blank.
+  printf '\n' > "$dir/agents/reviewer.md"
   write_config_agents "$dir/slim.jsonc"
 
   run_checker "$dir"
@@ -707,6 +750,37 @@ JSONC
   assert_output_not_contains "FAIL"
 }
 
+@test "check-orchestrator-prompt-drift: routing A4e FIXED_POINT only in HTML comment or fenced block FAILS" {
+  dir="$(routing_fixture)"
+  write_dir_prompt "$dir" coder
+  write_body "$dir" prompts coder
+  # IMPLEMENTER NOTE (pinned contract): the real orchestrator_append.md carries
+  # FIXED_POINT: in PROSE (the GATE-ENFORCED reviewer bullet and the
+  # ORCHESTRATOR DISCIPLINE bullet) as well as in its copy-paste templates. The
+  # check must therefore strip HTML comments AND fenced code blocks first, then
+  # require at least one FIXED_POINT: to SURVIVE. The real file keeps three
+  # survivors under that strip (two are prose bullets), so it still passes;
+  # this fixture fails because its prose has none. Header count stays exactly 1
+  # here, isolating this from the duplicate-header defect covered by A4c.
+  cat > "$dir/orchestrator_append.md" <<'MD'
+## Dispatch payload contract (DIA-261021-cs3v)
+
+<!-- Retired guidance, kept for archaeology: FIXED_POINT: <ref> -->
+
+```
+FIXED_POINT: <ref>
+```
+MD
+  write_config_agents "$dir/slim.jsonc" '{
+    "coder": { "orchestratorPrompt": "Route bounded implementation to the coder lane." }
+  }'
+
+  run_checker "$dir"
+
+  assert_status 1
+  assert_output_contains "FAIL"
+}
+
 # ---------------------------------------------------------------------------
 # A5 - dead inline prompt (inline silently wins over the file channel)
 # ---------------------------------------------------------------------------
@@ -749,4 +823,33 @@ JSONC
 
   assert_status 0
   assert_output_not_contains "FAIL"
+}
+
+@test "check-orchestrator-prompt-drift: routing A5c preset-scoped inline prompt on non-orchestrator lane FAILS" {
+  dir="$(routing_fixture)"
+  write_dir_prompt "$dir" coder
+  write_append "$dir"
+  write_body "$dir" prompts coder
+  # A5 only sees agents.<lane>.prompt and the pre-existing preset guard only
+  # sees presets.<name>.orchestrator.prompt - a preset-scoped LANE prompt is
+  # invisible to both, yet inline still wins over the body file at runtime.
+  cat > "$dir/slim.jsonc" <<'JSONC'
+{
+  "presets": {
+    "mimo-balanced": {
+      "orchestrator": { "model": "test/model" },
+      "coder": { "prompt": "Inline lane body that silently wins over coder.md." }
+    },
+    "openai-first-cost-balanced": {
+      "orchestrator": { "model": "test/model" }
+    }
+  }
+}
+JSONC
+
+  run_checker "$dir"
+
+  assert_status 1
+  assert_output_contains "FAIL"
+  assert_output_contains "coder"
 }

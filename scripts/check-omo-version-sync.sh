@@ -2,16 +2,18 @@
 # Active OMO runtime pin parity resolved PER SERVICE (DIA-261119-vioa task
 # 1.3, design D2 / ADR 11 decision 4): each service's opencode.jsonc /
 # tui.json / Dockerfile.dev declarations must agree WITHIN that service, and
-# the loaded package cache must hold the declared pin.
-#   V1 = this root (stays 2.2.19)
+# the loaded package cache must hold the declared pin. Both services target
+# oh-my-opencode-slim@3.0.7; V1 container support was dropped, so there is a
+# single runtime line to audit.
+#   V1 = this root
 #   V2 = the docker-compose dev-v2 service's working_dir, mapped from the
 #        /workspace mount to its repo-relative directory (default /workspace,
 #        i.e. this root, when the key is absent; DIA-261125-p1kd): config
 #        required, image build file / tui.json / prompt-override layer checked
 #        while they exist (task 8.5 deletes tui.json).
-# A cross-service equality check is forbidden: it would force V1 onto V2's
-# pin. The vendored source snapshot was removed 2026-10-22 (DIA-261022-5n2v);
-# the npm package is the only runtime copy.
+# Per-service resolution is retained: a worktree can be mid-upgrade while the
+# root is already aligned. The vendored source snapshot was removed 2026-10-22
+# (DIA-261022-5n2v); the npm package is the only runtime copy.
 set -euo pipefail
 
 root="${OMO_SYNC_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
