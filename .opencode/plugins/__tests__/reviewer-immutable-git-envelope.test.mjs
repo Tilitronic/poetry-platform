@@ -854,7 +854,7 @@ test("DIA-261119-ui01 A: injected range markers must not false-reject the author
   expect(taskArgs.prompt.split("```IMMUTABLE_GIT_ENVELOPE").length - 1).toBe(1)
 })
 
-test("DIA-261119-ui01 B: an authored prompt with no marked id is still rejected", async () => {
+test("DIA-261204-k6mf: reviewer with no authored id is ALLOWED - the ticketing rule changed (case B superseded)", async () => {
   const { directory, baseOid } = initTwoCommitRepo({
     headContent: `hello world\n${MARKED_RANGE_CONTENT}`,
     headMessage: MARKED_RANGE_MESSAGE,
@@ -875,14 +875,19 @@ test("DIA-261119-ui01 B: an authored prompt with no marked id is still rejected"
     callID
   )
 
-  // Security property: injection-first would let range payload smuggle a
-  // governing id in. Gates must read ONLY authored text, so no authored id
-  // means a hard reject regardless of what the diff/log contains.
-  expect(error).not.toBeNull()
-  expect(error.message).toContain("DIA-217 GATE:")
-  expect(error.message).toContain(
-    "requires an unambiguous governing DIA ticket ID"
-  )
+  // POLICY CHANGE (DIA-261204-k6mf, not an accidental weakening): only the
+  // coder lane resolves a governing id and needs it OPEN; the reviewer lane has
+  // no ticket requirement, so an authored prompt with no id is allowed.
+  expect(error).toBeNull()
+  // What this case still pins is injection isolation: the range markers above
+  // are INJECTED text, and the gate decides on authored text only, so they
+  // neither admit nor reject the dispatch. The envelope is still injected once,
+  // pinned to the authored FIXED_POINT range.
+  expect(taskArgs.prompt).toContain(`FIXED_POINT: ${baseOid}`)
+  expect(taskArgs.prompt.split("```IMMUTABLE_GIT_ENVELOPE").length - 1).toBe(1)
+  expect(taskArgs.prompt).toContain(`base_oid: ${baseOid}`)
+  expect(taskArgs.prompt).toContain("--- diff (three-dot) ---")
+  expect(taskArgs.prompt).toContain("hello world")
 })
 
 test("DIA-261119-ui01 C: a failed envelope rolls back its adaptive-dispatch reservation", async () => {

@@ -101,7 +101,9 @@ const PERMISSION_DENIED_MARKER = "Permission denied: "
 const canonicalTicketId = (id: string): string =>
   `DIA-${id.slice(4).toLowerCase()}`
 
-// DIA-261204-k6mf: lanes that do not have to produce a governing ticket id.
+// DIA-261204-k6mf: lanes with NO ticket requirement at all - no governing-id
+// resolution, no ticket status lookup, no block, whatever ids the brief quotes
+// (a reviewer or researcher may cite a closed record for context).
 // Read-only lanes and artifact writers legitimately run before an engineering
 // ticket exists (recon, research, spec drafting) or after tickets close
 // (memory writes, review). Only the implementation lane is gated, and an
@@ -1290,15 +1292,18 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
         // routing-order gate below (the section-10 correlation check is
         // retired - DIA-261204-k6mf).
         if (!metaTaskBypass) {
-        // DIA-261204-k6mf lane policy: only the implementation lane must
-        // produce a ticket id. A lane outside the exempt set - including an
-        // absent, empty or unknown lane - is gated, so an unlisted lane still
-        // needs an OPEN ticket (fail closed).
+        // DIA-261204-k6mf lane policy: ONLY the implementation lane resolves a
+        // governing id and requires it to be OPEN. An exempt lane carries no
+        // ticket requirement at all - no id resolution, no status lookup, no
+        // block - so a brief may cite a closed or unknown record for context.
+        // An ABSENT, empty or unlisted lane is NOT exempt: this gate fires
+        // before the permission layer, so an unknown lane is treated like coder
+        // (fail closed).
         const dispatchLane =
           typeof taskArgRecord.agent === "string"
             ? taskArgRecord.agent.trim()
             : ""
-        const ticketOptional = NO_TICKET_REQUIRED_LANES.has(dispatchLane)
+        if (!NO_TICKET_REQUIRED_LANES.has(dispatchLane)) {
         let ticketId =
           typeof taskArgRecord.ticket_id === "string"
             ? taskArgRecord.ticket_id
@@ -1313,16 +1318,13 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
           )
           if (resolution.id) {
             ticketId = resolution.id
-            // The field is the gated lane's audit trail; an exempt lane must
-            // not be stamped with a ticket it never had to hold. Canonical
-            // spelling: the ledger form, not the resolver's uppercase form.
-            if (!ticketOptional) {
-              taskArgRecord.ticket_id = canonicalTicketId(ticketId)
-            }
+            // Canonical spelling: the ledger form, not the resolver's
+            // uppercase form.
+            taskArgRecord.ticket_id = canonicalTicketId(ticketId)
           }
         }
 
-        if (!ticketId && !ticketOptional) {
+        if (!ticketId) {
           rollbackAdaptiveDispatch(input.callID)
           throw new Error(
             "DIA-217 GATE: task() dispatch requires an unambiguous governing DIA ticket ID in its description or prompt.\n" +
@@ -1330,7 +1332,6 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
           )
         }
 
-        if (ticketId) {
         // DIA-234: accept both sequential (DIA-NNN) and datetime (DIA-YYMMDD-XXXX) formats.
         // Lowercase-only enforcement: generator produces lowercase suffixes, no /i flag.
         // Resolved ids arrive canonical-uppercase, so check the canonical form.

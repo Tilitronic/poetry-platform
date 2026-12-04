@@ -705,7 +705,7 @@ test("DIA-260831-h3i4: [META-TASK] marker on config-work is stopped at DIA-217 (
   expect(error.message).toContain("DIA-217 GATE:")
 })
 
-test("DIA-260831-h3i4: marker-only dispatch citing an unresolved ticket is stopped at DIA-217 (explicit id, no OPEN match)", async () => {
+test("DIA-261204-k6mf: exempt lane citing an unresolved ticket is ALLOWED (supersedes the DIA-260831-h3i4 marker case)", async () => {
   const { harness, ctx } = await makeHarness()
   const ticketsDir = join(ctx.directory, "docs/dev-infra-audit/tickets")
   mkdirSync(ticketsDir, { recursive: true })
@@ -715,9 +715,12 @@ test("DIA-260831-h3i4: marker-only dispatch citing an unresolved ticket is stopp
     description: "meta-task config review",
   }
   const { error } = await runTaskDispatch(harness, ctx, taskArgs)
-  expect(error).not.toBeNull()
-  expect(error.message).toContain("DIA-217 GATE:")
-  expect(error.message).toContain("not found in")
+  // POLICY CHANGE (DIA-261204-k6mf): only the coder lane resolves a governing
+  // id and requires it OPEN. An exempt lane carries no ticket requirement, so
+  // citing an id that does not resolve cannot block it. Coder blocking,
+  // capability-token bypass, meta-task bypass and fail-closed unknown lanes are
+  // covered by the other cases in this file.
+  expect(error).toBeNull()
 })
 
 test("DIA-260820-jlu0 B1: valid capability token (real mint) bypasses the REAL gate", async () => {
