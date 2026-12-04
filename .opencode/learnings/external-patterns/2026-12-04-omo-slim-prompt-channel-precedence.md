@@ -132,6 +132,23 @@ routed by instructions the reviewer never receives, and vice versa.
 - `openspec/changes/opencode-v2-migration/tasks.md:393` (`opencode debug agents`
   documentation).
 
+## Outcome
+
+- **shipped** (2026-12-04, DIA-261203-j8zz, three commits: 73c27eeb cycle 1,
+  8da45cad cycle 2, e467731e closeout). The findings drove: one body per lane
+  (architector and openspec-plan bodies moved to per-lane files before the
+  trim), reviewer body reconciled with the Falsification section canonical,
+  routing trimmed 2764 B -> 1030 B across 9 lanes (DELEGATION DIRECTORY becomes
+  the routing table), the two dead surfaces removed, and the drift gate
+  hardened with the new checks.
+- **method validated**: the byte-exact `opencode debug agents` comparison caught
+  a marker-based misattribution (the "native channel is dead" read), which is
+  why channel attribution is bytes, never text markers.
+- **late finding**: the `\n` double-escape defect in openspec-plan.md was
+  discovered AFTER this file was registered (cycle 2), not by the gate probe;
+  it is recorded in the ticket and became the S4 follow-up item in
+  DIA-261204-mymx.
+
 ## Tags
 
 DIA-261203-j8zz, oh-my-opencode-slim, prompt-channels, precedence,

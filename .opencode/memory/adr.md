@@ -702,6 +702,13 @@ behavior-equivalent under the other.
    keys whose precedence differs between runtimes.
 3. Re-verify inline-vs-file precedence on EVERY OMO upgrade (regression note
    added to coder.md + analyzer_append.md, 2026-08-13).
+   SUPERSEDED (2026-12-04, DIA-261203-j8zz): the analyzer_append.md note is
+   gone - the file was deleted during prompt-surface deduplication (its
+   OWNERSHIP TRACKING content now lives in .opencode/agents/analyzer.md), and
+   the upgrade re-verify guidance now sits in .opencode/oh-my-opencode-slim/
+   REFERENCE-ONLY.md ("ON ANY OMO UPGRADE: re-verify prompt precedence
+   semantics"), pointed to from the coder.md header. The re-verify directive
+   itself still stands.
 
 ### Rationale (irrecoverable context)
 
@@ -723,6 +730,7 @@ behavior-equivalent under the other.
 
 - Created: 2026-08-13
 - Related: DIA-128, commit 15f68a4 + 144a332, .opencode/oh-my-opencode-slim/coder.md, .opencode/oh-my-opencode-slim/analyzer_append.md, .opencode/learnings/external-patterns/2026-08-13-dia128-inline-prompt-relocation.md
+- Supersede note (2026-12-04, DIA-261203-j8zz): .opencode/oh-my-opencode-slim/analyzer_append.md was deleted during prompt-surface deduplication; its OWNERSHIP TRACKING content now lives in .opencode/agents/analyzer.md.
 
 ## ADR: Batch-D shared tracked test seams must be declared in the spec slice-ownership table (DIA-179)
 

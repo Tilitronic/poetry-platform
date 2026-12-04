@@ -739,6 +739,12 @@ External-knowledge grounding fact caught by @ai-specialist against live DeepSeek
 - Operational lesson (the key one): upgrade verification MUST check (a) the ACTUALLY-LOADED plugin instance version, and (b) ALL plugin declaration sources - the global tui.json legacy `plugin` key, opencode.jsonc pins, AND docker configs - not only the opencode.jsonc pin + skill-sync staging. The panel version is direct runtime evidence of what actually loaded. Do not close an upgrade ticket on inference from the pinned install dir alone; verify the loaded instance (panel/fingerprint) and every declaration source.
 - Bare-entry resolution trap: a plugin entry without `@version` resolves to the stale npm @latest cache install and silently shadows the pinned version. ALWAYS pin plugin versions explicitly in every declaration source.
 - CRITICAL structural fact: the directory `.opencode/oh-my-opencode-slim/` is NOT dead. It is the LIVE OMO prompt-override directory: npm plugin PROMPTS_DIR_NAME="oh-my-opencode-slim" (dist/index.js line 18885), loadAgentPrompt (line 19154) reads `<agent>.md` and `<agent>_append.md` from it (orchestrator_append.md, reviewer.md, coder.md, coder_append.md, analyzer_append.md, knowledge/*). The fork SOURCE (src/) is unbuilt reference material, but the prompt files ARE loaded at runtime by the npm plugin. REFERENCE-ONLY.md's claim "NOT loaded at runtime" applies ONLY to the source (src/), never to the prompt .md files. Do not delete/archive this directory thinking it is dead.
+  - SUPERSEDED (2026-12-04, DIA-261203-j8zz): the file list above is no longer
+    current - `.opencode/oh-my-opencode-slim/analyzer_append.md` was deleted
+    during the OMO-Slim prompt-surface deduplication, and its OWNERSHIP TRACKING
+    content now lives in `.opencode/agents/analyzer.md` (section `## Ownership`),
+    where it reaches the analyzer lane for the first time (the append channel
+    never did). The directory itself remains live; only that one file is gone.
 - Why irrecoverable: the bare tui.json entry, the stale cache state, and the panel-version evidence are environment/runtime state outside the repo; the loaded-instance-verification rule and the live-prompt-dir fact are not reconstructible from the repo alone.
 - Cross-reference: DIA-127, DIA-128 (dual-runtime precedence), external-patterns 2026-08-13-omo-slim-version-gate-upgrade.md.
 

@@ -5543,3 +5543,29 @@
     matching, and land the Group 6 cleanup across four fixed-point commits.
   verification: manual
   area: plugins
+- date: '2026-12-04'
+  ticket: DIA-261203-j8zz
+  scope: opencode-config
+  files:
+  - .opencode/oh-my-opencode-slim.jsonc
+  - .opencode/oh-my-opencode-slim/architector.md
+  - .opencode/oh-my-opencode-slim/openspec-plan.md
+  - .opencode/oh-my-opencode-slim/reviewer.md
+  - .opencode/oh-my-opencode-slim/REFERENCE-ONLY.md
+  - .opencode/oh-my-opencode-slim/analyzer_append.md
+  - .opencode/agents/analyzer.md
+  - scripts/check-orchestrator-prompt-drift.sh
+  - scripts/__tests__/check-orchestrator-prompt-drift.bats
+  - .opencode/learnings/external-patterns/2026-12-04-omo-slim-prompt-channel-precedence.md
+  summary: 'Shipped the OMO-Slim prompt-surface dedup across three commits (73c27eeb
+    cycle 1, 8da45cad cycle 2, e467731e closeout): deduplicated to a single body per
+    lane, moving the architector and openspec-plan bodies to per-lane files before
+    any trim; reconciled the reviewer body with the Falsification section canonical;
+    reduced the 9 orchestratorPrompt strings from 2764 B to 1030 B of one-line role
+    blurbs so the DELEGATION DIRECTORY is the canonical routing table; removed dead
+    surfaces (analyzer_append.md folded into .opencode/agents/analyzer.md, dead ai-specialist
+    inline prompt deleted); hardened the drift gate with per-lane byte cap, whitespace-body,
+    dead-text-marker, preset-scoped-prompt and dual-body-shadow checks (37 -> 38 bats
+    cases); and removed V1/dual-runtime commentary under the V2-only policy.'
+  verification: manual
+  area: agent-roster

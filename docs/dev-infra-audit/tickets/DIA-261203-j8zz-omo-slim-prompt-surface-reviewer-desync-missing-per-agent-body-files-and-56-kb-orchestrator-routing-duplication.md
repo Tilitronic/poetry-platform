@@ -6,7 +6,7 @@ id: DIA-261203-j8zz
 title: "OMO-Slim prompt surface: reviewer desync, missing per-agent body files, and 56 KB orchestrator routing duplication"
 area: scripts
 severity: Medium
-status: OPEN
+status: CLOSED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: ""
 gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
@@ -17,7 +17,7 @@ discovered: 2026-12-03
 source: inventory
 date: 2026-12-03
 created: 2026-12-03
-updated: 2026-12-03
+updated: 2026-12-04
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -30,7 +30,9 @@ attempts: 0
 lease_expires_at: "" # ISO-8601; set on DISPATCHED, cleared on COMPLETE
 files_touched: []
 artifacts: []
-evidence: []
+evidence:
+
+- CLOSED 2026-12-04 at e467731e on migration/DIA-261112-exon (commits 73c27eeb cycle 1, 8da45cad cycle 2, e467731e closeout): drift gate bats 38 ok; omo-version-sync bats 18 ok; make test-config exit 0; make test-shell exit 0 (746 ok); two-axis review cycle 1 plus re-review cycle 2/2 with all 12 prior findings resolved or explicitly accepted; ai-auditor CONFORMANT-WITH-NOTES, advisory hold closed by the A3f dual-body guard in e467731e; deferred hardening items filed as DIA-261204-mymx. Known manual follow-up: the ## Verification checkbox line still carries superseded no-lane-behavior-change wording because scripts/tickets update has no --verification-file; the real amendment is recorded in ## Fix. Routing-layer residual (one-line role blurbs alongside the DELEGATION DIRECTORY) is accepted with an EBDV record, not eliminated.
 
 ---
 

@@ -418,9 +418,10 @@
 | DIA-261126-imm4 | policies array shape is unvalidated - OpenCode 2.x silently drops invalid statements, disabling the dotenv floor | opencode-config | Major | OPEN | [DIA-261126-imm4-policies-array-shape-is-unvalidated-opencode-2-x-silently-drops-invalid-statements-disabling-the-dotenv-floor.md](DIA-261126-imm4-policies-array-shape-is-unvalidated-opencode-2-x-silently-drops-invalid-statements-disabling-the-dotenv-floor.md) |
 | DIA-261126-q9r9 | V2 policy amendment - supersede ADR15 core scope (5 developer decisions) | opencode-config | Major | OPEN | [DIA-261126-q9r9-v2-policy-amendment-supersede-adr15-core-scope-5-developer-decisions.md](DIA-261126-q9r9-v2-policy-amendment-supersede-adr15-core-scope-5-developer-decisions.md) |
 | DIA-261126-zrgj | 4 lanes dead: variant medium on opencode-go/mimo-v2.6-flash rejects dispatch (code-navigator, researcher, conspecter, memory-manager) | opencode-config | Critical | CLOSED | [DIA-261126-zrgj-4-lanes-dead-variant-medium-on-opencode-go-mimo-v2-6-flash-rejects-dispatch-code-navigator-researcher-conspecter-memory-manager.md](DIA-261126-zrgj-4-lanes-dead-variant-medium-on-opencode-go-mimo-v2-6-flash-rejects-dispatch-code-navigator-researcher-conspecter-memory-manager.md) |
-| DIA-261203-j8zz | OMO-Slim prompt surface: reviewer desync, missing per-agent body files, and 56 KB orchestrator routing duplication | scripts | Medium | OPEN | [DIA-261203-j8zz-omo-slim-prompt-surface-reviewer-desync-missing-per-agent-body-files-and-56-kb-orchestrator-routing-duplication.md](DIA-261203-j8zz-omo-slim-prompt-surface-reviewer-desync-missing-per-agent-body-files-and-56-kb-orchestrator-routing-duplication.md) |
+| DIA-261203-j8zz | OMO-Slim prompt surface: reviewer desync, missing per-agent body files, and 56 KB orchestrator routing duplication | scripts | Medium | CLOSED | [DIA-261203-j8zz-omo-slim-prompt-surface-reviewer-desync-missing-per-agent-body-files-and-56-kb-orchestrator-routing-duplication.md](DIA-261203-j8zz-omo-slim-prompt-surface-reviewer-desync-missing-per-agent-body-files-and-56-kb-orchestrator-routing-duplication.md) |
 | DIA-261203-qw3j | Ponytail skill and AGENTS.md section 5.1 disagree on the shortcut-marker prefix, so markers written from the skill are never harvested | scripts | Medium | OPEN | [DIA-261203-qw3j-ponytail-skill-and-agents-md-section-5-1-disagree-on-the-shortcut-marker-prefix-so-markers-written-from-the-skill-are-never-harvested.md](DIA-261203-qw3j-ponytail-skill-and-agents-md-section-5-1-disagree-on-the-shortcut-marker-prefix-so-markers-written-from-the-skill-are-never-harvested.md) |
 | DIA-261203-uwmi | ADR 16 lines 166-167 cancelled surfaces remain implemented and untracked: capability.ts, mint_capability, isMetaTaskBypass, lane-0 checksum exemption, weak/keyword correlation, and the routing gate's tickets-directory half | scripts | Medium | OPEN | [DIA-261203-uwmi-adr-16-lines-166-167-cancelled-surfaces-remain-implemented-and-untracked-capability-ts-mint-capability-ismetataskbypass-lane-0-checksum-exemption-weak-keyword-correlation-and-the-routing-gate-s-tickets-directory-half.md](DIA-261203-uwmi-adr-16-lines-166-167-cancelled-surfaces-remain-implemented-and-untracked-capability-ts-mint-capability-ismetataskbypass-lane-0-checksum-exemption-weak-keyword-correlation-and-the-routing-gate-s-tickets-directory-half.md) |
+| DIA-261204-mymx | Drift-gate hardening round 2: shared JSONC stripper, aggregate routing cap, indented-template stripping, and literal double-escape detection | scripts | Major | OPEN | [DIA-261204-mymx-drift-gate-hardening-round-2-shared-jsonc-stripper-aggregate-routing-cap-indented-template-stripping-and-literal-double-escape-detection.md](DIA-261204-mymx-drift-gate-hardening-round-2-shared-jsonc-stripper-aggregate-routing-cap-indented-template-stripping-and-literal-double-escape-detection.md) |
 
 ## Status summary
 
@@ -428,7 +429,7 @@
 | -------- | ----- |
 | Blocker  | 9     |
 | Critical | 20    |
-| Major    | 103   |
+| Major    | 104   |
 | Medium   | 224   |
 | Minor    | 2     |
 | Low      | 39    |
@@ -446,7 +447,7 @@
 | FIXED       | 2     |
 | IMPLEMENTED | 2     |
 | VERIFIED    | 29    |
-| CLOSED      | 260   |
+| CLOSED      | 261   |
 | BLOCKED     | 0     |
 | DISPATCHED  | 0     |
 | RUNNING     | 0     |
