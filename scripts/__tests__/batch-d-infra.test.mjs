@@ -307,6 +307,20 @@ describe('S2 CONFIG DRIFT (post-DIA-172)', () => {
     assert.equal(opencodeConfig.agent['observer'].permission.bash, 'deny');
   });
 
+  // DIA-261204-bnr2: a headless `ask` verdict resolves to ALLOW, so an ask rule
+  // is a silent blanket grant rather than a guard. The global shell map must
+  // carry explicit deny/allow only - no ask value may come back.
+  it('global shell map carries no ask rule (DIA-261204-bnr2)', () => {
+    const asked = Object.entries(opencodeConfig.permission.bash)
+      .filter(([, verdict]) => verdict === 'ask')
+      .map(([pattern]) => pattern);
+    assert.deepEqual(
+      asked,
+      [],
+      'ask resolves to ALLOW when unattended - use explicit deny or allow',
+    );
+  });
+
   it('conspecter edit allow is knowledge/* only (agent md + opencode config agree)', () => {
     assert.match(readRoot('.opencode/agents/conspecter.md'), /knowledge\/\*/);
     const edit = opencodeConfig.agent['conspecter'].permission.edit;

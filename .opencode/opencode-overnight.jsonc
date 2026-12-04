@@ -47,11 +47,11 @@
   //
   // PURPOSE
   //   An unattended overnight run launches with `opencode --auto`, which
-  //   auto-approves every ASK-level permission request. The interactive
-  //   profile (.opencode/opencode.jsonc) keeps the destructive bash rules
-  //   (rm, rm -rf, rmdir, chmod, chown) at ASK so a human confirms them;
-  //   under --auto that human gate disappears and the commands would run
-  //   without any confirmation. This profile re-hardens those five rules and
+  //   auto-approves every ASK-level permission request, so ASK is a silent
+  //   grant unattended. The interactive profile (.opencode/opencode.jsonc)
+  //   therefore DENIES the destructive bash rules (rm, rm -rf, rmdir, chmod,
+  //   chown) as of DIA-261204-bnr2 - nothing is left at ASK. This profile
+  //   restates those five rules and
   //   the DIA-134 baseline v2 additions (docker volume rm, docker system
   //   prune, docker system prune -af, podman volume rm, podman system
   //   prune, podman system prune -af, podman compose down -v,
@@ -60,8 +60,9 @@
   //   under --auto (Permission.ask short-circuits on deny before any
   //   auto-approval; OpenCode docs: "Explicit deny rules are still enforced").
   //
-  //   The interactive session is NOT affected: this file is loaded only by
-  //   scripts/overnight.sh. The interactive profile keeps the ask prompt.
+  //   This file is loaded only by scripts/overnight.sh; it is kept because it
+  //   also hardens the baseline v2 additions below, not because the base
+  //   profile still asks.
   //
   // ENFORCEMENT MECHANISM (empirically verified 2026-08-13, STEP 2 of the
   //   DIA-126(a) lane): scripts/overnight.sh extracts this `permission` block

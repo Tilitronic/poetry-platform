@@ -129,11 +129,15 @@
       "git push origin --delete *": "deny",
       "git push * --delete *": "deny",
 
-      "rm -rf *": "ask",
-      "rm *": "ask",
-      "rmdir *": "ask",
-      "chmod *": "ask",
-      "chown *": "ask"
+      // DIA-261204-bnr2: deny, never ask. Destructive delete and system
+      // mutation have no unattended-safe grant, and a headless `ask` verdict
+      // resolves to ALLOW - so these ask rules were a silent blanket grant.
+      // Explicit deny is the settled baseline (same as the overnight profile).
+      "rm -rf *": "deny",
+      "rm *": "deny",
+      "rmdir *": "deny",
+      "chmod *": "deny",
+      "chown *": "deny"
     }
   },
 
@@ -388,8 +392,8 @@
           "git branch -D": "deny",
           // DIA-260926-5vin: this agent-level map MERGES after the global rules; the LAST matching
           // rule wins (verified with `opencode debug agent coder`: global rules load first, agent
-          // rules are appended, findLast decides) - so an agent allow can out-rank a global ask
-          // only for its targeted patterns; all other forms still inherit the global asks.
+          // rules are appended, findLast decides) - so an agent allow can out-rank a global deny
+          // only for its targeted patterns; all other forms still inherit the global denies.
           "git reset --hard *": "deny",
           "git reset --hard": "deny",
           // Verb-level git clean deny + dry-run allows; lockstep with the
@@ -414,9 +418,9 @@
           // gate via -n. Bare form paired with the starred forms.
           "git commit -n": "deny",
           // DIA-260926-5vin CAUSE B fix: anchored exact-path allows so the
-          // mandated .scratch/ cleanup never raises a permission ask. Narrow
-          // anchor - only rm/rmdir whose target is a .scratch path; any other
-          // path still asks.
+          // mandated .scratch/ cleanup is not blocked. Narrow anchor - only
+          // rm/rmdir whose target is a .scratch path; any other path is
+          // denied by the global rules (DIA-261204-bnr2, no ask fallback).
           "rm -rf /workspace/.scratch/*": "allow",
           "rm -rf .scratch/*": "allow",
           "rmdir /workspace/.scratch/*": "allow",
