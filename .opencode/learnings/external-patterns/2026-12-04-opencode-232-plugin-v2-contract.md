@@ -164,3 +164,33 @@ verified contract claims instead of inference. The port itself (the
 delegation-observer, permission-ask-watchdog and needs-input-observer work) is
 NOT yet implemented; nothing in this file is evidence that any plugin has been
 changed.
+
+## Live verification findings (2026-12-04, ask watchdog)
+
+- The ported watchdog was proven to EXECUTE on a private 2.3.2 server: armed on a
+  real `permission.asked` and rejected at 60,002 ms with
+  PERMISSION_STALL_TIMEOUT_MINUTES=1 and 120,004 ms at 2. A plugin-less control
+  server left the identical ask pending past 145 s, so the host does not expire
+  asks - the plugin does.
+- `PermissionRequest` carries NO timestamp: { id, sessionID, action, resources,
+  save?, metadata?, source?, message? }. A deadline cannot be recomputed after a
+  reload, and SessionInfo.time.created is the SESSION creation time, not the ask
+  time.
+- Session enumeration is available via ctx.session.list() -> { data: SessionInfo[],
+  cursor } with id per item. PermissionDomain is only
+  Pick<PermissionApi, "list" | "get" | "reply">, so a session walk is the only
+  route to pending asks.
+- DEFECT FOUND AND FIXED: OpenCode 2.3.2 re-runs setup on plugin file change. The
+  globalThis take-over cleared armed timers without reconciling, so an ask
+  pending at reload time hung forever (observed: no reject at 75 s with a 60 s
+  threshold). Fix: reconcile on every setup - skip when the threshold is
+  disabled, walk ctx.session.list(), permission.list({sessionID}) per session,
+  and reject pending asks immediately. Immediate reject is the only correct
+  recovery given the absent timestamp; re-arming a full threshold would silently
+  extend the deadline.
+- ENVIRONMENT FINDING (F2, unfiled): on 2.3.2 headless, a `shell` ask never
+  pends. Permission.ask resolves it through the host's
+  @opencode/Permission/Unattended ruleset to allow (and to deny with "nobody is
+  present" under a deny rule), so only non-shell asks produce permission.asked.
+  Any protection that assumes "the user will be asked" is void in unattended
+  runs.

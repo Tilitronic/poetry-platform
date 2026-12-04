@@ -13,6 +13,11 @@
  * `properties`); setup returns the cleanup for plugin-OWNED resources - the
  * timers and the background event drain.
  *
+ * RELOAD GAP: a hot reload drops the prior run's timers, and a
+ * PermissionRequest carries no timestamp, so a deadline cannot be recomputed.
+ * Setup therefore reconciles asks that are still pending by rejecting them
+ * immediately; re-arming would silently extend the deadline (reconcile()).
+ *
  * Reply contract (docs-build-plugins-server.md:615-621): a pending item carries
  * `id`, the reply call wants `requestID`. `reject` resolves that ask AND every
  * other pending ask of the session (docs-permissions.md:225), so expiry is a
@@ -140,6 +145,56 @@ async function setup(context: Plugin.Context): Promise<Cleanup> {
     if (event.type === "session.deleted") clearSession(sessionID)
   }
 
+  // Reconcile a reload: the prior run's timers are gone and an ask carries no
+  // timestamp, so the only correct recovery is an immediate reject. Never arm
+  // here - a fresh timer would pass for healthy while pushing the deadline out
+  // by a threshold on every reload.
+  async function rejectReconciled(sessionID: string, askID: string): Promise<void> {
+    if (stopped || settling.has(sessionID)) return
+    settling.add(sessionID)
+    try {
+      await reply({ sessionID, requestID: askID, decision: "reject" })
+      // One reject resolves the whole session: later asks of this session were
+      // settled by it, so the pass must not reply to them again.
+      clearSession(sessionID)
+    } finally {
+      settling.delete(sessionID)
+    }
+  }
+
+  async function reconcileSession(sessionID: string): Promise<void> {
+    try {
+      const pending = await list({ sessionID })
+      // list() is already session-filtered and a reject clears the whole
+      // session, so the first pending ask settles this session's pass.
+      const ask = Array.isArray(pending) ? pending[0] : undefined
+      if (ask === undefined) return
+      await rejectReconciled(sessionID, ask.id)
+    } catch (error) {
+      // Fail-soft: one unreachable session must not starve the other sessions.
+      console.warn(`[permission-ask-watchdog] reconcile failed for ${sessionID}: ${error instanceof Error ? error.message : String(error)}`)
+    }
+  }
+
+  async function reconcile(): Promise<void> {
+    if (thresholdMs() <= 0) return
+    // Session enumeration is an independent host surface from permission; a
+    // host may expose the permission API without it, in which case reload
+    // recovery is skipped rather than half-done.
+    if (typeof context.session?.list !== "function") return
+    try {
+      const sessions = await context.session.list()
+      for (const session of sessions?.data ?? []) {
+        if (stopped) return
+        const sessionID = session?.id
+        if (typeof sessionID !== "string" || !sessionID) continue
+        await reconcileSession(sessionID)
+      }
+    } catch (error) {
+      console.warn(`[permission-ask-watchdog] reconcile walk failed: ${error instanceof Error ? error.message : String(error)}`)
+    }
+  }
+
   // The drain is background work: setup must resolve, so it is never awaited
   // here. `stop` plus the cleanup's iterator.return() ends it on reload.
   const iterator = context.event
@@ -180,6 +235,10 @@ async function setup(context: Plugin.Context): Promise<Cleanup> {
     if (runStore[RUN_KEY] === cleanup) runStore[RUN_KEY] = undefined
   }
   runStore[RUN_KEY] = cleanup
+  // Awaited so a reload's reconcile is deterministic: once setup resolves, any
+  // ask that survived the prior run has been rejected. The drain above is
+  // already live, so new asks during the walk are armed normally.
+  await reconcile()
   return cleanup
 }
 

@@ -19,10 +19,20 @@
  *     not inherit the first run's timers or drain.
  *   - ctx.permission absent or partial -> inert: setup resolves, no timers.
  *
- * RED basis: ../permission-ask-watchdog.ts still exports the bare V1 factory
- * (async (ctx) => { event, dispose }) and has no `id`/`setup`, so every
- * behavioural case here fails on the contract. The implementation is written by
- * a different coder instance (DIA-175).
+ * Reconcile contract (F1, live defect on 2.3.2). The host clears nothing on
+ * reload: setup re-runs, the prior cleanup drops every armed timer, and without
+ * a reconcile step a still-pending ask is orphaned and hangs forever. Setup must
+ * therefore walk ctx.session.list() -> ctx.permission.list({ sessionID }) and
+ * settle what is still pending. `PermissionRequest` carries no creation
+ * timestamp (`id, sessionID, action, resources, save?, metadata?, source?,
+ * message?`), so the deadline cannot be recomputed - a reconciled ask is
+ * rejected during reconcile, never re-armed for a fresh full threshold (that
+ * would look healthy while silently extending the deadline on every reload).
+ *
+ * RED basis: ../permission-ask-watchdog.ts takes over the singleton and clears
+ * the prior timers but never reconciles against the permission service, so the
+ * reconcile cases below fail. The implementation is written by a different
+ * coder instance (DIA-175).
  *
  * The timer threshold keeps the existing operator knob:
  * PERMISSION_STALL_TIMEOUT_MINUTES (default 5, non-positive/non-numeric off).
@@ -132,14 +142,30 @@ function createEventStream() {
  *   undefined -> full list/reply recorder (default)
  *   null      -> no ctx.permission at all (V1 host / feature detection)
  *   object    -> that object verbatim (partial surface)
+ *
+ * `options.session` follows the same shape and defaults to a recorder over
+ * `state.sessions` (initially empty). Setup-time reconcile walks that list, so
+ * the surface is present by default; an EMPTY list keeps the pre-reconcile
+ * cases inert without hiding the real ctx shape.
  */
 function fakeCtx(options = {}) {
   const stream = createEventStream()
   const calls = []
-  const state = { pending: [] }
+  const sessionCalls = []
+  const state = { pending: [], sessions: [] }
   const ctx = {
     location: { directory: "permission-ask-watchdog-fixture" },
     event: { subscribe: (subscribeOptions) => stream.subscribe(subscribeOptions) },
+  }
+  if (options.session !== null) {
+    ctx.session = options.session ?? {
+      // Real promise-client shape (client.d.ts: session.list -> SessionsResponse
+      // = { data: SessionInfo[], cursor }); the session id lives on each item.
+      list: async (args) => {
+        sessionCalls.push({ op: "list", args })
+        return { data: state.sessions, cursor: {} }
+      },
+    }
   }
   if (options.permission !== null) {
     ctx.permission = options.permission ?? {
@@ -154,7 +180,7 @@ function fakeCtx(options = {}) {
       },
     }
   }
-  return { ctx, stream, state, calls }
+  return { ctx, stream, state, calls, sessionCalls }
 }
 
 // V2 bus events: payload nesting is event.data.X, and the top-level `id` is the
@@ -197,6 +223,30 @@ async function startPlugin(ctx) {
     )
   }
   return watchdog.setup(ctx)
+}
+
+/**
+ * F1 fixture: run 1 arms one ask while no session is enumerable yet, then the
+ * session becomes visible and setup runs a second time on the SAME ctx - the
+ * host hot-reload sequence, where the ask is still pending across the reload.
+ * Both runs share one ctx because a reload replaces the plugin, not the host's
+ * services.
+ */
+async function reloadWithPendingAsk({ sessionID = "ses_wd_reload", requestID = "per_ask_R" } = {}) {
+  const fixture = fakeCtx()
+  fixture.state.pending = [pendingAsk(sessionID, requestID)]
+
+  const firstCleanup = await startPlugin(fixture.ctx)
+  fixture.stream.emit(permissionAsked(sessionID, requestID))
+  await drainMicrotasks()
+  // Still pending, and run 1 owns its timer until the reload takes it over.
+  expect(fixture.calls).toEqual([])
+
+  fixture.state.sessions = [{ id: sessionID }]
+  const secondCleanup = await startPlugin(fixture.ctx)
+  await drainMicrotasks()
+
+  return { ...fixture, sessionID, requestID, firstCleanup, secondCleanup }
 }
 
 describe("DIA-261119-ui01: V2 permission-ask watchdog", () => {
@@ -473,5 +523,141 @@ describe("DIA-261119-ui01: V2 permission-ask watchdog", () => {
     expect(calls[1].op).toBe("reply")
     expect(calls[1].args.decision).toBe("reject")
     if (typeof cleanup === "function") await cleanup()
+  })
+
+  describe("reconcile across hot reload (F1)", () => {
+    test("A: a still-pending ask is reconciled on the second setup and still gets rejected", async () => {
+      process.env[THRESHOLD_ENV] = "1"
+      const run = await reloadWithPendingAsk({ sessionID: "ses_wd_rec", requestID: "per_ask_A" })
+
+      // Run 1's timer died with its cleanup, so reconcile is the only path left
+      // that can settle the ask. Allow at most one threshold of grace from the
+      // reload: never a hang.
+      await advance(60_000)
+
+      const replies = run.calls.filter((call) => call.op === "reply")
+      expect(replies).toHaveLength(1)
+      expect(replies[0].args).toEqual({
+        sessionID: "ses_wd_rec",
+        requestID: "per_ask_A",
+        decision: "reject",
+      })
+      // list-before-reply: the ask is re-checked against the service, not
+      // rejected from remembered state.
+      expect(run.calls[0]).toEqual({ op: "list", args: { sessionID: "ses_wd_rec" } })
+
+      // Settled once. A surviving timer would fire a second reject.
+      await advance(5 * 60_000)
+      expect(run.calls.filter((call) => call.op === "reply")).toHaveLength(1)
+      if (typeof run.secondCleanup === "function") await run.secondCleanup()
+    })
+
+    test("B: reconcile never extends the deadline - the pending ask is rejected with zero fake time", async () => {
+      process.env[THRESHOLD_ENV] = "1"
+      const run = await reloadWithPendingAsk({
+        sessionID: "ses_wd_noextend",
+        requestID: "per_ask_OLD",
+      })
+
+      // No advance() on purpose: reconciliation is part of setup, so the reply
+      // must already exist when setup resolves. A fresh full-threshold timer
+      // instead would pass a naive "it expires eventually" check while moving
+      // the deadline out by a threshold on every reload.
+      const replies = run.calls.filter((call) => call.op === "reply")
+      expect(replies).toHaveLength(1)
+      expect(replies[0].args).toEqual({
+        sessionID: "ses_wd_noextend",
+        requestID: "per_ask_OLD",
+        decision: "reject",
+      })
+      expect(jest.getTimerCount()).toBe(0)
+      if (typeof run.secondCleanup === "function") await run.secondCleanup()
+    })
+
+    test("C: reconcile enumerates sessions and lists permissions per session", async () => {
+      process.env[THRESHOLD_ENV] = "1"
+      const fixture = fakeCtx()
+      fixture.state.pending = [pendingAsk("ses_wd_rec_a", "per_ask_A")]
+
+      await startPlugin(fixture.ctx)
+      // Sessions are only enumerable on the second setup: without a walk, the
+      // pending ask is invisible.
+      fixture.state.sessions = [{ id: "ses_wd_rec_a" }, { id: "ses_wd_rec_b" }]
+      const cleanup = await startPlugin(fixture.ctx)
+      await drainMicrotasks()
+
+      expect(fixture.sessionCalls.length).toBeGreaterThanOrEqual(1)
+      const listedSessions = fixture.calls
+        .filter((call) => call.op === "list")
+        .map((call) => call.args.sessionID)
+      expect(listedSessions.sort()).toEqual(["ses_wd_rec_a", "ses_wd_rec_b"])
+
+      // Discovery feeds the reply: only the session that is actually pending.
+      const replies = fixture.calls.filter((call) => call.op === "reply")
+      expect(replies).toHaveLength(1)
+      expect(replies[0].args.sessionID).toBe("ses_wd_rec_a")
+      if (typeof cleanup === "function") await cleanup()
+    })
+
+    test("D: disabled threshold makes reconcile inert (and the enabled control rejects)", async () => {
+      for (const value of ["0", "", "-3", "abc"]) {
+        process.env[THRESHOLD_ENV] = value
+        const run = await reloadWithPendingAsk({
+          sessionID: "ses_wd_off_reload",
+          requestID: "per_ask_OFF",
+        })
+        const label = `threshold ${JSON.stringify(value)}`
+        expect(jest.getTimerCount(), label).toBe(0)
+        await advance(10 * 60_000)
+        expect(run.calls, label).toEqual([])
+        if (typeof run.secondCleanup === "function") await run.secondCleanup()
+      }
+
+      // Positive control: the same fixture rejects once the threshold is live,
+      // so the silence above proves the guard instead of an inert plugin.
+      process.env[THRESHOLD_ENV] = "1"
+      const enabled = await reloadWithPendingAsk({
+        sessionID: "ses_wd_on_reload",
+        requestID: "per_ask_ON",
+      })
+      await drainMicrotasks()
+      expect(enabled.calls.filter((call) => call.op === "reply")).toHaveLength(1)
+      if (typeof enabled.secondCleanup === "function") await enabled.secondCleanup()
+    })
+
+    test("E: a throwing permission.list during reconcile is fail-soft - setup resolves and the drain survives", async () => {
+      process.env[THRESHOLD_ENV] = "1"
+      const fixture = fakeCtx()
+      fixture.state.pending = [pendingAsk("ses_wd_soft", "per_ask_A")]
+      await startPlugin(fixture.ctx)
+
+      // The host service errors once, exactly during reconcile.
+      const recordingList = fixture.ctx.permission.list
+      let listAttempts = 0
+      fixture.ctx.permission.list = async (args) => {
+        listAttempts += 1
+        if (listAttempts === 1) throw new Error("transient permission.list failure")
+        return recordingList(args)
+      }
+      fixture.state.sessions = [{ id: "ses_wd_soft" }]
+
+      const cleanup = await startPlugin(fixture.ctx) // must not reject
+      await drainMicrotasks()
+      expect(listAttempts).toBeGreaterThanOrEqual(1) // reconcile really ran
+      expect(fixture.calls.filter((call) => call.op === "reply")).toHaveLength(0)
+
+      // The drain survived the reconcile failure: a later ask arms and expires.
+      fixture.state.pending = [...fixture.state.pending, pendingAsk("ses_wd_soft", "per_ask_B")]
+      fixture.stream.emit(permissionAsked("ses_wd_soft", "per_ask_B"))
+      await drainMicrotasks()
+      expect(jest.getTimerCount()).toBe(1)
+
+      await advance(60_000)
+      const replies = fixture.calls.filter((call) => call.op === "reply")
+      expect(replies).toHaveLength(1)
+      expect(replies[0].args.sessionID).toBe("ses_wd_soft")
+      expect(replies[0].args.requestID).toBe("per_ask_B")
+      if (typeof cleanup === "function") await cleanup()
+    })
   })
 })
