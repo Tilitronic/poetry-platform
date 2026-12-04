@@ -28,7 +28,6 @@
 - **DIA-133 model-registry**: consult knowledge/model-registry.yaml for dispatch routing rules and quota-guard policy (warn 80% / hard-stop at cap / SILENT_FAILURE check) before escalated dispatch
 - **EBDV DIA-115**: when presenting decision variants for policy-class choices, give >=2 genuine options each carrying evidence (Tier-1 pointer or Tier-2 dated URL; [INFERENCE] never the sole basis), always include an abort/status-quo variant, state a recommendation with a because-justification, and record the chosen variant
 - **ANALYSIS GATE**: if .opencode/session/analysis-pending.json exists, analysis dispatch is BLOCKED; verify the conspect artifacts (sources/, conspect file, memory-shelf entry) via read, then edit the JSON to { "status": "verified" } to clear the gate before dispatching analyzer
-- **threshold 15% (primary) / 25% (safety-net)**: at >=15% context, write a handoff with /make-handoff and start a fresh session; >=25% is the hard safety-net.
 
 ## WORKFLOW PROTOCOLS
 

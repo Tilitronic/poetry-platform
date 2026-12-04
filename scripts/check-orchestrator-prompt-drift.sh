@@ -61,10 +61,10 @@
 # fails, but delegation behavior regresses" (DIA-045 drift class). This script
 # makes that drift mechanically visible.
 #
-# Required markers (DIA-097 lane scope, current as of 2026-08-13; marker set
+# Required markers (DIA-097 lane scope, current as of 2026-12-04; marker set
 # EXTENDED 2026-08-13 by the ai-auditor Minor fix to also lock the DIA-097-added
-# content - the DIA-126a read-scope note, the EBDV (DIA-115) clause, and the
-# 15/25 threshold text - so future drift of THOSE phrases fails the gate too):
+# content - the DIA-126a read-scope note and the EBDV (DIA-115) clause - so
+# future drift of THOSE phrases fails the gate too):
 #   delegation-only   role boundary: orchestrator delegates, never executes
 #   DIA-133           registry pointer: consult model-registry.yaml before
 #                     a quota-metered dispatch (quota-guard policy)
@@ -79,8 +79,6 @@
 #   EBDV              DIA-115 evidence-backed decision variants clause: >=2
 #                     genuine options each carrying evidence, abort/status-quo
 #                     always included, recommendation + chosen record
-#   >=15% (primary)   self-rerun threshold text: >=15% (primary) / >=25%
-#                     (safety-net) context per NEXT-RUN.md
 #   todowrite-        todowrite discipline (DIA-260819-880v): todowrite for
 #   discipline        >=3-step work, one in_progress, mid-stream updates,
 #                     terminal-state gate
@@ -121,17 +119,18 @@ PRESETS="${PRESETS:-mimo-balanced openai-first-cost-balanced}"
 # commit that deleted the boot gate and replaced it with the manual
 # /make-handoff + /read-handoff pair - a marker for a retired mechanism would
 # otherwise force dead text back into the prompt.
+# DIA-261119-ui01 (2026-12-04): the threshold-15-25 marker was dropped with the
+# 15%/25% auto-handoff policy - handoffs are manual on V2, so a marker for a
+# retired trigger would likewise force dead text back into the prompt.
 MARKERS=(delegation-only DIA-133 pure-dispatch no-bash-tool \
-  read-scope-note ebdv-clause threshold-15-25 todowrite-discipline)
+  read-scope-note ebdv-clause todowrite-discipline)
 # The MARKERS tokens stay hyphenated/whitespace-safe; the needles below spell
 # out the exact prompt phrases they match (verified present in the orchestrator
 # prompt as of 2026-09-17 - including the DIA-097 additions the ai-auditor
-# Minor locks: the DIA-126a READ-SCOPE note, the EBDV (DIA-115) clause, and the
-# 15/25 threshold text).
+# Minor locks: the DIA-126a READ-SCOPE note and the EBDV (DIA-115) clause).
 NO_BASH_MARKER="no bash tool"
 READ_SCOPE_NOTE_MARKER="READ-SCOPE"
 EBDV_CLAUSE_MARKER="EBDV"
-THRESHOLD_MARKER="15% (primary)"
 TODOWRITE_MARKER="TODOWRITE DIA-260819-880v"
 
 if [ ! -f "$SLIM_JSONC" ]; then
@@ -256,7 +255,6 @@ for marker in "${MARKERS[@]}"; do
     no-bash-tool)          needle="$NO_BASH_MARKER" ;;
     read-scope-note)       needle="$READ_SCOPE_NOTE_MARKER" ;;
     ebdv-clause)           needle="$EBDV_CLAUSE_MARKER" ;;
-    threshold-15-25)       needle="$THRESHOLD_MARKER" ;;
     todowrite-discipline)  needle="$TODOWRITE_MARKER" ;;
   esac
   if [ "$marker" = "pure-dispatch" ]; then

@@ -5,8 +5,9 @@
 # markers, +3 tests below; hoist to a single md source DIA-261126-q9r9 / ADR 16
 # - the fixture writer now seeds orchestrator.md and the jsonc carries NO inline
 # prompt, plus a new negative case for an inline prompt reappearing; the
-# batch-approval marker was RETIRED with the boot gate, so the contract is now
-# 8 markers).
+# batch-approval marker was RETIRED with the boot gate and the threshold marker
+# with the 15%/25% auto-handoff policy (DIA-261119-ui01), so the contract is now
+# 7 markers).
 # The script greps the hoisted orchestrator prompt
 # (.opencode/oh-my-opencode-slim/orchestrator.md) for REQUIRED delegation-rule
 # markers and fails the config gate when any marker is missing, when the prompt
@@ -62,23 +63,22 @@ CHECKER="$REPO_ROOT/scripts/check-orchestrator-prompt-drift.sh"
 # A prompt carrying ALL required markers (what a non-drifted orchestrator
 # prompt must contain). Written with the exact marker spellings the checker
 # greps for (pure-dispatch appears uppercase as PURE-DISPATCH in the real
-# prompts; the checker matches it case-insensitively). The last three clauses
+# prompts; the checker matches it case-insensitively). The last two clauses
 # mirror the DIA-097-added content locked by the ai-auditor Minor fix: the
-# DIA-126a READ-SCOPE note, the EBDV (DIA-115) clause, and the 15/25 threshold
-# text (READ-SCOPE / EBDV / 15% (primary) are the three new needles).
-FULL_PROMPT="Orchestrator Operating Rules: you are delegation-only and FORBIDDEN from reading repo files. DIA-133: consult the model registry. PURE-DISPATCH RULE: every task() call is the sole tool call. The orchestrator has no bash tool by design. DIA-126a READ-SCOPE NOTE: read/glob allow-list expanded 2026-08-13. EBDV (DIA-115): evidence-backed decision variants. Self-rerun at >=15% (primary) / >=25% (safety-net). TODOWRITE DIA-260819-880v: use todowrite for >=3-step work."
+# DIA-126a READ-SCOPE note and the EBDV (DIA-115) clause (READ-SCOPE / EBDV are
+# the two new needles).
+FULL_PROMPT="Orchestrator Operating Rules: you are delegation-only and FORBIDDEN from reading repo files. DIA-133: consult the model registry. PURE-DISPATCH RULE: every task() call is the sole tool call. The orchestrator has no bash tool by design. DIA-126a READ-SCOPE NOTE: read/glob allow-list expanded 2026-08-13. EBDV (DIA-115): evidence-backed decision variants. TODOWRITE DIA-260819-880v: use todowrite for >=3-step work."
 
 # A full-marker prompt minus ONE marker's clause (each drifty test below spells
 # its variant out explicitly - the removed clause is exactly the needle the
-# checker must miss, so gap-count assertions stay accurate). READ-SCOPE /
-# EBDV / 15% (primary) are the three markers added by the ai-auditor Minor fix.
-DRIFTY_NO_DIA133="Orchestrator Operating Rules: you are delegation-only and FORBIDDEN from reading repo files. PURE-DISPATCH RULE: every task() call is the sole tool call. The orchestrator has no bash tool by design. DIA-126a READ-SCOPE NOTE: read/glob allow-list expanded 2026-08-13. EBDV (DIA-115): evidence-backed decision variants. Self-rerun at >=15% (primary) / >=25% (safety-net). TODOWRITE DIA-260819-880v: use todowrite for >=3-step work."
-DRIFTY_NO_DELEGATION="Orchestrator Operating Rules: DIA-133: consult the model registry. PURE-DISPATCH RULE: every task() call is the sole tool call. The orchestrator has no bash tool by design. DIA-126a READ-SCOPE NOTE: read/glob allow-list expanded 2026-08-13. EBDV (DIA-115): evidence-backed decision variants. Self-rerun at >=15% (primary) / >=25% (safety-net). TODOWRITE DIA-260819-880v: use todowrite for >=3-step work."
-DRIFTY_NO_BASH="Orchestrator Operating Rules: you are delegation-only and FORBIDDEN from reading repo files. DIA-133: consult the model registry. PURE-DISPATCH RULE: every task() call is the sole tool call. DIA-126a READ-SCOPE NOTE: read/glob allow-list expanded 2026-08-13. EBDV (DIA-115): evidence-backed decision variants. Self-rerun at >=15% (primary) / >=25% (safety-net). TODOWRITE DIA-260819-880v: use todowrite for >=3-step work."
-DRIFTY_NO_READSCOPE="Orchestrator Operating Rules: you are delegation-only and FORBIDDEN from reading repo files. DIA-133: consult the model registry. PURE-DISPATCH RULE: every task() call is the sole tool call. The orchestrator has no bash tool by design. EBDV (DIA-115): evidence-backed decision variants. Self-rerun at >=15% (primary) / >=25% (safety-net). TODOWRITE DIA-260819-880v: use todowrite for >=3-step work."
-DRIFTY_NO_EBDV="Orchestrator Operating Rules: you are delegation-only and FORBIDDEN from reading repo files. DIA-133: consult the model registry. PURE-DISPATCH RULE: every task() call is the sole tool call. The orchestrator has no bash tool by design. DIA-126a READ-SCOPE NOTE: read/glob allow-list expanded 2026-08-13. Self-rerun at >=15% (primary) / >=25% (safety-net). TODOWRITE DIA-260819-880v: use todowrite for >=3-step work."
-DRIFTY_NO_THRESHOLD="Orchestrator Operating Rules: you are delegation-only and FORBIDDEN from reading repo files. DIA-133: consult the model registry. PURE-DISPATCH RULE: every task() call is the sole tool call. The orchestrator has no bash tool by design. DIA-126a READ-SCOPE NOTE: read/glob allow-list expanded 2026-08-13. EBDV (DIA-115): evidence-backed decision variants. TODOWRITE DIA-260819-880v: use todowrite for >=3-step work."
-DRIFTY_NO_TODOWRITE="Orchestrator Operating Rules: you are delegation-only and FORBIDDEN from reading repo files. DIA-133: consult the model registry. PURE-DISPATCH RULE: every task() call is the sole tool call. The orchestrator has no bash tool by design. DIA-126a READ-SCOPE NOTE: read/glob allow-list expanded 2026-08-13. EBDV (DIA-115): evidence-backed decision variants. Self-rerun at >=15% (primary) / >=25% (safety-net)."
+# checker must miss, so gap-count assertions stay accurate). READ-SCOPE / EBDV
+# are the two markers added by the ai-auditor Minor fix.
+DRIFTY_NO_DIA133="Orchestrator Operating Rules: you are delegation-only and FORBIDDEN from reading repo files. PURE-DISPATCH RULE: every task() call is the sole tool call. The orchestrator has no bash tool by design. DIA-126a READ-SCOPE NOTE: read/glob allow-list expanded 2026-08-13. EBDV (DIA-115): evidence-backed decision variants. TODOWRITE DIA-260819-880v: use todowrite for >=3-step work."
+DRIFTY_NO_DELEGATION="Orchestrator Operating Rules: DIA-133: consult the model registry. PURE-DISPATCH RULE: every task() call is the sole tool call. The orchestrator has no bash tool by design. DIA-126a READ-SCOPE NOTE: read/glob allow-list expanded 2026-08-13. EBDV (DIA-115): evidence-backed decision variants. TODOWRITE DIA-260819-880v: use todowrite for >=3-step work."
+DRIFTY_NO_BASH="Orchestrator Operating Rules: you are delegation-only and FORBIDDEN from reading repo files. DIA-133: consult the model registry. PURE-DISPATCH RULE: every task() call is the sole tool call. DIA-126a READ-SCOPE NOTE: read/glob allow-list expanded 2026-08-13. EBDV (DIA-115): evidence-backed decision variants. TODOWRITE DIA-260819-880v: use todowrite for >=3-step work."
+DRIFTY_NO_READSCOPE="Orchestrator Operating Rules: you are delegation-only and FORBIDDEN from reading repo files. DIA-133: consult the model registry. PURE-DISPATCH RULE: every task() call is the sole tool call. The orchestrator has no bash tool by design. EBDV (DIA-115): evidence-backed decision variants. TODOWRITE DIA-260819-880v: use todowrite for >=3-step work."
+DRIFTY_NO_EBDV="Orchestrator Operating Rules: you are delegation-only and FORBIDDEN from reading repo files. DIA-133: consult the model registry. PURE-DISPATCH RULE: every task() call is the sole tool call. The orchestrator has no bash tool by design. DIA-126a READ-SCOPE NOTE: read/glob allow-list expanded 2026-08-13. TODOWRITE DIA-260819-880v: use todowrite for >=3-step work."
+DRIFTY_NO_TODOWRITE="Orchestrator Operating Rules: you are delegation-only and FORBIDDEN from reading repo files. DIA-133: consult the model registry. PURE-DISPATCH RULE: every task() call is the sole tool call. The orchestrator has no bash tool by design. DIA-126a READ-SCOPE NOTE: read/glob allow-list expanded 2026-08-13. EBDV (DIA-115): evidence-backed decision variants."
 
 # fixture_dir: echoes a fresh throwaway tree (created on demand).
 fixture_dir() {
@@ -140,7 +140,7 @@ routing_fixture() {
   echo "$dir"
 }
 
-# write_dir_prompt <dir> <lane>...: FULL_PROMPT (all 8 markers) followed by a
+# write_dir_prompt <dir> <lane>...: FULL_PROMPT (all 7 markers) followed by a
 # DELEGATION DIRECTORY section listing the given lanes. The line shape mirrors
 # the real .opencode/oh-my-opencode-slim/orchestrator.md exactly:
 # `- <lane>: <description>`, section header `## DELEGATION DIRECTORY`.
@@ -203,7 +203,7 @@ run_checker() {
   SLIM_JSONC="$dir/ok.jsonc" ORCH_PROMPT_MD="$dir/orchestrator.md" run bash "$CHECKER"
 
   assert_status 0
-  assert_output_contains "2 preset(s) checked, 8 markers each, 0 gaps"
+  assert_output_contains "2 preset(s) checked, 7 markers each, 0 gaps"
   assert_output_contains "no inline prompt"
   assert_output_not_contains "FAIL"
 }
@@ -264,18 +264,6 @@ run_checker() {
 
   assert_status 1
   assert_output_contains "FAIL: orchestrator prompt: missing required marker 'EBDV'"
-  assert_output_contains "1 marker gap(s)"
-}
-
-@test "check-orchestrator-prompt-drift: missing threshold text (15% primary) FAILS with 1 gap" {
-  dir="$(fixture_dir)"
-  write_prompt "$dir" "$DRIFTY_NO_THRESHOLD"
-  write_config "$dir/drift.jsonc"
-
-  SLIM_JSONC="$dir/drift.jsonc" ORCH_PROMPT_MD="$dir/orchestrator.md" run bash "$CHECKER"
-
-  assert_status 1
-  assert_output_contains "FAIL: orchestrator prompt: missing required marker '15% (primary)'"
   assert_output_contains "1 marker gap(s)"
 }
 
@@ -371,7 +359,7 @@ JSONC
   SLIM_JSONC="$dir/commenty.jsonc" ORCH_PROMPT_MD="$dir/orchestrator.md" run bash "$CHECKER"
 
   assert_status 0
-  assert_output_contains "2 preset(s) checked, 8 markers each, 0 gaps"
+  assert_output_contains "2 preset(s) checked, 7 markers each, 0 gaps"
 }
 
 @test "check-orchestrator-prompt-drift: invalid JSONC exits 1 (config defect, not INFRA)" {
@@ -454,7 +442,7 @@ JSONC
   assert_output_not_contains "FAIL"
   # Hard constraint for the implementer: new routing statistics may only be
   # APPENDED to the existing summary tokens, never replace them.
-  assert_output_contains "2 preset(s) checked, 8 markers each, 0 gaps"
+  assert_output_contains "2 preset(s) checked, 7 markers each, 0 gaps"
   assert_output_contains "no inline prompt"
 }
 

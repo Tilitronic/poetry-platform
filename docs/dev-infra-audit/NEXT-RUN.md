@@ -51,42 +51,34 @@ with a read-only task) to report the current contents of:
   `log_decision` tool were deleted with ADR 16. The durable record is the handoff
   file written by `/make-handoff` plus the git-tracked ticket ledger
   `docs/dev-infra-audit/tickets/`; never hand-edit `.opencode/session/*`.
-- **SELF-RERUN**: OpenCode native compaction (`compaction.auto: true`, opencode.jsonc)
-  handles RAW context pressure within a session — no human action needed for compaction
-  events. SELF-RERUN is triggered by: (a) **CAMPAIGN MILESTONE** — a major phase
+- **SELF-RERUN**: there is NO automatic compaction and no context-usage detector on
+  V2 - both are MANUAL developer actions (handoff via `/make-handoff`, section 1).
+  SELF-RERUN is triggered by: (a) **CAMPAIGN MILESTONE** - a major phase
   completes (implementation done, review disposition finalized, campaign complete) and
-  the next phase benefits from a fresh session; (b) **CONTEXT DEGRADATION** — compaction
-  has compacted campaign-critical context (the handoff file, prognosis, cycle state) so the
-  orchestrator cannot reliably continue; (c) **PRIMARY THRESHOLD** — context usage
-  > = 15% of the model context window (150K tokens for 1M-window models); (d) **HARD
-  > SAFETY-NET** — context usage >= 25% (unconditional force). On ANY trigger:
+  the next phase benefits from a fresh session; (b) **CONTEXT DEGRADATION** - a manual
+  compaction has compacted campaign-critical context (the handoff file, prognosis, cycle
+  state) so the orchestrator cannot reliably continue; (c) **DEVELOPER REQUEST** - the
+  developer asks for a handoff or a fresh session at any point. On ANY trigger:
   > present the terminal prognosis in your turn (nothing is logged by the plugin -
   > ADR 16 retired the journal) and let the developer persist it with `/make-handoff`
   > at developer request (section 1). The prognosis
   > carries previous session id, last message #, reason, campaign
   > state incl. active tickets + next lane + gates passed, resume instructions. Then
-  > end your turn telling the user a fresh session should be started —
+  > end your turn telling the user a fresh session should be started -
   > the next instance resumes from the handoff file (when one was
-  > written) plus the git-tracked ticket ledger. Detection: call
-  > `context_usage` (delegation-observer plugin tool); it returns usage as a
-  > fraction of the model context window via a direct live read of the last
-  > completed assistant message's tokens (TUI-equivalent computation), with an
-  > in-memory delegation-count proxy fallback for fresh sessions (no
-  > completed assistant message yet) or client-call failure. The tool handles
-  > model context-window lookup internally (1M
-  > default). If the plugin is not loaded (tool unavailable), fall back to manual
-  > estimation: count delegations dispatched × ~2000 tokens average per delegation,
-  > add to visible conversation length heuristic, and apply the 15%/25% thresholds
-  > conservatively (trigger earlier when uncertain). NOTE: compaction is size-triggered, not
-  > relevance-triggered, and loses campaign-critical detail — hence the 15% primary
-  > threshold (research-refined division of labor).
+  > written) plus the git-tracked ticket ledger. Detection: there is NO automatic
+  > detector on V2 - the `context_usage` plugin tool does not exist there, and no
+  > threshold is computed anywhere. The triggers above are manual judgments: a
+  > milestone boundary or a developer request is the only signal. Handoffs and
+  > compaction are strictly manual.
 - **CRISIS-DETECTION**: a cycle is in crisis when **ANY** of C1–C5 fires (binary OR — ADR-002,
   `.sdd/dia-redispatch-cycle/architecture.md`; full rule text in
   `openspec/changes/dia-redispatch-cycle/design.md` §1). C1: ≥3 consecutive failures on the
   same task (counter per-task, resets on success, not on cycle change). C2: ≥2 substantive
   design.md re-plans within one cycle. C3: ≥5 tool calls with no observable state change (no
   file written, no test status change, no git diff). C4: hard context overflow/truncation —
-  fires; ≥25% context rerun (soft) — flagged only, does NOT fire. C5: a `[BLOCKING]` prognosis
+  fires; a manual, developer-requested handoff (there is no automatic context detector on
+  V2) - flagged only, does NOT fire. C5: a `[BLOCKING]` prognosis
   ticket unresolved for 1 full cycle (fires at the start of cycle N+2). **On crisis:** STOP all
   work and present the crisis prognosis in your turn - nothing is logged by the
   plugin (the `log_decision` tool was deleted with the journal). The crisis
@@ -207,8 +199,8 @@ tickets are only DEFERRED / USER-DECISION / MONITOR (non-blocking).
 Your memory is the handoff file plus the git-tracked ticket ledger - the plugin
 keeps no session log (the JSONL journal and `log_decision` were deleted with
 ADR 16), so never end a session without presenting the terminal prognosis, which
-the developer persists with `/make-handoff`; handoff protocol per rule 2 (15%
-primary threshold / 25% safety-net; campaign milestones).
+the developer persists with `/make-handoff`; handoff protocol per rule 2 (manual:
+at developer request or campaign milestones).
 
 ## 7. Redispatch Protocol (dia-redispatch-cycle)
 
@@ -312,7 +304,7 @@ only; no self-certification; untrusted markers block SELF-RERUN.
 - Exit states: `clean` / `crisis` / `exhausted` / `manual-halt`. `exhausted` is a soft
   non-crisis exit with a ≤200-char postmortem and NO C6 trigger (ADR-005).
 - Budget increments only on full audit pass (complete handoff file + successor
-  acknowledgment); ≥25% context reruns are tracked but do not
+  acknowledgment); manual developer-requested reruns are tracked but do not
   consume budget unless the cycle terminates.
 
 ### 7.7 Reference artifacts
