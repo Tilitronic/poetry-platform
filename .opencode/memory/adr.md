@@ -2747,3 +2747,10 @@ after scope and manifest resolved.
 - Created: 2026-10-23
 - Related: DIA-261023-jdx3, DIA-260903-o7n0, scripts/check-budget-gate.sh,
   openspec/changes/f-budget-gate-blocking/specs/commit-budget-gate/spec.md
+
+## ADR 16 payload-shape CORRECTION - sessionID is top-level, input holds tool args only (DIA-261112-exon, 2026-12-04)
+
+- Correction: ADR 16 (.sdd/dev-infra/architecture.md:167, Layer-3 disposition bullet; the same wrong shape appears in ADR 15 at :148) states the V2 tool-hook payload is read as event.input.agent and event.input.sessionID. Measured on OpenCode 2.3.2 the real shape is: sessionID is a TOP-LEVEL field on the event, and event.input holds ONLY the tool ARGUMENTS. Therefore the dispatch lane is input.agent and the session id is NOT under input.
+- Evidence: .opencode/learnings/external-patterns/2026-12-04-opencode-232-plugin-v2-contract.md (2026-12-04; section 4 hook mapping "carries a TOP-LEVEL sessionID and input = tool args", section 7 "ADR CORRECTION NEEDED") plus the delegation-observer.ts comment block documenting the live 2.3.2 tool ids subagent/shell/patch with args at ev.input (delegation-observer.ts:312-318 id constants; :882-892 event.sessionID/event.input aliasing).
+- Placement status: the inline correction next to .sdd/dev-infra/architecture.md:167 is BLOCKED from this lane - edit on .sdd/* is denied by the memory-manager permission map (opencode.jsonc:504-509; error text: permission.rejected "Permission denied: edit"). The ADR was not renumbered or rewritten. Transcribe the correction above into the ADR 16 Layer-3 bullet when a lane with .sdd write access runs.
+- Cross-reference: .sdd/dev-infra/architecture.md ADR 16 (:167) and ADR 15 (:148), learnings file above.
