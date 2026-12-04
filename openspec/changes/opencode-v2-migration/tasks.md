@@ -294,11 +294,13 @@ Translated to this file's groups:
       **Blockers:** 7.3.
       **Acceptance:** no agent/command references the removed provider or models; `lsp` is gone; `scout` is gone; the config parses.
       **Gates:** JSONC parse; targeted `make test-config` steps (full green in 9.6).
+      2026-12-04 (DIA-261119-ui01): the compaction part is done - `compaction.prune` removed (8.1) and `compaction.reserved` renamed to `compaction.buffer` (8.2), with `auto: false` added per the manual-only V2 compaction policy. The rest of 8.1 (ollama provider and models, `lsp`, `ai-specialist.temperature`, council seats, `scout`) is still outstanding, so the box stays unticked.
 
 - [ ] 8.2 C8: rename `compaction.reserved` to `compaction.buffer`; rename agent `disable` to `disabled`; resolve `disabled_agents` from the probe (fallback: per-agent `disabled: true`).
       **Blockers:** 8.1.
       **Acceptance:** no deprecated key remains where C8 names it; the built-in agents stay disabled.
       **Gates:** JSONC parse; agent-name lockstep after 9.6.
+      2026-12-04 (DIA-261119-ui01): `compaction.reserved` renamed to `compaction.buffer` (this task's compaction half) in the V2 config. The agent `disable` -> `disabled` rename and the `disabled_agents` probe resolution are still outstanding, so the box stays unticked.
 
 - [ ] 8.3 AUD-M1 unlisted conversions: convert `plugin` to `plugins` (object form with `{ package, options }`), `skills.urls` to one ordered `skills` array, and `mcp` servers to `mcp.servers` in the V2 config; record any key V2 accepts unchanged instead of inventing a conversion.
       2026-11-26 (DIA-261112-exon): the `plugin` -> `plugins` key conversion is applied in the V2 tree with the existing string entries preserved; the `skills.urls` and `mcp.servers` conversions remain pending.

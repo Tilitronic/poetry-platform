@@ -14,11 +14,11 @@
   // Start every session in orchestrator agent mode (OMO Slim orchestrator).
   "default_agent": "orchestrator",
 
-  // Prevent context overflow during long sessions.
+  // Compaction is MANUAL ONLY on V2 (DIA-261112-exon policy): no auto-compaction.
+  // buffer keeps overflow headroom for the manual/compaction path itself.
   "compaction": {
-    "auto": true,
-    "prune": true,
-    "reserved": 16000
+    "auto": false,
+    "buffer": 16000
   },
 
   // Global permission baseline — the project overrides for team consistency.
