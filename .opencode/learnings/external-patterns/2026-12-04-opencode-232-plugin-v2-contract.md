@@ -194,3 +194,16 @@ changed.
   present" under a deny rule), so only non-shell asks produce permission.asked.
   Any protection that assumes "the user will be asked" is void in unattended
   runs.
+
+## Outcome (2026-12-04, port closeout)
+
+- The contract above was exercised by the real 10-commit V2 port landed in
+  `4dedbb2a..79d02814`, not by a fixture. Both ported plugins sit on the V2
+  `{ id, setup }` default-export contract and load cleanly on 2.3.2.
+- Envelope injection works when the reviewer-envelope step runs AFTER the
+  pre-dispatch gates; that ordering is the shipped fix (e8169c36).
+- BOTH pending-marker detectors remain DEAD on 2.3.2: a completed dispatch
+  carries no state marker, so the conspect-pending and analysis-pending flag
+  files are never written. Tracked as DIA-261204-b5we.
+- This section supersedes the "NOT implemented" status stated in the Outcome
+  section above.

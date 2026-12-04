@@ -1415,3 +1415,9 @@
 - **Change:** Shipped the OMO-Slim prompt-surface dedup across three commits (73c27eeb cycle 1, 8da45cad cycle 2, e467731e closeout): deduplicated to a single body per lane, moving the architector and openspec-plan bodies to per-lane files before any trim; reconciled the reviewer body with the Falsification section canonical; reduced the 9 orchestratorPrompt strings from 2764 B to 1030 B of one-line role blurbs so the DELEGATION DIRECTORY is the canonical routing table; removed dead surfaces (analyzer_append.md folded into .opencode/agents/analyzer.md, dead ai-specialist inline prompt deleted); hardened the drift gate with per-lane byte cap, whitespace-body, dead-text-marker, preset-scoped-prompt and dual-body-shadow checks (37 -> 38 bats cases); and removed V1/dual-runtime commentary under the V2-only policy.
 - **Files:** .opencode/oh-my-opencode-slim.jsonc - .opencode/oh-my-opencode-slim/architector.md - .opencode/oh-my-opencode-slim/openspec-plan.md - .opencode/oh-my-opencode-slim/reviewer.md - .opencode/oh-my-opencode-slim/REFERENCE-ONLY.md - .opencode/oh-my-opencode-slim/analyzer_append.md - .opencode/agents/analyzer.md - scripts/check-orchestrator-prompt-drift.sh - scripts/__tests__/check-orchestrator-prompt-drift.bats - .opencode/learnings/external-patterns/2026-12-04-omo-slim-prompt-channel-precedence.md
 - **Verification:** manual
+
+## 2026-12-04 - DIA-261119-ui01: opencode-config
+
+- **Change:** V2 plugin-layer port closed: delegation-observer and permission-ask-watchdog on the V2 { id, setup } contract, reviewer envelope injected after the pre-dispatch gates, compaction made manual-only.
+- **Files:** .opencode/plugins/delegation-observer.ts - .opencode/plugins/permission-ask-watchdog.ts - .opencode/plugins/lib/formatter.ts - .opencode/oh-my-opencode-slim/orchestrator.md - .opencode/opencode.jsonc
+- **Verification:** manual

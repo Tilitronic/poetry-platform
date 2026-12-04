@@ -5569,3 +5569,17 @@
     cases); and removed V1/dual-runtime commentary under the V2-only policy.'
   verification: manual
   area: agent-roster
+- date: '2026-12-04'
+  ticket: DIA-261119-ui01
+  scope: opencode-config
+  files:
+  - .opencode/plugins/delegation-observer.ts
+  - .opencode/plugins/permission-ask-watchdog.ts
+  - .opencode/plugins/lib/formatter.ts
+  - .opencode/oh-my-opencode-slim/orchestrator.md
+  - .opencode/opencode.jsonc
+  summary: 'V2 plugin-layer port closed: delegation-observer and permission-ask-watchdog
+    on the V2 { id, setup } contract, reviewer envelope injected after the pre-dispatch
+    gates, compaction made manual-only.'
+  verification: manual
+  area: plugins
