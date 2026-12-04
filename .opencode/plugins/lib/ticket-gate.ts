@@ -109,6 +109,56 @@ export const TICKET_ID_FILENAME_RE = /^DIA-(\d{6}-[a-z0-9]+|\d+)/
 // F4: TICKET_ID_FIND_RE carries /g — consume ONLY via String.prototype.match/matchAll
 
 // ---------------------------------------------------------------------------
+// 4b. resolveGoverningTicketId - ONE owner of "which id governs this dispatch"
+// ---------------------------------------------------------------------------
+// `Governing ticket: DIA-...` is the explicit governing marker: exactly one of
+// them decides, and every other id in the text is context (a brief may quote
+// historical or sibling ids). The older `campaign ticket DIA-...` phrasing is
+// FALLBACK ONLY, consulted when no governing marker exists - a brief that
+// names its campaign next to its governing ticket is not ambiguous.
+// Two or more DISTINCT governing ids are a real ambiguity (two competing
+// authorities): they resolve to no id and callers decide whether that blocks.
+const GOVERNING_TICKET_MARKER_RE = new RegExp(
+  `\\bgoverning\\s+ticket\\s*[:=]?\\s*(${TICKET_ID_FIND_RE.source})\\b`,
+  "gi"
+)
+const FALLBACK_TICKET_MARKER_RE = new RegExp(
+  `\\b(?:(?:campaign|governing)\\s+ticket|ticket_id)\\s*[:=]?\\s*(${TICKET_ID_FIND_RE.source})\\b`,
+  "gi"
+)
+
+export type GoverningTicketResolution = {
+  /** Governing id, uppercased, or null. */
+  id: string | null
+  /** True only when two or more distinct governing markers compete. */
+  ambiguous: boolean
+}
+
+/** Uppercased unique ids captured by a marker regex. matchAll (never exec) so
+ * the shared /g state is not consumed and repeat calls agree (A3). */
+function markedIds(text: string, markerRe: RegExp): string[] {
+  return [...new Set([...text.matchAll(markerRe)].map((m) => m[1].toUpperCase()))]
+}
+
+export function resolveGoverningTicketId(
+  dispatchText: string
+): GoverningTicketResolution {
+  const text = dispatchText ?? ""
+  const governingIds = markedIds(text, GOVERNING_TICKET_MARKER_RE)
+  if (governingIds.length === 1) return { id: governingIds[0], ambiguous: false }
+  if (governingIds.length > 1) return { id: null, ambiguous: true }
+
+  const fallbackIds = markedIds(text, FALLBACK_TICKET_MARKER_RE)
+  if (fallbackIds.length === 1) return { id: fallbackIds[0], ambiguous: false }
+
+  const literalIds = [
+    ...new Set((text.match(TICKET_ID_FIND_RE) ?? []).map((s) => s.toUpperCase())),
+  ]
+  if (literalIds.length === 1) return { id: literalIds[0], ambiguous: false }
+  return { id: null, ambiguous: false }
+}
+
+// ---------------------------------------------------------------------------
 // 5. scanTickets (verbatim logic, DI via deps)
 // ---------------------------------------------------------------------------
 type FsDeps = {

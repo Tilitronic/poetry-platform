@@ -64,8 +64,8 @@ import {
   TICKET_ID_FIND_RE,
   TICKET_ID_FILENAME_RE,
   scanTickets,
-  evaluateTicketCorrelation,
   isMetaTaskBypass,
+  resolveGoverningTicketId,
 } from "./lib/ticket-gate.ts"
 import {
   runEditTimeFormatter,
@@ -74,6 +74,7 @@ import { ToolCircuitBreaker } from "./lib/circuit-breaker.ts"
 import {
   evaluateRoutingGate,
   buildRoutingGateError,
+  ROUTING_GATE_PREFIX,
 } from "./lib/routing-gate.ts"
 import { evaluateEnvelopeDuplication } from "./lib/envelope-gate.ts"
 // DIA-260827-ft3z D5: pure bash write-tripwire classifier (rules live in lib;
@@ -88,6 +89,38 @@ const TICKETS_DIR_REL = "docs/dev-infra-audit/tickets"
 /** Relative paths to the on-disk learnings corpus (DIA-261112-exon gate evidence). */
 const LEARNINGS_DIR_REL = ".opencode/learnings/external-patterns"
 const LEARNINGS_INDEX_REL = ".opencode/learnings/index.md"
+
+// DIA-261204-k6mf: pinned literal for a read-scope denial (trailing space
+// included). The host may carry it on the event's error message or on the
+// result output; neither channel is a tool crash.
+const PERMISSION_DENIED_MARKER = "Permission denied: "
+
+// DIA-261204-k6mf: canonical ledger spelling of a DIA id - uppercase prefix,
+// lowercase suffix (DIA-234). resolveGoverningTicketId returns the uppercase
+// form; the materialized field and the grammar check use this form.
+const canonicalTicketId = (id: string): string =>
+  `DIA-${id.slice(4).toLowerCase()}`
+
+// DIA-261204-k6mf: lanes that do not have to produce a governing ticket id.
+// Read-only lanes and artifact writers legitimately run before an engineering
+// ticket exists (recon, research, spec drafting) or after tickets close
+// (memory writes, review). Only the implementation lane is gated, and an
+// ABSENT / empty / unlisted lane is NOT exempt: this gate fires before the
+// permission layer, so it cannot lean on the deny map to identify a lane.
+const NO_TICKET_REQUIRED_LANES = new Set([
+  "code-navigator",
+  "researcher",
+  "ai-specialist",
+  "ai-auditor",
+  "reviewer",
+  "observer",
+  "architector",
+  "designer",
+  "memory-manager",
+  "conspecter",
+  "analyzer",
+  "openspec-plan",
+])
 
 const ROUTING_WRITE_KEY = Symbol.for("delegation-observer.routingWriteTimer")
 
@@ -354,7 +387,7 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
   // reached the task runtime.
   const pendingAdaptiveDispatches = new Map<
     string,
-    { agentId: string; start: number; idempotencyHash: string }
+    { agentId: string; start: number; idempotencyHash: string; sessionID: string }
   >()
 
   // sessionID -> tool calls executed in the current assistant turn (A1
@@ -674,9 +707,10 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
     return gitCache.hash
   }
 
-  // Scope exemption: ticket-creation, checksum-verification, and valid
-  // capability-token dispatches skip all routing gates (same rationale as
-  // the section-10 ticket-gate exemption).
+  // Scope exemption: checksum-verification dispatches and valid
+  // capability-token dispatches skip all routing gates (DIA-260820-jlu0). The
+  // old section-10 ticket-gate exemption is gone with that gate
+  // (DIA-261204-k6mf); these two exemptions stand on their own.
   function isScopeExempt(dispatch: {
     prompt?: string
     description?: string
@@ -747,7 +781,8 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
    */
   function adaptiveDispatch(
     dispatch: { subagentType: string; prompt?: string; description?: string },
-    callId: string
+    callId: string,
+    sessionID: string
   ): void {
     if (isScopeExempt(dispatch)) return
 
@@ -783,11 +818,15 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
       }
     }
 
-    // Track start time -- consumed in tool.execute.after when taskId is known
+    // Track start time -- consumed in tool.execute.after when taskId is known.
+    // DIA-261204-k6mf: the entry carries its SESSION id because the map is
+    // keyed by call id; without it the session.deleted eviction pass has no way
+    // to find the entries that belong to the deleted session.
     pendingAdaptiveDispatches.set(callId, {
       agentId: dispatch.subagentType,
       start: Date.now(),
       idempotencyHash: hash,
+      sessionID,
     })
   }
 
@@ -955,7 +994,7 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
       // d6b9: adaptive dispatch overwrites any reservation this call id already
       // holds (the rollback probe re-uses the seed call id), so snapshot the
       // prior entry and let the envelope rollback clear both.
-      let priorPendingDispatch: { agentId: string; start: number; idempotencyHash: string } | undefined
+      let priorPendingDispatch: { agentId: string; start: number; idempotencyHash: string; sessionID: string } | undefined
       // DIA-211 Phase 3b: adaptive-routing dispatch gate (scope exemption,
       // idempotency, critical-health). Runs before the ticket gates.
       // DIA-211 Phase 3c: resource pressure adaptation runs BEFORE adaptive
@@ -992,7 +1031,7 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
         // entry so a failed envelope can clear both reservations and the
         // pre-reorder rollback semantics survive.
         priorPendingDispatch = pendingAdaptiveDispatches.get(input.callID)
-        adaptiveDispatch(dispatch, input.callID)
+        adaptiveDispatch(dispatch, input.callID, input.sessionID)
       }
 
       // Envelope VALIDATION phase (reviewer only): resolve the range and
@@ -1146,7 +1185,8 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
       }
       // Gate phase: every early exit below is a `break` out of this block,
       // not a `return` from the hook, so the envelope can run AFTER the gates
-      // on every allowed path (capability bypass, weak correlation, non-S10).
+      // on every allowed path (capability bypass, meta-task bypass, and a
+      // dispatch that passes DIA-217).
       dispatchGates: {
       // === DIA-217: Universal ticket gate (juxtacrine) ===
       // Every task() dispatch must resolve to a valid ticket_id. OpenCode's
@@ -1219,10 +1259,11 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
         // engineering text); closed-ticket bookkeeping may use either this
         // pair or the capability-token path.
         // F2: it sets `metaTaskBypass` and does NOT early-return from the whole
-        // hook -- so the dispatch still flows through the §10 TICKET GATE
-        // (DIA-063, ~line 3156) and the DIA-230 routing-order gate (~line 3193),
-        // which are separate `if (input.tool === TOOL_SUBAGENT)` blocks after this one.
-        // Only the DIA-217 resolution block below is skipped.
+        // hook -- so the dispatch still reaches the DIA-230 routing-order gate,
+        // which is a separate `if (input.tool === TOOL_SUBAGENT)` block after
+        // this one. Only the DIA-217 resolution block below is skipped. The
+        // downstream section-10 correlation check that used to sit beside the routing
+        // gate is retired (DIA-261204-k6mf).
         // DIA-260831-h3i4 F3 (developer-directed, cycle 2): prompt and
         // description are checked SEPARATELY against the strict procedural
         // shape - never merged. Each field must independently satisfy it;
@@ -1245,54 +1286,55 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
         // policy references cannot make an otherwise attributable call
         // ambiguous; fall back to one unique literal ID.
         // F2: skip the entire DIA-217 resolution/hard-block when the meta-task
-        // carve-out fired; the dispatch then continues to §10/DIA-230 below.
+        // carve-out fired; the dispatch then continues to the DIA-230
+        // routing-order gate below (the section-10 correlation check is
+        // retired - DIA-261204-k6mf).
         if (!metaTaskBypass) {
+        // DIA-261204-k6mf lane policy: only the implementation lane must
+        // produce a ticket id. A lane outside the exempt set - including an
+        // absent, empty or unknown lane - is gated, so an unlisted lane still
+        // needs an OPEN ticket (fail closed).
+        const dispatchLane =
+          typeof taskArgRecord.agent === "string"
+            ? taskArgRecord.agent.trim()
+            : ""
+        const ticketOptional = NO_TICKET_REQUIRED_LANES.has(dispatchLane)
         let ticketId =
           typeof taskArgRecord.ticket_id === "string"
             ? taskArgRecord.ticket_id
             : ""
         if (!ticketId) {
-          const dispatchText = buildDispatchText(taskArgRecord)
-          const markedTicketIds = [
-            ...new Set(
-              [...dispatchText.matchAll(
-                // DIA-260826-pjm: ID grammar from TICKET_ID_FIND_RE.source;
-                // group 1 still captures the full "DIA-..." id.
-                new RegExp(
-                  `\\b(?:(?:campaign|governing)\\s+ticket|ticket_id)\\s*[:=]?\\s*(${TICKET_ID_FIND_RE.source})\\b`,
-                  "gi"
-                )
-              )].map((match) => `DIA-${match[1].slice(4)}`)
-            ),
-          ]
-          const literalTicketIds = [
-            ...new Set(
-              dispatchText.match(TICKET_ID_FIND_RE) ?? []
-            ),
-          ]
-          const inferredTicketId =
-            markedTicketIds.length === 1
-              ? markedTicketIds[0]
-              : literalTicketIds.length === 1
-                ? literalTicketIds[0]
-                : ""
-          if (inferredTicketId) {
-            ticketId = inferredTicketId
-            taskArgRecord.ticket_id = ticketId
+          // DIA-261204-k6mf: ONE resolver owns id semantics (shared with the
+          // routing gate). A single `Governing ticket:` line decides and
+          // incidental/historical ids are context; competing markers are
+          // ambiguous and resolve to no id, which blocks the gated lane.
+          const resolution = resolveGoverningTicketId(
+            buildDispatchText(taskArgRecord)
+          )
+          if (resolution.id) {
+            ticketId = resolution.id
+            // The field is the gated lane's audit trail; an exempt lane must
+            // not be stamped with a ticket it never had to hold. Canonical
+            // spelling: the ledger form, not the resolver's uppercase form.
+            if (!ticketOptional) {
+              taskArgRecord.ticket_id = canonicalTicketId(ticketId)
+            }
           }
         }
 
-        if (!ticketId) {
+        if (!ticketId && !ticketOptional) {
           rollbackAdaptiveDispatch(input.callID)
           throw new Error(
             "DIA-217 GATE: task() dispatch requires an unambiguous governing DIA ticket ID in its description or prompt.\n" +
-              "Action: include 'campaign ticket DIA-NNN' or 'campaign ticket DIA-YYMMDD-XXXX' in the task text."
+              "Action: include 'Governing ticket: DIA-NNN' or 'campaign ticket DIA-YYMMDD-XXXX' in the task text."
           )
         }
 
+        if (ticketId) {
         // DIA-234: accept both sequential (DIA-NNN) and datetime (DIA-YYMMDD-XXXX) formats.
         // Lowercase-only enforcement: generator produces lowercase suffixes, no /i flag.
-        if (!TICKET_ID_RE.test(ticketId)) {
+        // Resolved ids arrive canonical-uppercase, so check the canonical form.
+        if (!TICKET_ID_RE.test(canonicalTicketId(ticketId))) {
           rollbackAdaptiveDispatch(input.callID)
           throw new Error(
             `DIA-217 GATE: invalid ticket_id format '${ticketId}'. Expected DIA-NNN or DIA-YYMMDD-XXXX.`
@@ -1321,6 +1363,7 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
             `DIA-217 GATE: ticket_id '${ticketId}' ${ticketStatus === null ? "not found in" : "is not OPEN in"} tickets directory. ` +
               `Engineering work requires an existing OPEN DIA ticket.`
           )
+        }
         }
         }
       }
@@ -1373,165 +1416,59 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
       // These hooks recognize dispatch patterns at execution boundary.
       // Biological equivalent: signal recognition at cell surface.
       //
-      // §10 TICKET GATE (DIA-063): before §10-scoped lanes are dispatched, a
-      // DIA ticket must exist in docs/dev-infra-audit/tickets/ tracking the
-      // work (the "create a ticket before starting work" process rule). Scope:
-      // primary trigger = ai-specialist (Phase-1 research lane); robustness
-      // trigger = any lane whose description/prompt signals .opencode/ config
-      // work (conservative heuristic — when in doubt, do NOT fire). Exempt:
-      // explicit ticket-CREATION dispatches only (description/prompt ask to
-      // create/author/write a ticket — a bare DIA-id mention is NOT exempt;
-      // it is the correlation signal, finding A).
-      // Fail-soft: any scan error (missing dir included, finding D) allows the
-      // dispatch — a broken gate is worse than no gate.
+      // DIA-230 routing-order gate (blocking) only. The downstream section-10
+      // ticket-correlation check (DIA-063) was RETIRED by DIA-261204-k6mf: it
+      // duplicated the DIA-217 gate above, its scope predicate could not match
+      // a normal dispatch once that gate had passed, and a capability dispatch
+      // breaks out of the labeled block before reaching it. The routing rule is
+      // a DIFFERENT gate and is preserved.
       if (input.tool === TOOL_SUBAGENT) {
-        let subagentType = ""
-        let description = ""
         try {
           // Same runtime args contract as the gates above:
           // tool args live in output.args, accessed through unknown.
           const args =
             ((output as unknown as { args?: unknown }).args ??
               {}) as Record<string, unknown>
-          subagentType =
+          const subagentType =
             typeof args.agent === "string" ? args.agent : ""
-          description =
+          const dispatchText = `${
             typeof args.description === "string" ? args.description : ""
-          const prompt =
-            typeof args.prompt === "string" ? args.prompt : ""
-          const dispatchText = `${description}\n${prompt}`
+          }\n${typeof args.prompt === "string" ? args.prompt : ""}`
 
           // === DIA-230: Routing-order gate (blocking) ===
           // Decision logic lives in ./lib/routing-gate.ts (DIA-260827-uv:
           // single source of truth shared with the node:test suite).
-          // Runs BEFORE the ticket-gate early returns so it fires for ALL
-          // subagent calls where the dispatch lane (input.agent) is coder and
-          // prompt contains config-work paths. BLOCKING: the dispatch is
+          // Fires for ALL subagent calls where the dispatch lane is coder and
+          // the prompt contains config-work paths. BLOCKING: the dispatch is
           // rejected when no on-disk ai-specialist gate record exists for the
-          // dispatch's DIA ticket (DIA-261112-exon, ADR 16). Same blocking
-          // pattern as the other gates.
-          {
-            const gateResult = evaluateRoutingGate({
-              subagentType,
-              dispatchText,
-              learningsDir: join(ctx.location.directory, LEARNINGS_DIR_REL),
-              learningsIndexPath: join(ctx.location.directory, LEARNINGS_INDEX_REL),
-            })
-            if (gateResult.violation) {
-                rollbackAdaptiveDispatch(input.callID)
-                throw buildRoutingGateError()
-            }
-          }
-
-          // Scope gate: fire for ai-specialist, or for any lane describing
-          // config work (config-file pattern AND config-work words).
-          // Conservative: routine lanes (code-navigator recon, researcher
-          // lookup, coder implementation, reviewer, etc.) do not match unless
-          // they explicitly describe config work. The first regex
-          // deliberately EXCLUDES `.opencode\/`: .opencode/session/* and
-          // .opencode/learnings/* are runtime artifacts, not config —
-          // referencing them is not §10 work (DIA-076 A3).
-          const configWorkHint =
-            /opencode\.jsonc|AGENTS\.md|skill|plugin/i.test(
-              dispatchText
-            ) &&
-            /config|edit|change|implement|modify|update|gate|review|fix/i.test(
-              dispatchText
-            )
-          if (subagentType !== "ai-specialist" && !configWorkHint) break dispatchGates
-
-          // Exempt mechanical boot-gate checksum verification (DIA-061/
-          // DIA-075): the canonical `bash -c "jq ..."` passthrough checksum
-          // comparison is a mechanical BOOT task, not §10 work. Without this
-          // exemption it creates a circular deadlock: the boot gate requires
-          // verification → the §10 ticket gate blocks the verification lane →
-          // ticket creation is itself forbidden before batch approval.
-          // Boot-gate verification dispatches phrase the task as "handoff
-          // checksum verification" (canonical Layer-3 brief), which
-          // `checksum\s+verif` matches; the bare `sha256\b` arm was dropped
-          // (DIA-076 M1) because a bare keyword is too easy to trigger in
-          // unrelated §10 text.
-          //
-          // Ticket-creation exemption REMOVED (DIA-260820-jlu0): capability
-          // tokens now handle gate bypass for ticket-creation and other
-          // scoped operations. The old text-based ticket-creation exemption
-          // was a brittle regex that could false-positive on unrelated text.
-          if (
-            /checksum\s+verif|handoff\s*integrit/i.test(
-              dispatchText
-            )
-          ) {
-            break dispatchGates
-          }
-
-          // Work-to-ticket correlation (finding B): the dispatch must
-          // reference a valid open ticket by DIA-id, or be owned by this
-          // session, or (genuinely-new work) correlate with a recent open
-          // ticket. scanTickets THROWS on scan errors — including a missing
-          // tickets directory (finding D) — and the catch below converts any
-          // non-gate throw into warn + allow (fail-soft: a broken gate is
-          // worse than no gate).
-          const ticketsDir = join(ctx.location.directory, TICKETS_DIR_REL)
-          const diaIds =
-            // DIA-234: accept both sequential (DIA-NNN) and datetime (DIA-YYMMDD-XXXX) formats.
-            // Lowercase-only enforcement: generator produces lowercase suffixes, no /gi flag.
-            dispatchText.match(TICKET_ID_FIND_RE)?.map((s) => s.toUpperCase()) ?? []
-          const tickets = scanTickets(ticketsDir)
-          const hasValidTicket = evaluateTicketCorrelation(
-            tickets,
-            input.sessionID,
+          // dispatch's governing DIA ticket (DIA-261112-exon, ADR 16). Same
+          // blocking pattern as the other gates.
+          const gateResult = evaluateRoutingGate({
+            subagentType,
             dispatchText,
-            diaIds
-          )
-          if (hasValidTicket) break dispatchGates
-
-          // No correlating ticket → decide block vs warn based on whether the
-          // dispatch carried an explicit DIA-id (DIA-076 A4):
-          if (diaIds.length === 0) {
-            // Path-3-only failure (no DIA-id mentioned anywhere): keyword
-            // correlation is weak by nature — blocking on it produced false
-            // positives. Warn + allow; do NOT throw. The equivalent branch in
-            // .opencode/plugins/lib/ticket-gate.ts returns { blocked: false,
-            // warn: "ticket_gate_weak_correlation" } (fail-soft); scripts/
-            // test-ticket-gate.sh check 4 pins this runtime marker
-            // "(weak-correlation pass)" plus that gate return, not the event
-            // name.
-            tuiSafeWarn(
-              `[DIA-063] §10 ticket gate: no DIA-id in dispatch and no keyword correlation — allowing ${subagentType || "unknown lane"} (weak-correlation pass)`
-            )
-            break dispatchGates
+            learningsDir: join(ctx.location.directory, LEARNINGS_DIR_REL),
+            learningsIndexPath: join(ctx.location.directory, LEARNINGS_INDEX_REL),
+          })
+          if (gateResult.violation) {
+            rollbackAdaptiveDispatch(input.callID)
+            throw buildRoutingGateError()
           }
-
-          // diaIds.length > 0 but NONE matched an OPEN ticket: an explicit
-          // citation that does not resolve to live work is a clear §10
-          // violation — keep the hard throw.
-          rollbackAdaptiveDispatch(input.callID)
-          throw new Error(
-            "§10 TICKET GATE: No correlating DIA ticket found for this §10 work.\n" +
-              "Before §10 engineering work begins, a DIA ticket must exist in " +
-              "docs/dev-infra-audit/tickets/ tracking the work.\n" +
-              "Action: create a DIA ticket (via @coder docs lane — see " +
-              "docs/dev-infra-audit/tickets/README.md \"How to add a ticket\": " +
-              "copy _TEMPLATE.md to DIA-<NNN>-<slug>.md, fill the frontmatter, " +
-              "add an index row), reference the ticket ID in the dispatch, " +
-              "then re-dispatch."
-          )
         } catch (err) {
-          // Re-throw §10 TICKET GATE errors; all other errors (fs error,
-          // malformed frontmatter, missing dir) are fail-soft -- a broken
-          // gate is worse than no gate.
+          // Only the routing-gate block re-throws; any other error (fs error
+          // inside the gate) stays fail-soft -- a broken gate is worse than no
+          // gate.
           if (
             err instanceof Error &&
-            (err.message.startsWith("§10 TICKET GATE:") ||
-              err.message.startsWith("ROUTING GATE:"))
+            err.message.startsWith(ROUTING_GATE_PREFIX)
           ) {
             throw err
           }
           tuiSafeWarn(
-            `[DIA-063] ticket-gate scan failed, allowing dispatch: ${errorMessage(err)}`
+            `[DIA-230] routing-gate evaluation failed, allowing dispatch: ${errorMessage(err)}`
           )
         }
       }
+
       }
       // ENVELOPE INJECTION phase: the gates above read only the authored
       // text; the captured range is appended only now, once every gate has
@@ -1581,20 +1518,29 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
     turnToolCalls.delete(input.sessionID)
 
     // === DIA-218: Tool-level circuit breaker error tracking ===
-    // An error is the host-reported status:"error", or (for non-dispatch tools
-    // only) an empty output. Subagent success is NEVER inferred from the
-    // result text: three real completed dispatches used to grep for a V1
-    // marker, miss it, and open the breaker.
+    // An error is the host-reported status:"error" (for a dispatch, that is the
+    // ONLY failure signal). Subagent success is NEVER inferred from the result
+    // text: three real completed dispatches used to grep for a V1 marker, miss
+    // it, and open the breaker.
+    // DIA-261204-k6mf: an empty trimmed non-subagent result is a legitimate
+    // no-match (empty glob/grep), and a read-scope denial arrives as an
+    // ordinary tool error - neither is a tool crash, so neither advances the
+    // breaker. A genuine failure (spawn error, ENOENT) still does.
     {
       const text = typeof output?.output === "string" ? output.output : ""
+      const eventErrorMessage =
+        typeof (event as { error?: { message?: unknown } }).error?.message ===
+        "string"
+          ? ((event as { error: { message: string } }).error.message)
+          : ""
+      const permissionDenied =
+        eventErrorMessage.includes(PERMISSION_DENIED_MARKER) ||
+        (!succeeded && text.includes(PERMISSION_DENIED_MARKER))
       let isError: boolean
       if (input.tool === TOOL_SUBAGENT) {
         isError = !succeeded
       } else {
-        // Non-dispatch tools: empty output = likely error (tool produced
-        // nothing). This is a heuristic -- some tools legitimately return
-        // empty on success, but the circuit breaker is a safety net.
-        isError = !succeeded || text.trim().length === 0
+        isError = !succeeded && !permissionDenied
       }
       toolCircuitBreaker.record(input.sessionID, isError)
     }
@@ -1887,6 +1833,15 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
         turnToolCalls.delete(sessionID)
         sessionMeta.delete(sessionID)
         rootSessionIds.delete(sessionID)
+        // DIA-261204-k6mf: the pending-reservation map is keyed by CALL id, so
+        // it is evicted by the session id recorded at reservation time; the
+        // breaker keeps its own per-session entry and is cleared by session id.
+        for (const [callId, pending] of pendingAdaptiveDispatches) {
+          if (pending.sessionID === sessionID) {
+            pendingAdaptiveDispatches.delete(callId)
+          }
+        }
+        toolCircuitBreaker.clear(sessionID)
         return
       }
 
@@ -1904,7 +1859,8 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
     const add = editor.add as unknown as (definition: PlainTool) => void
     // mint_capability - HMAC-signed capability token for gate bypass
     // (DIA-260820-jlu0). Provides a short-lived (5 min) signed token that
-    // bypasses the DIA-217 ticket gate and section-10 routing gates. Scoped to
+    // bypasses the DIA-217 ticket gate and the DIA-230 routing-order gate
+    // (the labeled gate block breaks before both). Scoped to
     // specific operations (ticket-creation, ai-infra-application, bootstrap)
     // to limit blast radius. Token is process-scoped (ephemeral secret),
     // so restart invalidates all outstanding tokens by design.

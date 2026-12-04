@@ -130,18 +130,22 @@ async function emitIfSubscribed(harness, kind, data) {
 /**
  * Open the per-session tool circuit the production way: CB_ERROR_THRESHOLD
  * (3) tool errors inside CB_WINDOW_SIZE (5) execute.after results.
+ * DIA-261204-k6mf: an EMPTY result is a legitimate no-match and no longer
+ * counts, so the failures must be genuine errors (host status "error").
  */
 async function openCircuit(harness, sessionID) {
   for (let n = 0; n < 3; n += 1) {
-    await harness.after(
-      afterEvent({
-        tool: "shell",
-        sessionID,
-        id: `call_circuit_${n}`,
-        input: { command: "false" },
-        output: "",
-      })
-    )
+    const event = afterEvent({
+      tool: "shell",
+      sessionID,
+      id: `call_circuit_${n}`,
+      input: { command: "false" },
+      output: "",
+    })
+    delete event.result
+    event.status = "error"
+    event.error = { message: "spawn ENOENT: no such file or directory" }
+    await harness.after(event)
   }
 }
 

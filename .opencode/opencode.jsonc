@@ -200,6 +200,11 @@
         "read": {
           "*": "deny",
           ".opencode/session/*": "allow",
+          // DIA-261204-k6mf: the single-star entry above matches files INSIDE
+          // the subtree but not a bare directory read; the handoff mirror is
+          // resolved by an exact-path read, so the session root is allow-listed
+          // by exact path too.
+          ".opencode/session": "allow",
           "docs/dev-infra-audit/NEXT-RUN.md": "allow",
           "docs/dev-infra-audit/tickets/*": "allow",
           "docs/dev-infra-audit/tickets/archive/*": "allow",

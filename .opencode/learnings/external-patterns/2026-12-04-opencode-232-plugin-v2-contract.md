@@ -4,7 +4,9 @@ Source: ai-specialist
 Date: 2026-12-04
 Scope: DIA-261119-ui01 port basis (delegation-observer, permission-ask-watchdog, needs-input-observer)
 
-Status: reference record only. The port described here is NOT implemented.
+Status: reference record only. The port described here LANDED on 2026-12-04
+(the live tree implements the V2 { id, setup } contract; see the Outcome
+section at the end of this record).
 
 ## 1. Loader contract (compiled into opencode 2.3.2 bin/opencode.exe)
 

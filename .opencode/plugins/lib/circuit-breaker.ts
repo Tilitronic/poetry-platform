@@ -126,6 +126,16 @@ export class ToolCircuitBreaker {
     const entry = this.circuits.get(sessionId)
     return entry?.state ?? "CLOSED"
   }
+
+  /**
+   * Drop one session's circuit state. Called from the session.deleted eviction
+   * pass (DIA-261204-k6mf): V2 setup runs once per location, so a finished
+   * session's circuit would otherwise live for the host lifetime. Idempotent
+   * and safe for an unknown session.
+   */
+  clear(sessionId: string): void {
+    this.circuits.delete(sessionId)
+  }
 }
 
 export function createCircuitBreaker(deps?: { now?: () => number } | (() => number)): ToolCircuitBreaker {

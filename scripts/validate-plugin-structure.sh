@@ -26,10 +26,15 @@ fail_msg() { echo "FAIL: $1"; fail=1; }
 
 # Gate A — each retained lib's canonical symbols must be referenced outside import, not merely imported
 echo "=== Gate A: production symbol usage outside import ==="
-# Map of lib -> canonical symbols that must be used outside import
+# Map of lib -> canonical symbols that must be used outside import.
+# DIA-261204-k6mf: TICKET_ID_FIND_RE left this list. Id semantics consolidated
+# into lib/ticket-gate.ts resolveGoverningTicketId, so the shell keeps the regex
+# ONLY as a re-export for the parser-contract tests (dia-ticket-id-parser) and
+# no longer uses it inline - the two remaining symbols still prove the seam is
+# imported and used rather than reimplemented.
 declare -A gateA_symbols=(
   ["capability"]="mintCapabilityToken verifyCapabilityToken"
-  ["ticket-gate"]="scanTickets isMetaTaskBypass TICKET_ID_FIND_RE"
+  ["ticket-gate"]="scanTickets isMetaTaskBypass"
   ["formatter"]="runEditTimeFormatter"
   ["circuit-breaker"]="ToolCircuitBreaker"
   ["errors"]="errorMessage"

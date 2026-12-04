@@ -17,9 +17,11 @@ import {
   readFileSync as fsReadFileSync,
 } from "node:fs"
 import { join } from "node:path"
-// DIA-261112-exon: one regex for DIA ids. ticket-gate.ts is a leaf (node:fs +
-// node:path only), so importing it here cannot create a cycle.
-import { TICKET_ID_FIND_RE } from "./ticket-gate.ts"
+// DIA-261112-exon: ticket-gate.ts is a leaf (node:fs + node:path only), so
+// importing it here cannot create a cycle. DIA-261204-k6mf: the id choice is
+// shared with DIA-217 through the ONE resolver, so both gates agree on which
+// ticket a dispatch is about.
+import { resolveGoverningTicketId } from "./ticket-gate.ts"
 
 // Config-work path pattern: matches .opencode/ config directories, config
 // files, and agent instruction files listed in AGENTS.md section 2.5.
@@ -105,6 +107,14 @@ function headerFieldValue(fieldRe: RegExp, line: string): string | null {
   return match ? match[1].trim() : null
 }
 
+/** DIA ids are case-insensitive (DIA-234: uppercase prefix, either suffix case
+ * in prose), and the governing resolver returns the canonical uppercase form
+ * while the learnings corpus is written lowercase - so compare id tokens
+ * case-insensitively. */
+function namesTicketId(haystack: string, ticketId: string): boolean {
+  return haystack.toLowerCase().includes(ticketId.toLowerCase())
+}
+
 /** A learnings file satisfies the gate when its header names the ticket in an
  * identity position (title or Ticket: field) AND attributes the record to the
  * ai-specialist lane: the title, or a Source: value that opens with the lane;
@@ -115,9 +125,9 @@ function headerFieldValue(fieldRe: RegExp, line: string): string | null {
 function learningsRecordSatisfiesGate(content: string, ticketId: string): boolean {
   const header = content.split(/\r?\n/).slice(0, GATE_HEADER_LINES)
   const namesTicket = header.some((line) => {
-    if (HEADING_RE.test(line) && line.includes(ticketId)) return true
+    if (HEADING_RE.test(line) && namesTicketId(line, ticketId)) return true
     const field = headerFieldValue(TICKET_FIELD_RE, line)
-    return field !== null && field.includes(ticketId)
+    return field !== null && namesTicketId(field, ticketId)
   })
   const declaresSource = header.some((line) => headerFieldValue(SOURCE_FIELD_RE, line) !== null)
   const namesLane = header.some((line) => {
@@ -137,7 +147,7 @@ function learningsRecordSatisfiesGate(content: string, ticketId: string): boolea
 function indexRowSatisfiesGate(content: string, ticketId: string): boolean {
   return content
     .split(/\r?\n/)
-    .some((line) => line.includes(ticketId) && AI_SPECIALIST_LANE_RE.test(line))
+    .some((line) => namesTicketId(line, ticketId) && AI_SPECIALIST_LANE_RE.test(line))
 }
 
 /**
@@ -156,7 +166,11 @@ export function hasPriorAiSpecialistGate(
   dispatchText: string,
   depsOverride?: Partial<FsDeps>
 ): boolean {
-  const ticketId = dispatchText.match(TICKET_ID_FIND_RE)?.[0]
+  // DIA-261204-k6mf: look up the GOVERNING id, not the first id in the text -
+  // a brief that quotes a sibling ticket before its `Governing ticket:` line
+  // used to search (and satisfy) the wrong ticket's record. An ambiguous text
+  // has no governing id and therefore no record: fail closed.
+  const ticketId = resolveGoverningTicketId(dispatchText).id
   if (!ticketId) return false
   const deps = resolveDeps(depsOverride)
   let entries: string[]
