@@ -932,6 +932,77 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
       }
       calls.push({ tool: input.tool, agent: taskSubagent, worktree })
       turnToolCalls.set(input.sessionID, calls)
+      // DIA-172 F4 singleton exemption: the A1 check fires only when the turn
+      // holds MORE than one task() call. A single task() alongside semantic
+      // tools is a lone delegation, not a parallel batch -
+      // classifying it produced false positives (F4).
+      const taskCalls = calls.filter((c) => c.tool === TOOL_SUBAGENT)
+      if (input.tool === TOOL_SUBAGENT && taskCalls.length > 1) {
+        // DIA-144/DIA-172: warn only when the parallel task() batch is UNSAFE.
+        // Approved conflict-free batches (BATCH-DISPATCH rule A/B/C/D) pass
+        // silently; unrecognized/unknown lanes keep the default warn.
+        const taskPayloads = taskCalls.map((c) => ({
+          agent: c.agent ?? "",
+          worktree: c.worktree,
+        }))
+        if (!isSafeTaskBatch(taskPayloads)) {
+          tuiSafeWarn(
+            `[delegation-observer] A1 VIOLATION: task() called alongside ${calls.length - 1} other tool(s) in session ${input.sessionID}`
+          )
+        }
+      }
+
+      // d6b9: adaptive dispatch overwrites any reservation this call id already
+      // holds (the rollback probe re-uses the seed call id), so snapshot the
+      // prior entry and let the envelope rollback clear both.
+      let priorPendingDispatch: { agentId: string; start: number; idempotencyHash: string } | undefined
+      // DIA-211 Phase 3b: adaptive-routing dispatch gate (scope exemption,
+      // idempotency, critical-health). Runs before the ticket gates.
+      // DIA-211 Phase 3c: resource pressure adaptation runs BEFORE adaptive
+      // dispatch -- it may modify the prompt (YAGNI constraints) or throw
+      // (critical pressure blocks non-critical dispatches).
+      if (input.tool === TOOL_SUBAGENT) {
+        // === DIA-218: Circuit breaker gate ===
+        // When the circuit for this session is OPEN, block the dispatch to
+        // prevent infinite error loops. The circuit opens after 3 errors in
+        // the last 5 tool calls (sliding window) and stays open for a
+        // 5-minute cooldown before allowing a single test call.
+        if (toolCircuitBreaker.tryPass(input.sessionID)) {
+          throw new Error(
+            "CIRCUIT_BREAKER: task() dispatch blocked -- too many recent tool errors.\n" +
+              "Circuit is OPEN for this session. Wait for cooldown or escalate to orchestrator.\n" +
+              "Action: investigate the root cause of recent tool failures, then retry."
+          )
+        }
+
+        const bioPrompt =
+          typeof taskArgRecord.prompt === "string" ? taskArgRecord.prompt : ""
+        const bioDescription =
+          typeof taskArgRecord.description === "string"
+            ? taskArgRecord.description
+            : ""
+        const dispatch = {
+          subagentType: taskSubagent ?? "coder",
+          prompt: bioPrompt,
+          description: bioDescription,
+        }
+        // d6b9: the envelope now runs AFTER adaptive dispatch, which
+        // overwrites any pending reservation held by this call id (the
+        // rollback probe re-uses the seed call id). Snapshot the prior
+        // entry so a failed envelope can clear both reservations and the
+        // pre-reorder rollback semantics survive.
+        priorPendingDispatch = pendingAdaptiveDispatches.get(input.callID)
+        adaptiveDispatch(dispatch, input.callID)
+      }
+
+      // Envelope VALIDATION phase (reviewer only): resolve the range and
+      // build the envelope, but DO NOT mutate the prompt yet - every gate
+      // below must see only the authored text. Injection happens after the
+      // gates pass (see the ENVELOPE INJECTION phase). Validation keeps its
+      // pre-existing precedence over the ticket gate (a bad range reports
+      // REVIEWER ENVELOPE, not a ticket error) and its d6b9 rollback side
+      // effects run here, after adaptive dispatch reserved this call id.
+      let envelopeInject: string | undefined
       // DIA-260827-4q3h: reviewer immutable git envelope. The reviewer lane
       // runs bash-denied (opencode.jsonc agent reviewer: edit/bash/task deny),
       // so it cannot resolve refs or run git diff/log itself — yet its prompt
@@ -960,6 +1031,12 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
         ]
         const failEnvelope = (detail: string): never => {
           rollbackAdaptiveDispatch(input.callID)
+          // Adaptive dispatch (above) overwrote any reservation this call id
+          // already held; clear that prior hash too so a corrected retry is
+          // not refused as an idempotent duplicate (pre-reorder rollback).
+          if (priorPendingDispatch !== undefined) {
+            idempotencyCache.delete(priorPendingDispatch.idempotencyHash)
+          }
           throw new Error(
             `REVIEWER ENVELOPE: ${detail}\n` +
               "Action: include exactly one 'FIXED_POINT: <base-ref>' marker " +
@@ -1065,61 +1142,12 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
           log.trimEnd(),
           "```",
         ].join("\n")
-        taskArgRecord.prompt = `${reviewPrompt}\n\n${envelope}\n`
+        envelopeInject = `${reviewPrompt}\n\n${envelope}\n`
       }
-      // DIA-172 F4 singleton exemption: the A1 check fires only when the turn
-      // holds MORE than one task() call. A single task() alongside semantic
-      // tools is a lone delegation, not a parallel batch -
-      // classifying it produced false positives (F4).
-      const taskCalls = calls.filter((c) => c.tool === TOOL_SUBAGENT)
-      if (input.tool === TOOL_SUBAGENT && taskCalls.length > 1) {
-        // DIA-144/DIA-172: warn only when the parallel task() batch is UNSAFE.
-        // Approved conflict-free batches (BATCH-DISPATCH rule A/B/C/D) pass
-        // silently; unrecognized/unknown lanes keep the default warn.
-        const taskPayloads = taskCalls.map((c) => ({
-          agent: c.agent ?? "",
-          worktree: c.worktree,
-        }))
-        if (!isSafeTaskBatch(taskPayloads)) {
-          tuiSafeWarn(
-            `[delegation-observer] A1 VIOLATION: task() called alongside ${calls.length - 1} other tool(s) in session ${input.sessionID}`
-          )
-        }
-      }
-
-      // DIA-211 Phase 3b: adaptive-routing dispatch gate (scope exemption,
-      // idempotency, critical-health). Runs before the ticket gates.
-      // DIA-211 Phase 3c: resource pressure adaptation runs BEFORE adaptive
-      // dispatch -- it may modify the prompt (YAGNI constraints) or throw
-      // (critical pressure blocks non-critical dispatches).
-      if (input.tool === TOOL_SUBAGENT) {
-        // === DIA-218: Circuit breaker gate ===
-        // When the circuit for this session is OPEN, block the dispatch to
-        // prevent infinite error loops. The circuit opens after 3 errors in
-        // the last 5 tool calls (sliding window) and stays open for a
-        // 5-minute cooldown before allowing a single test call.
-        if (toolCircuitBreaker.tryPass(input.sessionID)) {
-          throw new Error(
-            "CIRCUIT_BREAKER: task() dispatch blocked -- too many recent tool errors.\n" +
-              "Circuit is OPEN for this session. Wait for cooldown or escalate to orchestrator.\n" +
-              "Action: investigate the root cause of recent tool failures, then retry."
-          )
-        }
-
-        const bioPrompt =
-          typeof taskArgRecord.prompt === "string" ? taskArgRecord.prompt : ""
-        const bioDescription =
-          typeof taskArgRecord.description === "string"
-            ? taskArgRecord.description
-            : ""
-        const dispatch = {
-          subagentType: taskSubagent ?? "coder",
-          prompt: bioPrompt,
-          description: bioDescription,
-        }
-        adaptiveDispatch(dispatch, input.callID)
-      }
-
+      // Gate phase: every early exit below is a `break` out of this block,
+      // not a `return` from the hook, so the envelope can run AFTER the gates
+      // on every allowed path (capability bypass, weak correlation, non-S10).
+      dispatchGates: {
       // === DIA-217: Universal ticket gate (juxtacrine) ===
       // Every task() dispatch must resolve to a valid ticket_id. OpenCode's
       // native task schema does not expose that project extension, so the hook
@@ -1165,7 +1193,7 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
               `[capability-auth] Bypassing ticket gate via valid capability: ${result.payload!.scope}`,
               { level: "info" }
             )
-            return // Bypass the DIA-217 gate
+            break dispatchGates // Bypass the DIA-217 gate
           } else {
             rollbackAdaptiveDispatch(input.callID)
             throw new Error(
@@ -1410,7 +1438,7 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
             /config|edit|change|implement|modify|update|gate|review|fix/i.test(
               dispatchText
             )
-          if (subagentType !== "ai-specialist" && !configWorkHint) return
+          if (subagentType !== "ai-specialist" && !configWorkHint) break dispatchGates
 
           // Exempt mechanical boot-gate checksum verification (DIA-061/
           // DIA-075): the canonical `bash -c "jq ..."` passthrough checksum
@@ -1433,7 +1461,7 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
               dispatchText
             )
           ) {
-            return
+            break dispatchGates
           }
 
           // Work-to-ticket correlation (finding B): the dispatch must
@@ -1455,7 +1483,7 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
             dispatchText,
             diaIds
           )
-          if (hasValidTicket) return
+          if (hasValidTicket) break dispatchGates
 
           // No correlating ticket → decide block vs warn based on whether the
           // dispatch carried an explicit DIA-id (DIA-076 A4):
@@ -1471,7 +1499,7 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
             tuiSafeWarn(
               `[DIA-063] §10 ticket gate: no DIA-id in dispatch and no keyword correlation — allowing ${subagentType || "unknown lane"} (weak-correlation pass)`
             )
-            return
+            break dispatchGates
           }
 
           // diaIds.length > 0 but NONE matched an OPEN ticket: an explicit
@@ -1503,6 +1531,14 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
             `[DIA-063] ticket-gate scan failed, allowing dispatch: ${errorMessage(err)}`
           )
         }
+      }
+      }
+      // ENVELOPE INJECTION phase: the gates above read only the authored
+      // text; the captured range is appended only now, once every gate has
+      // passed. The prompt is mutated in place so the reviewer receives the
+      // evidence (the only observable the harness and the host share).
+      if (envelopeInject !== undefined) {
+        taskArgRecord.prompt = envelopeInject
       }
     })
 

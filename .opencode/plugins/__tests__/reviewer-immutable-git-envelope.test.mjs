@@ -123,20 +123,28 @@ function git(cwd, ...args) {
   return ((res.stdout ?? "").toString()).trim()
 }
 
-/** Fresh temp git repo with two commits; returns { directory, baseOid, headOid }. */
-function initTwoCommitRepo() {
+/**
+ * Fresh temp git repo with two commits; returns { directory, baseOid, headOid }.
+ * `options` overrides the second-commit file content/message so a caller can
+ * plant payload (e.g. marked ticket ids) inside the captured range; the
+ * defaults keep every existing caller byte-identical.
+ */
+function initTwoCommitRepo(options = {}) {
+  const baseContent = options.baseContent ?? "hello\n"
+  const headContent = options.headContent ?? "hello world\n"
+  const headMessage = options.headMessage ?? "second note"
   const { directory, cleanup } = createTempWorkspace("4q3h-")
   workspaceCleanups.push(cleanup)
   git(directory, "init", "-q", "-b", "main")
   git(directory, "config", "user.email", "t@t.t")
   git(directory, "config", "user.name", "t")
-  writeFileSync(join(directory, "notes.txt"), "hello\n")
+  writeFileSync(join(directory, "notes.txt"), baseContent)
   git(directory, "add", "notes.txt")
   git(directory, "commit", "-q", "-m", "first note")
   const baseOid = git(directory, "rev-parse", "HEAD")
-  writeFileSync(join(directory, "notes.txt"), "hello world\n")
+  writeFileSync(join(directory, "notes.txt"), headContent)
   git(directory, "add", "notes.txt")
-  git(directory, "commit", "-q", "-m", "second note")
+  git(directory, "commit", "-q", "-m", headMessage)
   const headOid = git(directory, "rev-parse", "HEAD")
   return { directory, baseOid, headOid }
 }
@@ -785,4 +793,157 @@ test("DIA-261119-ui01 B4: V1 'task'+subagent_type does NOT inject; live 'subagen
   )
   expect(live.error).toBeNull()
   expect(liveArgs.prompt).toContain("```IMMUTABLE_GIT_ENVELOPE")
+})
+
+// ---------------------------------------------------------------------------
+// DIA-261119-ui01: gate/envelope ORDERING.
+// The envelope block expands a FIXED_POINT marker into the prompt. If that
+// expansion runs before the pre-dispatch gates, the gates see the captured
+// diff/log instead of the authored text. This repo's ranges are full of
+// marked ticket ids, so the ticket gate then counts several and false-rejects
+// a dispatch that authored exactly one governing id. The fixture below plants
+// such a range on purpose; the authored prompt carries one governing marker.
+// ---------------------------------------------------------------------------
+const COMPETING_TICKET_IDS = [
+  "DIA-260831-h3i4",
+  "DIA-260824-p3hf",
+  "DIA-260820-jlu0",
+]
+const GOVERNING_TICKET_ID = "DIA-261112-exon"
+const markedLine = (id) => `campaign ticket ${id}`
+const MARKED_RANGE_CONTENT = `${COMPETING_TICKET_IDS.map(markedLine).join("\n")}\n`
+const MARKED_RANGE_MESSAGE = `second note: ${COMPETING_TICKET_IDS.map(markedLine).join(", ")}`
+
+test("DIA-261119-ui01 A: injected range markers must not false-reject the authored governing id", async () => {
+  const { directory, baseOid, headOid } = initTwoCommitRepo({
+    headContent: `hello world\n${MARKED_RANGE_CONTENT}`,
+    headMessage: MARKED_RANGE_MESSAGE,
+  })
+  writeOpenTicket(directory, GOVERNING_TICKET_ID)
+  const harness = await createHarness(directory)
+  const { sessionID, callID } = freshSession()
+  const originalPrompt =
+    `Review the delta. ${markedLine(GOVERNING_TICKET_ID)}\n` +
+    `FIXED_POINT: ${baseOid}`
+  // NO ticket_id field: the gate must infer the single authored marker. That
+  // inference is what the pre-gate injection breaks.
+  const taskArgs = {
+    agent: "reviewer",
+    description: "reviewer delta check",
+    prompt: originalPrompt,
+  }
+
+  const { error } = await runTaskDispatch(
+    harness,
+    taskArgs,
+    sessionID,
+    callID
+  )
+
+  // Not rejected by the ticket gate (DIA-217) or the routing gate.
+  expect(error).toBeNull()
+  // The envelope is still injected exactly once, from the same range.
+  expect(taskArgs.prompt).toContain("```IMMUTABLE_GIT_ENVELOPE")
+  expect(taskArgs.prompt).toContain(`base_oid: ${baseOid}`)
+  expect(taskArgs.prompt).toContain(`head_oid: ${headOid}`)
+  expect(taskArgs.prompt).toContain("merge_base_oid:")
+  expect(taskArgs.prompt).toContain("--- diff (three-dot) ---")
+  expect(taskArgs.prompt).toContain("hello world")
+  expect(taskArgs.prompt).toContain("--- log (double-dot) ---")
+  expect(taskArgs.prompt).toContain("second note")
+  expect(taskArgs.prompt.split("```IMMUTABLE_GIT_ENVELOPE").length - 1).toBe(1)
+})
+
+test("DIA-261119-ui01 B: an authored prompt with no marked id is still rejected", async () => {
+  const { directory, baseOid } = initTwoCommitRepo({
+    headContent: `hello world\n${MARKED_RANGE_CONTENT}`,
+    headMessage: MARKED_RANGE_MESSAGE,
+  })
+  writeOpenTicket(directory, GOVERNING_TICKET_ID)
+  const harness = await createHarness(directory)
+  const { sessionID, callID } = freshSession()
+  const taskArgs = {
+    agent: "reviewer",
+    description: "reviewer delta check",
+    prompt: `Review the delta.\nFIXED_POINT: ${baseOid}`,
+  }
+
+  const { error } = await runTaskDispatch(
+    harness,
+    taskArgs,
+    sessionID,
+    callID
+  )
+
+  // Security property: injection-first would let range payload smuggle a
+  // governing id in. Gates must read ONLY authored text, so no authored id
+  // means a hard reject regardless of what the diff/log contains.
+  expect(error).not.toBeNull()
+  expect(error.message).toContain("DIA-217 GATE:")
+  expect(error.message).toContain(
+    "requires an unambiguous governing DIA ticket ID"
+  )
+})
+
+test("DIA-261119-ui01 C: a failed envelope rolls back its adaptive-dispatch reservation", async () => {
+  const { directory } = initTwoCommitRepo()
+  writeOpenTicket(directory, GOVERNING_TICKET_ID)
+  const harness = await createHarness(directory)
+  const failArgs = {
+    agent: "reviewer",
+    description: "reviewer delta check",
+    prompt:
+      `Review the delta. ${markedLine(GOVERNING_TICKET_ID)}\n` +
+      "FIXED_POINT: definitely-not-a-ref",
+  }
+
+  const first = await runTaskDispatch(
+    harness,
+    failArgs,
+    "ses_ui01_rollback",
+    "call_ui01_rollback_1"
+  )
+  expect(first.error).not.toBeNull()
+  expect(first.error.message).toContain("REVIEWER ENVELOPE:")
+
+  // Same authored text => same idempotency hash. A phantom reservation would
+  // refuse this retry as a duplicate instead of reaching the envelope again.
+  const retry = await runTaskDispatch(
+    harness,
+    { ...failArgs },
+    "ses_ui01_rollback",
+    "call_ui01_rollback_2"
+  )
+  expect(retry.error).not.toBeNull()
+  expect(retry.error.message).toContain("REVIEWER ENVELOPE:")
+  expect(retry.error.message).not.toContain(
+    "Idempotent duplicate dispatch blocked"
+  )
+})
+
+test("DIA-261119-ui01 D: coder config-work is rejected by the routing gate, not the ticket gate", async () => {
+  const { directory } = initTwoCommitRepo()
+  writeOpenTicket(directory, GOVERNING_TICKET_ID)
+  const harness = await createHarness(directory)
+
+  const taskArgs = {
+    agent: "coder",
+    description: "coder config slice",
+    prompt:
+      `Update .opencode/plugins/delegation-observer.ts for ` +
+      `${markedLine(GOVERNING_TICKET_ID)}.`,
+  }
+
+  const { error } = await runTaskDispatch(
+    harness,
+    taskArgs,
+    "ses_ui01_precedence",
+    "call_ui01_precedence"
+  )
+
+  // The valid OPEN ticket satisfies DIA-217; the config path with no
+  // ai-specialist gate record must then stop the coder at the routing gate.
+  expect(error).not.toBeNull()
+  expect(error.message).toContain("ROUTING GATE:")
+  expect(error.message).not.toContain("DIA-217 GATE:")
 })
