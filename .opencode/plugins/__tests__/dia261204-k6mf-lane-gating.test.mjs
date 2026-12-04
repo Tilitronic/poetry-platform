@@ -315,16 +315,15 @@ test("DIA-261204-k6mf: meta-task procedural dispatch still bypasses DIA-217", as
 })
 
 // ---------------------------------------------------------------------------
-// 4. Section-10 retirement: capability dispatch skips the correlation check
+// 4. Capability bypass on the STILL-GATED lane (section-10 correlation retired)
 // ---------------------------------------------------------------------------
 
-test("DIA-261204-k6mf: capability-token dispatch does not reach the retired section-10 correlation check", async () => {
+test("DIA-261204-k6mf: capability token is what lets a coder dispatch through (gated lane, readable-but-empty ledger)", async () => {
   const directory = freshWorkspace()
-  // An EMPTY tickets directory (scan succeeds, finds nothing) is required here:
-  // with a missing directory scanTickets throws and the section-10 block would
-  // fail-soft (warn and allow), which would make this case pass for the wrong
-  // reason. With a readable-but-empty ledger an explicit unresolved citation
-  // hard-blocks, so the pass is attributable to the capability bypass.
+  // A readable-but-empty ledger is required here: the gated lane resolves the
+  // cited id and finds no OPEN record, so the control below blocks at DIA-217.
+  // That makes the token case attributable to the token itself, not to a lane
+  // exemption (non-coder lanes are exempt and would pass with or without it).
   mkdirSync(join(directory, "docs/dev-infra-audit/tickets"), { recursive: true })
   const harness = await createHarness(directory)
   const token = mintCapabilityToken("ai-infra-application", "gate ergonomics test")
@@ -334,17 +333,17 @@ test("DIA-261204-k6mf: capability-token dispatch does not reach the retired sect
     `[CAPABILITY: ${token}]`
 
   const { error } = await dispatch(harness, {
-    agent: "ai-specialist",
+    agent: "coder",
     prompt,
     description: "capability dispatch",
   })
   expect(
     error,
-    `capability dispatch must bypass both ticket gates; got: ${error?.message ?? ""}`
+    `capability dispatch must bypass the gated lane's ticket gate; got: ${error?.message ?? ""}`
   ).toBeNull()
 
-  // Control: the same text without the token is blocked (DIA-217 fires first,
-  // proving the hook is live for this harness and this session path).
+  // Control: the same text on the same lane without the token is blocked by
+  // DIA-217 (the hook is live, and the token is the only difference).
   const control = await dispatch(harness, {
     agent: "coder",
     prompt: "Apply the approved recommendation to the AGENTS.md config. History: DIA-260101-aaaa.",

@@ -64,9 +64,12 @@ done
 
 # Gate B — manifest of prohibited shell definitions/policy constants, including renamed duplicates
 echo "=== Gate B: no duplicate shell definitions (manifest) ==="
-# Symbol-name prohibitions — must only appear as imports, never as local defs
+# Symbol-name prohibitions — must only appear as imports, never as local defs.
+# DIA-261204-k6mf F5: keywordsCorrelate / evaluateTicketCorrelation /
+# isTicketGateBlocked left the list with the section-10 correlation code - a
+# name that no longer exists anywhere can only produce a vacuous PASS.
 prohibited_symbols=(
-  parseFrontmatterFields parseTicketDate keywordsCorrelate scanTickets evaluateTicketCorrelation isMetaTaskBypass isTicketGateBlocked
+  parseFrontmatterFields parseTicketDate scanTickets isMetaTaskBypass
   appendRow appendMessageRow captureConfigLoadSignal atomicWriteBootMarker
   stallThresholdMinutes STALL_SWEEP_KEY
   isFormatterIgnoredPath extractPatchPaths runEditTimeFormatter

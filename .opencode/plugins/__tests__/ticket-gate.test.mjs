@@ -2,9 +2,13 @@
  * lib/ticket-gate.ts tests (DIA-260909-sazr; settled API, DI via dia-260902-eqgg).
  *
  * Source of truth: .opencode/plugins/delegation-observer.ts
- *   parseFrontmatterFields, parseTicketDate, ScannedTicket, OPEN_TICKET_STATUSES,
- *   TICKET_KEYWORD_STOPWORDS, keywordsCorrelate, TICKET_ID_RE/_FIND/_FILENAME,
- *   scanTickets(dir), evaluateTicketCorrelation, meta-task bypass, DIA-217 vs §10 gates
+ *   parseFrontmatterFields, parseTicketDate, ScannedTicket, TICKET_ID_RE/_FIND/_FILENAME,
+ *   scanTickets(dir), meta-task bypass, resolveGoverningTicketId (DIA-261204-k6mf).
+ *
+ * DIA-261204-k6mf F5: the section-10 correlation family (evaluateTicketCorrelation,
+ * isTicketGateBlocked, keywordsCorrelate, OPEN_TICKET_STATUSES,
+ * TICKET_KEYWORD_STOPWORDS) was deleted with that gate, so its test blocks are
+ * retired here rather than left covering dead code.
  *
  * Learnings: .opencode/learnings/external-patterns/2026-09-02-opencode-plugin-loader-contract.md
  *   A2 keep Symbol.for strings identical; A3 ONE shared TICKET_ID_FIND_RE instance,
@@ -14,15 +18,12 @@
  *
  * Settled seam: createTicketGate({readdirSync, readFileSync, existsSync, statSync})
  * plus plain named exports (parseFrontmatterFields, parseTicketDate,
- * keywordsCorrelate, TICKET_ID_* regexes, scanTickets, evaluateTicketCorrelation,
- * isMetaTaskBypass, isTicketGateBlocked).
+ * TICKET_ID_* regexes, scanTickets, isMetaTaskBypass, resolveGoverningTicketId).
  *
  *   parseFrontmatterFields(raw): first `---` anywhere, `#` skip, quoted
  *     ` #` suffix stripped, unknown fields ignored.
  *   parseTicketDate(raw): date-only `YYYY-MM-DD` => Date.parse(`${v}T00:00:00`),
  *     else Date.parse verbatim if /[TZ]/, else null (never throws).
- *   keywordsCorrelate(dispatchText, title): stopwords + min-3-char
- *     ([a-z0-9][a-z0-9-]{2,}) word extraction, case-insensitive.
  *   TICKET_ID_RE(/^DIA-(\d{6}-[a-z0-9]+|\d+)$/),
  *     TICKET_ID_FIND_RE(/\bDIA-(\d{6}-[a-z0-9]+|\d+)\b/g, shared instance),
  *     TICKET_ID_FILENAME_RE(/^DIA-(\d{6}-[a-z0-9]+|\d+)/) — no /i anywhere.
@@ -269,63 +270,6 @@ describe("lib/ticket-gate — TICKET_ID_* regexes", () => {
 })
 
 // ---------------------------------------------------------------------------
-// 4. keywordsCorrelate
-// ---------------------------------------------------------------------------
-describe("lib/ticket-gate — keywordsCorrelate", () => {
-  it("returns false when title is empty (no correlation)", () => {
-    const fn = mod.keywordsCorrelate
-    assert.equal(fn("some dispatch text about delegation", ""), false)
-  })
-
-  it("returns true when a significant word from dispatch appears in title (case-insensitive)", () => {
-    const fn = mod.keywordsCorrelate
-    assert.equal(fn("fix delegation observer stall", "Delegation Observer Stall Fix"), true)
-  })
-
-  it("ignores stopwords — dispatch with only stopwords returns false", () => {
-    const fn = mod.keywordsCorrelate
-    // all stopwords per TICKET_KEYWORD_STOPWORDS
-    const stopwordsOnly = "the and for with ticket dia work create new please gate"
-    assert.equal(fn(stopwordsOnly, "delegation observer stall"), false, "stopwords must not correlate")
-  })
-
-  it("ignores stopwords in title matching — 'ticket' in title alone is not a signal", () => {
-    const fn = mod.keywordsCorrelate
-    // title contains only stopwords; dispatch has significant word but title has no sig word
-    assert.equal(fn("delegation observer", "ticket for work"), false)
-  })
-
-  it("enforces min-3-char: words <3 chars are ignored (pattern [a-z0-9][a-z0-9-]{2,})", () => {
-    const fn = mod.keywordsCorrelate
-    // 'go' and 'is' are <3 chars; must not correlate even if present in title
-    assert.equal(fn("go is hi", "go is hi"), false)
-    // 3-char word 'api' should correlate when present in title
-    assert.equal(fn("api delegation", "api delegation thing"), true)
-  })
-
-  it("is conservative: returns false when no significant overlap", () => {
-    const fn = mod.keywordsCorrelate
-    assert.equal(fn("completely unrelated dispatch about turtles", "Delegation Observer Refactor"), false)
-  })
-
-  it("TICKET_KEYWORD_STOPWORDS exists and contains known stopwords", () => {
-    const sw = requireExport("TICKET_KEYWORD_STOPWORDS")
-    assert.ok(sw instanceof Set, "TICKET_KEYWORD_STOPWORDS must be Set")
-    for (const w of ["the", "and", "ticket", "dia", "work"]) {
-      assert.ok(sw.has(w), `stopwords must contain '${w}'`)
-    }
-  })
-
-  it("OPEN_TICKET_STATUSES exists and contains expected statuses", () => {
-    const st = requireExport("OPEN_TICKET_STATUSES")
-    assert.ok(st instanceof Set, "OPEN_TICKET_STATUSES must be Set")
-    for (const s of ["OPEN", "IN-PROGRESS", "DISPATCHED"]) {
-      assert.ok(st.has(s), `OPEN_TICKET_STATUSES must contain '${s}'`)
-    }
-  })
-})
-
-// ---------------------------------------------------------------------------
 // 5. scanTickets
 // ---------------------------------------------------------------------------
 describe("lib/ticket-gate — scanTickets", () => {
@@ -525,15 +469,15 @@ describe("lib/ticket-gate — meta-task bypass before ticket-id resolution", () 
     assert.equal(fn(""), false)
   })
 
-  it("bypass returns BEFORE ticket-id resolution — stray DIA id in text is not attributed (gate not blocked)", () => {
-    // The higher-level gate reports NOT blocked when bypass fires, even
-    // if a DIA literal is present, and does NOT materialize ticket_id.
+  it("bypass returns BEFORE ticket-id resolution — stray DIA id in text does not change the verdict", () => {
+    // The gate-level consequence (bypass fires first, nothing is attributed,
+    // the dispatch is not blocked) is pinned against the REAL plugin in
+    // __tests__/dia217-ticket-gate.test.mjs ("carve-out returns BEFORE
+    // ticket_id resolution"). The lib wrapper that used to check it here was
+    // deleted with the section-10 gate (DIA-261204-k6mf F5).
     const bypassFn = mod.isMetaTaskBypass
     const dispatchText = "[META-TASK] run scripts/tickets new --title 'T' with reference DIA-260902-eqgg for context"
     assert.equal(bypassFn(dispatchText), true, "must bypass")
-    const gateFn = mod.isTicketGateBlocked
-    const res = gateFn(dispatchText, "ses_ctx", [], { failClosed: true })
-    assert.equal(res.blocked, false, "bypass text must not block even with a DIA literal present")
   })
 
   it("DIA-260831-h3i4 developer fix: strict-shape RED matrix (separators, substitution, fetchers, removals, extra verbs, quoted literal, config paths)", () => {
@@ -604,91 +548,4 @@ describe("lib/ticket-gate — failure semantics", () => {
     assert.throws(() => scan("/fake"), /disk error|scan failed|ENOENT/i, "scanTickets must throw, not swallow, so caller can apply policy")
   })
 
-  it("isTicketGateBlocked handles meta-task bypass", () => {
-    const gate = makeGate({})
-    const fn = gate.isTicketGateBlocked
-    const res = fn("scripts/tickets new --title 'New ticket'", "ses_1", [], { failClosed: true })
-    assert.equal(res.blocked, false, "meta-task bypass must not block")
-  })
-
-  it("isTicketGateBlocked weak correlation returns not blocked", () => {
-    const gate = makeGate({})
-    const fn = gate.isTicketGateBlocked
-    const res = fn("completely unrelated turtles", "ses_other", [], { failClosed: false })
-    assert.equal(res.blocked, false)
-  })
-})
-
-// ---------------------------------------------------------------------------
-// 8. Keyword correlation bypass boundaries
-// ---------------------------------------------------------------------------
-describe("lib/ticket-gate — keyword correlation bypass boundaries", () => {
-  it("evaluateTicketCorrelation Path 1: explicit DIA-id matching OPEN ticket passes immediately", () => {
-    const fn = mod.evaluateTicketCorrelation
-    const tickets = [
-      { id: "DIA-260902-EQGG", status: "OPEN", sessionId: "", discoveredMs: Date.now(), title: "some title", filename: "DIA-260902-eqgg.md" },
-      { id: "DIA-123", status: "CLOSED", sessionId: "", discoveredMs: Date.now(), title: "closed", filename: "DIA-123.md" },
-    ]
-    const ok = fn(tickets, "ses_x", "work on DIA-260902-eqgg", ["DIA-260902-EQGG"])
-    assert.equal(ok, true, "Path 1: explicit id matching OPEN must pass")
-  })
-
-  it("evaluateTicketCorrelation strict tri-state: explicit DIA-id with NO open match FAILS (never falls through to Path 2/3)", () => {
-    const fn = mod.evaluateTicketCorrelation
-    const tickets = [
-      { id: "DIA-260902-EQGG", status: "OPEN", sessionId: "ses_other", discoveredMs: Date.now() - 1000, title: "other", filename: "DIA-260902-eqgg.md" },
-      // no ticket for DIA-999
-    ]
-    // Dispatch cites DIA-999 which has no OPEN ticket; even though a recent session-owned ticket exists,
-    // strict tri-state must FAIL (not fall through to Path 2)
-    const ok = fn(tickets, "ses_x", "work on DIA-999", ["DIA-999"])
-    assert.equal(ok, false, "explicit id with no open match must FAIL, not fall through")
-  })
-
-  it("Path 2: session-owned open ticket passes even without DIA-id", () => {
-    const fn = mod.evaluateTicketCorrelation
-    const tickets = [
-      { id: "DIA-260902-EQGG", status: "OPEN", sessionId: "ses_mine", discoveredMs: Date.now() - 1000, title: "mine", filename: "DIA-260902-eqgg.md" },
-    ]
-    const ok = fn(tickets, "ses_mine", "do some work without mentioning id", [])
-    assert.equal(ok, true, "Path 2: session-owned OPEN must pass")
-  })
-
-  it("Path 3: recent + keyword-correlated ticket passes (fallback for genuinely new work)", () => {
-    const fn = mod.evaluateTicketCorrelation
-    const tickets = [
-      { id: "DIA-260902-EQGG", status: "OPEN", sessionId: "ses_other", discoveredMs: Date.now() - 60 * 60 * 1000, title: "delegation observer stall sweep", filename: "DIA-260902-eqgg.md" },
-    ]
-    const ok = fn(tickets, "ses_mine", "fix delegation observer stall sweep logic", [])
-    assert.equal(ok, true, "Path 3: recent correlated must pass")
-  })
-
-  it("otherwise returns false → caller BLOCKS (force a ticket)", () => {
-    const fn = mod.evaluateTicketCorrelation
-    const tickets = [
-      { id: "DIA-260902-EQGG", status: "OPEN", sessionId: "ses_other", discoveredMs: Date.now() - 3 * 24 * 60 * 60 * 1000, title: "unrelated work", filename: "DIA-260902-eqgg.md" },
-    ]
-    const ok = fn(tickets, "ses_mine", "completely unrelated turtles", [])
-    assert.equal(ok, false, "no correlation must return false → caller blocks")
-  })
-
-  it("respects 24h recency window for Path 3 (stale tickets do not correlate)", () => {
-    const fn = mod.evaluateTicketCorrelation
-    const stale = Date.now() - 25 * 60 * 60 * 1000
-    const tickets = [
-      { id: "DIA-260902-EQGG", status: "OPEN", sessionId: "ses_other", discoveredMs: stale, title: "delegation observer stall", filename: "DIA-260902-eqgg.md" },
-    ]
-    const ok = fn(tickets, "ses_mine", "delegation observer stall", [])
-    assert.equal(ok, false, "stale (>24h) must not satisfy Path 3 even with keyword overlap")
-  })
-
-  it("filters by OPEN_TICKET_STATUSES — CLOSED/DONE tickets ignored in all paths", () => {
-    const fn = mod.evaluateTicketCorrelation
-    const tickets = [
-      { id: "DIA-123", status: "CLOSED", sessionId: "ses_mine", discoveredMs: Date.now(), title: "closed ticket", filename: "DIA-123.md" },
-      { id: "DIA-124", status: "DONE", sessionId: "ses_mine", discoveredMs: Date.now(), title: "done ticket", filename: "DIA-124.md" },
-    ]
-    const ok = fn(tickets, "ses_mine", "work", [])
-    assert.equal(ok, false, "CLOSED/DONE must not satisfy any path")
-  })
 })

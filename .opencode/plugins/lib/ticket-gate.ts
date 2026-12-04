@@ -1,11 +1,14 @@
 /**
  * ticket-gate lib — SRP extraction from delegation-observer.ts (DIA-260902-eqgg Slice 2).
  *
- * Source of truth: .opencode/plugins/delegation-observer.ts ticket-gate seam
- *   parseFrontmatterFields, parseTicketDate, ScannedTicket, OPEN_TICKET_STATUSES,
- *   TICKET_KEYWORD_STOPWORDS, keywordsCorrelate, TICKET_ID_RE/_FIND/_FILENAME,
- *   scanTickets, evaluateTicketCorrelation, meta-task bypass (DIA-260820-jlu0)
- *   — moved VERBATIM, no behavior change.
+ * Live surface: parseFrontmatterFields, parseTicketDate, ScannedTicket,
+ * TICKET_ID_RE/_FIND/_FILENAME, scanTickets, meta-task bypass (DIA-260820-jlu0),
+ * resolveGoverningTicketId (DIA-261204-k6mf).
+ *
+ * DIA-261204-k6mf F5: the section-10 correlation family (evaluateTicketCorrelation,
+ * isTicketGateBlocked, keywordsCorrelate, OPEN_TICKET_STATUSES,
+ * TICKET_KEYWORD_STOPWORDS) was DELETED here with the gate it served - it had no
+ * production caller left once DIA-217 became the single ticket gate.
  *
  * Design: lib is pure/DI'd (inject readdirSync/readFileSync fakes), no ctx capture, no shell import.
  * Wy loader contract (A2/A3): .server guards on TICKET_ID_* regexes; ONE shared TICKET_ID_FIND_RE instance, match/matchAll-only.
@@ -75,27 +78,6 @@ export interface ScannedTicket {
   filename: string
 }
 
-export const OPEN_TICKET_STATUSES = new Set([
-  "OPEN",
-  "IN-PROGRESS",
-  "DISPATCHED",
-])
-
-export const TICKET_KEYWORD_STOPWORDS = new Set([
-  "the", "a", "an", "for", "with", "and", "or", "of", "to", "in", "on",
-  "by", "from", "at", "this", "that", "these", "those", "it", "is", "are",
-  "ticket", "dia", "work", "create", "new", "implement", "dispatch",
-  "please", "gate", "phase", "fix", "research", "add", "update",
-])
-
-export function keywordsCorrelate(dispatchText: string, title: string): boolean {
-  if (!title) return false
-  const titleLower = title.toLowerCase()
-  const words = dispatchText.toLowerCase().match(/[a-z0-9][a-z0-9-]{2,}/g) ?? []
-  return words.some(
-    (w) => !TICKET_KEYWORD_STOPWORDS.has(w) && titleLower.includes(w)
-  )
-}
 
 // ---------------------------------------------------------------------------
 // 4. TICKET_ID_* regexes (verbatim, datetime-first, no /i, .server guard)
@@ -213,37 +195,6 @@ export function scanTickets(ticketsDir: string, depsOverride?: Partial<FsDeps>):
   return scanTicketsWithDeps(ticketsDir, deps)
 }
 
-// ---------------------------------------------------------------------------
-// 6. evaluateTicketCorrelation (verbatim)
-// ---------------------------------------------------------------------------
-export function evaluateTicketCorrelation(
-  tickets: ScannedTicket[],
-  sessionID: string,
-  dispatchText: string,
-  diaIds: string[]
-): boolean {
-  const open = tickets.filter((t) => OPEN_TICKET_STATUSES.has(t.status))
-  const now = Date.now()
-  const dayMs = 24 * 60 * 60 * 1000
-  const isRecent = (t: ScannedTicket): boolean =>
-    t.discoveredMs !== null &&
-    t.discoveredMs <= now &&
-    now - t.discoveredMs <= dayMs
-  const isSessionOwned = (t: ScannedTicket): boolean =>
-    t.sessionId === sessionID
-
-  if (diaIds.length > 0) {
-    // OPEN ticket is the STRONGEST correlation signal
-    const mentioned = open.filter((t) => diaIds.includes(t.id))
-    return mentioned.length > 0
-  }
-
-  if (open.some(isSessionOwned)) return true
-
-  const recentOpen = open.filter(isRecent)
-  return recentOpen.some((t) => keywordsCorrelate(dispatchText, t.title))
-}
-
 // aliases for test probing
 
 // ---------------------------------------------------------------------------
@@ -339,95 +290,26 @@ export function isMetaTaskBypass(prompt: string, description = ""): boolean {
 // aliases
 
 // ---------------------------------------------------------------------------
-// 8. isTicketGateBlocked — both failure semantics (correction 2)
-// ---------------------------------------------------------------------------
-export type GateBlockedResult = {
-  blocked: boolean
-  error?: string
-  warn?: string
-  warning?: string
-  audit?: string
-}
-
-function isTicketGateBlockedCore(
-  dispatchText: string,
-  sessionId: string,
-  tickets: ScannedTicket[],
-  _opts: { failClosed?: boolean } = {},
-  _deps?: FsDeps
-): GateBlockedResult | boolean {
-  // meta-task bypass BEFORE ticket-id resolution
-  if (isMetaTaskBypass(dispatchText)) {
-    return { blocked: false, warn: "meta_task_bypass", warning: "meta_task_bypass", audit: "meta_task_bypass" }
-  }
-
-  // No scan error — evaluate correlation if tickets supplied
-  // Extract diaIds from dispatchText using match (stateless)
-  const diaIds = (dispatchText.match(TICKET_ID_FIND_RE) ?? []).map((s) => s.toUpperCase())
-
-  // If no tickets supplied and no diaIds, treat as not blocked (weak correlation path)
-  // Otherwise evaluate strict correlation
-  if (tickets.length === 0 && diaIds.length === 0) {
-    // No tickets + no explicit id — without scan we cannot correlate; this is the
-    // warning-and-allow path for the §10 gate's weak-correlation case.
-    // For failClosed=false we already handled scanError; here just allow with warn.
-    // For consistency, not blocked.
-    return { blocked: false, warn: "ticket_gate_weak_correlation", warning: "ticket_gate_weak_correlation", audit: "ticket_gate_weak_correlation" }
-  }
-
-  const hasValid = evaluateTicketCorrelation(tickets, sessionId, dispatchText, diaIds)
-  if (hasValid) {
-    return { blocked: false }
-  }
-
-  if (diaIds.length === 0) {
-    // weak correlation failure → warn-and-allow (fail-soft) per §10 gate
-    // But if caller asked failClosed, still respect blocked semantics? Tests expect
-    // hard path blocked only when scan throws, not on weak correlation. So return not blocked.
-    return { blocked: false, warn: "ticket_gate_weak_correlation", warning: "ticket_gate_weak_correlation", audit: "ticket_gate_weak_correlation" }
-  }
-
-  // explicit diaIds but no OPEN match → hard block
-  return { blocked: true, error: "ticket_gate_blocked", warn: "ticket_gate_blocked", warning: "ticket_gate_blocked", audit: "ticket_gate_blocked" }
-}
-
-export function isTicketGateBlocked(
-  dispatchText: string,
-  sessionId: string,
-  tickets: ScannedTicket[] = [],
-  opts: { failClosed?: boolean } = {}
-): GateBlockedResult | boolean {
-  return isTicketGateBlockedCore(dispatchText, sessionId, tickets, opts)
-}
-
-// aliases for test probing
-
-// ---------------------------------------------------------------------------
 // 9. DI factory
 // ---------------------------------------------------------------------------
+// DIA-261204-k6mf F5: the correlation/gate members are gone with the retired
+// section-10 rule. What remains is the DI surface for the LIVE seam: the single
+// ticket scanner plus the id grammar, the meta-task carve-out and the governing
+// id resolver.
 export function createTicketGate(depsIn: Partial<FsDeps>) {
   const deps = resolveDeps(depsIn)
   return {
     parseFrontmatterFields,
     parseTicketDate,
-    keywordsCorrelate,
     TICKET_ID_RE,
     TICKET_ID_FIND_RE,
     TICKET_ID_FILENAME_RE,
-    OPEN_TICKET_STATUSES,
-    TICKET_KEYWORD_STOPWORDS,
     scanTickets: (dir: string, override?: Partial<FsDeps>) => {
       // factory-bound scan ignores override unless explicitly passed, but supports override
       const useDeps = override ? resolveDeps({ ...deps, ...override }) : deps
       return scanTicketsWithDeps(dir, useDeps)
     },
-    evaluateTicketCorrelation,
     isMetaTaskBypass,
-    isTicketGateBlocked: (
-      dispatchText: string,
-      sessionId: string,
-      tickets: ScannedTicket[] = [],
-      opts: { failClosed?: boolean } = {}
-    ) => isTicketGateBlockedCore(dispatchText, sessionId, tickets, opts),
+    resolveGoverningTicketId,
   }
 }

@@ -132,6 +132,33 @@ const parseJsonc = (rel) => JSON.parse(stripJsonc(readRoot(rel)));
 // Shared fixtures (read once so every section asserts the same snapshot).
 const opencodeConfig = parseJsonc('.opencode/opencode.jsonc');
 const omoConfig = parseJsonc('.opencode/oh-my-opencode-slim.jsonc');
+
+/**
+ * DIA-261204-k6mf F2: every ask rule in the WHOLE config, not only the global
+ * shell map. A per-agent bash map merges AFTER the global one and last match
+ * wins, so an `ask` there out-ranks the global `deny` - and `ask` resolves to
+ * ALLOW when nobody is at the keyboard (DIA-261204-bnr2). Both config shapes
+ * are handled because the live tree uses both: a bare verdict string on most
+ * agents, a pattern map on coder / memory-manager / openspec-plan.
+ */
+function collectAskRules(config) {
+  const asked = [];
+  const collect = (label, map) => {
+    if (typeof map === 'string') {
+      if (map === 'ask') asked.push(label);
+      return;
+    }
+    for (const [pattern, verdict] of Object.entries(map ?? {})) {
+      if (verdict === 'ask') asked.push(`${label} -> ${pattern}`);
+    }
+  };
+  collect('global', config?.permission?.bash);
+  for (const [agent, body] of Object.entries(config?.agent ?? {})) {
+    collect(`agent:${agent}`, body?.permission?.bash);
+  }
+  return asked;
+}
+
 const presetPrompts = Object.values(omoConfig.presets)
   .map((p) => (p.orchestrator ? p.orchestrator.prompt : undefined))
   .filter(Boolean);
@@ -308,17 +335,30 @@ describe('S2 CONFIG DRIFT (post-DIA-172)', () => {
   });
 
   // DIA-261204-bnr2: a headless `ask` verdict resolves to ALLOW, so an ask rule
-  // is a silent blanket grant rather than a guard. The global shell map must
-  // carry explicit deny/allow only - no ask value may come back.
-  it('global shell map carries no ask rule (DIA-261204-bnr2)', () => {
-    const asked = Object.entries(opencodeConfig.permission.bash)
-      .filter(([, verdict]) => verdict === 'ask')
-      .map(([pattern]) => pattern);
+  // is a silent blanket grant rather than a guard. No ask value may come back
+  // ANYWHERE - global shell map or any per-agent bash map (F2: a per-agent map
+  // merges after the global one and last-match wins, so a global-only scan
+  // would pass a config whose per-agent ask out-ranks the global deny).
+  it('no ask rule anywhere: global shell map or any per-agent bash map (DIA-261204-bnr2)', () => {
     assert.deepEqual(
-      asked,
+      collectAskRules(opencodeConfig),
       [],
       'ask resolves to ALLOW when unattended - use explicit deny or allow',
     );
+  });
+
+  // Guard self-test: a per-agent ask MUST be reported. Without this case the
+  // guard could silently degrade to the global map again and still pass.
+  it('the ask guard finds a per-agent ask value (guard self-test)', () => {
+    const synthetic = {
+      permission: { bash: { '*': 'deny' } },
+      agent: {
+        coder: { permission: { bash: { '*': 'deny', 'gh pr *': 'ask' } } },
+        reviewer: { permission: { bash: 'ask' } },
+      },
+    };
+    assert.deepEqual(collectAskRules(synthetic), ['agent:coder -> gh pr *', 'agent:reviewer']);
+    assert.deepEqual(collectAskRules({ permission: { bash: { '*': 'deny' } } }), []);
   });
 
   it('conspecter edit allow is knowledge/* only (agent md + opencode config agree)', () => {

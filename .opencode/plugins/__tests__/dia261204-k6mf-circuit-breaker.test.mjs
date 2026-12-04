@@ -14,8 +14,11 @@
  *   - an empty trimmed result from a non-subagent tool does NOT advance the
  *     breaker (an empty glob/grep is a legitimate no-match)
  *   - three such empty results do NOT lock out a following dispatch
- *   - a permission-denial error does NOT advance the breaker, on either
- *     channel the host may carry the text (error.message, result.output)
+ *   - a permission-denial error does NOT advance the breaker when the
+ *     STRUCTURED error message starts with the pinned marker (leading
+ *     whitespace ignored)
+ *   - the exclusion is unforgeable: a failure whose text merely CONTAINS the
+ *     phrase still counts, and result output is never read for it
  *   - three genuine tool failures DO open the circuit (positive control)
  *   - clear(sessionID) drops that session's entry and nothing else
  *   - a session.deleted event evicts that session's breaker entry
@@ -190,33 +193,104 @@ test("DIA-261204-k6mf: two genuine failures plus an empty search result do not l
 })
 
 // ---------------------------------------------------------------------------
-// 3. Permission denials do not advance the breaker (both text channels)
+// 3. Permission denials: exclusion is UNFORGEABLE (structured error message,
+//    prefix only) - free-form output can never mask a real failure
 // ---------------------------------------------------------------------------
 
-for (const channel of ["error-message", "result-output"]) {
-  test(`DIA-261204-k6mf: three permission denials (${channel}) do not lock out`, async () => {
-    const harness = await createHarness(freshWorkspace())
-    const sessionID = `ses_permission_${channel}`
+test("DIA-261204-k6mf: three permission denials on the structured error message do not lock out", async () => {
+  const harness = await createHarness(freshWorkspace())
+  const sessionID = "ses_permission_error_message"
 
-    for (let n = 0; n < 3; n += 1) {
-      await harness.after(
-        afterEvent({
-          tool: "read",
-          sessionID,
-          status: "error",
-          errorMessage: channel === "error-message" ? PERMISSION_DENIAL_TEXT : undefined,
-          output: channel === "result-output" ? PERMISSION_DENIAL_TEXT : undefined,
-        })
-      )
-    }
+  for (let n = 0; n < 3; n += 1) {
+    await harness.after(
+      afterEvent({
+        tool: "read",
+        sessionID,
+        status: "error",
+        errorMessage: PERMISSION_DENIAL_TEXT,
+      })
+    )
+  }
 
-    const error = await probeDispatch(harness, sessionID)
-    expect(
-      isCircuitBreakerBlock(error),
-      `permission denials must not open the circuit; got: ${error?.message ?? ""}`
-    ).toBe(false)
-  })
-}
+  const error = await probeDispatch(harness, sessionID)
+  expect(
+    isCircuitBreakerBlock(error),
+    `permission denials must not open the circuit; got: ${error?.message ?? ""}`
+  ).toBe(false)
+})
+
+test("DIA-261204-k6mf: leading whitespace before the denial marker is still a denial", async () => {
+  const harness = await createHarness(freshWorkspace())
+  const sessionID = "ses_permission_padded"
+
+  for (let n = 0; n < 3; n += 1) {
+    await harness.after(
+      afterEvent({
+        tool: "read",
+        sessionID,
+        status: "error",
+        errorMessage: `   ${PERMISSION_DENIAL_TEXT}`,
+      })
+    )
+  }
+
+  const error = await probeDispatch(harness, sessionID)
+  expect(
+    isCircuitBreakerBlock(error),
+    `a padded denial message is still a denial; got: ${error?.message ?? ""}`
+  ).toBe(false)
+})
+
+test("DIA-261204-k6mf F1: a genuine failure that merely CONTAINS the denial phrase still counts (unforgeable exclusion)", async () => {
+  const harness = await createHarness(freshWorkspace())
+  const sessionID = "ses_permission_midstring"
+
+  // A real crash whose stderr embeds the phrase mid-string. A substring match
+  // anywhere in the message would silently exclude it and leave the circuit
+  // closed forever - that is the false negative this case pins out.
+  for (let n = 0; n < 3; n += 1) {
+    await harness.after(
+      afterEvent({
+        tool: "shell",
+        sessionID,
+        status: "error",
+        errorMessage: `sh: 1: ${PERMISSION_DENIAL_TEXT}/bin/tool`,
+      })
+    )
+  }
+
+  const error = await probeDispatch(harness, sessionID)
+  expect(
+    isCircuitBreakerBlock(error),
+    `a mid-string mention must not mask a genuine failure; got: ${error?.message ?? ""}`
+  ).toBe(true)
+})
+
+test("DIA-261204-k6mf F1: a denial carried ONLY by result output is not excluded (accepted channel gap)", async () => {
+  const harness = await createHarness(freshWorkspace())
+  const sessionID = "ses_permission_output_only"
+
+  // Documents the deliberate trade-off: result.output is free-form and is never
+  // read for the exclusion, so an output-only denial counts as a failure.
+  // A missed exclusion costs one false positive; a missed failure costs the
+  // whole safety net.
+  for (let n = 0; n < 3; n += 1) {
+    await harness.after(
+      afterEvent({
+        tool: "read",
+        sessionID,
+        status: "error",
+        output: PERMISSION_DENIAL_TEXT,
+      })
+    )
+  }
+
+  const error = await probeDispatch(harness, sessionID)
+  expect(
+    isCircuitBreakerBlock(error),
+    `output-only denial text must not mask a failure; got: ${error?.message ?? ""}`
+  ).toBe(true)
+})
 
 // ---------------------------------------------------------------------------
 // 4. Genuine failures still open the circuit (positive control)

@@ -278,7 +278,12 @@ test-config: test-interview test-skills test-typecheck
 	# export. Host-runnable (node fallback when bun is absent) so a silent
 	# regression to the V1 bare-function shape fails here, not at runtime.
 	bash scripts/validate-plugin-loads.sh
-	bash scripts/test-ticket-gate.sh
+	# DIA-261204-k6mf F5: scripts/test-ticket-gate.sh is RETIRED with the
+	# section-10 correlation code it grepped. Its two remaining checks only
+	# asserted literals inside that now-deleted function (false assurance); the
+	# live ticket rule is covered behaviourally by
+	# .opencode/plugins/__tests__/dia217-ticket-gate.test.mjs (make test-harness)
+	# and structurally by scripts/validate-plugin-structure.sh below.
 	bash scripts/test-builtin-containment.sh
 	bash scripts/validate-memory-shelf.sh
 	bash scripts/validate-changelog.sh

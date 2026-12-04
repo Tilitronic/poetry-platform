@@ -90,9 +90,10 @@ const TICKETS_DIR_REL = "docs/dev-infra-audit/tickets"
 const LEARNINGS_DIR_REL = ".opencode/learnings/external-patterns"
 const LEARNINGS_INDEX_REL = ".opencode/learnings/index.md"
 
-// DIA-261204-k6mf: pinned literal for a read-scope denial (trailing space
-// included). The host may carry it on the event's error message or on the
-// result output; neither channel is a tool crash.
+// DIA-261204-k6mf F1: pinned literal for a read-scope denial (trailing space
+// included). Matched ONLY against the structured error message, as a prefix
+// after leading whitespace - never against free-form result output, so
+// incidental text cannot mask a genuine tool failure.
 const PERMISSION_DENIED_MARKER = "Permission denied: "
 
 // DIA-261204-k6mf: canonical ledger spelling of a DIA id - uppercase prefix,
@@ -536,33 +537,6 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
     }
     apoptosisSessions.add(sessionID)
   }
-
-  /**
-   * Scan the tickets directory into a flat ticket model (DIA-063). THROWS on
-   * scan errors — including a MISSING directory (finding D) — so the caller's
-   * fail-soft wrapper treats them as "broken gate → warn + allow" rather than
-   * "no valid ticket → block".
-   */
-
-  /**
-   * Work-to-ticket correlation (DIA-063 finding B). Returns true when the
-   * dispatch has a credible ticket backing. Path order (first match wins):
-   *   1. A DIA-id is mentioned in the dispatch → gate passes immediately when
-   *      a ticket with that exact id exists AND is open (strongest signal; no
-   *      recency/session-ownership requirement — DIA-076 A1). STRICT
-   *      tri-state (DIA-076 C1): when an explicit DIA-id is present,
-   *      resolution happens ONLY against it — a referenced id matching NO
-   *      open ticket FAILS here and never falls through to Path-2/Path-3.
-   *   2. No DIA-id mentioned → an open ticket owned by the current session
-   *      (any recency).
-   *   3. No DIA-id + no session-owned → a recent (≤24h) open ticket whose
-   *      title keywords correlate with the dispatch (via keywordsCorrelate).
-   *      The latest-session heuristic was REMOVED (cycle-2 rework):
-   *      an unrelated recent ticket from a previous session must NOT unlock a
-   *      dispatch it has nothing to do with.
-   *   Otherwise → return false → caller BLOCKS (the whole point is to force a
-   *   ticket).
-   */
 
   /**
    * DIA-211: atomic write for JSON state files. No fsync/dir-fsync (the
@@ -1317,10 +1291,11 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
             buildDispatchText(taskArgRecord)
           )
           if (resolution.id) {
-            ticketId = resolution.id
             // Canonical spelling: the ledger form, not the resolver's
-            // uppercase form.
-            taskArgRecord.ticket_id = canonicalTicketId(ticketId)
+            // uppercase form. Canonicalization happens HERE, on a value the
+            // resolver produced - never on an explicit field value below.
+            ticketId = canonicalTicketId(resolution.id)
+            taskArgRecord.ticket_id = ticketId
           }
         }
 
@@ -1334,8 +1309,11 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
 
         // DIA-234: accept both sequential (DIA-NNN) and datetime (DIA-YYMMDD-XXXX) formats.
         // Lowercase-only enforcement: generator produces lowercase suffixes, no /i flag.
-        // Resolved ids arrive canonical-uppercase, so check the canonical form.
-        if (!TICKET_ID_RE.test(canonicalTicketId(ticketId))) {
+        // F3 (review finding): validate the string as it arrived. An explicit
+        // ticket_id must match the grammar itself; rewriting it first could
+        // turn an arbitrary value into a valid-looking id and pass the gate on
+        // a string the caller never wrote.
+        if (!TICKET_ID_RE.test(ticketId)) {
           rollbackAdaptiveDispatch(input.callID)
           throw new Error(
             `DIA-217 GATE: invalid ticket_id format '${ticketId}'. Expected DIA-NNN or DIA-YYMMDD-XXXX.`
@@ -1527,16 +1505,23 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
     // no-match (empty glob/grep), and a read-scope denial arrives as an
     // ordinary tool error - neither is a tool crash, so neither advances the
     // breaker. A genuine failure (spawn error, ENOENT) still does.
+    // F1 (review finding): the denial exclusion must be UNFORGEABLE. A false
+    // negative here disables the safety net, so it reads ONLY the structured
+    // error message and only as a PREFIX after leading whitespace. Free-form
+    // result output is never consulted: a real crash whose stderr merely
+    // CONTAINS the phrase ("sh: Permission denied: /bin/x") must still count.
+    // Channel covered: the host's event error message. A denial that reaches
+    // only result.output is deliberately NOT excluded - an accepted false
+    // positive beats a silent circuit that never trips.
     {
-      const text = typeof output?.output === "string" ? output.output : ""
       const eventErrorMessage =
         typeof (event as { error?: { message?: unknown } }).error?.message ===
         "string"
-          ? ((event as { error: { message: string } }).error.message)
+          ? (event as { error: { message: string } }).error.message
           : ""
-      const permissionDenied =
-        eventErrorMessage.includes(PERMISSION_DENIED_MARKER) ||
-        (!succeeded && text.includes(PERMISSION_DENIED_MARKER))
+      const permissionDenied = eventErrorMessage
+        .trimStart()
+        .startsWith(PERMISSION_DENIED_MARKER)
       let isError: boolean
       if (input.tool === TOOL_SUBAGENT) {
         isError = !succeeded
