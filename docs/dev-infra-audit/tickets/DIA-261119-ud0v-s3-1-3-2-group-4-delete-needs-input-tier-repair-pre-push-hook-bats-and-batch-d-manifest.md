@@ -45,7 +45,25 @@ files and line references where known.>
 
 ## Fix
 
-> To be filled at fix time.
+Inspected 2026-12-04 for campaign DIA-261112-exon; LEFT OPEN - the needs-input tier is NOT deleted.
+
+Landed:
+
+- 4.1 locked disposition is recorded in ADR 16 (.sdd/dev-infra/architecture.md:171): delete the observer tier and permission-fast-resolve, keep only the small permission-ask watchdog.
+- 4a precursor exists: .opencode/plugins/permission-ask-watchdog.ts PRESENT, 152 lines, feature-detecting ctx.permission.list/reply at :63-66 (plugin surface narrow type at :23-31).
+- 4.2 partial: scripts/ticker-render.sh ABSENT (deleted in commit 4b250404).
+
+NOT landed - verified present on disk at 2026-12-04:
+
+- .opencode/plugins/needs-input-observer.ts PRESENT, 1671 lines.
+- .opencode/plugins/lib/permission-fast-resolve.ts PRESENT, 216 lines.
+- All six V1 suites PRESENT under .opencode/plugins/**tests**/: needs-input-observer.dia189, .fast-resolve, .per-permission-rows, .platform-gate, .reload-dedup, .ticker-expiry.
+- scripts/verify-pre-push.sh:170 still names needs-input-observer.dia189.test.mjs; the coupled assertions at scripts/**tests**/verify-pre-push.bats:194, :199 and :378 still hardcode that suite name.
+- scripts/**tests**/batch-d-infra.test.mjs:655 still lists ./.opencode/plugins/needs-input-observer.ts in the batch-D manifest.
+- .husky/pre-push exists (260 bytes) and delegates to scripts/verify-pre-push.sh; it has NOT been repaired because its target suite still exists.
+- The toast/title machinery still lives inside needs-input-observer.ts.
+
+Sequencing, not abandonment: ADR 16 (.sdd/dev-infra/architecture.md:171) defers this 4b deletion until the V2 plugin host is live (after Group 7), because the watchdog is inert on the V1 host (no ctx.permission member) and deleting the only ask-timeout protection early would remove it entirely.
 
 ## Re-verify
 

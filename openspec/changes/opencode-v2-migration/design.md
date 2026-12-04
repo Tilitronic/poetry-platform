@@ -286,7 +286,7 @@ V2 never expires an ask on its own and has no auto-deny and no `OPENCODE_UNATTEN
 
 ## Migration Plan
 
-`tasks.md` is authoritative. The spine is D3; the cutover policy is D1/D11. The V1 service and volumes remain the rollback path until S12 merges.
+`tasks.md` is authoritative. The spine is D3; the cutover policy is D1/D11. The V1 service and volumes are no longer a rollback path: under the 2026-12-04 V2-only directive there is no V1 pin, no V1 install path, and no V1 image tag.
 
 ## Open Questions (probe-gated, not design-open)
 

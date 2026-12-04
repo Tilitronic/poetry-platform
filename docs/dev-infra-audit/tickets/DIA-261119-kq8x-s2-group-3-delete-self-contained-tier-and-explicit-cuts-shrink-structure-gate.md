@@ -45,7 +45,23 @@ files and line references where known.>
 
 ## Fix
 
-> To be filled at fix time.
+Inspected 2026-12-04 for campaign DIA-261112-exon; LEFT OPEN - only part of S2 landed.
+
+Landed:
+
+- 3.2 partial: empty-result detection and failureCap were retired with the JSONL journal (commit 4b250404; both suites are ABSENT under .opencode/plugins/**tests**/). Evidence: campaign ticket DIA-261112-exon, section "2026-12-03 - Group 6 landed: journal retirement and the re-pointed gate", item 1.
+- 3.7: the paracrine row scan is gone; .opencode/plugins/lib/routing-gate.ts:22 imports TICKET_ID_FIND_RE and :159 correlates on the dispatch ticket id.
+
+NOT landed - verified present on disk at 2026-12-04:
+
+- 3.1 .opencode/plugins/preset-model-guard.ts PRESENT, 275 lines.
+- 3.2 .opencode/plugins/lib/circuit-breaker.ts PRESENT, 135 lines. The edit-time formatter half of 3.2 is superseded by ADR 16 (.sdd/dev-infra/architecture.md:175 retains lib/formatter.ts, 258 lines), so formatter is not work; circuit-breaker deletion is not superseded and remains outstanding.
+- 3.3 .opencode/plugins/lib/capability.ts PRESENT, 136 lines. ADR 16 cancels it (.sdd/dev-infra/architecture.md:166) and AGENTS.md:29 still documents the [CAPABILITY: CAP-...] bypass, so the doc half of 3.3 is also outstanding.
+- 3.4 .opencode/tools/get-my-session-id.ts PRESENT; ADR 16 (.sdd/dev-infra/architecture.md:172) schedules its deletion.
+- 3.5 .opencode/plugins/lib/bash-write-gate.ts PRESENT, 289 lines.
+- 3.8 NOT shrunk: scripts/validate-plugin-structure.sh:31, :33 and :34 still map capability/formatter/circuit-breaker symbols, :37 keeps them in the `retained` array, and :63+ still lists the stall-sweep/formatter/circuit-breaker/capability symbols in `prohibited_symbols`.
+
+Nothing in this ticket was closed; a partial deletion set would leave the tree half-migrated.
 
 ## Re-verify
 
