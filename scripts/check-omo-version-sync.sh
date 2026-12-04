@@ -5,7 +5,9 @@
 # the loaded package cache must hold the declared pin. Both services target
 # oh-my-opencode-slim@3.0.7; V1 container support was dropped, so there is a
 # single runtime line to audit.
-#   V1 = this root
+#   "V1" is a LEGACY LABEL for the repo-root pin line (opencode.jsonc /
+#        tui.json / Dockerfile.dev at this root), NOT a supported container.
+#        Its checks stay because the root pin must still agree with itself.
 #   V2 = the docker-compose dev-v2 service's working_dir, mapped from the
 #        /workspace mount to its repo-relative directory (default /workspace,
 #        i.e. this root, when the key is absent; DIA-261125-p1kd): config
@@ -36,8 +38,9 @@ require_source() { # <abs path>: a required pin source is missing -> exit 2
   [ -f "$1" ] || { echo "fail: OMO pin source missing: ${1#"$root/"}" >&2; exit 2; }
 }
 
-# require_one_pin <service tag> <file label> <value>. Empty tag = V1 so the
-# legacy message stays byte-identical; the V2 tag names the service.
+# require_one_pin <service tag> <file label> <value>. Empty tag = the legacy
+# root label, so the legacy message stays byte-identical; the V2 tag names the
+# service.
 require_one_pin() {
   local tag="$1" label="$2" value="$3" count
   count="$(printf '%s\n' "$value" | awk 'NF { count++ } END { print count + 0 }')"
@@ -49,8 +52,9 @@ require_one_pin() {
 
 # check_drift <service tag> <config pin> <tui pin or empty> <image pin or
 # empty>: all present legs of ONE service must agree; an absent optional leg
-# is skipped, never compared. V1 (empty tag) keeps the legacy single-line
-# message byte-for-byte; the V2 tag names the service and the drifting file.
+# is skipped, never compared. The legacy root label (empty tag) keeps the
+# legacy single-line message byte-for-byte; the V2 tag names the service and
+# the drifting file.
 check_drift() {
   local tag="$1" c="$2" t="$3" i="$4" msg drifting=""
   [ -z "$t" ] || [ "$t" = "$c" ] || drifting=" tui.json=$t"
@@ -111,7 +115,7 @@ check_override_layer() {
   done
 }
 
-# ---- V1 (root service): all three declarations are required ----------------
+# ---- legacy root label (this root): all three declarations are required ----
 config="$root/.opencode/opencode.jsonc"
 tui="$root/.opencode/tui.json"
 dockerfile="$root/Dockerfile.dev"

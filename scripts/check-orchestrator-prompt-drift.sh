@@ -29,6 +29,10 @@
 #      non-blank <lane>.md in OMO_PROMPTS_DIR or AGENTS_DIR (a whitespace-only
 #      body is not a body); designer / observer / code-navigator are exempt
 #      (OMO ships their bodies).
+#   A3f one body directory per lane - a listed lane has a body file in AT MOST
+#      ONE of the two body directories. Two non-blank copies co-exist as a
+#      latent defect: whichever channel wins, the losing copy is dead prompt
+#      text that every other check still sees as live.
 #   A4 one FIXED_POINT contract - no orchestratorPrompt mentions FIXED_POINT,
 #      and `## Dispatch payload contract` appears exactly once across
 #      orchestrator.md + orchestrator_append.md, whose copy carries a
@@ -37,7 +41,11 @@
 #      keeps its markers in prose bullets and has zero fenced blocks.
 #   A5 dead inline prompt - agents.<lane>.prompt, or a preset-scoped
 #      presets.<p>.<lane>.prompt on a non-orchestrator lane, coexists with a
-#      real body file (the inline copy silently wins; delete it).
+#      real body file. One copy is always dead, but which one depends on the
+#      channel: a native .opencode/agents/<lane>.md body WINS and leaves the
+#      inline key INERT, while a lone .opencode/oh-my-opencode-slim/<lane>.md
+#      is SHADOWED by the inline prompt (OMO resolvePrompt). Delete the inline
+#      key - it can never be the copy that runs.
 # Every routing input has its own override, defaulting to the live tree:
 #   ORCH_APPEND_MD    default .opencode/oh-my-opencode-slim/orchestrator_append.md
 #   OMO_PROMPTS_DIR   default .opencode/oh-my-opencode-slim
@@ -371,7 +379,9 @@ bad = 0
 body_dirs = [d for d in (prompts_dir, agents_dir) if d and os.path.isdir(d)]
 
 
-def has_body(lane):
+def body_paths(lane):
+    """Non-blank body files for the lane, one path per body directory."""
+    found = []
     for directory in body_dirs:
         path = os.path.join(directory, lane + ".md")
         try:
@@ -379,10 +389,14 @@ def has_body(lane):
                 # Non-blank, not merely non-empty: a lone newline still leaves
                 # the lane on the generic fallback sentence (A3e).
                 if fh.read().strip():
-                    return True
+                    found.append(path)
         except OSError:
             continue
-    return False
+    return found
+
+
+def has_body(lane):
+    return bool(body_paths(lane))
 
 
 def prompt_of(entry):
@@ -481,6 +495,23 @@ if directory and body_dirs:
             )
             bad += 1
 
+# A3f: a lane body in BOTH directories is a latent dead copy. The native
+# `.opencode/agents/<lane>.md` channel wins per-field under OMO 3.0.7, so the
+# OMO file silently stops running while passing every other check here.
+if directory and body_dirs:
+    for lane in directory:
+        if lane in EXEMPT:
+            continue
+        paths = body_paths(lane)
+        if len(paths) > 1:
+            print(
+                f"FAIL: routing: '{lane}' has a body file in BOTH {paths[0]} and "
+                f"{paths[1]} - the second copy is silently shadowed; keep the "
+                f"body in exactly one directory",
+                file=sys.stderr,
+            )
+            bad += 1
+
 # A4: one FIXED_POINT contract, in one place, and no copy in routing text.
 for lane, text in routing_lanes.items():
     if "FIXED_POINT" in text:
@@ -513,15 +544,20 @@ if "FIXED_POINT:" not in strip_dead_text(append_text):
     )
     bad += 1
 
-# A5: an inline prompt beside a real body is dead config that silently wins at
-# runtime (OMO resolves inlinePrompt before filePrompt). That includes a
-# preset-scoped lane prompt: routing it per preset hides it from the top-level
-# scan while still overriding the body file.
+# A5: an inline prompt beside a real body is always dead config, but which copy
+# wins depends on the channel. Probe-verified (ai-specialist): a native
+# `.opencode/agents/<lane>.md` body WINS, so the inline agents.prompt is INERT.
+# With only `.opencode/oh-my-opencode-slim/<lane>.md`, OMO's resolvePrompt lets
+# the inline prompt SHADOW the file, so the file is the dead copy. Either way
+# the inline key must go. That includes a preset-scoped lane prompt: routing it
+# per preset hides it from the top-level scan while still overriding the body.
 for lane, entry in agents.items():
     if isinstance(entry, dict) and "prompt" in entry and has_body(lane):
         print(
             f"FAIL: routing: '{lane}' has an inline agents.prompt coexisting "
-            f"with a body file - the inline copy silently wins; delete it",
+            f"with a body file - a native .opencode/agents/{lane}.md body wins "
+            f"and leaves the inline key INERT (otherwise the inline prompt "
+            f"shadows the OMO file); delete the inline key",
             file=sys.stderr,
         )
         bad += 1
@@ -535,8 +571,10 @@ for preset_name, block in presets.items():
         if "prompt" in entry and has_body(lane):
             print(
                 f"FAIL: routing: preset-scoped inline prompt at "
-                f"presets.{preset_name}.{lane} coexists with a body file - the "
-                f"inline copy silently wins; delete it",
+                f"presets.{preset_name}.{lane} coexists with a body file - a "
+                f"native .opencode/agents/{lane}.md body wins and leaves the "
+                f"inline key INERT (otherwise the inline prompt shadows the OMO "
+                f"file); delete the inline key",
                 file=sys.stderr,
             )
             bad += 1

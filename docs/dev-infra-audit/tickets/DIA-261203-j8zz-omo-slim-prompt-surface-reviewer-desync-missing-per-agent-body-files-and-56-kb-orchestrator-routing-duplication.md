@@ -173,6 +173,34 @@ VERIFICATION (measured, cycle 2): check-orchestrator-prompt-drift.bats 37 ok /
 make test-shell exit 0. Raw, unedited output:
 `.opencode/session/envelopes/DIA-261203-j8zz-cycle2-gates.txt`.
 
+CLOSEOUT (post-cycle-2, developer-adjudicated; no further review cycle):
+
+- ROUTING-TABLE CLAIM CORRECTED: the earlier bullets' "the DELEGATION
+  DIRECTORY in orchestrator.md is the single routing table" OVERSTATES the
+  shipped state. Accurate wording: the DELEGATION DIRECTORY in orchestrator.md
+  is the CANONICAL routing table, alongside minimal one-line role blurbs in
+  agents.<lane>.orchestratorPrompt; the conflict-prone delegate-when /
+  do-not-delegate rules were removed from the 9 strings.
+- ALTERNATIVES CONSIDERED (EBDV record required by AGENTS.md for policy-class
+  choices - the prose-similarity / embedding drift gate between the role
+  blurbs and the DELEGATION DIRECTORY was CONSIDERED and REJECTED: it is
+  false-positive prone and non-deterministic, with no stable threshold
+  separating a legitimate wording tweak from real drift. CHOSEN: the
+  structural trim to role-only one-line blurbs, whose shape the A2 line/byte
+  cap already gates. ACCEPTED residual seam: a stale duplicate role line
+  cannot actively misroute, because routing blurbs gate no tools and the
+  directory remains the dispatch source of truth.
+- DUAL-DIRECTORY SHADOW GUARD ADDED: the drift gate now fails when a
+  non-exempt DELEGATION DIRECTORY lane has a non-blank body file in BOTH
+  .opencode/oh-my-opencode-slim/<lane>.md and .opencode/agents/<lane>.md.
+  Under OMO 3.0.7 host fields the native agents body wins, so the other copy
+  is dead prompt text that every prior check passed. The auditor's advisory
+  hold on this seam is now closed in code (bats case A3f; 38/38 green).
+- MANUAL FOLLOW-UP (not an oversight): scripts/tickets update has no
+  --verification-file, so the ## Verification box line "No lane's behavior
+  changes except the deliberate reviewer merge" keeps its superseded wording;
+  the VERIFICATION CLAIM AMENDMENT above remains its record.
+
 ## Re-verify
 
 > To be filled at re-verify time.

@@ -31,12 +31,19 @@
 #   A3 body-less lanes - every listed lane resolves to a NON-EMPTY
 #      OMO_PROMPTS_DIR/<lane>.md or AGENTS_DIR/<lane>.md, except the
 #      designer / observer / code-navigator exemptions (no native body).
+#   A3f dual-directory shadow - a listed lane may have a body file in AT MOST
+#      ONE of the two body directories. Two non-blank copies existing at once
+#      are a latent defect: the losing copy is dead prompt text that no other
+#      check can see.
 #   A4 FIXED_POINT contract - no FIXED_POINT in any orchestratorPrompt, and
 #      the `## Dispatch payload contract` header appears exactly once across
 #      orchestrator.md + orchestrator_append.md, whose copy carries
 #      `FIXED_POINT:`.
 #   A5 dead inline prompt - an agents.<lane>.prompt coexisting with a real
-#      file-channel body is dead config (inline silently wins).
+#      file-channel body is dead config. Which copy wins depends on the
+#      channel: a native .opencode/agents/<lane>.md body WINS (inline key
+#      INERT), while a lone .opencode/oh-my-opencode-slim/<lane>.md is
+#      SHADOWED by the inline prompt. Either way the inline key is deleted.
 # Cycle-2 hardening (same ticket): the four holes these tests close are a byte
 # cap on routing text (A2e), whitespace-only body files (A3e), a FIXED_POINT:
 # marker living only in HTML-commented or fenced dead text (A4e), and a
@@ -673,6 +680,32 @@ JSONC
 }
 
 # ---------------------------------------------------------------------------
+# A3f - one body directory per lane (dual-directory shadow)
+# ---------------------------------------------------------------------------
+
+@test "check-orchestrator-prompt-drift: routing A3f body in BOTH directories FAILS (dead shadow copy)" {
+  dir="$(routing_fixture)"
+  write_dir_prompt "$dir" coder reviewer
+  write_append "$dir"
+  write_body "$dir" prompts coder
+  write_body "$dir" agents coder
+  write_body "$dir" prompts reviewer
+  write_config_agents "$dir/slim.jsonc"
+
+  # Both coder copies are non-blank, so the A3 body check passes and no other
+  # check fires: only the dual-directory guard can catch this tree. Under
+  # OMO 3.0.7 the native agents/coder.md wins per-field, so prompts/coder.md
+  # would silently never run.
+  run_checker "$dir"
+
+  assert_status 1
+  assert_output_contains "FAIL"
+  assert_output_contains "coder"
+  assert_output_contains "prompts/coder.md"
+  assert_output_contains "agents/coder.md"
+}
+
+# ---------------------------------------------------------------------------
 # A4 - FIXED_POINT contract uniqueness
 # ---------------------------------------------------------------------------
 
@@ -782,7 +815,7 @@ MD
 }
 
 # ---------------------------------------------------------------------------
-# A5 - dead inline prompt (inline silently wins over the file channel)
+# A5 - dead inline prompt (one channel always loses the copy)
 # ---------------------------------------------------------------------------
 
 @test "check-orchestrator-prompt-drift: routing A5a inline prompt shadowing a real body file FAILS" {
@@ -792,7 +825,7 @@ MD
   write_body "$dir" prompts coder
   write_body "$dir" prompts reviewer
   write_config_agents "$dir/slim.jsonc" '{
-    "coder": { "prompt": "Inline lane body that silently wins over coder.md." }
+    "coder": { "prompt": "Inline lane body copy that is dead config." }
   }'
 
   run_checker "$dir"
@@ -838,7 +871,7 @@ MD
   "presets": {
     "mimo-balanced": {
       "orchestrator": { "model": "test/model" },
-      "coder": { "prompt": "Inline lane body that silently wins over coder.md." }
+      "coder": { "prompt": "Inline lane body copy that is dead config." }
     },
     "openai-first-cost-balanced": {
       "orchestrator": { "model": "test/model" }

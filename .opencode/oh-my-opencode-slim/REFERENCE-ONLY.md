@@ -12,17 +12,17 @@ never a vendored copy.
 
 ## coder.md override provenance (DIA-128 / DIA-260831-h3i4)
 
-  DIA-128 dual-runtime prompt-precedence regression note (2026-08-13).
+  DIA-128 prompt-precedence regression note (2026-08-13).
   Project-level prompt override; loaded by OMO prompt-file search-order
   step 2 (project root directory), see docs/project-local-customization.md.
 
-  DUAL-RUNTIME NOTE (revised DIA-260831-h3i4): the project runtime wires
-  npm oh-my-opencode-slim@3.0.7 from the .opencode/opencode.jsonc plugin
-  array (tui.json aligned to the same pin), which reads prompt overrides
-  from this directory at runtime - so this FILE wins (the vendored checkout
-  itself stays REFERENCE-ONLY, see REFERENCE-ONLY.md). The inline prompts for coder
-  and analyzer were removed from oh-my-opencode-slim.jsonc so BOTH runtimes
-  now resolve to these files consistently (no override warning).
+  The npm runtime is oh-my-opencode-slim@3.0.7, wired from the
+  .opencode/opencode.jsonc plugin array (tui.json aligned to the same pin),
+  and it reads prompt overrides from this directory at runtime - so this
+  FILE wins (the vendored checkout itself stays REFERENCE-ONLY, see
+  REFERENCE-ONLY.md). The inline prompts for coder and analyzer were removed
+  from oh-my-opencode-slim.jsonc so these files are the resolved source (no
+  override warning).
 
   ON ANY OMO UPGRADE: re-verify prompt precedence semantics (inline vs file)
   and keep the warning-free invariant - never re-add an inline prompt beside
