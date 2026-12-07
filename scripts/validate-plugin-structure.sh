@@ -68,10 +68,13 @@ echo "=== Gate B: no duplicate shell definitions (manifest) ==="
 # DIA-261204-k6mf F5: keywordsCorrelate / evaluateTicketCorrelation /
 # isTicketGateBlocked left the list with the section-10 correlation code - a
 # name that no longer exists anywhere can only produce a vacuous PASS.
+# DIA-261203-uwmi, same reason: appendRow / captureConfigLoadSignal /
+# atomicWriteBootMarker (journal, ADR 16) and stallThresholdMinutes /
+# STALL_SWEEP_KEY (stall sweep) are gone. appendMessageRow stays - that seam
+# still lives in lib/permission-fast-resolve.ts.
 prohibited_symbols=(
   parseFrontmatterFields parseTicketDate scanTickets isMetaTaskBypass
-  appendRow appendMessageRow captureConfigLoadSignal atomicWriteBootMarker
-  stallThresholdMinutes STALL_SWEEP_KEY
+  appendMessageRow
   isFormatterIgnoredPath extractPatchPaths runEditTimeFormatter
   ToolCircuitBreaker CB_WINDOW_SIZE CB_ERROR_THRESHOLD CB_COOLDOWN_MS
   mintCapabilityToken verifyCapabilityToken CAPABILITY_SECRET

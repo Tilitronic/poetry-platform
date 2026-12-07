@@ -247,7 +247,7 @@ export function evaluateRoutingGate(
   return { violation: true, reason: "no ai-specialist gate record for ticket" }
 }
 
-/** Prefix the catch-block re-throw condition matches on (alongside TICKET GATE:). */
+/** Prefix the catch-block re-throw condition matches on. */
 export const ROUTING_GATE_PREFIX = "ROUTING GATE:"
 
 /** Blocking error thrown when the routing-order gate fires. */

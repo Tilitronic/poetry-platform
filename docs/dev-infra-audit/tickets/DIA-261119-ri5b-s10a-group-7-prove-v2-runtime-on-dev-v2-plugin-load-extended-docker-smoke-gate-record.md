@@ -66,3 +66,21 @@ Closed 2026-12-04: V2 runtime proven live (after DIA-261119-ui01 was closed).
   openspec-plan 8555, reviewer 6556.
 - Immutable git envelope injection dogfooded live across this session's two
   reviewer dispatches, with the gates evaluating authored text only.
+
+## UPDATE 2026-12-07 (DIA-261203-uwmi): 40978 is commit-scoped - re-measure, do not carry forward
+
+The `orchestrator 40978` figure in Evidence and Re-verify above is the
+RESOLVED runtime prompt surface, measured live on the 2.3.2 service at commit
+e8169c36. It is therefore COMMIT-SCOPED, not a property of the source tree.
+
+- Composed static source at the time of recording: orchestrator.md 6136 +
+  separator + orchestrator_append.md 33755 = 39893.
+- The 1085-byte delta is OMO assembly glue (the replacement .md applies first,
+  the append file is appended after, plus roster/displayName rewrites) plus any
+  drift since e8169c36.
+- The resolved number must be RE-MEASURED at this cycle's merge point instead
+  of carried forward.
+- The marker/structure gate deliberately does not byte-pin the prompt surface.
+  It must stay that way.
+
+Pointer recorded in DIA-261203-uwmi.

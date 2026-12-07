@@ -114,6 +114,14 @@ Items 1-7 describe narrower, simpler governance code than what runs today. Leavi
   would be invisible to it. Currently zero ask values exist in any of those
   surfaces, so this is coverage breadth, not an active violation.
 
+- 2026-12-07 prompt byte ruling recorded on DIA-261119-ri5b "S10a (group 7):
+  prove V2 runtime on dev-v2 - plugin load, extended docker smoke, gate
+  record": 40978 is the RESOLVED runtime surface measured live at e8169c36
+  (commit-scoped, not a source-tree property) and must be re-measured at this
+  cycle's merge point; the composed static source then was 6136 + 2 + 33755 =
+  39893, the 1085-byte delta being OMO assembly glue. See that ticket's UPDATE
+  block.
+
 - 2026-12-04 breaker denial-prefix trust basis (carried out of k6mf): live tool
   denials in the 2026-12-04 session arrived as a permission-rejected error
   whose message is exactly "Permission denied: " followed by the operation

@@ -455,25 +455,14 @@ describe('DIA-230: Full routing gate simulation (F4)', () => {
 
   it('F4b: ROUTING GATE error prefix matches catch-block re-throw condition', () => {
     // Verify the PRODUCTION routing gate error starts with "ROUTING GATE:"
-    // so it matches the catch-block re-throw condition alongside
-    // "TICKET GATE:". Uses the real production builder, not a local copy.
+    // so it matches the catch-block re-throw condition. Uses the real
+    // production builder, not a local copy.
     const routingError = buildRoutingGateError();
 
-    const ticketError = new Error('§10 TICKET GATE: no DIA ticket found for config-work dispatch.');
-
-    // Both must match the re-throw condition
+    // Must match the re-throw condition
     assert.ok(
       routingError.message.startsWith(ROUTING_GATE_PREFIX),
       'ROUTING GATE: error must start with ROUTING GATE:',
-    );
-    assert.ok(
-      routingError.message.startsWith('ROUTING GATE:') ||
-        routingError.message.startsWith('§10 TICKET GATE:'),
-      'catch-block re-throw condition covers ROUTING GATE: prefix',
-    );
-    assert.ok(
-      ticketError.message.startsWith('§10 TICKET GATE:'),
-      'TICKET GATE: error must start with §10 TICKET GATE:',
     );
     // The remediation pointer must not drift off the on-disk corpus.
     assert.ok(

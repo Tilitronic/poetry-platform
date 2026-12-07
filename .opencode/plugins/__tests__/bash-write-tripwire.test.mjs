@@ -17,8 +17,8 @@
  *   4. a non-coder lane running the same protected write -> no throw
  *      (out of scope);
  *   5. an unresolvable session id -> no throw (documented fail-open);
- *   6. the primary lane leg: childSessionAgent populated from a parsed
- *      task() output (tool.execute.after) -> throws;
+ *   6. the primary lane leg: childSessionAgent populated from
+ *      result.metadata.sessionID (tool.execute.after) -> throws;
  *   7. task 4.3 control: the same protected write with NO session.created
  *      and NO task() id -> no throw (proves the backfill is what resolved
  *      cases 1/2, not some other signal).
@@ -93,9 +93,9 @@ async function driveSessionCreated(harness, { id, agent, parentID }) {
 }
 
 /**
- * Seed the primary lane leg (childSessionAgent): a task() result whose
- * result.output carries a parseable child session id, exactly as
- * execute.after consumes it in production.
+ * Seed the primary lane leg (childSessionAgent): the live 2.3.2 subagent
+ * result whose metadata.sessionID is the child session id, exactly as
+ * execute.after consumes it in production (no id marker in the text).
  */
 async function driveTaskDispatch(harness, { parentID, childID, agent }) {
   await harness.after({
@@ -107,9 +107,12 @@ async function driveTaskDispatch(harness, { parentID, childID, agent }) {
     input: { agent, prompt: "implement campaign ticket DIA-260827-ft3z" },
     status: "completed",
     result: {
-      output:
-        `<task id="${childID}"><state>completed</state>` +
-        `<task_result>done</task_result></task>`,
+      metadata: { sessionID: childID, status: "running" },
+      output: {
+        sessionID: childID,
+        status: "running",
+        output: "Dispatch accepted; the result will arrive as a separate message.",
+      },
     },
   })
 }
@@ -146,7 +149,7 @@ async function runBash(harness, _ctx, { sessionID, command, callID, agent }) {
 test("coder + redirection into .opencode/session/ -> throws (denial names rule + target)", async () => {
   const { harness, ctx } = await makeHarness()
   const sessionID = "ses_ft3z_coder_1"
-  // Backfill only: no task() dispatch, so no parsed task id exists for this
+  // Backfill only: no task() dispatch, so no child session id exists for this
   // session (task 4.3 acceptance - the sessionAgent map is what resolves).
   await driveSessionCreated(harness, {
     id: sessionID,
@@ -245,7 +248,7 @@ test("unresolvable session id -> no throw (documented fail-open)", async () => {
 })
 
 
-test("primary leg: childSessionAgent from a parsed task() id -> throws", async () => {
+test("primary leg: childSessionAgent from result.metadata.sessionID -> throws", async () => {
   const { harness, ctx } = await makeHarness()
   const parentID = "ses_ft3z_parent_task"
   const childID = "ses_ft3z_child_task"

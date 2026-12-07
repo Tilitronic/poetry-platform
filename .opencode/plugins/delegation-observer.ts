@@ -13,7 +13,7 @@
  *    event carries sessionID/tool/id at top level and the tool args as
  *    `input` (V1 read them from output.args).
  *  - "execute.after" (ctx.tool.hook) - A2 child-session capture (from
- *    result.metadata.sessionID, with the V1 text parser as fallback) + DIA-105
+ *    result.metadata.sessionID) + DIA-105
  *    edit-time formatter hook (PostToolUse pattern): after an agent edits a
  *    file via edit/write/patch, run `npx --no-install prettier --write` on the
  *    touched file(s) so formatting diffs do not accumulate until the DIA-094
@@ -131,27 +131,6 @@ const ROUTING_WRITE_KEY = Symbol.for("delegation-observer.routingWriteTimer")
 
 
 // Capability token logic now lives in lib/capability.ts — shell re-exports above (A1)
-
-/**
- * Parse a task() tool result to recover the child session id.
- * SECONDARY fallback only (DIA-261119-ui01): on 2.3.2 the authoritative id is
- * `event.result.metadata.sessionID` - a completed subagent result carries none
- * of these markers. Kept for providers/tests that still wrap the id in the
- * result text. Mirrors the established parser
- * (oh-my-opencode-slim/src/utils/task.ts:20-38): `task_id: ses_123` and/or XML
- * `<task id="...">`. In OpenCode the task_id IS the spawned child session id.
- */
-function parseTaskIdFromTaskOutput(output: string): string | undefined {
-  const xmlMatch = /<task\s+[^>]*\bid=["']([^"']+)["'][^>]*>/i.exec(output)
-  if (xmlMatch) return xmlMatch[1]
-
-  for (const line of output.split(/\r?\n/)) {
-    const match = /^task_id:\s*([^\s()]+)(?:\s*\(.*)?$/.exec(line.trim())
-    if (match) return match[1]
-  }
-
-  return undefined
-}
 
 /**
  * Extract the WORKTREE assertion from a task() payload (description + prompt).
@@ -1566,10 +1545,9 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
       rootSessionIds.add(input.sessionID)
 
       const text = typeof output?.output === "string" ? output.output : ""
-      // A2 (B3): child identity is result.metadata.sessionID on 2.3.2. The V1
-      // text parser stays as a fallback for providers that still wrap the
-      // child id in the result text, but it never decides success.
-      const taskId = metaSessionID ?? parseTaskIdFromTaskOutput(text)
+      // A2 (B3): child identity is result.metadata.sessionID on 2.3.2 - the
+      // only source; a completed result carries no id marker in its text.
+      const taskId = metaSessionID
 
       const taskArgs = (input.args ?? {}) as Record<string, unknown>
       const agentName =

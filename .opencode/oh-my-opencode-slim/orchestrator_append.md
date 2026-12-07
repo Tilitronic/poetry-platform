@@ -346,8 +346,11 @@ gates hard-throw on, and the orchestrator discipline that avoids the throws.
 - Config-work routing gate: a coder dispatch naming a
   config path throws UNLESS a verification-only marker ("verification-only",
   "read-only verification", "verify-only") is present in the dispatch text,
-  OR a prior ai-specialist PARACRINE dispatch.started row exists in the
-  SAME session (a plain delegation row does not count).
+  OR an ai-specialist gate RECORD for the dispatch's governing ticket exists
+  in the on-disk learnings corpus (.opencode/learnings/external-patterns/
+  headers or the learnings index; lib/routing-gate.ts). A tickets-directory
+  file, a body-only mention, or a same-session dispatch without a record does
+  not count - the record is ticket-scoped on disk, not session-scoped.
 
 ### ORCHESTRATOR DISCIPLINE (not enforced - these are how you avoid the throws)
 
@@ -365,9 +368,10 @@ gates hard-throw on, and the orchestrator discipline that avoids the throws.
 - Verification / run-gates: the marker phrases above are a DECLARATION of
   read-only work; never stamp one on a lane that edits config (routing gate
   is fail-open by design - the diff still passes reviewer + ai-auditor).
-- Config implementation: requires the prior ai-specialist dispatch (gate row
-  above); registering the findings in .opencode/learnings/ remains the
-  process obligation.
+- Config implementation: requires an ai-specialist gate RECORD on disk for
+  the governing ticket (gate row above); registering the findings in
+  .opencode/learnings/external-patterns/ is both the process obligation and
+  the gate evidence.
 
 Templates (copy-pasteable, adjust <...>):
 
@@ -382,7 +386,7 @@ Templates (copy-pasteable, adjust <...>):
     ROLE: verifier
     REPORT: RESULT, ROLE, FILES_TOUCHED, VERIFICATION_EVIDENCE, COMMANDS_RUN, BLOCKERS
 
-    # config implementation (ai-specialist gate already done this session)
+    # config implementation (ai-specialist gate record on disk for this ticket)
     campaign ticket DIA-<id>. Implement <change> in <config path>.
     Findings registered in .opencode/learnings/external-patterns/.
 

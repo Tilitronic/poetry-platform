@@ -49,19 +49,26 @@ run_gate_on_fixture() {
 }
 
 # Write a minimal CLEAN shell that passes Gate A + Gate B (used to isolate Gate C fixtures).
+# Imports mirror the live five retained libs: capability, ticket-gate, formatter,
+# circuit-breaker, errors. A fixture that imported deleted libs would pass the
+# grep gates while proving nothing about the surface they protect. One symbol per
+# line: Gate A's usage regex expects a `;`/`(`/`=` AFTER the symbol, so a symbol
+# ending its line reads as unused.
 write_clean_plugin() {
   local target="${1:-$PLUGIN}"
   cat > "$target" <<'CLEAN'
 import { mintCapabilityToken, verifyCapabilityToken } from "./lib/capability.ts"
-import { scanTickets, parseFrontmatterFields, parseTicketDate, keywordsCorrelate, evaluateTicketCorrelation, isMetaTaskBypass, isTicketGateBlocked, TICKET_ID_RE, TICKET_ID_FIND_RE } from "./lib/ticket-gate.ts"
-import { isFormatterIgnoredPath, extractPatchPaths, runEditTimeFormatter, FORMATTER_MAX_BYTES } from "./lib/formatter.ts"
-import { ToolCircuitBreaker, CB_WINDOW_SIZE, CB_ERROR_THRESHOLD, CB_COOLDOWN_MS } from "./lib/circuit-breaker.ts"
+import { scanTickets, isMetaTaskBypass } from "./lib/ticket-gate.ts"
+import { runEditTimeFormatter } from "./lib/formatter.ts"
+import { ToolCircuitBreaker } from "./lib/circuit-breaker.ts"
 import { errorMessage } from "./lib/errors.ts"
-const _a = mintCapabilityToken; const _b = verifyCapabilityToken; const _c = scanTickets; const _d = parseFrontmatterFields; const _e = parseTicketDate
-const _f = keywordsCorrelate; const _g = evaluateTicketCorrelation; const _h = isMetaTaskBypass; const _i = isTicketGateBlocked
-const _j = TICKET_ID_RE; const _k = TICKET_ID_FIND_RE
-const _s = isFormatterIgnoredPath; const _t = extractPatchPaths; const _u = runEditTimeFormatter; const _v = FORMATTER_MAX_BYTES
-const _w = ToolCircuitBreaker; const _x = CB_WINDOW_SIZE; const _y = CB_ERROR_THRESHOLD; const _z = CB_COOLDOWN_MS; const _err = errorMessage
+const _a = mintCapabilityToken;
+const _b = verifyCapabilityToken;
+const _c = scanTickets;
+const _d = isMetaTaskBypass;
+const _e = runEditTimeFormatter;
+const _f = ToolCircuitBreaker;
+const _g = errorMessage;
 CLEAN
 }
 
@@ -105,19 +112,16 @@ count_symbol_outside_import() {
     local root="$1"
     cat > "$root/.opencode/plugins/delegation-observer.ts" <<'FIXTURE'
 import { mintCapabilityToken, verifyCapabilityToken } from "./lib/capability.ts"
-import { scanTickets } from "./lib/ticket-gate.ts"
-import { createRegistry } from "./lib/registry.ts"
-import { stallThresholdMinutes } from "./lib/stall-sweep.ts"
-import { isFormatterIgnoredPath } from "./lib/formatter.ts"
+import { isMetaTaskBypass } from "./lib/ticket-gate.ts"
+import { runEditTimeFormatter } from "./lib/formatter.ts"
 import { ToolCircuitBreaker } from "./lib/circuit-breaker.ts"
 import { errorMessage } from "./lib/errors.ts"
-const _x = scanTickets
-const _z = createRegistry
-const _a = stallThresholdMinutes
-const _b = isFormatterIgnoredPath
-const _c = ToolCircuitBreaker
-const _d = errorMessage
-const _e = verifyCapabilityToken
+const _a = mintCapabilityToken;
+const _b = verifyCapabilityToken;
+const _d = isMetaTaskBypass;
+const _e = runEditTimeFormatter;
+const _f = ToolCircuitBreaker;
+const _g = errorMessage;
 FIXTURE
   }
   run_gate_on_fixture fixture_setup
@@ -134,9 +138,8 @@ FIXTURE
 
 @test "Gate B structural: shell contains no prohibited seam definitions or policy constants (manifest)" {
   prohibited_symbols=(
-    parseFrontmatterFields parseTicketDate keywordsCorrelate scanTickets evaluateTicketCorrelation isMetaTaskBypass isTicketGateBlocked
-    appendRow appendMessageRow captureConfigLoadSignal atomicWriteBootMarker
-    stallThresholdMinutes STALL_SWEEP_KEY
+    parseFrontmatterFields parseTicketDate scanTickets isMetaTaskBypass
+    appendMessageRow
     isFormatterIgnoredPath extractPatchPaths runEditTimeFormatter
     ToolCircuitBreaker CB_WINDOW_SIZE CB_ERROR_THRESHOLD CB_COOLDOWN_MS
     mintCapabilityToken verifyCapabilityToken CAPABILITY_SECRET
@@ -153,10 +156,8 @@ FIXTURE
     local root="$1"
     cat > "$root/.opencode/plugins/delegation-observer.ts" <<'FIXTURE'
 import { mintCapabilityToken, verifyCapabilityToken } from "./lib/capability.ts"
-import { scanTickets, parseFrontmatterFields } from "./lib/ticket-gate.ts"
-import { createRegistry } from "./lib/registry.ts"
-import { stallThresholdMinutes, STALL_SWEEP_KEY, STALL_SWEEP_INTERVAL_MS } from "./lib/stall-sweep.ts"
-import { isFormatterIgnoredPath } from "./lib/formatter.ts"
+import { scanTickets, isMetaTaskBypass } from "./lib/ticket-gate.ts"
+import { runEditTimeFormatter } from "./lib/formatter.ts"
 import { ToolCircuitBreaker } from "./lib/circuit-breaker.ts"
 import { errorMessage } from "./lib/errors.ts"
 function getStallMinutes(envName, fallback) {
@@ -167,9 +168,15 @@ function getStallMinutes(envName, fallback) {
 }
 const STALL_INTERVAL = 60_000
 const MY_STALL_KEY = Symbol.for("delegation-observer.stallSweepInterval")
-const _a = mintCapabilityToken; const _b = verifyCapabilityToken; const _c = scanTickets; const _d = parseFrontmatterFields
-const _g = createRegistry; const _h = stallThresholdMinutes
-const _i = STALL_SWEEP_KEY; const _j = STALL_SWEEP_INTERVAL_MS; const _k = isFormatterIgnoredPath; const _l = ToolCircuitBreaker; const _m = errorMessage
+const _a = mintCapabilityToken;
+const _b = verifyCapabilityToken;
+const _c = scanTickets;
+const _d = isMetaTaskBypass;
+const _e = runEditTimeFormatter;
+const _f = ToolCircuitBreaker;
+const _g = errorMessage;
+const _h = STALL_INTERVAL;
+const _i = MY_STALL_KEY;
 FIXTURE
   }
   run_gate_on_fixture fixture_setup_renamed_stall
@@ -183,11 +190,9 @@ FIXTURE
   fixture_setup_formatter_dup() {
     local root="$1"
     cat > "$root/.opencode/plugins/delegation-observer.ts" <<'FIXTURE'
-import { mintCapabilityToken } from "./lib/capability.ts"
-import { scanTickets } from "./lib/ticket-gate.ts"
-import { createRegistry } from "./lib/registry.ts"
-import { stallThresholdMinutes, STALL_SWEEP_KEY } from "./lib/stall-sweep.ts"
-import { isFormatterIgnoredPath, extractPatchPaths, runEditTimeFormatter } from "./lib/formatter.ts"
+import { mintCapabilityToken, verifyCapabilityToken } from "./lib/capability.ts"
+import { scanTickets, isMetaTaskBypass } from "./lib/ticket-gate.ts"
+import { runEditTimeFormatter } from "./lib/formatter.ts"
 import { ToolCircuitBreaker } from "./lib/circuit-breaker.ts"
 import { errorMessage } from "./lib/errors.ts"
 const MY_FORMATTER_LIMIT = 1024 * 1024
@@ -196,9 +201,13 @@ const MY_IGNORE_LIST = [".opencode/session/", "knowledge/"]
 function checkIgnored(filePath, root) {
   return MY_IGNORE_LIST.some(p => filePath.startsWith(p))
 }
-const _a = mintCapabilityToken; const _b = scanTickets
-const _e = createRegistry; const _f = stallThresholdMinutes; const _g = STALL_SWEEP_KEY; const _h = isFormatterIgnoredPath
-const _i = extractPatchPaths; const _j = runEditTimeFormatter; const _k = ToolCircuitBreaker; const _l = errorMessage
+const _a = mintCapabilityToken;
+const _b = verifyCapabilityToken;
+const _c = scanTickets;
+const _d = isMetaTaskBypass;
+const _e = runEditTimeFormatter;
+const _f = ToolCircuitBreaker;
+const _g = errorMessage;
 FIXTURE
   }
   run_gate_on_fixture fixture_setup_formatter_dup
@@ -227,12 +236,12 @@ FIXTURE
   assert_status 0
 }
 
-@test "Gate C NEGATIVE FIXTURE: test file importing alternate alias createStallSweeper instead of canonical createStallSweep — gate must FAIL" {
+@test "Gate C NEGATIVE FIXTURE: test file importing removed alias checkTicketGate instead of the canonical createTicketGate — gate must FAIL" {
   fixture_setup_gateC_alt() {
     local root="$1"
     write_clean_plugin "$root/.opencode/plugins/delegation-observer.ts"
     cat > "$root/.opencode/plugins/__tests__/_gateC-fixture-alternate.test.mjs" <<'FIXTURE'
-import { createStallSweeper } from "../lib/stall-sweep.ts"
+import { checkTicketGate } from "../lib/ticket-gate.ts"
 import { describe, it } from "node:test"
 describe("fixture", () => { it("dummy", () => {}) })
 FIXTURE
@@ -240,7 +249,7 @@ FIXTURE
   run_gate_on_fixture fixture_setup_gateC_alt
   assert_status 1
   assert_output_contains "FAIL"
-  assert_output_contains "createStallSweeper"
+  assert_output_contains "checkTicketGate"
   current=$(sha256sum "$PLUGIN" | awk '{print $1}')
   [ "$current" = "$PLUGIN_CHECKSUM_BEFORE" ] || { echo "Real plugin clobbered!" >&2; return 1; }
 }
@@ -252,7 +261,7 @@ FIXTURE
     cat > "$root/.opencode/plugins/__tests__/_gateC-fixture-probe.test.mjs" <<'FIXTURE'
 import * as mod from "../lib/ticket-gate.ts"
 function requireAny(names) { for (const n of names) if (mod[n] !== undefined) return mod[n] }
-const fn = requireAny(["scanTickets", "scan", "parseAndExec"])
+const fn = requireAny(["scanTickets", "scan"])
 FIXTURE
   }
   run_gate_on_fixture fixture_setup_gateC_probe
