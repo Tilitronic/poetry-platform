@@ -129,3 +129,72 @@ Items 1-7 describe narrower, simpler governance code than what runs today. Leavi
   prefix on the structured error message only. The remaining unverified point
   is that the host delivers it on the after-hook error channel rather than only
   in free-form output - verify that before widening the exclusion.
+
+## UPDATE 2026-12-07 (DIA-261112-exon cleanup cycle): what landed, and what did NOT close
+
+The cleanup cycle (campaign DIA-261112-exon) landed the drift-clearing items
+recorded above. Commit by commit:
+
+e2153652 (fix(config): clear the four accumulated drift items on DIA-261203-uwmi)
+
+- ITEM 1: the config-work routing gate description is now on-disk-learnings
+  based (`lib/routing-gate.ts` `hasPriorAiSpecialistGate`), not the retired
+  session-scoped PARACRINE `dispatch.started` row. Gate-enforced clause,
+  discipline bullet and template header all updated.
+- ITEM 2: the AGENTS.md rule was rewritten to the live rule - one governing
+  id, that id must name an OPEN ticket, no weak-correlation pass and no
+  warn-and-allow; escapes are the meta-task carve-out, a pre-minted capability
+  token, and the no-ticket-required lanes.
+- ITEM 3a: dead `parseTaskIdFromTaskOutput` (V1 result-text parser) removed
+  from `delegation-observer.ts`; the child id comes from
+  `result.metadata.sessionID` only.
+- ITEM 3b/3c: two stale probes repointed - the mocked section-10 error-prefix
+  assertions dropped from `scripts/__tests__/routing-order-gate.test.mjs`, the
+  bats fixtures rewritten against the live five-lib surface, and the
+  bash-write-tripwire seed repointed to the live `metadata.sessionID` result
+  shape.
+- ITEM 4: the prompt-byte ruling recorded as an UPDATE block on the CLOSED
+  DIA-261119-ri5b.
+
+70c03da0 (fix(config): apply the DIA-261203-uwmi review findings)
+
+- A1: the R1 mirror block in `orchestrator_append.md` (third copy of the dead
+  weak/keyword rule) rewritten against the live code.
+- A2: the AGENTS.md lead-in scope fixed - it no longer frames the gate as the
+  deleted section-10 config-work correlation.
+- A3: the dead bats leg asserting `TICKET_ID_FIND_RE` outside its import
+  removed.
+- A4: the missing imported-but-unused (total=2, usage=0) negative fixture
+  added and proved against the gate.
+- B1: the `skills` key and its comment block removed from
+  `.opencode/opencode.jsonc`; absence is the documented default.
+- B2: bash tripwire attribution made fail-closed caller-side - an unattributed
+  session gets the scope lane and a model-visible deny instead of a silent
+  pass, because the child id arrives only as
+  `event.result.metadata.sessionID`.
+
+3b8387c6 (DIA-261112-exon)
+
+- One gate comment brought to past tense: the retained `appendMessageRow`
+  manifest entry now reads as a deliberate anti-resurrection guard.
+- Adjacent bookkeeping in 1740bf9c: plugin count 3 -> 2 in
+  `docs/dev-infra-audit/opencode-infrastructure.md`, and the Gate B comment
+  that still named the deleted `lib/permission-fast-resolve.ts` seam.
+
+What this UPDATE does NOT do - read this before assuming the ticket is done:
+
+- The three checkboxes in `## Verification` remain UNCHECKED. None of them is
+  satisfied by the commits above.
+- Items 1-8 still lack per-item owners: no implementing ticket and no ADR 16
+  retention edit exists for any of them. Clearing doc drift is not the same
+  work as deciding each item's disposition.
+- Item 8 is still unresolved: the routing gate reads the learnings corpus only,
+  while ADR 16 line 167 says it reads `docs/dev-infra-audit/tickets/` as well.
+  Code and ADR disagree and nothing has been amended.
+- The ticket-gate regression matrix still has to be updated to match the
+  simplified gate. Retiring the weak-correlation and section-10 assertions
+  leaves the matrix smaller than the gate it is supposed to pin; that rewrite
+  is still owed.
+
+`## Fix` and `## Re-verify` stay placeholders: this is a progress UPDATE, not a
+closeout.

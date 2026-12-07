@@ -84,3 +84,28 @@ e8169c36. It is therefore COMMIT-SCOPED, not a property of the source tree.
   It must stay that way.
 
 Pointer recorded in DIA-261203-uwmi.
+
+## UPDATE 2026-12-07 (DIA-261112-exon Phase 5): re-measured at 3b8387c6 - 40978 stays retired
+
+The re-measurement owed above is done. Commit-scoped figures at HEAD
+3b8387c6 on branch migration/DIA-261112-exon, OpenCode 2.3.2:
+
+- Composed static source pair at
+  `.opencode/oh-my-opencode-slim/`: `orchestrator.md` = 6136,
+  `orchestrator_append.md` = 34283 => 40419 (+2 separator = 40421).
+- Resolved orchestrator `.system` = 41506 bytes.
+- 41506 - 40421 = 1085, the invariant OMO assembly-glue delta: the replacement
+  `.md` applies first, the append file is appended after, plus roster and
+  displayName rewrites.
+
+The 40978 figure measured at e8169c36 is retired and must NOT be carried
+forward into any later cycle: it described a different static pair and a
+different commit, not the source tree. Re-measure at each merge point.
+
+The source pair is controlled by a MARKER GATE, not by a byte pin. The
+marker/structure gate deliberately does not byte-pin the prompt surface, and it
+must stay that way - the only invariant that survives across prompt edits is
+the 1085-byte assembly delta, and even that is a property of the OMO version,
+not of this repo.
+
+This is a measurement UPDATE only. The ticket stays CLOSED.

@@ -73,6 +73,37 @@ Nothing in this ticket was closed; a partial deletion set would leave the tree h
 
   STAYS OPEN, explicitly NOT part of this commit: 3.2 the circuit-breaker module (`lib/circuit-breaker.ts`), 3.3 the capability module (`lib/capability.ts` + its AGENTS.md doc half), 3.4 the session-id tool (`.opencode/tools/get-my-session-id.ts`), and 3.8 the structure-gate shrink (`scripts/validate-plugin-structure.sh`). `status` remains OPEN.
 
+- 2026-12-07 (campaign DIA-261112-exon, bookkeeping closeout at 3b8387c6).
+  Item-by-item state after the cycle:
+
+  3.1 DONE. `preset-model-guard.ts`, its three suites
+  (`preset-model-guard.dia260918-t{1,3,5}.test.mjs`) and the shared fixture
+  were deleted in 85b16450, under the recorded DIA-261119-xy1n waiver: that
+  edge is OVERRIDDEN, not satisfied, and `blocked_by` stays
+  `[DIA-261119-xy1n, DIA-261204-bnr2]` as-is.
+
+  `lib/bash-write-gate.ts`: EXCLUDED from this ticket's scope and RETAINED per
+  DIA-261204-bnr2. Do not delete, shrink, re-point or disable it. It is the
+  real guard for writes; the permission `ask` rule is not a guard, because
+  headless unattended resolution turns `ask` into allow. Its absence from the
+  Gate A retained map in `scripts/validate-plugin-structure.sh:35-42` is now
+  its own ticket - nothing structural currently stops its deletion.
+
+  `permission-ask-watchdog.ts`: RETAINED - the small ask-timeout tier kept by
+  ADR 16 (`.sdd/dev-infra/architecture.md:171`).
+
+  3.2 `lib/circuit-breaker.ts`: NOT deleted. It was ported to V2 and stays
+  live under DIA-261204-k6mf: imported at
+  `.opencode/plugins/delegation-observer.ts:73` (`ToolCircuitBreaker`) and
+  instantiated at `:842` (145 lines). V2 has no `doom_loop` action, so the
+  module cannot be removed without a separate review.
+
+  Still OPEN: 3.3 `lib/capability.ts` (+ its AGENTS.md doc half), 3.4
+  `.opencode/tools/get-my-session-id.ts`, and 3.8 the
+  `scripts/validate-plugin-structure.sh` shrink (`gateA_symbols` at :35 and
+  `retained` at :42 still map capability/formatter/circuit-breaker).
+  `status` remains OPEN.
+
 ## Re-verify
 
 > To be filled at re-verify time.
