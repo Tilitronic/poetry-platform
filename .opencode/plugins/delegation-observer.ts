@@ -353,10 +353,12 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
   // captured from the session.created event (info.agent; precedent: the V1
   // needs-input plugin's sessionMeta). A best-effort WIDENING of the
   // childSessionAgent lookup above - it covers root sessions and dispatches
-  // whose task() output carried no parseable id - NOT a boundary. In-memory
-  // only: sessions predating a plugin/OpenCode restart and task_revive
-  // sessions are never seeded here (fail-open; see the bash tripwire branch
-  // in tool.execute.before for the full honesty list).
+  // whose completed result carried no child id (the id arrives ONLY as
+  // result.metadata.sessionID; no text parser exists any more) - NOT a
+  // boundary. In-memory only: sessions predating a plugin/OpenCode restart and
+  // task_revive sessions are never seeded here, and a session no map knows has
+  // its protected-path writes DENIED - fail closed, never silently allowed.
+  // See the bash tripwire branch in tool.execute.before for the honesty list.
   const sessionAgent = new Map<string, string>()
 
   // DIA-220: per-session worktree paths for apoptosis cleanup. Populated
@@ -1771,8 +1773,11 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
         // DIA-260827-ft3z task 4.3: lane backfill for the bash write
         // tripwire (precedent: the V1 needs-input plugin's sessionMeta.agent).
         // Covers sessions created after plugin load - root sessions and
-        // dispatches whose task() output carried no parseable id - and only
-        // those; pre-restart and task_revive sessions stay fail-open.
+        // dispatches whose completed result carried no child id (the id
+        // arrives ONLY as result.metadata.sessionID; no text parser exists any
+        // more) - and only those. Pre-restart and task_revive sessions never
+        // land here; a session that cannot be attributed has its protected
+        // writes DENIED (fail closed - see the tripwire honesty list).
         if (typeof data.agent === "string" && data.agent) {
           sessionAgent.set(data.sessionID, data.agent)
         }

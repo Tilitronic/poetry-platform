@@ -373,20 +373,23 @@ JSONC
   assert_output_not_contains "ARGS:"
 }
 
-# --- DIA-260928-nm2u: unattended gate env export (permission-stall-hardening ADR-002) ---
+# --- DIA-261112-exon: launcher env contract (the OPENCODE_UNATTENDED gate env is retired) ---
 
-@test "overnight: exports OPENCODE_UNATTENDED=1 before exec (fast-resolve gate)" {
-  # The plugin fast path (permission-stall-hardening) gates per-ask on
-  # OPENCODE_UNATTENDED === "1"; this launcher is the sanctioned unattended
-  # entry point and must export it before exec'ing opencode. Self-contained
-  # fake (argv + the gate var) because install_fake_opencode's fake predates
-  # the contract; env -u keeps the assertion hermetic against the runner env.
+@test "overnight: exports OPENCODE_CONFIG + OPENCODE_PERMISSION before exec, and no OPENCODE_UNATTENDED gate env" {
+  # The deleted unattended fast-resolve gate was the only reader of
+  # OPENCODE_UNATTENDED, so the launcher stops exporting it (dead residue).
+  # What the launcher still owes the child is its config contract: the config
+  # path and the hardened payload, both exported before exec. Self-contained
+  # fake (argv + those vars) because install_fake_opencode's fake predates this
+  # contract; env -u keeps the absence assertion hermetic.
   require_node
-  fakes="$BATS_TEST_TMPDIR/fakes-unattended-gate"
+  fakes="$BATS_TEST_TMPDIR/fakes-launcher-env"
   mkdir -p "$fakes"
   cat > "$fakes/opencode" <<'FAKEOPENCODE'
 #!/usr/bin/env bash
 printf 'ARGS: %s\n' "$*"
+printf 'OPENCODE_CONFIG=%s\n' "${OPENCODE_CONFIG:-}"
+printf 'OPENCODE_PERMISSION=%s\n' "${OPENCODE_PERMISSION:-}"
 printf 'OPENCODE_UNATTENDED=%s\n' "${OPENCODE_UNATTENDED:-}"
 FAKEOPENCODE
   chmod +x "$fakes/opencode"
@@ -395,5 +398,9 @@ FAKEOPENCODE
   run env -u OPENCODE_UNATTENDED PATH="$fakes:/usr/bin:/bin" NODE_BIN="$NODE_BIN" bash "$tree/scripts/overnight.sh"
 
   assert_status 0
-  assert_output_contains "OPENCODE_UNATTENDED=1"
+  assert_output_contains "OPENCODE_CONFIG=$tree/.opencode/opencode-overnight.jsonc"
+  assert_output_contains "OPENCODE_PERMISSION={"
+  # Anti-resurrection: the retired gate env must not come back.
+  assert_output_contains "OPENCODE_UNATTENDED="
+  assert_output_not_contains "OPENCODE_UNATTENDED=1"
 }

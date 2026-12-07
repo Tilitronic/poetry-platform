@@ -183,15 +183,21 @@ FAKEMAKE
 @test "verify-pre-push: carries no host-local bun leg; verify:python follows make test-config (DIA-261119-ud0v)" {
   # Static pin: the V1 needs-input toast leg is GONE from the ladder. While it
   # existed its suite hard-failed EVERY push under `set -e` once deleted, so
-  # absence is the invariant now: no `bun test` invocation may survive, and
+  # absence is the invariant now: no host-local bun invocation may survive, and
   # make test-config must still sit before pnpm verify:python. Relative order,
   # not absolute line numbers, so other ladder edits stay green.
+  #
+  # The pin matches every spelling a re-added leg can take - `bun test`,
+  # `bun run ...`, `bun x ...`, `bun install`, `bun --...` and a `$BUN`/`${BUN}`
+  # variable - because a literal "bun test" search would let `bun run` or a
+  # variable-routed runner through. The hook's one surviving "bun" mention is
+  # prose ("the host-local bun behavioral gate"), which no form here matches.
   local config_line python_line
   config_line="$(grep -nF 'run_workspace "make test-config"' "$SCRIPTS_DIR/verify-pre-push.sh" | head -n 1 | cut -d: -f1)"
   python_line="$(grep -nF 'run_workspace "pnpm verify:python"' "$SCRIPTS_DIR/verify-pre-push.sh" | head -n 1 | cut -d: -f1)"
   [ -n "$config_line" ] && [ -n "$python_line" ]
   [ "$config_line" -lt "$python_line" ]
-  [ "$(grep -cF 'bun test' "$SCRIPTS_DIR/verify-pre-push.sh")" -eq 0 ]
+  [ "$(grep -cE '(\$\{?BUN\}?|(^|[^[:alnum:]_])bun[[:space:]]+(test|run|x|install|--))' "$SCRIPTS_DIR/verify-pre-push.sh")" -eq 0 ]
   run grep -F 'make test-harness' "$SCRIPTS_DIR/verify-pre-push.sh"
   [ "$status" -ne 0 ]
 }

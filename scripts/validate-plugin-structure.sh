@@ -70,8 +70,8 @@ echo "=== Gate B: no duplicate shell definitions (manifest) ==="
 # name that no longer exists anywhere can only produce a vacuous PASS.
 # DIA-261203-uwmi, same reason: appendRow / captureConfigLoadSignal /
 # atomicWriteBootMarker (journal, ADR 16) and stallThresholdMinutes /
-# STALL_SWEEP_KEY (stall sweep) are gone. appendMessageRow stays - that seam
-# was removed with the V1 tier.
+# STALL_SWEEP_KEY (stall sweep) are gone. appendMessageRow stays on purpose:
+# an anti-resurrection guard on a name that must not come back.
 prohibited_symbols=(
   parseFrontmatterFields parseTicketDate scanTickets isMetaTaskBypass
   appendMessageRow
