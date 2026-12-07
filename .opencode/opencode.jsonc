@@ -149,19 +149,16 @@
     { "action": "tool.use", "resource": "edit:*scripts/lsp-versions.env", "effect": "allow" }
   ],
 
-  // LSP enables type-aware diagnostics for the AI.
-  "lsp": true,
-
   // ---------------------------------------------------------------------------
   // Agent Definitions
   // ---------------------------------------------------------------------------
   "agent": {
     // Disable built-in OpenCode subagents (we use OMO Slim managed ones)
     "explore": {
-      "disable": true
+      "disabled": true
     },
     "general": {
-      "disable": true
+      "disabled": true
     },
     // DIA-260831-h3i4 builtin containment: native build/plan bypass the
     // orchestrator lanes and the DIA-217 ticket gate (broad edit/bash), so
@@ -169,13 +166,13 @@
     // agent (verified absent from `opencode agent list`) and the flag is a
     // guard. All implementation flows through @coder with an OPEN ticket.
     "build": {
-      "disable": true
+      "disabled": true
     },
     "plan": {
-      "disable": true
+      "disabled": true
     },
     "scout": {
-      "disable": true
+      "disabled": true
     },
     // Agent modes/colors + permissions (merged from the old opencode.json)
     // The orchestrator is the plugin's real delegating agent (oh-my-opencode-slim@3.0.7
@@ -273,7 +270,6 @@
         "cancel_task": "allow",
         "mint_capability": "allow",
         "list": "allow",
-        "lsp": "allow",
         "question": "allow",
         "wait_for_user": "allow",
         "todowrite": "allow",
@@ -693,13 +689,7 @@
   // Skills — dynamic loading from remote sources
   // ---------------------------------------------------------------------------
   // Skills in .opencode/skills/ are always loaded locally.
-  // skills.urls allows pulling additional skills from GitHub or other URLs at startup.
-  // Format: URL to a tar.gz archive containing SKILL.md directories.
-  // Example: "https://github.com/org/poetry-skills/archive/main.tar.gz#path=skills/"
-  // Currently empty — enable by publishing custom skills to a remote archive.
-  "skills": {
-    "urls": []
-  },
+  "skills": [],
 
   // ---------------------------------------------------------------------------
   // MCP Servers — live external tool access

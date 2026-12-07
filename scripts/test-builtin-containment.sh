@@ -3,7 +3,7 @@
 # test-builtin-containment.sh — DIA-260831-h3i4 builtin containment gate.
 #
 # Asserts the native-agent / direct-coder-binding containment holds:
-#   P1. agent.build / agent.plan / agent.scout are disable:true in
+#   P1. agent.build / agent.plan / agent.scout are disabled:true in
 #       .opencode/opencode.jsonc (explore/general disables retained).
 #   P2. No tdd-cycle / test-package command blocks remain in opencode.jsonc
 #       (F2: direct agent:coder bindings removed); arch-check /
@@ -78,7 +78,7 @@ def strip_jsonc(src):
 cfg = json.loads(strip_jsonc(open(sys.argv[1]).read()))
 agents = cfg.get("agent", {})
 for name in ("build", "plan", "scout", "explore", "general"):
-    print("disabled:%s:%s" % (name, (agents.get(name) or {}).get("disable") is True))
+    print("disabled:%s:%s" % (name, (agents.get(name) or {}).get("disabled") is True))
 task = ((agents.get("orchestrator") or {}).get("permission") or {}).get("task") or {}
 admits = [k for k, v in task.items() if k in ("build", "plan", "scout") and v == "allow"]
 print("admits-native:%s" % (",".join(admits) if admits else "none"))
@@ -93,9 +93,9 @@ echo "$PY_OUT" | while IFS= read -r line; do echo "  info: $line"; done
 
 for name in build plan scout explore general; do
   if echo "$PY_OUT" | grep -Fq "disabled:$name:True"; then
-    pass "P1 agent.$name disable:true"
+    pass "P1 agent.$name disabled:true"
   else
-    fail_check "P1 agent.$name NOT disable:true"
+    fail_check "P1 agent.$name NOT disabled:true"
   fi
 done
 
