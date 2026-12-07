@@ -17,7 +17,7 @@ discovered: 2026-11-19
 source: inventory
 date: 2026-11-19
 created: 2026-11-19
-updated: 2026-12-04
+updated: 2026-12-07
 
 # --- Session Attribution (v2 schema, optional) ---
 

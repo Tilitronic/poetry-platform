@@ -75,9 +75,9 @@ Hard-retained and untouched per the developer waiver: .opencode/plugins/lib/bash
 
 2026-12-07 (campaign DIA-261112-exon). Verified at HEAD 3b8387c6 on branch migration/DIA-261112-exon, working tree clean.
 
-Gate codes captured at 3b8387c6, verbatim:
+Gate codes captured at 3b8387c6 (one figure corrected at HEAD 18efb0bd, marked inline):
 
-- make test-config: exit 0 - 55 PASS / 0 FAIL, node subtests 138 pass / 0 fail, final line `validate-plugin-structure.sh: all structural gates PASS`
+- make test-config: exit 0 - 55 PASS / 0 FAIL, node subtests 123 pass / 0 fail (re-measured at HEAD 18efb0bd: batch-d-infra 65, routing-order-gate 40, envelope-gate 5, destination-policy 7, tripwire-classifier 6; the 138 figure from the parent-commit session report does not reproduce and is retired), final line `validate-plugin-structure.sh: all structural gates PASS`
 - make test-shell: exit 0 - TAP plan `1..745`, ok 745, not ok 0
 - bun test (cwd .opencode/plugins): exit 0 - `333 pass`, `0 fail`, `493 expect()`, `Ran 333 tests across 21 files`
 - npx tsc --noEmit -p .opencode/plugins/tsconfig.json: exit 0 - 0 diagnostics, 0 bytes output
