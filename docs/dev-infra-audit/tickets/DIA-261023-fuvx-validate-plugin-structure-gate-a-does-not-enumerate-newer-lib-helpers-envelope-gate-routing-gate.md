@@ -17,7 +17,7 @@ discovered: 2026-10-23
 source: fix-lane
 date: 2026-10-23
 created: 2026-10-23
-updated: 2026-10-23
+updated: 2026-12-07
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -36,11 +36,11 @@ evidence: []
 
 ## Description
 
-`scripts/validate-plugin-structure.sh:30-40` hardcodes the `gateA_symbols`
-association array and the `retained` array. Neither `envelope-gate` nor
-`routing-gate` appears in either manifest (the enumerated libs are
-capability, ticket-gate, handoff, registry, stall-sweep, formatter,
-circuit-breaker, errors).
+`scripts/validate-plugin-structure.sh:35-42` hardcodes the `gateA_symbols`
+association array and the `retained` array. None of `envelope-gate`,
+`routing-gate` or `bash-write-gate` appears in either manifest (the
+enumerated libs are capability, ticket-gate, formatter, circuit-breaker,
+errors).
 
 Consequence: Gate A's "retained symbol referenced outside its import"
 property is not enforced for `evaluateEnvelopeDuplication`. A future edit
@@ -52,6 +52,17 @@ invariant would silently rot.
 Fix shape: add both libs to the manifests and update the clean-plugin
 fixture in `scripts/__tests__/validate-plugin-structure.bats:52-70`, which
 hardcodes the imports required to pass Gate A in Gate C negative tests.
+
+Merged scope (developer ruling, 2026-12-07): `bash-write-gate` is a special
+case of this defect and is folded in here. `.opencode/plugins/lib/bash-write-gate.ts`
+(289 lines, exports `classifyBashWrite`, used at
+`.opencode/plugins/delegation-observer.ts:1373`) is HARD-RETAINED by standing
+policy - the permission `ask` rule is not a guard, because headless unattended
+resolution turns `ask` into allow (DIA-261204-bnr2) - yet it is absent from
+both the `gateA_symbols` map and the `retained` array, so nothing structural
+prevents its deletion, shrink, re-point or replacement. Its scope text was
+carried here from DIA-261207-s29p, which is closed as a duplicate: implement
+the manifest change under this id, never under that one.
 
 Origin: ai-auditor condition 3 of DIA-261023-d6b9 (Suggestion severity).
 Routing: `scripts/` is section 2.4 dev-infra, not section 2.5 config.
@@ -66,6 +77,11 @@ Routing: `scripts/` is section 2.4 dev-infra, not section 2.5 config.
       negative tests still pass.
 - [ ] `make test-shell` (or the validate-plugin-structure bats target)
       exits 0.
+- [ ] `scripts/validate-plugin-structure.sh:35-42` manifests list
+      `bash-write-gate` with its `classifyBashWrite` symbol in both
+      `gateA_symbols` and `retained`, and the clean-plugin fixture in
+      `scripts/__tests__/validate-plugin-structure.bats` imports that symbol
+      too so Gate C negative tests keep passing.
 
 ## Fix
 

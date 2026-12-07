@@ -6,7 +6,7 @@ id: DIA-261207-s29p
 title: "add lib/bash-write-gate.ts to the Gate A retained map in scripts/validate-plugin-structure.sh"
 area: scripts
 severity: Medium
-status: OPEN
+status: CLOSED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: DIA-261112-exon
 gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
@@ -66,8 +66,21 @@ No behaviour change, no new gate, no symbol added to `prohibited_symbols`.
 
 ## Fix
 
-> To be filled at fix time.
+> MERGED into DIA-261023-fuvx on 2026-12-07 - do not implement here; the Gate A manifests change (envelope-gate, routing-gate, bash-write-gate) is tracked under DIA-261023-fuvx.
 
 ## Re-verify
 
-> To be filled at re-verify time.
+MERGED (duplicate) on 2026-12-07 by developer ruling, into DIA-261023-fuvx
+"validate-plugin-structure Gate A does not enumerate newer lib helpers".
+
+DIA-261023-fuvx now enumerates envelope-gate, routing-gate AND
+bash-write-gate: its Description carries this ticket's rationale (the module
+is HARD-RETAINED because headless unattended resolution turns the permission
+ask into allow, DIA-261204-bnr2) and its Verification gained the matching
+acceptance criterion for the `classifyBashWrite` entry in `gateA_symbols` /
+`retained` plus the clean-plugin fixture import.
+
+No work was performed under this id and none is lost - the scope text lives
+in DIA-261023-fuvx. A future worker must implement the Gate A manifests
+change under DIA-261023-fuvx, not under this id. This file is kept as the
+audit trail for the merge.

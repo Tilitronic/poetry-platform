@@ -426,7 +426,7 @@
 | DIA-261204-k6mf | gate ergonomics: DIA-217 coder-only gating, deterministic governing-ID resolution, deterministic handoff discovery, ToolCircuitBreaker false positives | opencode-config | Medium | CLOSED | [DIA-261204-k6mf-gate-ergonomics-dia-217-coder-only-gating-deterministic-governing-id-resolution-deterministic-handoff-discovery-toolcircuitbreaker-false-positives.md](DIA-261204-k6mf-gate-ergonomics-dia-217-coder-only-gating-deterministic-governing-id-resolution-deterministic-handoff-discovery-toolcircuitbreaker-false-positives.md) |
 | DIA-261204-l2kw | opencode deps durability: track .opencode/package.json and .opencode/.gitignore, keep the lockfile and node_modules ignored, and wire npm --prefix .opencode install into make install and devcontainer postCreateCommand | scripts | Medium | OPEN | [DIA-261204-l2kw-opencode-deps-durability-track-opencode-package-json-and-opencode-gitignore-keep-the-lockfile-and-node-modules-ignored-and-wire-npm-prefix-opencode-install-into-make-install-and-devcontainer-postcreatecommand.md](DIA-261204-l2kw-opencode-deps-durability-track-opencode-package-json-and-opencode-gitignore-keep-the-lockfile-and-node-modules-ignored-and-wire-npm-prefix-opencode-install-into-make-install-and-devcontainer-postcreatecommand.md) |
 | DIA-261204-mymx | Drift-gate hardening round 2: shared JSONC stripper, aggregate routing cap, indented-template stripping, and literal double-escape detection | scripts | Major | OPEN | [DIA-261204-mymx-drift-gate-hardening-round-2-shared-jsonc-stripper-aggregate-routing-cap-indented-template-stripping-and-literal-double-escape-detection.md](DIA-261204-mymx-drift-gate-hardening-round-2-shared-jsonc-stripper-aggregate-routing-cap-indented-template-stripping-and-literal-double-escape-detection.md) |
-| DIA-261207-s29p | add lib/bash-write-gate.ts to the Gate A retained map in scripts/validate-plugin-structure.sh | scripts | Medium | OPEN | [DIA-261207-s29p-add-lib-bash-write-gate-ts-to-the-gate-a-retained-map-in-scripts-validate-plugin-structure-sh.md](DIA-261207-s29p-add-lib-bash-write-gate-ts-to-the-gate-a-retained-map-in-scripts-validate-plugin-structure-sh.md) |
+| DIA-261207-s29p | add lib/bash-write-gate.ts to the Gate A retained map in scripts/validate-plugin-structure.sh | scripts | Medium | CLOSED | [DIA-261207-s29p-add-lib-bash-write-gate-ts-to-the-gate-a-retained-map-in-scripts-validate-plugin-structure-sh.md](DIA-261207-s29p-add-lib-bash-write-gate-ts-to-the-gate-a-retained-map-in-scripts-validate-plugin-structure-sh.md) |
 
 ## Status summary
 
@@ -443,7 +443,7 @@
 
 | Status      | Count |
 | ----------- | ----- |
-| OPEN        | 103   |
+| OPEN        | 102   |
 | DONE        | 15    |
 | VALIDATE    | 0     |
 | E2E         | 0     |
@@ -452,7 +452,7 @@
 | FIXED       | 2     |
 | IMPLEMENTED | 2     |
 | VERIFIED    | 29    |
-| CLOSED      | 271   |
+| CLOSED      | 272   |
 | BLOCKED     | 0     |
 | DISPATCHED  | 0     |
 | RUNNING     | 0     |
