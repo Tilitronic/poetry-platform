@@ -34,7 +34,7 @@ flowchart TB
 
     Slim["OMO Slim upstream plugin\nagents, tools, MCP, hooks,\nbackground-job board"]
     DO["delegation-observer\npolicy and session lifecycle"]
-    NIO["needs-input-observer\nquestions, permissions, ticker"]
+    PAW["permission-ask-watchdog\npermission ask timeouts"]
   end
 
   Dev --> Make
@@ -47,7 +47,7 @@ flowchart TB
   CLI --> PresetCfg
   BaseCfg --> Slim
   BaseCfg --> DO
-  BaseCfg --> NIO
+  BaseCfg --> PAW
   PresetCfg --> Slim
   Rules --> Slim
   Skills --> Slim
@@ -64,8 +64,9 @@ flowchart TB
 - `.opencode/opencode.jsonc` controls provider authentication, global
   permissions, and plugin loading. `oh-my-opencode-slim.jsonc` adds the active
   preset: agent model chains, prompts, skills, and routing policy.
-- OMO Slim provides the generic runtime integration. The two project plugins
-  provide local workflow enforcement and visibility.
+- OMO Slim provides the generic runtime integration. The three project plugins
+  (delegation-observer, permission-ask-watchdog, preset-model-guard) provide
+  local workflow enforcement and visibility.
 
 ## 2. Delegation and session lifecycle
 
@@ -87,7 +88,6 @@ flowchart LR
 
   Reg["registry.jsonl\nlifecycle rows"]
   Msg["messages.jsonl\nsemantic decisions and handoffs"]
-  Tick["ticker.json\nquestions, permissions, idle"]
 
   User --> Orch
   Orch --> Task
@@ -104,14 +104,10 @@ flowchart LR
   Gate --> Reg
   Gate --> Msg
 
-  Child --> NIO["needs-input-observer"]
-  NIO --> Tick
-  NIO --> Reg
-  NIO --> Msg
+  Child --> PAW["permission-ask-watchdog\nask-timeout auto-reject"]
 
   Reg --> Render["scripts/session-log render\nscripts/jsonl-cross-check"]
   Msg --> Render
-  Tick --> TickerRender["scripts/ticker-render.sh"]
 ```
 
 ### What happens
@@ -130,13 +126,12 @@ flowchart LR
 
 ### Persistent state ownership
 
-| State                   | Primary writer                                   | Main readers                       | Purpose                                    |
-| ----------------------- | ------------------------------------------------ | ---------------------------------- | ------------------------------------------ |
-| `registry.jsonl`        | `delegation-observer` through registry library   | observer tools, validation scripts | lifecycle and delegation evidence          |
-| `messages.jsonl`        | `delegation-observer`; selected observer signals | session-log renderer               | decisions, handoffs, semantic events       |
-| `ticker.json`           | `needs-input-observer`                           | ticker renderer, developer         | waiting questions, permissions, idle state |
-| `handoffs/HANDOFF-*.md` | `/make-handoff` slash command (developer)        | developer via `/read-handoff`      | per-branch manual session snapshot         |
-| `memory-shelf.yaml`     | memory workflow                                  | validation and agents              | durable project knowledge index            |
+| State                   | Primary writer                                   | Main readers                       | Purpose                              |
+| ----------------------- | ------------------------------------------------ | ---------------------------------- | ------------------------------------ |
+| `registry.jsonl`        | `delegation-observer` through registry library   | observer tools, validation scripts | lifecycle and delegation evidence    |
+| `messages.jsonl`        | `delegation-observer`; selected observer signals | session-log renderer               | decisions, handoffs, semantic events |
+| `handoffs/HANDOFF-*.md` | `/make-handoff` slash command (developer)        | developer via `/read-handoff`      | per-branch manual session snapshot   |
+| `memory-shelf.yaml`     | memory workflow                                  | validation and agents              | durable project knowledge index      |
 
 ## 3. OpenCode configuration-change workflow
 

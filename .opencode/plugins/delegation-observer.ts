@@ -48,8 +48,8 @@ import { join } from "node:path"
 // V2 authoring SDK (DIA-261119-ui01). `@opencode-ai/plugin` is the V1 compat
 // bridge; its `tool()` helper and `tool.schema` do not exist on 2.3.2.
 import type { Plugin } from "@opencode/plugin"
-// Shared error helpers consolidated from this file + needs-input-observer
-// (DIA-260825-oyh). Explicit .ts extension: plugins load via
+// Shared error helpers, consolidated from this file and the since-removed
+// needs-input plugin (DIA-260825-oyh). Explicit .ts extension: plugins load via
 // node --experimental-strip-types as individual files (no bundler).
 import { errorMessage } from "./lib/errors.ts"
 // A1 verbatim re-exports — same object identity as lib (reference-identity dedup)
@@ -350,8 +350,8 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
   const childSessionAgent = new Map<string, string>()
 
   // DIA-260827-ft3z (tasks 4.2/4.3, design D5): sessionID -> agent name
-  // captured from the session.created event (info.agent; precedent:
-  // needs-input-observer.ts sessionMeta). A best-effort WIDENING of the
+  // captured from the session.created event (info.agent; precedent: the V1
+  // needs-input plugin's sessionMeta). A best-effort WIDENING of the
   // childSessionAgent lookup above - it covers root sessions and dispatches
   // whose task() output carried no parseable id - NOT a boundary. In-memory
   // only: sessions predating a plugin/OpenCode restart and task_revive
@@ -1769,7 +1769,7 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
         const role = data.parentID ? "subagent" : "orchestrator"
         sessionMeta.set(data.sessionID, { parentID: data.parentID, role })
         // DIA-260827-ft3z task 4.3: lane backfill for the bash write
-        // tripwire (precedent: needs-input-observer.ts sessionMeta.agent).
+        // tripwire (precedent: the V1 needs-input plugin's sessionMeta.agent).
         // Covers sessions created after plugin load - root sessions and
         // dispatches whose task() output carried no parseable id - and only
         // those; pre-restart and task_revive sessions stay fail-open.

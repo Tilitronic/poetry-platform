@@ -12,12 +12,12 @@ parent_epic: DIA-261112-exon
 gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
 gate_triggers: [] # new-module | cross-boundary | schema-state | new-public-api | cross-cutting | hard-to-reverse | new-ui-component
 gate_waivers: [] # hotfix | incremental-to-grilled-module | spike-poc | refactor-no-behavior-change
-gate_override: "" # free-text: developer signal + reason; empty = no override
+gate_override: "DEVELOPER WAIVER 2026-12-07 (campaign DIA-261112-exon): the blocked_by edge is overridden for the dead-V1 needs-input deletion set because deleting dead modules does not depend on the probe matrix that blocker owns; bash-write-gate and the live permission-ask watchdog are hard-retained and untouched" # free-text: developer signal + reason; empty = no override
 discovered: 2026-11-19
 source: inventory
 date: 2026-11-19
 created: 2026-11-19
-updated: 2026-11-19
+updated: 2026-12-07
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -77,3 +77,20 @@ Sequencing, not abandonment: ADR 16 (.sdd/dev-infra/architecture.md:171) defers 
   references (~line 3156 / ~line 3193 in a 2017-line file) and stale
   `session.error` naming where V2 emits session.execution.failed. Delete and
   refresh together with this ticket.
+- 2026-12-07 DEVELOPER WAIVER (campaign DIA-261112-exon, group 4). The
+  blocked_by edge (DIA-261119-kq8x) is formally OPEN and is NOT closed here:
+  the developer explicitly overrode it for this deletion set, on the grounds
+  that deleting dead V1 modules does not depend on the probe matrix that
+  blocker owns. The override is recorded in frontmatter gate_override; the
+  blocked_by list is deliberately left unchanged so the open edge stays
+  visible. Two hard constraints travel with the waiver and both files are
+  UNTOUCHED by this commit: `.opencode/plugins/lib/bash-write-gate.ts` (bash
+  write gate) and `.opencode/plugins/permission-ask-watchdog.ts` (the live
+  permission ask watchdog that replaces the deleted tier). The remaining
+  blocked_by edges stay open by design. Status stays OPEN - closing is a
+  later bookkeeping step, not part of this commit.
+  Deletion set landed: needs-input-observer.ts, lib/permission-fast-resolve.ts,
+  the six needs-input-observer.\* suites, the pre-push toast leg, the coupled
+  bats assertions, the batch-D S7 manifest entry, the stale comment references
+  in delegation-observer.ts and lib/errors.ts, and the two stale docs
+  (inventory.md, opencode-infrastructure.md).

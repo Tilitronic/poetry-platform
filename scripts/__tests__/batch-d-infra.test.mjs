@@ -704,10 +704,10 @@ describe('S6 DIA-184: host-aware root defaults', () => {
 describe('S7 DIA-260821-5r03: project observer plugins have one registration source', () => {
   it('does not explicitly register auto-discovered .opencode/plugins files', () => {
     const configuredPlugins = opencodeConfig.plugins ?? opencodeConfig.plugin ?? [];
-    for (const pluginPath of [
-      './.opencode/plugins/delegation-observer.ts',
-      './.opencode/plugins/needs-input-observer.ts',
-    ]) {
+    // S7 manifest. Only delegation-observer remains a project observer plugin:
+    // the V1 needs-input observer left with its tier (DIA-261119-ud0v), and a
+    // manifest entry for a deleted file can only ever pass vacuously.
+    for (const pluginPath of ['./.opencode/plugins/delegation-observer.ts']) {
       assert.equal(
         configuredPlugins.includes(pluginPath),
         false,

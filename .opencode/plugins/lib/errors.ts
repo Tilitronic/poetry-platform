@@ -3,10 +3,11 @@
  *
  * Consolidation provenance (DIA-260825-oyh): errorMessage and
  * safeJsonStringify previously existed as duplicated copies in
- * delegation-observer.ts and needs-input-observer.ts. The canonical body
- * below is delegation-observer.ts's copy moved VERBATIM (never rewritten);
- * needs-input-observer.ts's copy was a line-for-line mirror of the same
- * DIA-098 fix, so consolidation loses no behavior.
+ * delegation-observer.ts and the needs-input plugin (deleted with the V1
+ * tier, DIA-261119-ud0v). The canonical body below is delegation-observer.ts's
+ * copy moved VERBATIM (never rewritten); the needs-input copy was a
+ * line-for-line mirror of the same DIA-098 fix, so consolidation loses no
+ * behavior.
  *
  * Loaded via relative import with explicit .ts extension because OpenCode
  * loads plugins through node --experimental-strip-types as individual files
