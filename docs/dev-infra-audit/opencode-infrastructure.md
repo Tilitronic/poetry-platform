@@ -64,9 +64,9 @@ flowchart TB
 - `.opencode/opencode.jsonc` controls provider authentication, global
   permissions, and plugin loading. `oh-my-opencode-slim.jsonc` adds the active
   preset: agent model chains, prompts, skills, and routing policy.
-- OMO Slim provides the generic runtime integration. The three project plugins
-  (delegation-observer, permission-ask-watchdog, preset-model-guard) provide
-  local workflow enforcement and visibility.
+- OMO Slim provides the generic runtime integration. The two project plugins
+  (delegation-observer, permission-ask-watchdog) provide local workflow
+  enforcement and visibility.
 
 ## 2. Delegation and session lifecycle
 

@@ -71,7 +71,7 @@ echo "=== Gate B: no duplicate shell definitions (manifest) ==="
 # DIA-261203-uwmi, same reason: appendRow / captureConfigLoadSignal /
 # atomicWriteBootMarker (journal, ADR 16) and stallThresholdMinutes /
 # STALL_SWEEP_KEY (stall sweep) are gone. appendMessageRow stays - that seam
-# still lives in lib/permission-fast-resolve.ts.
+# was removed with the V1 tier.
 prohibited_symbols=(
   parseFrontmatterFields parseTicketDate scanTickets isMetaTaskBypass
   appendMessageRow
