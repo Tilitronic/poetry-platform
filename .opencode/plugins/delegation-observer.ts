@@ -5,7 +5,7 @@
  * JSONL journal (registry.jsonl / messages.jsonl) is retired. This plugin now
  * enforces gates only — it writes no session log. The remaining state is
  * in-memory (adaptive routing, apoptosis, batch tracking) or the small JSON
- * markers under .opencode/session/ (boot marker, conspect / analysis pending).
+ * markers under .opencode/session/ (boot marker).
  *
  * Hook surface (OpenCode 2.3.2 V2 contract, DIA-261119-ui01):
  *  - "execute.before" (ctx.tool.hook) - A1 batch-dispatch check (warns on
@@ -38,7 +38,6 @@ import {
   closeSync,
   existsSync,
   fsyncSync,
-  mkdirSync,
   openSync,
   readFileSync,
   renameSync,
@@ -340,8 +339,8 @@ const TOOL_SHELL = "shell"
 const TOOL_PATCH = "patch"
 
 async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
-  // Session state root: adaptive routing state + the small pending markers
-  // live here. Under .opencode/session/ (gitignored via .gitignore:82).
+  // Session state root: adaptive routing state lives here. Under
+  // .opencode/session/ (gitignored via .gitignore:68).
   const handoffDir = join(ctx.location.directory, ".opencode/session")
 
   // Child session id (task_id) -> agent name captured at dispatch. Used for
@@ -1570,7 +1569,6 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
       // session (DIA-260827-y9n9) so parallel orchestrators keep their identity.
       rootSessionIds.add(input.sessionID)
 
-      const text = typeof output?.output === "string" ? output.output : ""
       // A2 (B3): child identity is result.metadata.sessionID on 2.3.2 - the
       // only source; a completed result carries no id marker in its text.
       // DIA-261203-uwmi B2: when a completed dispatch yields no id the child
@@ -1634,124 +1632,6 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
         pendingAdaptiveDispatches.delete(input.callID)
       }
 
-      // PERSISTENCE_RECOMMENDED detector (DIA-057/DIA-058, ai--3 fold-in +
-      // Phase-6 lane scoping, DIA-260819-qibv): when a COMPLETED researcher
-      // task result carries the persistence flag, write
-      // .opencode/session/conspect-pending.json so the orchestrator's Research
-      // Conspect Gate (orchestrator_append.md) can pick it up. The task() output wraps the
-      // subagent's final result in <task_result>...</task_result> and the
-      // <task> header carries `state="completed"` as an XML ATTRIBUTE on
-      // completion (per OMO parseTaskStateFromOutput — XML attribute form is
-      // primary, `state: completed` colon form is fallback; the state regex
-      // below therefore tolerates both `state=`/`state:` and optional
-      // quotes). Researcher lane only — avoids false positives from other
-      // agents quoting the flag string in a prompt or meta-comment: the lane
-      // check uses input.args.agent (falling back to the resolved
-      // child session agent), and the flag regex is applied to the
-      // <task_result> payload segment only. Pure additive — no changes to
-      // checksum logic, gate logic, or other hooks. Same failure policy as
-      // every other plugin write: never crash the plugin, tuiSafeWarn and
-      // continue.
-      const isResearcherLane =
-        agentName === "researcher" ||
-        childSessionAgent.get(taskId ?? "") === "researcher"
-      // Extract the task-result payload segment (matching OMO
-      // parseTaskResultFromOutput) so a quote of the flag string elsewhere in
-      // the output cannot trip the detector; fall back to the full output if
-      // no wrapper is present (backward-compatible edge case).
-      const taskResultBody =
-        /<task_result>\s*([\s\S]*?)\s*<\/task_result>/i.exec(text)
-      const flagText = taskResultBody ? taskResultBody[1] : text
-      if (
-        isResearcherLane &&
-        /state\b\s*[:=]\s*["']?completed["']?/i.test(text) &&
-        /PERSISTENCE_RECOMMENDED:\s*true/i.test(flagText)
-      ) {
-        try {
-          mkdirSync(join(ctx.location.directory, ".opencode/session"), {
-            recursive: true,
-          })
-          // DIA-260928-f3c4: carry the knowledge/<res-id>/ artifact id on the
-          // flag payload so scripts/pending-gate-clear can verify the conspect
-          // artifacts (it already reads .res_id). Extracted from the result
-          // body; if absent, omit the key - the reader keeps refusing rather
-          // than guessing (its never-guess rule is unchanged).
-          const payload: Record<string, string> = {
-            session_id: taskId ?? "",
-            agent: childSessionAgent.get(taskId ?? "") ?? "researcher",
-            detected_at: new Date().toISOString(),
-            flag: "PERSISTENCE_RECOMMENDED: true",
-          }
-          const resIdMatch = flagText.match(/knowledge\/([A-Za-z0-9._-]+)\//)
-          if (resIdMatch) payload.res_id = resIdMatch[1]
-          writeFileSync(
-            join(ctx.location.directory, ".opencode/session/conspect-pending.json"),
-            JSON.stringify(payload, null, 2)
-          )
-          // res007: stdout is the TUI's channel, so this diagnostic goes to
-          // the stderr sink (tuiSafeWarn) rather than console.log.
-          tuiSafeWarn(
-            `[delegation-observer] persistence flag: ${taskId}`,
-            { level: "info" }
-          )
-        } catch (err) {
-          tuiSafeWarn(
-            `[delegation-observer] conspect-pending.json write failed: ${errorMessage(err)}`
-          )
-        }
-      }
-
-      // ANALYSIS GATE detector (DIA-135 D4): mirror of the persistence-pending
-      // mechanism above. When a COMPLETED conspecter task result indicates the
-      // conspect artifact was produced (the conspecter's return message reports
-      // the artifact path per its orchestrator prompt), write
-      // .opencode/session/analysis-pending.json so the orchestrator's ANALYSIS
-      // GATE (orchestrator prompt, all 3 presets) blocks analysis dispatch
-      // until the conspect artifacts are verified. The orchestrator edits the
-      // JSON to { "status": "verified" } (or "skipped" on developer skip) to
-      // clear the gate. Conspecter lane only - avoids false positives from
-      // other agents quoting the word in prompts or meta-comments; the lane
-      // check uses input.args.agent (falling back to the resolved
-      // child session agent), and the completion regex is applied to the
-      // <task_result> payload segment only. Same write path (mkdirSync +
-      // writeFileSync into .opencode/session/), same tuiSafeWarn sink, same
-      // failure policy as the persistence gate: never crash the plugin,
-      // tuiSafeWarn and continue. Pure additive.
-      const isConspecterLane =
-        agentName === "conspecter" ||
-        childSessionAgent.get(taskId ?? "") === "conspecter"
-      if (
-        isConspecterLane &&
-        /state\b\s*[:=]\s*["']?completed["']?/i.test(text) &&
-        /conspect/i.test(flagText)
-      ) {
-        try {
-          mkdirSync(join(ctx.location.directory, ".opencode/session"), {
-            recursive: true,
-          })
-          writeFileSync(
-            join(ctx.location.directory, ".opencode/session/analysis-pending.json"),
-            JSON.stringify(
-              {
-                session_id: taskId ?? "",
-                agent: childSessionAgent.get(taskId ?? "") ?? "conspecter",
-                detected_at: new Date().toISOString(),
-                status: "pending_verification",
-              },
-              null,
-              2
-            )
-          )
-          tuiSafeWarn(
-            `[delegation-observer] analysis gate pending: ${taskId}`,
-            { level: "info" }
-          )
-        } catch (err) {
-          tuiSafeWarn(
-            `[delegation-observer] analysis-pending.json write failed: ${errorMessage(err)}`
-          )
-        }
-      }
   })
 
   // === ENDOCRINE MODULE -- Systemic broadcast ===

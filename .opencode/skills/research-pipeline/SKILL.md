@@ -70,19 +70,27 @@ Wait for conspecter to complete. Verify:
 - `.source-urls.txt` has all URLs with per-source ratings
 
 ### Phase 5: Analysis Gate (D4)
-Analysis is BLOCKED until the conspect is verified. When the conspecter completes, the delegation-observer plugin drops `.opencode/session/analysis-pending.json` with `{ "status": "pending_verification" }`. Before dispatching `analyzer`:
-1. Verify the conspect artifacts (sources/, conspect file, memory-shelf entry) via a delegated read lane
-2. Edit `.opencode/session/analysis-pending.json` to `{ "status": "verified" }` to clear the gate
-   (or delete it via `scripts/pending-gate-clear analysis-pending`, DIA-260825-fjnc)
-3. Only then dispatch `analyzer` — analysis consumes the conspect, NOT raw findings
+Analysis is BLOCKED until the conspect is verified. There is no mechanical
+trigger on OpenCode 2.3.2: the old plugin-written
+`.opencode/session/analysis-pending.json` marker never fired and its detector
+was deleted (DIA-261204-b5we), so this gate is ORCHESTRATOR DISCIPLINE. Before
+dispatching `analyzer`:
+1. Verify the conspect artifacts (sources/, the named conspect file, the
+   memory-shelf `shelf.conspects` entry) BY READ - a delegated read lane is
+   fine, but the verification result must be read back
+2. Only once those reads confirm the artifacts, dispatch `analyzer` - analysis
+   consumes the conspect, NOT raw findings
 
-The developer can explicitly skip analysis by setting `status: "skipped"`.
+No `*-pending.json` file is written, edited or cleared on any path.
+
+The developer can explicitly skip analysis by stating the skip; record it in
+the session, there is no file to edit.
 
 ## Guard Gates
 - **Conspect is automatic** — Phase 3 is a quality gate (auto-proceed), not a developer decision
 - **No orphaned sources** — if conspecter fails, sources/ may exist but no conspect; flag to developer
 - **No duplicate IDs** — IDs are pre-allocated by the orchestrator in Phase 1; always check existing res* directories before assigning
-- **Analysis blocked until verified** — Phase 5 gate; never dispatch analyzer while analysis-pending.json is present and unverified
+- **Analysis blocked until verified** - Phase 5 gate; never dispatch analyzer until the orchestrator has verified the conspect artifacts (sources/, named conspect file, shelf entry) BY READ; there is no flag file to wait on or clear
 - **Quick lookups skip this skill** — single-source fact checks, general programming questions, ephemeral findings do not trigger this pipeline
 
 ## Archive-Before-Claim Policy

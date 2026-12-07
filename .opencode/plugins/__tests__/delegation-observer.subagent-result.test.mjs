@@ -7,8 +7,9 @@
  *   - the child session id is `ev.result.metadata.sessionID`.
  *   - `ev.result.output` is `{ sessionID, status: "running", output: <notice> }`.
  *   - a completed subagent result contains NONE of the V1 markers the plugin
- *     currently greps for: `state="completed"`, `<task id=`, `task_id:`,
- *     `<task_result>`.
+ *     once grepped for: `state="completed"`, `<task id=`, `task_id:`,
+ *     `<task_result>`. Those detector branches were deleted in DIA-261204-b5we
+ *     (variant c: the gates are orchestrator discipline, not plugin-enforced).
  *   - `ev.result.metadata.status` is `"running"` on every dispatch; it is not
  *     a completion signal.
  *   - the call id is `ev.id` (call_<24hex>), distinct from `ev.messageID`.
@@ -19,9 +20,11 @@
  *     event arms apoptosis and a later execute.before throws APOPTOSIS.
  *   - per-task identity through the shell write-tripwire lane lookup.
  *
- * RED basis: the plugin classifies a subagent result by grepping the result
- * text for `state...completed`, so a real completed result is counted as an
- * error and opens the breaker.
+ * RED basis (at authoring time): the plugin classified a subagent result by
+ * grepping the result text for `state...completed`, so a real completed result
+ * was counted as an error and opened the breaker. That grep is gone
+ * (DIA-261204-b5we); the assertions below still pin the observable contract,
+ * success is `ev.status !== "error"` only.
  *
  * DIA-079: this file is ASCII-only.
  *

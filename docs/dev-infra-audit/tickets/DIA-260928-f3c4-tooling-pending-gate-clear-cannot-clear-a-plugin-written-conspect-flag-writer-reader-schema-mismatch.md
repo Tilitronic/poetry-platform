@@ -6,7 +6,7 @@ id: DIA-260928-f3c4
 title: "tooling: pending-gate-clear cannot clear a plugin-written conspect flag (writer/reader schema mismatch)"
 area: scripts
 severity: Medium
-status: OPEN
+status: CLOSED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: ""
 gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
@@ -17,7 +17,7 @@ discovered: 2026-09-28
 source: inventory
 date: 2026-09-28
 created: 2026-09-28
-updated: 2026-09-28
+updated: 2026-12-07
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -159,22 +159,25 @@ plugin-written flags.
 
 ## Re-verify
 
-Sanctioned clear on the documented instance (this is the acceptance test):
+SUPERSEDED on 2026-12-07 by DIA-261204-b5we variant (c).
 
-    bash scripts/pending-gate-clear conspect-pending
-    # expect: ok: cleared conspect-pending   (exit 0)
-    test ! -f .opencode/session/conspect-pending.json && echo CLEARED
+Every acceptance criterion in this ticket depends on
+`scripts/pending-gate-clear` gaining the ability to clear a flag written by
+`.opencode/plugins/delegation-observer.ts`. Variant (c) deletes that writer:
+on OpenCode 2.3.2 a completed subagent dispatch carries no completion marker,
+so the plugin's `conspect-pending.json` writer never executed and could never
+write a flag for this ticket's command to clear. The reader-side legacy
+tolerance this ticket asks for is therefore permanently unverifiable against a
+real flag - the condition it repairs cannot occur. The command itself
+(`scripts/pending-gate-clear`) and its 14 bats tests were deleted in the same
+change (no consumer survives: the plugin no longer writes any `*-pending.json`
+file).
 
-Negative paths (refusal must survive):
+This ticket is CLOSED as superseded, not as implemented: none of its
+acceptance criteria were met, and none can be. Closing it keeps unblockable
+work out of `scripts/tickets frontier`.
 
-    # flag with no session_id-attributable res -> refuse, exit 1
-    mkdir -p .scratch/f3c4 && printf '%s\n' '{"session_id":"ses_none","agent":"researcher","detected_at":"2026-11-04T00:00:00Z","flag":"PERSISTENCE_RECOMMENDED: true"}' > .scratch/f3c4/conspect-pending.json
-    SESSION_DIR=/workspace/.scratch/f3c4 bash scripts/pending-gate-clear conspect-pending; echo "EXIT=$?"
-    # resolvable but artifact-incomplete -> refuse naming the missing artifact
-    printf '%s\n' '{"session_id":"ses_x","res_id":"res-does-not-exist","flag":"PERSISTENCE_RECOMMENDED: true"}' > .scratch/f3c4/conspect-pending.json
-    SESSION_DIR=/workspace/.scratch/f3c4 bash scripts/pending-gate-clear conspect-pending; echo "EXIT=$?"
-
-Suite:
-
-    bats scripts/__tests__/pending-gate-clear.bats
-    grep -n "res_id" .opencode/plugins/delegation-observer.ts | head   # writer half still present (f18f3d19)
+Evidence: DIA-261204-b5we `## Decision-variants` (variant C, decided by the
+developer on 2026-12-07); section-2.5 gate record
+`.opencode/learnings/external-patterns/2026-12-07-dia-261204-b5we-v2-pending-marker-detectors.md`
+sections 1, 3 and 4.

@@ -209,3 +209,7 @@ changed.
   files are never written. Tracked as DIA-261204-b5we.
 - This section supersedes the "NOT implemented" status stated in the Outcome
   section above.
+- Outcome (2026-12-07): the :208 observation about the dead pending-marker
+  detectors was CONFIRMED and RESOLVED by DIA-261204-b5we (variant c) on
+  2026-12-07; see
+  2026-12-07-dia-261204-b5we-v2-pending-marker-detectors.md.

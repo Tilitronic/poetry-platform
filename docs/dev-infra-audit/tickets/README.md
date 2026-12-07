@@ -354,7 +354,7 @@
 | DIA-260927-w3og | re-review fix: strengthen the SIGPIPE regression test and de-ASCII its comments (RO-1/RO-2) | scripts | Medium | OPEN | [DIA-260927-w3og-re-review-fix-strengthen-the-sigpipe-regression-test-and-de-ascii-its-comments-ro-1-ro-2.md](DIA-260927-w3og-re-review-fix-strengthen-the-sigpipe-regression-test-and-de-ascii-its-comments-ro-1-ro-2.md) |
 | DIA-260928-bdvi | Review: architecture and AI-agentic audit of unpushed commit range | scripts | Medium | OPEN | [DIA-260928-bdvi-review-architecture-and-ai-agentic-audit-of-unpushed-commit-range.md](DIA-260928-bdvi-review-architecture-and-ai-agentic-audit-of-unpushed-commit-range.md) |
 | DIA-260928-e5vz | evidence sweep: scan registry.jsonl since commit f6c84a5 for traversal-shaped, variable-expanded or multi-argument .scratch rows (auditor condition C-B) | scripts | Medium | OPEN | [DIA-260928-e5vz-evidence-sweep-scan-registry-jsonl-since-commit-f6c84a5-for-traversal-shaped-variable-expanded-or-multi-argument-scratch-rows-auditor-condition-c-b.md](DIA-260928-e5vz-evidence-sweep-scan-registry-jsonl-since-commit-f6c84a5-for-traversal-shaped-variable-expanded-or-multi-argument-scratch-rows-auditor-condition-c-b.md) |
-| DIA-260928-f3c4 | tooling: pending-gate-clear cannot clear a plugin-written conspect flag (writer/reader schema mismatch) | scripts | Medium | OPEN | [DIA-260928-f3c4-tooling-pending-gate-clear-cannot-clear-a-plugin-written-conspect-flag-writer-reader-schema-mismatch.md](DIA-260928-f3c4-tooling-pending-gate-clear-cannot-clear-a-plugin-written-conspect-flag-writer-reader-schema-mismatch.md) |
+| DIA-260928-f3c4 | tooling: pending-gate-clear cannot clear a plugin-written conspect flag (writer/reader schema mismatch) | scripts | Medium | CLOSED | [DIA-260928-f3c4-tooling-pending-gate-clear-cannot-clear-a-plugin-written-conspect-flag-writer-reader-schema-mismatch.md](DIA-260928-f3c4-tooling-pending-gate-clear-cannot-clear-a-plugin-written-conspect-flag-writer-reader-schema-mismatch.md) |
 | DIA-260928-gpcc | tooling: no typecheck target covers .opencode/plugins and missing @types/node makes the repo-convention per-file tsc fail on untouched plugin files | scripts | Medium | OPEN | [DIA-260928-gpcc-tooling-no-typecheck-target-covers-opencode-plugins-and-missing-types-node-makes-the-repo-convention-per-file-tsc-fail-on-untouched-plugin-files.md](DIA-260928-gpcc-tooling-no-typecheck-target-covers-opencode-plugins-and-missing-types-node-makes-the-repo-convention-per-file-tsc-fail-on-untouched-plugin-files.md) |
 | DIA-260928-nm2u | permission stall hardening: make an unanswered ask resolve non-fatally so no ask class ends a lane with an empty envelope | scripts | Major | OPEN | [DIA-260928-nm2u-permission-stall-hardening-make-an-unanswered-ask-resolve-non-fatally-so-no-ask-class-ends-a-lane-with-an-empty-envelope.md](DIA-260928-nm2u-permission-stall-hardening-make-an-unanswered-ask-resolve-non-fatally-so-no-ask-class-ends-a-lane-with-an-empty-envelope.md) |
 | DIA-260928-rzty | permission: anchored .scratch two-argument ask guards do not take effect; a second rm path rides along on the broad rm \* allow (escaped delete confirmed) | scripts | Major | OPEN | [DIA-260928-rzty-permission-anchored-scratch-two-argument-ask-guards-do-not-take-effect-a-second-rm-path-rides-along-on-the-broad-rm-allow-escaped-delete-confirmed.md](DIA-260928-rzty-permission-anchored-scratch-two-argument-ask-guards-do-not-take-effect-a-second-rm-path-rides-along-on-the-broad-rm-allow-escaped-delete-confirmed.md) |
@@ -443,7 +443,7 @@
 
 | Status      | Count |
 | ----------- | ----- |
-| OPEN        | 105   |
+| OPEN        | 104   |
 | DONE        | 15    |
 | VALIDATE    | 0     |
 | E2E         | 0     |
@@ -452,7 +452,7 @@
 | FIXED       | 2     |
 | IMPLEMENTED | 2     |
 | VERIFIED    | 29    |
-| CLOSED      | 269   |
+| CLOSED      | 270   |
 | BLOCKED     | 0     |
 | DISPATCHED  | 0     |
 | RUNNING     | 0     |

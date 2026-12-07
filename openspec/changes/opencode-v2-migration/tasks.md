@@ -151,7 +151,7 @@ Translated to this file's groups:
       **Acceptance:** no production importer; the protected-path gate remains.
       **Gates:** `make test-config`, `make test-typecheck`.
 
-- [ ] 3.6 AUD-m2: delete the never-listed V1 hooks in the same edit set: the compaction snapshot (`experimental.session.compacting`), the `autocrine_gate_warn` advisory, and the `conspect-pending.json` / `analysis-pending.json` detectors (the last two are the AUD-B3 decision in design D7).
+- [x] 3.6 AUD-m2: delete the never-listed V1 hooks in the same edit set: the compaction snapshot (`experimental.session.compacting`), the `autocrine_gate_warn` advisory, and the `conspect-pending.json` / `analysis-pending.json` detectors (the last two are the AUD-B3 decision in design D7).
       **Blockers:** 2.5.
       **Acceptance:** every V1 hook in the old entry is either in the surviving set or deleted; no hook is unlisted.
       **Gates:** `make test-harness`, `make test-typecheck`.

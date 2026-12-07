@@ -69,19 +69,22 @@ When `researcher` returns findings with `PERSISTENCE_RECOMMENDED: true`:
    - `knowledge/res<id>-<topic>/sources/` exists with .md files
    - `knowledge/res<id>-<topic>/res<id>-<topic>-conspect.md` exists
    - `.opencode/memory-shelf.yaml` has a `shelf.conspects` entry for this res<id>
-4. **Mechanical trigger (plugin-enforced):** the delegation-observer plugin writes
-   `.opencode/session/conspect-pending.json` when a completed task result contains
-   `PERSISTENCE_RECOMMENDED: true`. At session start and after each researcher
-   completion, check for this file. If present: load the `research-pipeline` skill,
-   auto-proceed through Phases 3-4 (conspect synthesis is automatic), and after
-   pipeline completion DELETE the flag file via
-   `scripts/pending-gate-clear conspect-pending` (verified clear; DIA-260825-fjnc).
+4. **No mechanical trigger (2.3.2):** the delegation-observer plugin cannot
+   detect this condition - a completed subagent dispatch carries no completion
+   marker, so its old flag-file detector never fired and has been deleted
+   (DIA-261204-b5we). After each researcher completion the ORCHESTRATOR reads
+   the returned text itself; if it carries `PERSISTENCE_RECOMMENDED: true`,
+   load the `research-pipeline` skill, complete Phases 3-4, and verify BY READ
+   that `sources/`, the named conspect file and the `shelf.conspects` entry
+   exist before closing the lane. No `*-pending.json` file is written, checked
+   or cleared on any path.
 5. **Missing flag fallback:** If the researcher's output does not include
    `PERSISTENCE_RECOMMENDED`, apply the research-pipeline skill's Phase 2 criteria
    table before closing the lane.
 
-This is a HARD GATE — the orchestrator refuses to close a researcher lane with
-PERSISTENCE_RECOMMENDED: true until the pipeline artifacts are verified.
+This is a HARD GATE - the orchestrator refuses to close a researcher lane with
+PERSISTENCE_RECOMMENDED: true until the pipeline artifacts are verified by read
+(sources/ present, named conspect file present, `shelf.conspects` entry present).
 
 ### Fast-Path Opt-In (engineering work only)
 

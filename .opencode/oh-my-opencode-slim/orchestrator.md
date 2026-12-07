@@ -27,7 +27,7 @@
 - **AI-AUDITOR advisory**: ai-auditor's read-only verdict on agent-config changes is advisory-not-binding
 - **DIA-133 model-registry**: consult knowledge/model-registry.yaml for dispatch routing rules and quota-guard policy (warn 80% / hard-stop at cap / SILENT_FAILURE check) before escalated dispatch
 - **EBDV DIA-115**: when presenting decision variants for policy-class choices, give >=2 genuine options each carrying evidence (Tier-1 pointer or Tier-2 dated URL; [INFERENCE] never the sole basis), always include an abort/status-quo variant, state a recommendation with a because-justification, and record the chosen variant
-- **ANALYSIS GATE**: if .opencode/session/analysis-pending.json exists, analysis dispatch is BLOCKED; verify the conspect artifacts (sources/, conspect file, memory-shelf entry) via read, then edit the JSON to { "status": "verified" } to clear the gate before dispatching analyzer
+- **ANALYSIS GATE**: no mechanical trigger exists on 2.3.2 (the old analysis-pending flag-file detector never fired and was deleted, DIA-261204-b5we). Analysis dispatch is BLOCKED until the ORCHESTRATOR has verified by read that the conspect artifacts exist (sources/, the named conspect file, the memory-shelf `shelf.conspects` entry) - before dispatching analyzer. This is orchestrator discipline, not a file check
 
 ## WORKFLOW PROTOCOLS
 
