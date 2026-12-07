@@ -127,6 +127,13 @@ const NO_TICKET_REQUIRED_LANES = new Set([
 
 const ROUTING_WRITE_KEY = Symbol.for("delegation-observer.routingWriteTimer")
 
+// Lane handed to the bash tripwire classifier when a session is unattributed
+// (DIA-261203-uwmi B2). lib/bash-write-gate.ts is the hard-retain seam and
+// returns `{ blocked: false }` for an undefined lane, so the CALLER must pass
+// the scope lane (SCOPE_LANES = {"coder"}) to make an unknown session fail
+// closed. Revisit only if that SCOPE_LANES set grows.
+const TRIPWIRE_FAILCLOSED_LANE = "coder"
+
 // ── Capability token utilities (DIA-260820-jlu0) ────────────────────────────
 
 
@@ -1336,18 +1343,23 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
       // interpreter writes (python3 -c, node -e) or future tools. The typed
       // fetch tool (D1-D4) is the provable control.
       //
-      // Lane lookup is best-effort and FAILS OPEN. The four fail-open cases:
+      // Attribution FAILS CLOSED (DIA-261203-uwmi B2). A session neither map
+      // knows is classified as the scope lane, so a protected write from it is
+      // DENIED instead of silently allowed; before this, a dispatch result
+      // without `metadata.sessionID` left no child entry and the guard quietly
+      // stopped guarding that child. The four attribution gaps:
       //   1. root sessions never dispatched through task() - covered by the
       //      sessionAgent backfill (session.created info.agent) below;
       //   2. sessions created before a plugin or OpenCode restart - NOT
-      //      covered: both maps are in-memory only and are never seeded from
-      //      disk;
-      //   3. task_revive sessions - NOT covered: a revive emits no
-      //      session.created and no task() output to parse;
-      //   4. dispatches whose task() output carried no parseable id - covered
-      //      by the same sessionAgent backfill.
-      // The backfill covers cases 1 and 4, NOT cases 2 and 3. Nobody may
-      // read this tripwire as covering pre-restart or revived sessions.
+      //      attributed: both maps are in-memory only and are never seeded from
+      //      disk (their protected writes are now blocked, not allowed);
+      //   3. task_revive sessions - NOT attributed: a revive emits no
+      //      session.created and no subagent result;
+      //   4. dispatches whose result carried no metadata.sessionID - NOT
+      //      attributed (blocked; the after hook warns).
+      // The backfill covers cases 1 and 4 ONLY when session.created reports an
+      // agent. Nobody may read this tripwire as policing pre-restart or revived
+      // sessions -- it denies their protected writes and attributes nothing.
       if (input.tool === TOOL_SHELL) {
         // Same runtime args contract as the gates above: tool args live in
         // output.args, read through unknown.
@@ -1357,14 +1369,26 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
         if (command !== undefined) {
           const lane =
             childSessionAgent.get(input.sessionID) ?? sessionAgent.get(input.sessionID)
-          const verdict = classifyBashWrite(command, lane)
+          const verdict = classifyBashWrite(
+            command,
+            lane ?? TRIPWIRE_FAILCLOSED_LANE
+          )
           if (verdict.blocked) {
+            const why =
+              lane === undefined
+                ? "Attribution FAILED: this session is unknown to the plugin (its dispatch " +
+                  "result carried no session id, or it predates a plugin restart / is a " +
+                  "task_revive session), so the write cannot be attributed to a known lane " +
+                  "and is DENIED (fail closed).\n" +
+                  "Action: route the write through the project scripts/tools, or re-dispatch " +
+                  "so the child session id reaches the plugin."
+                : "Accident protection for coder (DIA-260827-ft3z design D5): " +
+                  "writes resolving under .git/, .opencode/session/, or docs/dev-infra-audit/tickets/ " +
+                  "are denied before execution.\n" +
+                  "Action: pick a destination outside the protected set."
             throw new Error(
               `PROTECTED-PATH TRIPWIRE: bash write denied (rule: ${verdict.rule}) -> ${verdict.target}\n` +
-                "Accident protection for coder (DIA-260827-ft3z design D5): " +
-                "writes resolving under .git/, .opencode/session/, or docs/dev-infra-audit/tickets/ " +
-                "are denied before execution.\n" +
-                "Action: pick a destination outside the protected set."
+                why
             )
           }
         }
@@ -1547,7 +1571,15 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
       const text = typeof output?.output === "string" ? output.output : ""
       // A2 (B3): child identity is result.metadata.sessionID on 2.3.2 - the
       // only source; a completed result carries no id marker in its text.
+      // DIA-261203-uwmi B2: when a completed dispatch yields no id the child
+      // lane stays unattributed, so warn (silent loss hid the guard). The bash
+      // tripwire no longer fails open on the unknown lane.
       const taskId = metaSessionID
+      if (!taskId && succeeded) {
+        tuiSafeWarn(
+          "[delegation-observer] completed subagent result carried no metadata.sessionID; child lane unattributed until session.created"
+        )
+      }
 
       const taskArgs = (input.args ?? {}) as Record<string, unknown>
       const agentName =

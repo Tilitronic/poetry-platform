@@ -89,7 +89,7 @@ count_symbol_outside_import() {
     cnt=$(count_symbol_outside_import "$PLUGIN" "$sym")
     [ "$cnt" -ge 1 ] || { echo "Gate A: symbol $sym not referenced outside import (count=$cnt)" >&2; return 1; }
   done
-  for sym in scanTickets isMetaTaskBypass TICKET_ID_FIND_RE; do
+  for sym in scanTickets isMetaTaskBypass; do
     run bash -c "grep -v '^\s*import' '$PLUGIN' | grep -q -E '\b${sym}\b'"
     assert_status 0
     cnt=$(count_symbol_outside_import "$PLUGIN" "$sym")
@@ -128,6 +128,38 @@ FIXTURE
   assert_status 1
   assert_output_contains "FAIL"
   # Verify real plugin unchanged (regression assertion)
+  current=$(sha256sum "$PLUGIN" | awk '{print $1}')
+  [ "$current" = "$PLUGIN_CHECKSUM_BEFORE" ] || { echo "Real plugin was clobbered!" >&2; return 1; }
+}
+
+@test "Gate A NEGATIVE FIXTURE: every retained symbol imported and bound but never in a usage position — gate must FAIL on the imported-but-unused branch" {
+  # Companion to the fixture above: that one fails on total<2 (the symbol is
+  # simply absent). This one imports the whole retained map and repeats each
+  # binding WITHOUT the `;`/`(`/`[`/`]`/`=` the Gate A heuristic reads as a
+  # usage, so total=2 while usage=0 -- the only branch left to fail on
+  # (validate-plugin-structure.sh:57).
+  fixture_setup_unused() {
+    local root="$1"
+    cat > "$root/.opencode/plugins/delegation-observer.ts" <<'FIXTURE'
+import { mintCapabilityToken, verifyCapabilityToken } from "./lib/capability.ts"
+import { scanTickets, isMetaTaskBypass } from "./lib/ticket-gate.ts"
+import { runEditTimeFormatter } from "./lib/formatter.ts"
+import { ToolCircuitBreaker } from "./lib/circuit-breaker.ts"
+import { errorMessage } from "./lib/errors.ts"
+const _a = mintCapabilityToken
+const _b = verifyCapabilityToken
+const _c = scanTickets
+const _d = isMetaTaskBypass
+const _e = runEditTimeFormatter
+const _f = ToolCircuitBreaker
+const _g = errorMessage
+FIXTURE
+  }
+  run_gate_on_fixture fixture_setup_unused
+  assert_status 1
+  assert_output_contains "FAIL"
+  assert_output_contains "only imported, not used"
+  assert_output_contains "total=2 usage=0"
   current=$(sha256sum "$PLUGIN" | awk '{print $1}')
   [ "$current" = "$PLUGIN_CHECKSUM_BEFORE" ] || { echo "Real plugin was clobbered!" >&2; return 1; }
 }

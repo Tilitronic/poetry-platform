@@ -16,12 +16,17 @@
  *      (everything except .opencode/session/);
  *   4. a non-coder lane running the same protected write -> no throw
  *      (out of scope);
- *   5. an unresolvable session id -> no throw (documented fail-open);
+ *   5. an unresolvable session id + a protected write -> THROWS
+ *      (DIA-261203-uwmi B2: attribution fails closed, never silently allowed);
  *   6. the primary lane leg: childSessionAgent populated from
  *      result.metadata.sessionID (tool.execute.after) -> throws;
  *   7. task 4.3 control: the same protected write with NO session.created
- *      and NO task() id -> no throw (proves the backfill is what resolved
- *      cases 1/2, not some other signal).
+ *      and NO subagent result -> THROWS (nothing attributes the session, so
+ *      the fail-closed default denies it);
+ *   8. a valid 2.3.2 payload + an ordinary (unprotected) write -> no throw
+ *      (the normal path is untouched);
+ *   9. a dispatch result WITHOUT metadata.sessionID -> the child's protected
+ *      write THROWS (an id-less dispatch used to leave the guard silent).
  *
  * The tests drive the REAL plugin (dynamic import) through the real
  * execute.before handler, exactly like the dia217-ticket-gate harness.
@@ -234,17 +239,21 @@ test("non-coder lane + same protected write -> no throw (out of scope)", async (
   expect(error).toBeNull()
 })
 
-test("unresolvable session id -> no throw (documented fail-open)", async () => {
+test("B2: unresolvable session id + protected write -> throws (attribution fails closed)", async () => {
   const { harness, ctx } = await makeHarness()
 
-  // No session.created, no task() output: neither map holds this id.
+  // No session.created, no subagent result: neither map holds this id, so the
+  // write cannot be attributed. DIA-261203-uwmi B2: DENY, never pass.
   const { error } = await runBash(harness, ctx, {
     sessionID: "ses_ft3z_never_seen",
     agent: "orchestrator",
     command: "echo pwned > .opencode/session/pwned.txt",
   })
 
-  expect(error).toBeNull()
+  expect(error).not.toBeNull()
+  expect(String(error.message)).toContain("TRIPWIRE")
+  expect(String(error.message)).toContain("Attribution FAILED")
+  expect(String(error.message)).toContain(".opencode/session/")
 })
 
 
@@ -280,17 +289,63 @@ test("retired coder-escalated lane + same protected write -> no throw (out of sc
   expect(error).toBeNull()
 })
 
-test("control: same protected write with no backfill and no task id -> no throw", async () => {
+test("B2: valid V2 payload + ordinary write from the attributed child -> allowed (no throw)", async () => {
+  const { harness, ctx } = await makeHarness()
+  const parentID = "ses_b2_parent_ok"
+  const childID = "ses_b2_child_ok"
+  await driveTaskDispatch(harness, { parentID, childID, agent: "coder" })
+
+  // Normal path proof: the live payload attributes the child as a coder lane,
+  // and a coder may still write anywhere outside the protected set.
+  for (const command of ["pnpm test", "echo ok > packages/demo/out.txt"]) {
+    const { error } = await runBash(harness, ctx, { sessionID: childID, agent: "coder", command })
+    expect(error).toBeNull(`expected no throw for: ${command}`)
+  }
+})
+
+test("B2: dispatch result without metadata.sessionID -> child protected write THROWS (attribution fails closed)", async () => {
+  const { harness, ctx } = await makeHarness()
+  const parentID = "ses_b2_parent_noid"
+  const childID = "ses_b2_child_noid"
+  // The id is absent from the result AND no session.created reports the child,
+  // so the plugin never learns the child's lane. The test knows the id only
+  // because it constructs the payload.
+  await harness.after({
+    tool: "subagent",
+    sessionID: parentID,
+    agent: "orchestrator",
+    messageID: `msg_${childID}`,
+    id: `call_${childID}`,
+    input: { agent: "coder", prompt: "implement campaign ticket DIA-261203-uwmi" },
+    status: "completed",
+    result: { output: { status: "running", output: "Dispatch accepted." } },
+  })
+
+  const { error } = await runBash(harness, ctx, {
+    sessionID: childID,
+    agent: "coder",
+    command: "echo pwned > docs/dev-infra-audit/tickets/pwned.md",
+  })
+
+  expect(error).not.toBeNull()
+  expect(String(error.message)).toContain("TRIPWIRE")
+  expect(String(error.message)).toContain("Attribution FAILED")
+  expect(String(error.message)).toContain("docs/dev-infra-audit/tickets/")
+})
+
+test("control: same protected write with no backfill and no subagent result -> throws (fail closed)", async () => {
   const { harness, ctx } = await makeHarness()
 
-  // Counterpart to the two throwing cases above: nothing resolved the lane,
-  // so the classifier fails open (design D5 honesty list, case 4 + case 1).
+  // Counterpart to the two coder-throwing cases above: nothing resolved the
+  // lane, so the fail-closed default treats it as the scope lane and denies.
   const { error } = await runBash(harness, ctx, {
     sessionID: "ses_ft3z_control",
     agent: "orchestrator",
     command: "echo pwned | tee docs/dev-infra-audit/tickets/pwned.md",
   })
-  expect(error).toBeNull()
+  expect(error).not.toBeNull()
+  expect(String(error.message)).toContain("Attribution FAILED")
+  expect(String(error.message)).toContain("rule: tee")
 })
 
 // ---------------------------------------------------------------------------

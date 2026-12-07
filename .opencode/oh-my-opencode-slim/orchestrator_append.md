@@ -477,11 +477,14 @@ every dispatch AND every resume prompt MUST contain the literal ticket ID
 label its governing ID as `campaign ticket DIA-NNN` (or the datetime DIA
 form).** OpenCode's native `task` schema does not expose project extension
 fields, so the DIA-217 hook materializes that tagged ID as `ticket_id` before
-validation. The DIA-063 section-10 gate additionally enforces
-text-level correlation for config-work lanes (ai-specialist or
-config-work-hint): an explicit DIA-id that resolves to no OPEN ticket
-hard-blocks; a prompt with no DIA-id passes via a session-owned or
-keyword-correlated open ticket or warns-and-allows (weak correlation).
+validation. The DIA-217 ticket gate applies to the coder lane: every other
+registered lane is exempt from any ticket requirement, while an absent, empty
+or unrecognised lane is gated (fail closed). A gated dispatch must resolve
+exactly ONE governing id, and that id must name an OPEN ticket in the ledger.
+The section-10 text-level/keyword correlation family is retired and gone -
+no weak-correlation pass, no warn-and-allow. The only escapes are the
+meta-task carve-out, a pre-minted capability token, and the no-ticket-required
+lanes.
 Missing an unambiguous governing ID in text is a DIA-214 violation.
 
 ### R2 - Architector Design Persistence
