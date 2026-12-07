@@ -79,7 +79,7 @@ When `researcher` returns findings with `PERSISTENCE_RECOMMENDED: true`:
    exist before closing the lane. No `*-pending.json` file is written, checked
    or cleared on any path.
 5. **Missing flag fallback:** If the researcher's output does not include
-   `PERSISTENCE_RECOMMENDED`, apply the research-pipeline skill's Phase 2 criteria
+   `PERSISTENCE_RECOMMENDED`, apply the research-pipeline skill's Phase 3 criteria
    table before closing the lane.
 
 This is a HARD GATE - the orchestrator refuses to close a researcher lane with

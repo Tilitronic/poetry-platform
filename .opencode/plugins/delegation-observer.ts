@@ -4,8 +4,8 @@
  * DIA-261112-exon (ADR 16, .sdd/dev-infra/architecture.md:168): the file-locked
  * JSONL journal (registry.jsonl / messages.jsonl) is retired. This plugin now
  * enforces gates only — it writes no session log. The remaining state is
- * in-memory (adaptive routing, apoptosis, batch tracking) or the small JSON
- * markers under .opencode/session/ (boot marker).
+ * in-memory (adaptive routing, apoptosis, batch tracking)
+ * or the routing-state JSON under .opencode/session/ (adaptive-routing-state.json).
  *
  * Hook surface (OpenCode 2.3.2 V2 contract, DIA-261119-ui01):
  *  - "execute.before" (ctx.tool.hook) - A1 batch-dispatch check (warns on

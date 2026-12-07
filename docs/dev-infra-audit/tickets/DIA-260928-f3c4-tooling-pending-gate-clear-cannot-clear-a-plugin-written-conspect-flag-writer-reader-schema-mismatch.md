@@ -58,6 +58,8 @@ pipeline is no longer blocked behind a forbidden hand-delete.
 
 ## Fix
 
+> SUPERSEDED by DIA-261204-b5we (variant c) on 2026-12-07 - do not implement; pending-gate-clear and the flag writers are deleted. See ## Re-verify.
+
 Smallest concrete change: option (b) from `## Options`, i.e. reader-side legacy
 tolerance in `scripts/pending-gate-clear` (option (a) already landed - see
 `## Problem` update).

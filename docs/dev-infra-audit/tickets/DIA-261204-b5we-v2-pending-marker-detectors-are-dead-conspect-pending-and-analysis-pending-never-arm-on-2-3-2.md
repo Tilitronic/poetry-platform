@@ -6,13 +6,13 @@ id: DIA-261204-b5we
 title: "V2 pending-marker detectors are dead: conspect-pending and analysis-pending never arm on 2.3.2"
 area: plugins
 severity: Major
-status: OPEN
+status: CLOSED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: ""
-gate_state: "waived" # grilled | waived | bypassed | partial | skipped
-gate_triggers: [] # new-module | cross-boundary | schema-state | new-public-api | cross-cutting | hard-to-reverse | new-ui-component
-gate_waivers: ["refactor-no-behavior-change"] # hotfix | incremental-to-grilled-module | spike-poc | refactor-no-behavior-change
-gate_override: "" # free-text: developer signal + reason; empty = no override
+gate_state: "grilled" # grilled | waived | bypassed | partial | skipped
+gate_triggers: ["cross-cutting"] # new-module | cross-boundary | schema-state | new-public-api | cross-cutting | hard-to-reverse | new-ui-component
+gate_waivers: [] # hotfix | incremental-to-grilled-module | spike-poc | refactor-no-behavior-change
+gate_override: "dead-code deletion + prompt contract correction: zero plugin runtime behaviour change (the detectors never fired on 2.3.2), but the documented enforcement contract changed from plugin-mechanical to orchestrator discipline; design.md:176 (AUD-B3) pre-specifies deletion, not relocation." # free-text: developer signal + reason; empty = no override
 discovered: 2026-12-04
 source: inventory
 date: 2026-12-04
@@ -176,6 +176,17 @@ named above); this implementer lane only implements variant C.
 - [x] `make test-config` exits 0 and the delegation-observer plugin suite is
       green.
 
+## Update 2026-12-07 - review disposition
+
+Accepted residual risk (A2, accepted-by-design, recorded precisely): both gates
+are now prompt-only. An orchestrator that skips the BY READ verification can
+close a researcher lane, or dispatch the analyzer, with unverified artifacts and
+leave no durable trace. There is no mechanical detector by design (variant c),
+and the failure mode is silent.
+
+The A1 gate-record nuance lives in the `gate_override` frontmatter field (the
+grilling-gate validator permits a non-empty override on a non-bypassed state).
+
 ## Fix
 
 Variant C, implemented 2026-12-07.
@@ -220,6 +231,131 @@ Variant C, implemented 2026-12-07.
 
 Variant C re-verified at the fix commit (2026-12-07). Every gate below was run
 at the final working-tree state; exit codes and summary lines are verbatim.
+
+## Gates
+
+- `make test-config` -> exit 0; `55 PASS` / `0 FAIL` lines (grep -c '^PASS:' =
+  55, grep -c '^FAIL:' = 0); final line
+  `validate-plugin-structure.sh: all structural gates PASS`; node subtest totals
+  unchanged at 123 (batch-d-infra 65, routing-order-gate 40, envelope-gate 5,
+  destination-policy 7, tripwire-classifier 6).
+- `make test-shell` -> exit 0; TAP plan `1..731`, `ok` 731, `not ok` 0
+  (baseline at 3b8387c6 was 745; the 14 deleted `pending-gate-clear` @test
+  blocks account for exactly the -14).
+- `bun test` in `.opencode/plugins` -> exit 0; `333 pass`, `0 fail`,
+  `493 expect() calls`, `Ran 333 tests across 21 files` (baseline 333/0/21,
+  unchanged - no suite asserted the flag behaviour).
+- `npx tsc --noEmit -p .opencode/plugins/tsconfig.json` -> exit 0, 0
+  diagnostics (no leftover unused local or import from the deletions).
+- `scripts/validate-grilling-gate.sh` -> exit 0,
+  `ok: DIA-261204-b5we...: gate_state 'waived' valid`.
+- `scripts/validate-decision-variants.sh` -> exit 0,
+  `ok: DIA-261204-b5we...: EBDV decision-variant block valid (4 variants, chosen recorded)`.
+- `scripts/check-orchestrator-prompt-drift.sh` -> exit 0, `2 preset(s) checked,
+7 markers each, 0 gaps` (the ANALYSIS GATE bullet is not a locked marker and
+  all seven are intact).
+- `openspec validate opencode-v2-migration` -> exit 0, `Change
+'opencode-v2-migration' is valid`.
+
+## Audit anchors (deletions)
+
+- `.opencode/plugins/delegation-observer.ts` - the two detector blocks occupied
+  original lines 1637-1754 and are gone; the seam now reads
+  `:1632 pendingAdaptiveDispatches.delete(input.callID)` / `:1633 }` /
+  `:1635 })`, i.e. the execute.after hook ends after the adaptive-routing
+  completion handler. The orphaned `const text = typeof output?.output ===
+"string" ...` (original :1573) is gone; `:1577 const taskId = metaSessionID`
+  is now directly preceded by its A2 (B3) comment.
+- KEPT: the 2.3.2 ground-truth comment at `:1475-1479`, `agentName` (`:1585`),
+  `childSessionAgent` (live reads `:1372`, `:1710`), and the now-unused
+  `mkdirSync` import removal is the only import change.
+- `.opencode/plugins/__tests__/delegation-observer.subagent-result.test.mjs` -
+  comment-only refresh at the "V1 markers" bullet and the RED-basis paragraph;
+  test count unchanged (suite still green inside the 333).
+- DELETED: `scripts/pending-gate-clear` (125 lines),
+  `scripts/__tests__/pending-gate-clear.bats` (14 @test blocks),
+  `.opencode/session/analysis-pending.json`,
+  `.opencode/session/conspect-pending.json.bak`,
+  `.opencode/session/persistence-pending.json`.
+- Caller proof for the deleted script (grep over Makefile, scripts/,
+  package.json, .husky/, .opencode/): zero invocations survived besides the two
+  doc lines rewritten by this fix and historical/ignored records. No Makefile
+  edit was required (bats auto-discovery).
+- Session-artifact proof: `git ls-files .opencode/session/` printed nothing
+  (every artifact untracked; ignored by `.gitignore:68`), so removal could not
+  destroy tracked state.
+- Docs rewritten to discipline (mechanical-trigger prose and every
+  `*-pending.json` / `pending-gate-clear` instruction removed, all other
+  sentences intact): `.opencode/oh-my-opencode-slim/orchestrator_append.md`
+  (Research Conspect Gate item 4 + closing HARD GATE lines),
+  `.opencode/oh-my-opencode-slim/orchestrator.md` (ANALYSIS GATE bullet),
+  `.opencode/skills/research-pipeline/SKILL.md` (Phase 5 + guard-gate bullet).
+- `openspec/changes/opencode-v2-migration/tasks.md:154` - 3.6 AUD-m2 checked
+  off; `experimental.session.compacting` and `autocrine_gate_warn` are absent
+  from `.opencode/plugins/` too, so the whole item is done.
+
+## Ticket bookkeeping
+
+- DIA-260928-f3c4 CLOSED as superseded by DIA-261204-b5we variant (c): its
+  acceptance criteria require `pending-gate-clear` to clear a flag the plugin
+  can no longer write, which is permanently unachievable.
+
+## Not done here
+
+- No behaviour change was introduced or needed: the deleted detectors never
+  fired on OpenCode 2.3.2, so the gates remain exactly as effective as they
+  were - the point of variant (c) is that the docs now say so.
+
+## F1 measurement - the orchestrator DOES read the child's final text (2026-12-07)
+
+Direct first-hand evidence, closing the reviewer's Major falsification. On
+OpenCode 2.3.2 the ORCHESTRATOR receives the child's full final text via the
+SYNTHETIC child-completion message (metadata `source=subagent`, `childID`,
+`state=completed`). The PLUGIN does not subscribe to that message - which is
+exactly why its `execute.after` detectors could never fire - but the
+orchestrator reads it directly. Observed in orchestrator session
+`ses_dae6aba7bffeic7GXtHWYz47bJ`: every dispatch of that session returned its
+complete terminal report to the orchestrator as a subagent message. The
+reviewer's premise (that the orchestrator does not see the text) was
+UNMEASURED, not wrong; this measurement closes it. This ticket does NOT claim
+that the plugin reads the text - it does not, and by variant (c) it must not.
+
+## Review disposition (a6deee31)
+
+- A1 gate fields - ACCEPT: `gate_state: "grilled"`,
+  `gate_triggers: ["cross-cutting"]`, `gate_waivers: []`; the nuance is in
+  `gate_override` (validator permits a non-empty override on a grilled state).
+- A2 - ACCEPT-BY-DESIGN: recorded above as an accepted residual risk (both
+  gates prompt-only, silent failure mode, no mechanical detector by design).
+- A3 - ACCEPT: header comment corrected - the plugin writes no boot or pending
+  marker; the only session JSON it writes is `adaptive-routing-state.json`.
+- A4 - ACCEPT (partial): `.opencode/learnings/index.md` gained a one-line
+  retirement pointer at both places that asserted the old mechanism (the bullet
+  entry and the table row); the 2026-08-07 record itself is untouched because it
+  documents the separate earlier `persistence-pending.json` mechanism.
+- A5 - ACCEPT: `DIA-260928-f3c4` carries a SUPERSEDED banner as the first line
+  under `## Fix`.
+- A6 - ACCEPT: `orchestrator_append.md` item 5 now says "Phase 3 criteria
+  table" (one word; the table lives in Phase 3 of the skill).
+- S2 - REJECTED (YAGNI): the rationale is not deduplicated across the three
+  prose surfaces.
+- F2 - DEFERRED to the final verification lane: no captured output blocks here.
+
+## Gate codes re-run at close (2026-12-07, verbatim summary lines)
+
+- `make test-config` -> exit 0; `PASS=55 FAIL=0`; final line
+  `validate-plugin-structure.sh: all structural gates PASS`; node subtests
+  `tests 65 / pass 65 / fail 0`, `40/40/0`, `5/5/0`, `7/7/0`, `6/6/0` (= 123).
+- `make test-shell` -> exit 0; `PLAN=1..731 OK=731 NOTOK=0`.
+- `bun test` (`.opencode/plugins`) -> exit 0; `333 pass`, `0 fail`,
+  `Ran 333 tests across 21 files`.
+- `npx tsc --noEmit -p .opencode/plugins/tsconfig.json` -> exit 0, 0
+  diagnostics.
+- `scripts/validate-grilling-gate.sh` -> exit 0,
+  `gate_state 'grilled' valid`.
+- `scripts/validate-decision-variants.sh` -> exit 0,
+  `EBDV decision-variant block valid (4 variants, chosen recorded)`.
+- `scripts/tickets rollup --check` -> exit 0 after the close.
 
 ## Gates
 
