@@ -9,15 +9,15 @@ severity: Medium
 status: OPEN
 blocked_by: [DIA-261119-xy1n, DIA-261204-bnr2] # DIA-NNN refs, or empty
 parent_epic: DIA-261112-exon
-gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
+gate_state: "waived" # grilled | waived | bypassed | partial | skipped
 gate_triggers: [] # new-module | cross-boundary | schema-state | new-public-api | cross-cutting | hard-to-reverse | new-ui-component
 gate_waivers: [] # hotfix | incremental-to-grilled-module | spike-poc | refactor-no-behavior-change
-gate_override: "" # free-text: developer signal + reason; empty = no override
+gate_override: "DEVELOPER WAIVER 2026-12-07: deleting a dead V1 plugin (preset-model-guard.ts + its 3 suites + fixture, sub-item 3.1 only) does not depend on the probe matrix owned by DIA-261119-xy1n, so that still-open edge is overridden, not satisfied; DIA-261204-bnr2 is already CLOSED. Waiver carries hard constraints: lib/bash-write-gate.ts and permission-ask-watchdog.ts stay untouched." # free-text: developer signal + reason; empty = no override
 discovered: 2026-11-19
 source: inventory
 date: 2026-11-19
 created: 2026-11-19
-updated: 2026-12-04
+updated: 2026-12-07
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -66,6 +66,12 @@ Nothing in this ticket was closed; a partial deletion set would leave the tree h
 ## Updates
 
 - 2026-12-04 (campaign DIA-261112-exon): blocked_by gains DIA-261204-bnr2, and item 3.5 is excluded from scope. HARD CONSTRAINT: the bash write gate is the real guard for writes and must be RETAINED; the permission `ask` rule is NOT a guard, because headless unattended resolution turns `ask` into allow - see DIA-261204-bnr2.
+
+- 2026-12-07 (campaign DIA-261119-kq8x, developer waiver): ONLY sub-item 3.1 (preset guard deletion) lands in this commit. Deleted `.opencode/plugins/preset-model-guard.ts` (275 lines), its three suites `__tests__/preset-model-guard.dia260918-t{1,3,5}.test.mjs`, and `__tests__/helpers/preset-model-guard-fixture.mjs`. Zero script references existed (verified by grep over `scripts/`); no validator or plugin array names the guard (auto-discovered), so no script repair is owed.
+
+  Blocked-by state is recorded honestly, NOT faked as unblocked: `blocked_by` stays `[DIA-261119-xy1n, DIA-261204-bnr2]`. Of those, DIA-261204-bnr2 is already CLOSED; the DIA-261119-xy1n edge is OVERRIDDEN by developer waiver, not satisfied - a dead V1 plugin deletion does not depend on the probe matrix that blocker owns. Waiver constraints honoured: `lib/bash-write-gate.ts` and `permission-ask-watchdog.ts` were not touched.
+
+  STAYS OPEN, explicitly NOT part of this commit: 3.2 the circuit-breaker module (`lib/circuit-breaker.ts`), 3.3 the capability module (`lib/capability.ts` + its AGENTS.md doc half), 3.4 the session-id tool (`.opencode/tools/get-my-session-id.ts`), and 3.8 the structure-gate shrink (`scripts/validate-plugin-structure.sh`). `status` remains OPEN.
 
 ## Re-verify
 
