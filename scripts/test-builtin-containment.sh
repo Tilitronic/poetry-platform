@@ -11,8 +11,7 @@
 #   P2b. frontier.md carries no agent binding (falls back to the invoking
 #       orchestrator; read-only, no ticket-gate bypass).
 #   P3. ticket-gate.ts whitelist is ONLY the literal `scripts/tickets new`
-#       invocation (F3: no natural-language substrings, no bookkeeping pair -
-#       bookkeeping uses the capability-token path).
+#       invocation (F3: no natural-language substrings, no bookkeeping pair).
 #   N1. No bare "meta-task" / "[meta-task]" entry remains in the whitelist
 #       array (marker alone must NOT authorize engineering work).
 #   N2. The orchestrator task allow-list admits no build/plan/scout lane.

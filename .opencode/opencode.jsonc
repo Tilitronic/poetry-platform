@@ -379,9 +379,11 @@
           "git checkout --": "deny",
           "git checkout .": "deny",
           // DIA-261112-exon C5: tracked deletion and targeted rollback are
-          // allowed; the wholesale forms stay denied. FINDLAST: these allows
-          // precede the two denies below so "git restore ." and
-          // "git restore --staged ." still lose to the deny.
+          // allowed; the wholesale forms stay denied. The two denies are
+          // RE-DECLARED here because the global block's copies would lose
+          // to the "git restore *" allow above: findLast takes the LAST
+          // matching rule and this agent map is appended after the global
+          // rules. The allow therefore precedes them on purpose.
           "git rm *": "allow",
           "git restore *": "allow",
           "git restore .": "deny",
@@ -422,7 +424,12 @@
           "rm -rf /workspace/.scratch/*": "allow",
           "rm -rf .scratch/*": "allow",
           "rmdir /workspace/.scratch/*": "allow",
-          "rmdir .scratch/*": "allow"
+          "rmdir .scratch/*": "allow",
+          // DIA-261112-exon E: the anchored .scratch allows above must not
+          // be walked out of. findLast puts this deny after them, so a
+          // traversal shape (rm .scratch/../tracked) is denied while a
+          // plain rm .scratch/foo still matches only the allow.
+          "rm */..*": "deny"
           // DIA-260928-rzty (applied via DIA-261022-5n2v): the two-or-more-
           // argument ask guards that used to live here were FALSIFIED - they
           // never took effect, so they only looked protective. Removed; the

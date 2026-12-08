@@ -45,6 +45,11 @@ declare -A gateA_symbols=(
   ["formatter"]="runEditTimeFormatter"
 )
 retained=(errors ticket-gate routing-gate envelope-gate bash-write-gate formatter)
+# Manifest boundary (DIA-261112-exon E): these six are the lib modules
+# delegation-observer.ts imports. A seventh live file, destination-policy.ts,
+# is imported by .opencode/tools/fetch-source.ts and is deliberately NOT in
+# this manifest - this gate proves the observer's own seams, and adding a
+# module the observer never imports would make the leg pass vacuously.
 for lib in "${retained[@]}"; do
   # Check module is imported
   if ! grep -Fq "from \"./lib/${lib}.ts\"" "$PLUGIN" && ! grep -Fq "from './lib/${lib}.ts'" "$PLUGIN" && ! grep -Fq "from \"./lib/${lib}\"" "$PLUGIN"; then
@@ -98,12 +103,13 @@ done
 # Policy constants / behavioral strings that survive renaming — even renamed duplicates must be caught
 # Check for duplicate constant values or behavioral patterns that indicate inline reimplementation
 # FORMATTER_MAX_BYTES duplicated as 1024*1024 or 1048576, FORMATTER_TIMEOUT, stall intervals, HMAC, etc.
-if grep -q "1024 *\* *1024" "$PLUGIN" && ! grep -q "from.*lib/formatter" "$PLUGIN"; then
-  # This is a heuristic; the real check is for duplicate constant definitions outside import context
-  # We check if shell defines MY_FORMATTER_LIMIT etc. with same values
-  if grep -Eq "^\s*(const|let|var)\s+MY_FORMATTER" "$PLUGIN"; then
-    fail_msg "shell defines renamed duplicate formatter policy constant (MY_FORMATTER_*)"
-  fi
+# The formatter policy lives in lib/formatter.ts, so a renamed duplicate
+# constant in the shell is an inlined formatter body. Runs UNCONDITIONALLY: the
+# old wrapper only fired when the module was NOT imported, which is never true
+# while delegation-observer.ts imports ./lib/formatter.ts, so the leg asserted
+# nothing (DIA-261112-exon E).
+if grep -Eq "^\s*(const|let|var)\s+MY_FORMATTER" "$PLUGIN"; then
+  fail_msg "shell defines renamed duplicate formatter policy constant (MY_FORMATTER_*)"
 fi
 # Check for inline HMAC reimplementation. lib/capability.ts is deleted
 # (DIA-261112-exon Commit A), so this is now a pure anti-resurrection guard:

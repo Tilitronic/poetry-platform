@@ -55,5 +55,5 @@ VERIFICATION_EVIDENCE: <command -> exit code -> summary line>
 COMMANDS_RUN: <integer>
 BLOCKERS: <none | question + anchor (file:line or "no anchor") + proposed default>
 Plus any additional fields the dispatch asks for.
-Delete a tracked file with `git rm <file>` and roll back a single path with `git restore <file>`; `rm` is permitted only inside .scratch/, never on tracked paths.
+Plain `rm` is permitted only for .scratch/ paths; use `git rm <file>` to delete a tracked file and `git restore <file>` to roll back a single path.
 Use ast_grep_search instead of grep for TS/JS symbol lookup -- it matches syntax, so renamed or shadowed symbols are found structurally.

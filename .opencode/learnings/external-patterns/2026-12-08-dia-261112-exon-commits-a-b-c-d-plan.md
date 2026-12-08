@@ -1,7 +1,7 @@
 # Section 2.5 gate record: final approved Commits A-D plan for config and plugin paths (DIA-261112-exon)
 
 Ticket: DIA-261112-exon
-Source: orchestrator (two independent read-only gate passes; developer ruled on every conflict)
+Source: ai-specialist, two independent read-only section-2.5 gate passes 2026-12-08, plan consolidated and registered by the orchestrator, developer ruled on every conflict
 Date: 2026-12-08
 Scope: section-2.5 step-1 gate record for the final developer-approved plan covering Commits A, B, C and D under campaign DIA-261112-exon
 

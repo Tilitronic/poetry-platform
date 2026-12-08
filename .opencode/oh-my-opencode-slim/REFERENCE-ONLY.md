@@ -19,8 +19,9 @@ never a vendored copy.
   The npm runtime is oh-my-opencode-slim@3.0.7, wired from the
   .opencode/opencode.jsonc plugin array, and it reads prompt overrides from
   this directory at runtime - so this
-  FILE wins (the vendored checkout itself stays REFERENCE-ONLY, see
-  REFERENCE-ONLY.md). The inline prompts for coder and analyzer were removed
+  FILE wins (this directory now covers only the live prompt overrides, the
+  curated knowledge/ material and these reference notes). The inline prompts
+  for coder and analyzer were removed
   from oh-my-opencode-slim.jsonc so these files are the resolved source (no
   override warning).
 

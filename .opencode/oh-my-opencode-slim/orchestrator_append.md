@@ -216,8 +216,10 @@ leaves nothing to review afterwards.
 ### A3 - Retroactive Consistency Check (Manual)
 Nothing reconciles in-flight dispatches against session outcomes any more: the
 plugin's comparison pass went with the journal (ADR 16), and the circuit breaker
-and its apoptosis propagation are removed outright (DIA-261112-exon) - no
-lifecycle event fires any plugin-side consequence now. A lane that never returns
+and its apoptosis propagation are removed outright (DIA-261112-exon) -
+session.idle and session.execution.failed no longer have plugin-side
+consequences, while session.created and session.deleted still maintain and
+clear the per-session maps. A lane that never returns
 a terminal report is therefore invisible to every gate - no dangling-dispatch
 alert exists. You own the reconciliation: after each batch, check every dispatch
 you made against the terminal reports you actually hold, and treat any missing
@@ -492,8 +494,7 @@ or unrecognised lane is gated (fail closed). A gated dispatch must resolve
 exactly ONE governing id, and that id must name an OPEN ticket in the ledger.
 The section-10 text-level/keyword correlation family is retired and gone -
 no weak-correlation pass, no warn-and-allow. The only escapes are the
-meta-task carve-out, a pre-minted capability token, and the no-ticket-required
-lanes.
+meta-task carve-out and the no-ticket-required lanes.
 Missing an unambiguous governing ID in text is a DIA-214 violation.
 
 ### R2 - Architector Design Persistence

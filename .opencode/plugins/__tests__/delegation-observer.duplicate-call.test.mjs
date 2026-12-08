@@ -113,3 +113,64 @@ test("a differing call resets the streak, and session.deleted clears it", async 
   await readCall(harness)
   await readCall(harness)
 })
+
+// DIA-261112-exon E: LOOP STOP must replay the gate diagnostic that kept
+// rejecting the retries. The ticket gate is the deterministic trigger - an
+// unlisted lane with no ticket_id and no DIA id anywhere in description/prompt
+// throws before any filesystem lookup, so no ticket fixture is needed.
+const GATE_SESSION = "ses_b3_gate_replay"
+
+function blockedDispatch(harness, description = "lane check") {
+  return harness.before({
+    tool: "subagent",
+    sessionID: GATE_SESSION,
+    agent: "orchestrator",
+    messageID: "msg_b3_gate_replay",
+    id: "call_b3_gate_replay",
+    input: {
+      agent: "unlisted-lane",
+      description,
+      prompt: "read the config and report",
+    },
+  })
+}
+
+async function collectError(promise) {
+  try {
+    await promise
+  } catch (err) {
+    return err
+  }
+  return undefined
+}
+
+test("the 4th identical gate-blocked dispatch replays the gate error", async () => {
+  const harness = await createHarness(freshDirectory())
+  const gateErrors = []
+  for (let call = 0; call < 3; call += 1) {
+    const err = await collectError(blockedDispatch(harness))
+    expect(err).toBeInstanceOf(Error)
+    expect(err.message).toMatch(/^DIA-217 GATE:/)
+    gateErrors.push(err)
+  }
+
+  const loopStop = await collectError(blockedDispatch(harness))
+  expect(loopStop).toBeInstanceOf(Error)
+  expect(loopStop.message).toMatch(/^LOOP STOP:/)
+  // The verdict AND the diagnosis that caused the retries are both present.
+  expect(loopStop.message).toContain("DIA-217 GATE:")
+  expect(loopStop.message).toContain(gateErrors[2].message)
+
+  // Reset guard: a differing call starts a new streak and drops the recorded
+  // error (the record is rebuilt, never reused), so the next blocked dispatch
+  // reports the plain gate error instead of a LOOP STOP supplement.
+  const differing = await collectError(blockedDispatch(harness, "different task"))
+  expect(differing).toBeInstanceOf(Error)
+  expect(differing.message).toMatch(/^DIA-217 GATE:/)
+
+  const afterReset = await collectError(blockedDispatch(harness))
+  expect(afterReset).toBeInstanceOf(Error)
+  expect(afterReset.message).toMatch(/^DIA-217 GATE:/)
+  expect(afterReset.message).not.toMatch(/^LOOP STOP:/)
+  expect(afterReset.message).not.toContain("Last gate error:")
+})

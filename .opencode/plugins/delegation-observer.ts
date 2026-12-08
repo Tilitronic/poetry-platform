@@ -201,7 +201,22 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
   // refused and the agent has to change approach. Any other tool or different
   // arguments resets the streak to 1; session.deleted drops the entry.
   const CALL_STREAK_LIMIT = 4
-  const callStreak = new Map<string, { key: string; count: number }>()
+  // Gate advisories are multi-line; bound the replayed copy so the LOOP
+  // STOP message stays readable in a tool result.
+  const LAST_ERROR_LIMIT = 800
+
+  function truncateLastError(text: string): string {
+    return text.length > LAST_ERROR_LIMIT
+      ? `${text.slice(0, LAST_ERROR_LIMIT)}...(truncated)`
+      : text
+  }
+
+  // lastError carries the gate diagnostic that rejected the repeated call
+  // (DIA-261112-exon E) so LOOP STOP can replay it on the 4th call.
+  const callStreak = new Map<
+    string,
+    { key: string; count: number; lastError?: string }
+  >()
 
   /** Order-insensitive JSON so identical arguments always yield one key. */
   function canonicalJson(value: unknown): string {
@@ -227,12 +242,30 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
     const key = `${tool}:${canonicalJson(args)}`
     const previous = callStreak.get(sessionID)
     const count = previous?.key === key ? previous.count + 1 : 1
-    callStreak.set(sessionID, { key, count })
+    // Fresh literal on every call - the count recalculation above is what
+    // resets the streak. lastError is carried forward ONLY while the key
+    // matches, so a different call starts clean instead of replaying an
+    // unrelated earlier streak's error.
+    const record: { key: string; count: number; lastError?: string } = {
+      key,
+      count,
+    }
+    if (previous?.key === key && previous.lastError !== undefined) {
+      record.lastError = previous.lastError
+    }
+    callStreak.set(sessionID, record)
     if (count >= CALL_STREAK_LIMIT) {
+      // Replay the gate rejection the retries kept hitting, so the fourth
+      // call reports WHY the loop existed, not only that it did.
+      const detail =
+        record.lastError === undefined
+          ? ""
+          : `\nThe repeated call was rejected by a gate each time. Last gate error:\n${record.lastError}`
       throw new Error(
         `LOOP STOP: "${tool}" called ${count} times in a row with identical arguments.\n` +
           "Action: change approach - pass different arguments, use a different tool, " +
-          "or re-read the task instead of retrying the same call."
+          "or re-read the task instead of retrying the same call." +
+          detail
       )
     }
   }
@@ -263,139 +296,145 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
     // looping call must stop regardless of which gate would run next.
     checkDuplicateCall(event.sessionID, event.tool, event.input)
 
-    const input = {
-      sessionID: event.sessionID,
-      tool: event.tool,
-    }
-    const output = { args: event.input }
-    // Capture the dispatch lane alongside the tool name - the live host
-    // carries it in input.agent (V1: input.subagent_type).
-    const taskArgs =
-      input.tool === TOOL_SUBAGENT
-        ? ((output as unknown as { args?: unknown }).args ?? {})
-        : {}
-    const taskArgRecord = taskArgs as Record<string, unknown>
-    const taskSubagent =
-      typeof taskArgRecord.agent === "string" ? taskArgRecord.agent : undefined
+    // DIA-261112-exon E: ONE region around every policy gate below. The
+    // body has no early returns, so a single catch covers the envelope,
+    // ticket, tripwire and routing gates - per-gate wrappers would miss
+    // the failEnvelope closure.
+    try {
 
-    // Envelope VALIDATION phase (reviewer only): resolve the range and
-    // build the envelope, but DO NOT mutate the prompt yet - every gate
-    // below must see only the authored text. Injection happens after the
-    // gates pass (see the ENVELOPE INJECTION phase). Validation keeps its
-    // pre-existing precedence over the ticket gate (a bad range reports
-    // REVIEWER ENVELOPE, not a ticket error).
-    let envelopeInject: string | undefined
-    // DIA-260827-4q3h: reviewer immutable git envelope. The reviewer lane
-    // runs bash-denied (opencode.jsonc agent reviewer: edit/bash/task deny),
-    // so it cannot resolve refs or run git diff/log itself — yet its prompt
-    // contract requires reviewing a fixed-point delta. The hook pins the
-    // range HERE (setup completes before the reviewer dispatches) and
-    // appends the evidence in-memory to the reviewer prompt.
-    // Contract: exactly one FIXED_POINT marker across description+prompt;
-    // resolve via the lane worktree (rev-parse base+HEAD, merge-base);
-    // capture three-dot diff + double-dot log; hard-block missing/multiple/
-    // unresolvable/empty with actionable errors leaving the prompt
-    // unchanged. Reviewer-only: every other lane skips this block (inert).
-    // Rollback = delete this block (reviewer falls back to file inspection).
-    if (input.tool === TOOL_SUBAGENT && taskSubagent === "reviewer") {
-      const reviewDescription =
-        typeof taskArgRecord.description === "string"
-          ? taskArgRecord.description
-          : ""
-      const reviewPrompt =
-        typeof taskArgRecord.prompt === "string" ? taskArgRecord.prompt : ""
-      // Single pre-injection source for BOTH the marker scan and the
-      // authored-envelope gate below: the description+prompt text the
-      // dispatch author actually wrote (DIA-261023-d6b9 hoist).
-      const authoredDispatchText = `${reviewDescription}\n${reviewPrompt}`
-      const fixedPoints = [
-        ...authoredDispatchText.matchAll(/FIXED_POINT:\s*(\S+)/gi),
-      ]
-      const failEnvelope = (detail: string): never => {
-        throw new Error(
-          `REVIEWER ENVELOPE: ${detail}\n` +
-            "Action: include exactly one 'FIXED_POINT: <base-ref>' marker " +
-            "(branch, tag, or commit OID) in the reviewer dispatch so the " +
-            "range can be pinned before review starts."
-        )
+      const input = {
+        sessionID: event.sessionID,
+        tool: event.tool,
       }
-      // DIA-261023-d6b9 Variant A: zero authored envelope blocks. Counted
-      // PRE-injection - the one legitimate block is appended to
-      // taskArgRecord.prompt below, after this gate, so any line-anchored
-      // fence opener in the authored text is hand-written. Count==1 is the
-      // defect here, so it throws; no advisory path.
-      const authoredEnvelope = evaluateEnvelopeDuplication(authoredDispatchText)
-      if (authoredEnvelope.violation) {
-        failEnvelope(
-          `authored reviewer dispatch contains ${authoredEnvelope.count} hand-written IMMUTABLE_GIT_ENVELOPE fence block(s). Action: the payload must carry zero envelope text - author only the single bare 'FIXED_POINT: <base-ref>' marker line; the hook supplies the envelope`
-        )
-      }
-      if (fixedPoints.length === 0) {
-        failEnvelope("reviewer dispatch has no FIXED_POINT marker")
-      }
-      if (fixedPoints.length > 1) {
-        failEnvelope(
-          `reviewer dispatch has ${fixedPoints.length} FIXED_POINT markers (exactly one required)`
-        )
-      }
-      const baseRef = fixedPoints[0][1]
-      // Live 2.3.2: ctx.worktree is a SERVICE OBJECT ({list, create, ...}),
-      // not a path. Only an explicit string wins (the /workspace layout
-      // tests and the worktree dispatch path pass one); anything else falls
-      // back to location.directory. Feeding the object to spawnSync would
-      // make every reviewer dispatch unresolvable ("[object Object]").
-      const wt = (ctx as { worktree?: unknown }).worktree
-      const gitCwd =
-        typeof wt === "string" && wt.length > 0 ? wt : ctx.location.directory
-      const runGit = (args: string[]): string | null => {
-        try {
-          const res = spawnSync("git", args, {
-            cwd: gitCwd,
-            encoding: "utf-8",
-            timeout: 10_000,
-          })
-          if (res.error || res.status !== 0) return null
-          return (res.stdout ?? "").toString()
-        } catch {
-          return null
+      const output = { args: event.input }
+      // Capture the dispatch lane alongside the tool name - the live host
+      // carries it in input.agent (V1: input.subagent_type).
+      const taskArgs =
+        input.tool === TOOL_SUBAGENT
+          ? ((output as unknown as { args?: unknown }).args ?? {})
+          : {}
+      const taskArgRecord = taskArgs as Record<string, unknown>
+      const taskSubagent =
+        typeof taskArgRecord.agent === "string" ? taskArgRecord.agent : undefined
+
+      // Envelope VALIDATION phase (reviewer only): resolve the range and
+      // build the envelope, but DO NOT mutate the prompt yet - every gate
+      // below must see only the authored text. Injection happens after the
+      // gates pass (see the ENVELOPE INJECTION phase). Validation keeps its
+      // pre-existing precedence over the ticket gate (a bad range reports
+      // REVIEWER ENVELOPE, not a ticket error).
+      let envelopeInject: string | undefined
+      // DIA-260827-4q3h: reviewer immutable git envelope. The reviewer lane
+      // runs bash-denied (opencode.jsonc agent reviewer: edit/bash/task deny),
+      // so it cannot resolve refs or run git diff/log itself — yet its prompt
+      // contract requires reviewing a fixed-point delta. The hook pins the
+      // range HERE (setup completes before the reviewer dispatches) and
+      // appends the evidence in-memory to the reviewer prompt.
+      // Contract: exactly one FIXED_POINT marker across description+prompt;
+      // resolve via the lane worktree (rev-parse base+HEAD, merge-base);
+      // capture three-dot diff + double-dot log; hard-block missing/multiple/
+      // unresolvable/empty with actionable errors leaving the prompt
+      // unchanged. Reviewer-only: every other lane skips this block (inert).
+      // Rollback = delete this block (reviewer falls back to file inspection).
+      if (input.tool === TOOL_SUBAGENT && taskSubagent === "reviewer") {
+        const reviewDescription =
+          typeof taskArgRecord.description === "string"
+            ? taskArgRecord.description
+            : ""
+        const reviewPrompt =
+          typeof taskArgRecord.prompt === "string" ? taskArgRecord.prompt : ""
+        // Single pre-injection source for BOTH the marker scan and the
+        // authored-envelope gate below: the description+prompt text the
+        // dispatch author actually wrote (DIA-261023-d6b9 hoist).
+        const authoredDispatchText = `${reviewDescription}\n${reviewPrompt}`
+        const fixedPoints = [
+          ...authoredDispatchText.matchAll(/FIXED_POINT:\s*(\S+)/gi),
+        ]
+        const failEnvelope = (detail: string): never => {
+          throw new Error(
+            `REVIEWER ENVELOPE: ${detail}\n` +
+              "Action: include exactly one 'FIXED_POINT: <base-ref>' marker " +
+              "(branch, tag, or commit OID) in the reviewer dispatch so the " +
+              "range can be pinned before review starts."
+          )
         }
-      }
-      const baseOid: string =
-        runGit(["rev-parse", "--verify", baseRef])?.trim() ?? ""
-      const headOid: string =
-        runGit(["rev-parse", "--verify", "HEAD"])?.trim() ?? ""
-      if (baseOid === "" || headOid === "") {
-        failEnvelope(
-          `cannot resolve range (base='${baseRef}'${baseOid ? "" : " unresolvable"}${headOid ? "" : ", HEAD unresolvable"} in '${gitCwd}': not a git worktree or bad ref?)`
-        )
-      }
-      const mergeBaseOid: string =
-        runGit(["merge-base", baseOid, headOid])?.trim() ?? ""
-      if (mergeBaseOid === "") {
-        failEnvelope(
-          `no merge-base between '${baseRef}' (${baseOid}) and HEAD (${headOid}) (unrelated histories?)`
-        )
-      }
-      // Tri-state: null = capture failed (block); "" = captured but empty
-      // (falls through to the empty-range check below). --no-ext-diff:
-      // external diff drivers (gitconfig diff.external) must not change
-      // reviewer evidence; the envelope always carries stock git output.
-      const diffOut = runGit(["diff", "--no-color", "--no-ext-diff", `${baseOid}...${headOid}`])
-      const logOut = runGit(["log", "--no-color", "--no-ext-diff", `${baseOid}..${headOid}`])
-      if (diffOut === null || logOut === null) {
-        failEnvelope(
-          `could not capture diff/log for range ${baseOid}..${headOid}`
-        )
-      }
-      const diff: string = diffOut ?? ""
-      const log: string = logOut ?? ""
-      if (diff.trim().length === 0 && log.trim().length === 0) {
-        failEnvelope(
-          `empty range: '${baseRef}' (${baseOid})..HEAD (${headOid}) has no commits and no changes (nothing to review)`
-        )
-      }
-      const envelope = [
-        "```IMMUTABLE_GIT_ENVELOPE",
+        // DIA-261023-d6b9 Variant A: zero authored envelope blocks. Counted
+        // PRE-injection - the one legitimate block is appended to
+        // taskArgRecord.prompt below, after this gate, so any line-anchored
+        // fence opener in the authored text is hand-written. Count==1 is the
+        // defect here, so it throws; no advisory path.
+        const authoredEnvelope = evaluateEnvelopeDuplication(authoredDispatchText)
+        if (authoredEnvelope.violation) {
+          failEnvelope(
+            `authored reviewer dispatch contains ${authoredEnvelope.count} hand-written IMMUTABLE_GIT_ENVELOPE fence block(s). Action: the payload must carry zero envelope text - author only the single bare 'FIXED_POINT: <base-ref>' marker line; the hook supplies the envelope`
+          )
+        }
+        if (fixedPoints.length === 0) {
+          failEnvelope("reviewer dispatch has no FIXED_POINT marker")
+        }
+        if (fixedPoints.length > 1) {
+          failEnvelope(
+            `reviewer dispatch has ${fixedPoints.length} FIXED_POINT markers (exactly one required)`
+          )
+        }
+        const baseRef = fixedPoints[0][1]
+        // Live 2.3.2: ctx.worktree is a SERVICE OBJECT ({list, create, ...}),
+        // not a path. Only an explicit string wins (the /workspace layout
+        // tests and the worktree dispatch path pass one); anything else falls
+        // back to location.directory. Feeding the object to spawnSync would
+        // make every reviewer dispatch unresolvable ("[object Object]").
+        const wt = (ctx as { worktree?: unknown }).worktree
+        const gitCwd =
+          typeof wt === "string" && wt.length > 0 ? wt : ctx.location.directory
+        const runGit = (args: string[]): string | null => {
+          try {
+            const res = spawnSync("git", args, {
+              cwd: gitCwd,
+              encoding: "utf-8",
+              timeout: 10_000,
+            })
+            if (res.error || res.status !== 0) return null
+            return (res.stdout ?? "").toString()
+          } catch {
+            return null
+          }
+        }
+        const baseOid: string =
+          runGit(["rev-parse", "--verify", baseRef])?.trim() ?? ""
+        const headOid: string =
+          runGit(["rev-parse", "--verify", "HEAD"])?.trim() ?? ""
+        if (baseOid === "" || headOid === "") {
+          failEnvelope(
+            `cannot resolve range (base='${baseRef}'${baseOid ? "" : " unresolvable"}${headOid ? "" : ", HEAD unresolvable"} in '${gitCwd}': not a git worktree or bad ref?)`
+          )
+        }
+        const mergeBaseOid: string =
+          runGit(["merge-base", baseOid, headOid])?.trim() ?? ""
+        if (mergeBaseOid === "") {
+          failEnvelope(
+            `no merge-base between '${baseRef}' (${baseOid}) and HEAD (${headOid}) (unrelated histories?)`
+          )
+        }
+        // Tri-state: null = capture failed (block); "" = captured but empty
+        // (falls through to the empty-range check below). --no-ext-diff:
+        // external diff drivers (gitconfig diff.external) must not change
+        // reviewer evidence; the envelope always carries stock git output.
+        const diffOut = runGit(["diff", "--no-color", "--no-ext-diff", `${baseOid}...${headOid}`])
+        const logOut = runGit(["log", "--no-color", "--no-ext-diff", `${baseOid}..${headOid}`])
+        if (diffOut === null || logOut === null) {
+          failEnvelope(
+            `could not capture diff/log for range ${baseOid}..${headOid}`
+          )
+        }
+        const diff: string = diffOut ?? ""
+        const log: string = logOut ?? ""
+        if (diff.trim().length === 0 && log.trim().length === 0) {
+          failEnvelope(
+            `empty range: '${baseRef}' (${baseOid})..HEAD (${headOid}) has no commits and no changes (nothing to review)`
+          )
+        }
+        const envelope = [
+          "```IMMUTABLE_GIT_ENVELOPE",
         // Provenance line: because the hook mutates task args in place, the
         // injected block may be visible in the author's own prior dispatch if
         // the transcript renders post-hook args (that render path is NOT
@@ -416,277 +455,289 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
         "--- log (double-dot) ---",
         log.trimEnd(),
         "```",
-      ].join("\n")
-      envelopeInject = `${reviewPrompt}\n\n${envelope}\n`
-    }
+        ].join("\n")
+        envelopeInject = `${reviewPrompt}\n\n${envelope}\n`
+      }
 
-    // === DIA-217: Universal ticket gate (juxtacrine) ===
-    // Every task() dispatch must resolve to a valid ticket_id. OpenCode's
-    // native task schema does not expose that project extension, so the hook
-    // materializes a tagged governing ticket (or one unambiguous literal
-    // DIA ID) from the dispatch text before applying the hard synchronous
-    // gate. Biological equivalent:
-    // juxtacrine signaling -- direct contact between dispatching cell
-    // (orchestrator) and target cell (agent).
-    //
-    // Check order:
-    //   1. ticket_id field present in task args -> validate format + file
-    //   2. field missing + one tagged governing ticket -> materialize it
-    //   3. field missing + one literal DIA ID in text -> materialize it
-    //   4. field missing + no unambiguous governing ID -> block
-    //   5. ticket_id present but invalid format -> block (gate_blocked)
-    //   6. ticket_id present, format valid, file not found -> warn (gate.warn)
-    //   7. ticket_id present, format valid, file found -> proceed
-    //
-    // Fail-soft on scan errors: a missing/unreadable tickets directory is
-    // treated as "ticket not found" (warn, not block) -- a broken gate is
-    // worse than no gate (fail-soft, like the other gates).
-    if (input.tool === TOOL_SUBAGENT) {
-      // === DIA-260820-jlu0 meta-task carve-out, narrowed by DIA-260831-h3i4 F3 ===
-      // Removes the chicken-and-egg deadlock: a brand-new ticket's ID is
-      // generated by `scripts/tickets new` with a random suffix, so the task()
-      // that creates the ticket cannot cite its own future ID. The weak-
-      // correlation path requires citing a known (but absent) ID, which is
-      // impossible for a fresh ticket. This carve-out lets ONLY the strict
-      // procedural shape bypass the DIA-217 ticket_id resolution/hard-block
-      // WITHOUT a ticket ID, emitting a TUI warn: the literal
-      // `scripts/tickets new` as a real command outside quotes (or the
-      // verified bookkeeping + closed-ticket pair), with no shell
-      // separators / redirection / substitution, no config paths, and no
-      // additional task scope in the field. Mixed engineering + procedural
-      // text hard-blocks. Natural-language substrings and the bare
-      // [META-TASK] marker authorize nothing (they occur inside
-      // engineering text).
-      // F2: it sets `metaTaskBypass` and does NOT early-return from the whole
-      // hook -- so the dispatch still reaches the DIA-230 routing-order gate,
-      // which is a separate `if (input.tool === TOOL_SUBAGENT)` block after
-      // this one. Only the DIA-217 resolution block below is skipped.
-      // DIA-260831-h3i4 F3 (developer-directed, cycle 2): prompt and
-      // description are checked SEPARATELY against the strict procedural
-      // shape - never merged. Each field must independently satisfy it;
-      // any extra engineering text, other command, or config path in
-      // either field hard-blocks with no bypass warn.
-      const metaTaskBypass = isMetaTaskBypass(
-        typeof taskArgRecord.prompt === "string" ? taskArgRecord.prompt : "",
-        typeof taskArgRecord.description === "string"
-          ? taskArgRecord.description
-          : ""
-      )
-      if (metaTaskBypass) {
-        tuiSafeWarn(
-          "[meta-task] bypassing ticket gate for scripts/tickets new invocation"
+      // === DIA-217: Universal ticket gate (juxtacrine) ===
+      // Every task() dispatch must resolve to a valid ticket_id. OpenCode's
+      // native task schema does not expose that project extension, so the hook
+      // materializes a tagged governing ticket (or one unambiguous literal
+      // DIA ID) from the dispatch text before applying the hard synchronous
+      // gate. Biological equivalent:
+      // juxtacrine signaling -- direct contact between dispatching cell
+      // (orchestrator) and target cell (agent).
+      //
+      // Check order:
+      //   1. ticket_id field present in task args -> validate format + file
+      //   2. field missing + one tagged governing ticket -> materialize it
+      //   3. field missing + one literal DIA ID in text -> materialize it
+      //   4. field missing + no unambiguous governing ID -> block
+      //   5. ticket_id present but invalid format -> block (gate_blocked)
+      //   6. ticket_id present, format valid, file not found -> warn (gate.warn)
+      //   7. ticket_id present, format valid, file found -> proceed
+      //
+      // Fail-soft on scan errors: a missing/unreadable tickets directory is
+      // treated as "ticket not found" (warn, not block) -- a broken gate is
+      // worse than no gate (fail-soft, like the other gates).
+      if (input.tool === TOOL_SUBAGENT) {
+        // === DIA-260820-jlu0 meta-task carve-out, narrowed by DIA-260831-h3i4 F3 ===
+        // Removes the chicken-and-egg deadlock: a brand-new ticket's ID is
+        // generated by `scripts/tickets new` with a random suffix, so the task()
+        // that creates the ticket cannot cite its own future ID. The weak-
+        // correlation path requires citing a known (but absent) ID, which is
+        // impossible for a fresh ticket. This carve-out lets ONLY the strict
+        // procedural shape bypass the DIA-217 ticket_id resolution/hard-block
+        // WITHOUT a ticket ID, emitting a TUI warn: the literal
+        // `scripts/tickets new` as a real command outside quotes (or the
+        // verified bookkeeping + closed-ticket pair), with no shell
+        // separators / redirection / substitution, no config paths, and no
+        // additional task scope in the field. Mixed engineering + procedural
+        // text hard-blocks. Natural-language substrings and the bare
+        // [META-TASK] marker authorize nothing (they occur inside
+        // engineering text).
+        // F2: it sets `metaTaskBypass` and does NOT early-return from the whole
+        // hook -- so the dispatch still reaches the DIA-230 routing-order gate,
+        // which is a separate `if (input.tool === TOOL_SUBAGENT)` block after
+        // this one. Only the DIA-217 resolution block below is skipped.
+        // DIA-260831-h3i4 F3 (developer-directed, cycle 2): prompt and
+        // description are checked SEPARATELY against the strict procedural
+        // shape - never merged. Each field must independently satisfy it;
+        // any extra engineering text, other command, or config path in
+        // either field hard-blocks with no bypass warn.
+        const metaTaskBypass = isMetaTaskBypass(
+          typeof taskArgRecord.prompt === "string" ? taskArgRecord.prompt : "",
+          typeof taskArgRecord.description === "string"
+            ? taskArgRecord.description
+            : ""
         )
-      }
-
-      // DIA-260824-p3hf: the native task tool schema cannot carry project
-      // extension fields. Prefer an explicit governing-ticket marker so
-      // policy references cannot make an otherwise attributable call
-      // ambiguous; fall back to one unique literal ID.
-      // F2: skip the entire DIA-217 resolution/hard-block when the meta-task
-      // carve-out fired; the dispatch then continues to the DIA-230
-      // routing-order gate below (the section-10 correlation check is
-      // retired - DIA-261204-k6mf).
-      if (!metaTaskBypass) {
-      // DIA-261204-k6mf lane policy: ONLY the implementation lane resolves a
-      // governing id and requires it to be OPEN. An exempt lane carries no
-      // ticket requirement at all - no id resolution, no status lookup, no
-      // block - so a brief may cite a closed or unknown record for context.
-      // An ABSENT, empty or unlisted lane is NOT exempt: this gate fires
-      // before the permission layer, so an unknown lane is treated like coder
-      // (fail closed).
-      const dispatchLane =
-        typeof taskArgRecord.agent === "string"
-          ? taskArgRecord.agent.trim()
-          : ""
-      if (!NO_TICKET_REQUIRED_LANES.has(dispatchLane)) {
-      let ticketId =
-        typeof taskArgRecord.ticket_id === "string"
-          ? taskArgRecord.ticket_id
-          : ""
-      if (!ticketId) {
-        // DIA-261204-k6mf: ONE resolver owns id semantics (shared with the
-        // routing gate). A single `Governing ticket:` line decides and
-        // incidental/historical ids are context; competing markers are
-        // ambiguous and resolve to no id, which blocks the gated lane.
-        const resolution = resolveGoverningTicketId(
-          buildDispatchText(taskArgRecord)
-        )
-        if (resolution.id) {
-          // Canonical spelling: the ledger form, not the resolver's
-          // uppercase form. Canonicalization happens HERE, on a value the
-          // resolver produced - never on an explicit field value below.
-          ticketId = canonicalTicketId(resolution.id)
-          taskArgRecord.ticket_id = ticketId
-        }
-      }
-
-      if (!ticketId) {
-        throw new Error(
-          "DIA-217 GATE: task() dispatch requires an unambiguous governing DIA ticket ID in its description or prompt.\n" +
-            "Action: include 'Governing ticket: DIA-NNN' or 'campaign ticket DIA-YYMMDD-XXXX' in the task text."
-        )
-      }
-
-      // DIA-234: accept both sequential (DIA-NNN) and datetime (DIA-YYMMDD-XXXX) formats.
-      // Lowercase-only enforcement: generator produces lowercase suffixes, no /i flag.
-      // F3 (review finding): validate the string as it arrived. An explicit
-      // ticket_id must match the grammar itself; rewriting it first could
-      // turn an arbitrary value into a valid-looking id and pass the gate on
-      // a string the caller never wrote.
-      if (!TICKET_ID_RE.test(ticketId)) {
-        throw new Error(
-          `DIA-217 GATE: invalid ticket_id format '${ticketId}'. Expected DIA-NNN or DIA-YYMMDD-XXXX.`
-        )
-      }
-
-      // DIA-260827-mgfv: exact lookup through the single ticket scanner
-      // (scanTickets is the single ticket scanner), then
-      // require the resolved ticket to be OPEN. FAIL CLOSED: not found, not
-      // OPEN, or scan/read error all hard-block the dispatch.
-      const ticketsDir = join(ctx.location.directory, TICKETS_DIR_REL)
-      const normalizedId = ticketId.toUpperCase()
-      let ticketStatus: string | null = null
-      try {
-        const scanned = scanTickets(ticketsDir)
-        const hit = scanned.find((t) => t.id === normalizedId)
-        ticketStatus = hit ? hit.status : null
-      } catch {
-        // scanTickets throws on missing dir / read error -> fail closed
-        // (ticketStatus stays null, which blocks below).
-      }
-
-      if (ticketStatus !== "OPEN") {
-        throw new Error(
-          `DIA-217 GATE: ticket_id '${ticketId}' ${ticketStatus === null ? "not found in" : "is not OPEN in"} tickets directory. ` +
-            `Engineering work requires an existing OPEN DIA ticket.`
-        )
-      }
-      }
-      }
-    }
-
-    // === DIA-260827-ft3z D5: bash write tripwire (task 4.2) ===
-    // Accident protection for the implementation lane that keeps a
-    // shell. A throw from this hook skips item.execute (the established
-    // block mechanism in this file, same as the reviewer/ticket gates
-    // above), and it fires BEFORE the permission layer because permission
-    // evaluation lives inside each tool's execute body via ctx.ask.
-    // NOT a boundary: the classifier reads a command string and cannot see
-    // interpreter writes (python3 -c, node -e) or future tools. The typed
-    // fetch tool (D1-D4) is the provable control.
-    //
-    // Attribution FAILS CLOSED (DIA-261203-uwmi B2). A session neither map
-    // knows is classified as the scope lane, so a protected write from it is
-    // DENIED instead of silently allowed; before this, a dispatch result
-    // without `metadata.sessionID` left no child entry and the guard quietly
-    // stopped guarding that child. The four attribution gaps:
-    //   1. root sessions never dispatched through task() - covered by the
-    //      sessionAgent backfill (session.created info.agent) below;
-    //   2. sessions created before a plugin or OpenCode restart - NOT
-    //      attributed: both maps are in-memory only and are never seeded from
-    //      disk (their protected writes are now blocked, not allowed);
-    //   3. task_revive sessions - NOT attributed: a revive emits no
-    //      session.created and no subagent result;
-    //   4. dispatches whose result carried no metadata.sessionID - NOT
-    //      attributed (blocked; the after hook warns).
-    // The backfill covers cases 1 and 4 ONLY when session.created reports an
-    // agent. Nobody may read this tripwire as policing pre-restart or revived
-    // sessions -- it denies their protected writes and attributes nothing.
-    if (input.tool === TOOL_SHELL) {
-      // Same runtime args contract as the gates above: tool args live in
-      // output.args, read through unknown.
-      const bashArgs =
-        ((output as unknown as { args?: unknown }).args ?? {}) as Record<string, unknown>
-      const command = typeof bashArgs.command === "string" ? bashArgs.command : undefined
-      if (command !== undefined) {
-        const lane =
-          childSessionAgent.get(input.sessionID) ?? sessionAgent.get(input.sessionID)
-        const verdict = classifyBashWrite(
-          command,
-          lane ?? TRIPWIRE_FAILCLOSED_LANE
-        )
-        if (verdict.blocked) {
-          const why =
-            lane === undefined
-              ? "Attribution FAILED: this session is unknown to the plugin (its dispatch " +
-                "result carried no session id, or it predates a plugin restart / is a " +
-                "task_revive session), so the write cannot be attributed to a known lane " +
-                "and is DENIED (fail closed).\n" +
-                "Action: route the write through the project scripts/tools, or re-dispatch " +
-                "so the child session id reaches the plugin."
-              : "Accident protection for coder (DIA-260827-ft3z design D5): " +
-                "writes resolving under .git/, .opencode/session/, or docs/dev-infra-audit/tickets/ " +
-                "are denied before execution.\n" +
-                "Action: pick a destination outside the protected set."
-          throw new Error(
-            `PROTECTED-PATH TRIPWIRE: bash write denied (rule: ${verdict.rule}) -> ${verdict.target}\n` +
-              why
+        if (metaTaskBypass) {
+          tuiSafeWarn(
+            "[meta-task] bypassing ticket gate for scripts/tickets new invocation"
           )
         }
-      }
-    }
 
-    // === JUXTACRINE MODULE -- Synchronous signal recognition ===
-    // These hooks recognize dispatch patterns at execution boundary.
-    // Biological equivalent: signal recognition at cell surface.
-    //
-    // DIA-230 routing-order gate (blocking) only. The downstream section-10
-    // ticket-correlation check (DIA-063) was RETIRED by DIA-261204-k6mf: it
-    // duplicated the DIA-217 gate above, and its scope predicate could not
-    // match a normal dispatch once that gate had passed. The routing rule is
-    // a DIFFERENT gate and is preserved.
-    if (input.tool === TOOL_SUBAGENT) {
-      try {
-        // Same runtime args contract as the gates above:
-        // tool args live in output.args, accessed through unknown.
-        const args =
-          ((output as unknown as { args?: unknown }).args ??
-            {}) as Record<string, unknown>
-        const subagentType =
-          typeof args.agent === "string" ? args.agent : ""
-        const dispatchText = `${
+        // DIA-260824-p3hf: the native task tool schema cannot carry project
+        // extension fields. Prefer an explicit governing-ticket marker so
+        // policy references cannot make an otherwise attributable call
+        // ambiguous; fall back to one unique literal ID.
+        // F2: skip the entire DIA-217 resolution/hard-block when the meta-task
+        // carve-out fired; the dispatch then continues to the DIA-230
+        // routing-order gate below (the section-10 correlation check is
+        // retired - DIA-261204-k6mf).
+        if (!metaTaskBypass) {
+        // DIA-261204-k6mf lane policy: ONLY the implementation lane resolves a
+        // governing id and requires it to be OPEN. An exempt lane carries no
+        // ticket requirement at all - no id resolution, no status lookup, no
+        // block - so a brief may cite a closed or unknown record for context.
+        // An ABSENT, empty or unlisted lane is NOT exempt: this gate fires
+        // before the permission layer, so an unknown lane is treated like coder
+        // (fail closed).
+        const dispatchLane =
+          typeof taskArgRecord.agent === "string"
+            ? taskArgRecord.agent.trim()
+            : ""
+        if (!NO_TICKET_REQUIRED_LANES.has(dispatchLane)) {
+        let ticketId =
+          typeof taskArgRecord.ticket_id === "string"
+            ? taskArgRecord.ticket_id
+            : ""
+        if (!ticketId) {
+          // DIA-261204-k6mf: ONE resolver owns id semantics (shared with the
+          // routing gate). A single `Governing ticket:` line decides and
+          // incidental/historical ids are context; competing markers are
+          // ambiguous and resolve to no id, which blocks the gated lane.
+          const resolution = resolveGoverningTicketId(
+            buildDispatchText(taskArgRecord)
+          )
+          if (resolution.id) {
+            // Canonical spelling: the ledger form, not the resolver's
+            // uppercase form. Canonicalization happens HERE, on a value the
+            // resolver produced - never on an explicit field value below.
+            ticketId = canonicalTicketId(resolution.id)
+            taskArgRecord.ticket_id = ticketId
+          }
+        }
+
+        if (!ticketId) {
+          throw new Error(
+            "DIA-217 GATE: task() dispatch requires an unambiguous governing DIA ticket ID in its description or prompt.\n" +
+              "Action: include 'Governing ticket: DIA-NNN' or 'campaign ticket DIA-YYMMDD-XXXX' in the task text."
+          )
+        }
+
+        // DIA-234: accept both sequential (DIA-NNN) and datetime (DIA-YYMMDD-XXXX) formats.
+        // Lowercase-only enforcement: generator produces lowercase suffixes, no /i flag.
+        // F3 (review finding): validate the string as it arrived. An explicit
+        // ticket_id must match the grammar itself; rewriting it first could
+        // turn an arbitrary value into a valid-looking id and pass the gate on
+        // a string the caller never wrote.
+        if (!TICKET_ID_RE.test(ticketId)) {
+          throw new Error(
+            `DIA-217 GATE: invalid ticket_id format '${ticketId}'. Expected DIA-NNN or DIA-YYMMDD-XXXX.`
+          )
+        }
+
+        // DIA-260827-mgfv: exact lookup through the single ticket scanner
+        // (scanTickets is the single ticket scanner), then
+        // require the resolved ticket to be OPEN. FAIL CLOSED: not found, not
+        // OPEN, or scan/read error all hard-block the dispatch.
+        const ticketsDir = join(ctx.location.directory, TICKETS_DIR_REL)
+        const normalizedId = ticketId.toUpperCase()
+        let ticketStatus: string | null = null
+        try {
+          const scanned = scanTickets(ticketsDir)
+          const hit = scanned.find((t) => t.id === normalizedId)
+          ticketStatus = hit ? hit.status : null
+        } catch {
+          // scanTickets throws on missing dir / read error -> fail closed
+          // (ticketStatus stays null, which blocks below).
+        }
+
+        if (ticketStatus !== "OPEN") {
+          throw new Error(
+            `DIA-217 GATE: ticket_id '${ticketId}' ${ticketStatus === null ? "not found in" : "is not OPEN in"} tickets directory. ` +
+              `Engineering work requires an existing OPEN DIA ticket.`
+          )
+        }
+        }
+        }
+      }
+
+      // === DIA-260827-ft3z D5: bash write tripwire (task 4.2) ===
+      // Accident protection for the implementation lane that keeps a
+      // shell. A throw from this hook skips item.execute (the established
+      // block mechanism in this file, same as the reviewer/ticket gates
+      // above), and it fires BEFORE the permission layer because permission
+      // evaluation lives inside each tool's execute body via ctx.ask.
+      // NOT a boundary: the classifier reads a command string and cannot see
+      // interpreter writes (python3 -c, node -e) or future tools. The typed
+      // fetch tool (D1-D4) is the provable control.
+      //
+      // Attribution FAILS CLOSED (DIA-261203-uwmi B2). A session neither map
+      // knows is classified as the scope lane, so a protected write from it is
+      // DENIED instead of silently allowed; before this, a dispatch result
+      // without `metadata.sessionID` left no child entry and the guard quietly
+      // stopped guarding that child. The four attribution gaps:
+      //   1. root sessions never dispatched through task() - covered by the
+      //      sessionAgent backfill (session.created info.agent) below;
+      //   2. sessions created before a plugin or OpenCode restart - NOT
+      //      attributed: both maps are in-memory only and are never seeded from
+      //      disk (their protected writes are now blocked, not allowed);
+      //   3. task_revive sessions - NOT attributed: a revive emits no
+      //      session.created and no subagent result;
+      //   4. dispatches whose result carried no metadata.sessionID - NOT
+      //      attributed (blocked; the after hook warns).
+      // The backfill covers cases 1 and 4 ONLY when session.created reports an
+      // agent. Nobody may read this tripwire as policing pre-restart or revived
+      // sessions -- it denies their protected writes and attributes nothing.
+      if (input.tool === TOOL_SHELL) {
+        // Same runtime args contract as the gates above: tool args live in
+        // output.args, read through unknown.
+        const bashArgs =
+          ((output as unknown as { args?: unknown }).args ?? {}) as Record<string, unknown>
+        const command = typeof bashArgs.command === "string" ? bashArgs.command : undefined
+        if (command !== undefined) {
+          const lane =
+            childSessionAgent.get(input.sessionID) ?? sessionAgent.get(input.sessionID)
+          const verdict = classifyBashWrite(
+            command,
+            lane ?? TRIPWIRE_FAILCLOSED_LANE
+          )
+          if (verdict.blocked) {
+            const why =
+              lane === undefined
+                ? "Attribution FAILED: this session is unknown to the plugin (its dispatch " +
+                  "result carried no session id, or it predates a plugin restart / is a " +
+                  "task_revive session), so the write cannot be attributed to a known lane " +
+                  "and is DENIED (fail closed).\n" +
+                  "Action: route the write through the project scripts/tools, or re-dispatch " +
+                  "so the child session id reaches the plugin."
+                : "Accident protection for coder (DIA-260827-ft3z design D5): " +
+                  "writes resolving under .git/, .opencode/session/, or docs/dev-infra-audit/tickets/ " +
+                  "are denied before execution.\n" +
+                  "Action: pick a destination outside the protected set."
+            throw new Error(
+              `PROTECTED-PATH TRIPWIRE: bash write denied (rule: ${verdict.rule}) -> ${verdict.target}\n` +
+                why
+            )
+          }
+        }
+      }
+
+      // === JUXTACRINE MODULE -- Synchronous signal recognition ===
+      // These hooks recognize dispatch patterns at execution boundary.
+      // Biological equivalent: signal recognition at cell surface.
+      //
+      // DIA-230 routing-order gate (blocking) only. The downstream section-10
+      // ticket-correlation check (DIA-063) was RETIRED by DIA-261204-k6mf: it
+      // duplicated the DIA-217 gate above, and its scope predicate could not
+      // match a normal dispatch once that gate had passed. The routing rule is
+      // a DIFFERENT gate and is preserved.
+      if (input.tool === TOOL_SUBAGENT) {
+        try {
+          // Same runtime args contract as the gates above:
+          // tool args live in output.args, accessed through unknown.
+          const args =
+            ((output as unknown as { args?: unknown }).args ??
+              {}) as Record<string, unknown>
+          const subagentType =
+            typeof args.agent === "string" ? args.agent : ""
+          const dispatchText = `${
           typeof args.description === "string" ? args.description : ""
         }\n${typeof args.prompt === "string" ? args.prompt : ""}`
 
-        // === DIA-230: Routing-order gate (blocking) ===
-        // Decision logic lives in ./lib/routing-gate.ts (DIA-260827-uv:
-        // single source of truth shared with the node:test suite).
-        // Fires for ALL subagent calls where the dispatch lane is coder and
-        // the prompt contains config-work paths. BLOCKING: the dispatch is
-        // rejected when no on-disk ai-specialist gate record exists for the
-        // dispatch's governing DIA ticket (DIA-261112-exon, ADR 16). Same
-        // blocking pattern as the other gates.
-        const gateResult = evaluateRoutingGate({
-          subagentType,
-          dispatchText,
-          learningsDir: join(ctx.location.directory, LEARNINGS_DIR_REL),
-          learningsIndexPath: join(ctx.location.directory, LEARNINGS_INDEX_REL),
-        })
-        if (gateResult.violation) {
-          throw buildRoutingGateError()
+          // === DIA-230: Routing-order gate (blocking) ===
+          // Decision logic lives in ./lib/routing-gate.ts (DIA-260827-uv:
+          // single source of truth shared with the node:test suite).
+          // Fires for ALL subagent calls where the dispatch lane is coder and
+          // the prompt contains config-work paths. BLOCKING: the dispatch is
+          // rejected when no on-disk ai-specialist gate record exists for the
+          // dispatch's governing DIA ticket (DIA-261112-exon, ADR 16). Same
+          // blocking pattern as the other gates.
+          const gateResult = evaluateRoutingGate({
+            subagentType,
+            dispatchText,
+            learningsDir: join(ctx.location.directory, LEARNINGS_DIR_REL),
+            learningsIndexPath: join(ctx.location.directory, LEARNINGS_INDEX_REL),
+          })
+          if (gateResult.violation) {
+            throw buildRoutingGateError()
+          }
+        } catch (err) {
+          // Only the routing-gate block re-throws; any other error (fs error
+          // inside the gate) stays fail-soft -- a broken gate is worse than no
+          // gate.
+          if (
+            err instanceof Error &&
+            err.message.startsWith(ROUTING_GATE_PREFIX)
+          ) {
+            throw err
+          }
+          tuiSafeWarn(
+            `[DIA-230] routing-gate evaluation failed, allowing dispatch: ${errorMessage(err)}`
+          )
         }
-      } catch (err) {
-        // Only the routing-gate block re-throws; any other error (fs error
-        // inside the gate) stays fail-soft -- a broken gate is worse than no
-        // gate.
-        if (
-          err instanceof Error &&
-          err.message.startsWith(ROUTING_GATE_PREFIX)
-        ) {
-          throw err
-        }
-        tuiSafeWarn(
-          `[DIA-230] routing-gate evaluation failed, allowing dispatch: ${errorMessage(err)}`
-        )
       }
-    }
 
-    // ENVELOPE INJECTION phase: the gates above read only the authored
-    // text; the captured range is appended only now, once every gate has
-    // passed. The prompt is mutated in place so the reviewer receives the
-    // evidence (the only observable the harness and the host share).
-    if (envelopeInject !== undefined) {
-      taskArgRecord.prompt = envelopeInject
+      // ENVELOPE INJECTION phase: the gates above read only the authored
+      // text; the captured range is appended only now, once every gate has
+      // passed. The prompt is mutated in place so the reviewer receives the
+      // evidence (the only observable the harness and the host share).
+      if (envelopeInject !== undefined) {
+        taskArgRecord.prompt = envelopeInject
+      }
+    } catch (err) {
+      // Attach the rejection to the streak that is about to be retried,
+      // then rethrow the ORIGINAL error object: the propagating throw is
+      // the V2 block contract, and a wrapper would change what the model
+      // sees. Nothing is swallowed here.
+      const message = errorMessage(err)
+      const streak = callStreak.get(event.sessionID)
+      if (streak !== undefined && message !== undefined) {
+        streak.lastError = truncateLastError(message)
+      }
+      throw err
     }
   })
 
