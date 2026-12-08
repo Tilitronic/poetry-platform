@@ -17,7 +17,7 @@ discovered: 2026-11-19
 source: inventory
 date: 2026-11-19
 created: 2026-11-19
-updated: 2026-11-19
+updated: 2026-12-08
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -46,6 +46,33 @@ files and line references where known.>
 ## Fix
 
 > To be filled at fix time.
+
+## Updates
+
+- 2026-12-08 (campaign DIA-261112-exon, Commit C 8c40ce39): the C5 plan text
+  said the `git restore *` allow must be placed BEFORE the `git restore .` deny.
+  As written that was literally impossible: those denies lived in the GLOBAL
+  permission block while the allow is agent-level, so there was no deny below it
+  in its own map to sit before, and an agent-level allow appended after the
+  global rules would have WON under findLast. The implementer instead
+  re-declared both denies (`git restore .` and `git restore --staged .`) at
+  agent level AFTER the allow, which preserves the intended precedence.
+  Resolved order at adfecf64 (opencode debug agents, coder shell rules): the
+  `git restore *` allow sits at agent index 135 and the two re-declared denies at
+  136 and 137, so `git restore <file>` allows while `git restore .` and
+  `git restore --staged .` deny. Recorded as a NECESSARY ADAPTATION of an
+  unexecutable instruction, not scope creep.
+
+- 2026-12-08 (campaign DIA-261112-exon): `.opencode/tui.json` deletion is
+  DEFERRED, not done in this series. Two independent preconditions are unmet:
+  (1) the spec precondition at
+  `openspec/changes/opencode-v2-migration/tasks.md` around line 315 requires a
+  V2 panel probe, and no such probe evidence exists on disk; (2) the file is
+  blocked-by-reference - three hard gates
+  (`scripts/check-omo-version-sync.sh`, `scripts/validate-observer-dedupe.sh`,
+  `.opencode/scripts/validate-opencode-config.sh`) and two bats assertions read
+  it, so the deletion must land after the daemon restart with the probe
+  evidence, not before.
 
 ## Re-verify
 

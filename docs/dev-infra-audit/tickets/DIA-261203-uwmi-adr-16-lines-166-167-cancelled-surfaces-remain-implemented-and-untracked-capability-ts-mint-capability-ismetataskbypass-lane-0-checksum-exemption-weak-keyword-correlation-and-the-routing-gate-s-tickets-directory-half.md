@@ -17,7 +17,7 @@ discovered: 2026-12-03
 source: inventory
 date: 2026-12-03
 created: 2026-12-03
-updated: 2026-12-07
+updated: 2026-12-08
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -198,3 +198,91 @@ What this UPDATE does NOT do - read this before assuming the ticket is done:
 
 `## Fix` and `## Re-verify` stay placeholders: this is a progress UPDATE, not a
 closeout.
+
+## UPDATE 2026-12-08 (DIA-261112-exon A-E2 series): ADR-16 closure facts, and what still blocks this ticket
+
+Recorded against committed code at adfecf64. This UPDATE does not tick the
+three checkboxes above; "Checkbox disposition" at the end says exactly why.
+
+(a) The capability-token half is genuinely REMOVED, not relocated.
+`lib/capability.ts` is deleted (Commit A 59a06445; path absent at adfecf64), the
+`mint_capability` tool registration and the `[CAPABILITY: CAP-...]` ticket-gate
+bypass are gone with it, and no capability token is accepted anywhere -
+`grep -rn "mint_capability\|CAPABILITY:" .opencode/plugins/` returns zero hits.
+The directive layer says the same: AGENTS.md:29 records that "The
+capability-token escape and its `mint_capability` tool are REMOVED
+(DIA-261112-exon, ADR 16:167): `lib/capability.ts` is deleted and no
+`[CAPABILITY: CAP-...]` token is accepted anywhere." AGENTS.md section 2.5 is
+the workflow half of that directive and names no capability escape, so 2.3
+states the removal and nothing contradicts it. Items 1, 2, 3 and the
+capability half of item 5 are RESOLVED; DIA-261119-kq8x 3.3 records the same.
+
+(b) The narrow `isMetaTaskBypass` is DELIBERATELY RETAINED - a documented
+narrowing of ADR 16:167, not an oversight. Current scope: it fires only for the
+literal `scripts/tickets new` invocation outside quoted spans, or for the
+bookkeeping + closed-ticket pair (AGENTS.md:29; `fieldHasShape` /
+`isProceduralField` in `lib/ticket-gate.ts`); the bare `[META-TASK]` marker
+authorizes nothing and natural-language substrings are not bypass signals. It
+survives for a mechanical reason: a fresh ticket's ID is generated with a random
+suffix, so the dispatch that creates the ticket cannot cite its own future ID -
+removing the carve-out would deadlock ticket creation. Items 4 and the second
+half of item 5 are RESOLVED BY RETENTION, with that rationale recorded here.
+
+(c) `lib/routing-gate.ts` deliberately reads ONLY
+`.opencode/learnings/external-patterns` plus `.opencode/learnings/index.md`,
+never `docs/dev-infra-audit/tickets/` - the gate takes `learningsDir` +
+`learningsIndexPath` and no tickets path (`delegation-observer.ts:72-73` passes
+exactly those two). The code documents its own trust-model limit verbatim above
+`AI_SPECIALIST_ATTRIBUTION_RE`: "Trust-model limit, accepted not fixed
+(DIA-261112-exon): this proves a qualifying record EXISTS on disk for the
+ticket; it cannot prove the research happened. A forged or stale record
+satisfies it, but git history shows it." Item 8 is therefore a
+RESOLVED-BY-DESIGN divergence justified in code - but ADR 16:167 itself has NOT
+been amended, so checkbox 2 below stays unmet.
+
+(d) Loop-stop diagnostic residual, ACCEPTED by the developer under the V1 ruling
+(Commit E 039f43e8): the duplicate-call streak is recorded at the top of
+`execute.before` by design, before any policy gate; `lastError` holds only the
+MOST RECENT gate rejection and is dropped whenever the call key changes; and the
+4th call's own would-be gate error is never captured, because LOOP STOP throws
+before the gates run. The 4th call therefore replays the diagnostic from the
+preceding repetition, which is the actionable one. Accepted as a deliberate
+trade-off, not a defect.
+
+(e) Cross-reference, NOT closed by this series: the multi-argument "ride-along"
+escape in the `.scratch` permission allows (a second rm path riding along on the
+broad allow) is a PRE-EXISTING, separately tracked class - DIA-260928-rzty
+(escaped delete confirmed; the two-argument ask guards never take effect), with
+its evidence sweep on DIA-260928-e5vz and the residual risk accepted at
+`.sdd/scratch-lifecycle/architecture.md:38-42`. Commit E closed the rm-shaped
+traversal half (`"rm */..*": "deny"`) and Commit E2 the rmdir-shaped half
+(`"rmdir */..*": "deny"`); neither touches the multi-argument ride-along.
+
+Checkbox disposition (2026-12-08): NONE of the three is ticked, so this ticket
+stays OPEN.
+
+- Checkbox 1 ("each of items 1-8 has an owner: either an implementing ticket or
+  an explicit ADR 16 edit recording why it is retained"): items 1-7 are resolved
+  by the deletions and retirements recorded above and need no owner. Item 8 is
+  the blocker - it has NO implementing ticket and NO ADR 16 edit; its
+  justification lives in code and in this UPDATE, which is neither of the two
+  forms the checkbox names.
+- Checkbox 2 ("item 8 is resolved by implementing the tickets-directory read, or
+  by amending ADR 16 line 167 so code and spec agree"): NEITHER was done. The
+  code reads learnings only and `.sdd/dev-infra/architecture.md:167` still says
+  the gate reads the tickets directory as well, so code and spec still disagree.
+- Checkbox 3 ("validate-plugin-structure.sh and its anti-resurrection guards
+  still pass, and the ticket-gate regression matrix is updated to match the
+  simplified gate rather than deleted wholesale"): the first half is measured
+  true (make test-config exit 0 at adfecf64, "validate-plugin-structure.sh: all
+  structural gates PASS"), but the matrix half does not match the wording -
+  `scripts/test-ticket-gate.sh` was RETIRED (Makefile test-config comment,
+  DIA-261204-k6mf F5) with its coverage moved to the behavioural
+  `dia217-ticket-gate.test.mjs` suite plus the structural gate, i.e. REPLACED,
+  not "updated". Ticking it would misstate the record.
+
+What remains for closure: (i) an ADR 16:167 amendment (or the tickets-directory
+implementation) for item 8 - the single load-bearing gap; (ii) ADR text
+recording the deliberate `isMetaTaskBypass` narrowing; (iii) an explicit
+resolution of the checkbox-3 wording against the retired matrix. Items 1-7 need
+no further work.

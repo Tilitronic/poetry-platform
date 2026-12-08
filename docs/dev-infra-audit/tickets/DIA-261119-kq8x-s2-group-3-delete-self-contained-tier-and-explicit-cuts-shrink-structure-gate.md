@@ -6,7 +6,7 @@ id: DIA-261119-kq8x
 title: "S2 (group 3): delete self-contained tier and explicit cuts; shrink structure gate"
 area: scripts
 severity: Medium
-status: OPEN
+status: CLOSED
 blocked_by: [DIA-261119-xy1n, DIA-261204-bnr2] # DIA-NNN refs, or empty
 parent_epic: DIA-261112-exon
 gate_state: "waived" # grilled | waived | bypassed | partial | skipped
@@ -41,7 +41,46 @@ files and line references where known.>
 
 ## Verification
 
-<Acceptance criteria as checkboxes - how to prove the ticket is done.>
+S2 sub-items, each re-proved against committed code at adfecf64 (campaign
+DIA-261112-exon, Commits A-E2) - not against the earlier Commit A narrative:
+
+- [x] 3.1 `.opencode/plugins/preset-model-guard.ts` deleted with its three
+      suites and shared fixture (85b16450); path absent at adfecf64.
+- [x] 3.2 `lib/circuit-breaker.ts` deleted, with `apoptosisSessions`,
+      `sessionWorktrees`, `safeRemoveWorktree`, `runApoptosis` and the whole
+      `session.idle` / `session.execution.failed` handlers (Commit A 59a06445).
+      The "separate review" this ticket demanded at :95-99 IS that cycle - plan of
+      record `.opencode/learnings/external-patterns/2026-12-08-dia-261112-exon-commits-a-b-c-d-plan.md`
+      section 2. Path absent.
+- [x] 3.2 formatter half: `lib/formatter.ts` RETAINED per ADR 16:175
+      (`.sdd/dev-infra/architecture.md:175`) with only the duplicated DIA-105
+      comment blanket trimmed. File present, imported by the plugin, and in the
+      Gate A manifest.
+- [x] 3.3 `lib/capability.ts` deleted and its AGENTS.md doc half with it
+      (AGENTS.md:29 records the capability-token escape and `mint_capability` as
+      REMOVED); path absent, and zero `mint_capability` / `CAPABILITY:` occurrences
+      remain under `.opencode/plugins/`.
+- [x] 3.4 `.opencode/tools/get-my-session-id.ts` deleted (ADR 16:172); path
+      absent.
+- [x] 3.5 `lib/bash-write-gate.ts` RETAINED and now IN the Gate A manifest with
+      `classifyBashWrite`, so the DIA-261204-bnr2 retain constraint is structural
+      rather than a comment.
+- [x] 3.7 the paracrine row scan is gone: `lib/routing-gate.ts` no longer
+      imports `TICKET_ID_FIND_RE` and resolves the dispatch id through
+      `resolveGoverningTicketId` (`lib/ticket-gate.ts` exported, used at
+      `routing-gate.ts:24` and `:182`).
+- [x] 3.8 `scripts/validate-plugin-structure.sh` Gate A manifest is exactly the
+      six live modules (errors, ticket-gate, routing-gate, envelope-gate,
+      bash-write-gate, formatter) in both `gateA_symbols` and `retained`.
+- [x] `scripts/__tests__/batch-d-infra.test.mjs` S1 plugin-classification
+      describe retired - only the relocation comment at :269 remains.
+- [x] Both `blocked_by` edges CLOSED: DIA-261119-xy1n (closed 2026-12-07) and
+      DIA-261204-bnr2 (closed 2026-12-04), re-checked with `scripts/tickets show`
+      on 2026-12-08.
+- [x] Gates at adfecf64: make test-config exit 0 (54 PASS / 0 FAIL, 113 node
+      subtests), make test-shell exit 0 (731 ok / 0 not ok), bun test exit 0 (254
+      pass / 0 fail / 464 expect across 17 files), tsc --noEmit exit 0 (0
+      diagnostics).
 
 ## Fix
 
@@ -153,6 +192,24 @@ Nothing in this ticket was closed; a partial deletion set would leave the tree h
   `status` stays OPEN in this commit: every sub-item is now answered, but
   closing this ticket was not part of Commit A's authorised scope - that is the
   campaign closeout's call.
+
+- 2026-12-08 (campaign DIA-261112-exon, series closeout at adfecf64): CLOSED.
+  Every S2 sub-item was re-checked against committed code rather than the
+  Commit A narrative, and each is now satisfiable: 3.1 absent, 3.2
+  circuit-breaker absent with the formatter retained per ADR 16:175 (comment
+  blanket trim only), 3.3 absent together with its AGENTS.md doc half, 3.4
+  absent, 3.5 retained and structurally pinned in the Gate A manifest, 3.7's
+  paracrine scan replaced by `resolveGoverningTicketId`, 3.8's manifest exactly
+  six modules, and the batch-d S1 describe retired.
+
+  Both `blocked_by` edges are now CLOSED tickets, so the 2026-12-07 developer
+  waiver is no longer load-bearing; `blocked_by` is left untouched as the
+  historical edge record and was NOT rewritten to fake an unblocked state.
+  `## Verification` now carries the anchored checklist in place of the creation
+  placeholder. Gates at the closeout commit adfecf64: make test-config exit 0
+  (54 PASS / 0 FAIL, 113 node subtests), make test-shell exit 0 (731 ok / 0 not
+  ok), bun test exit 0 (254 pass / 0 fail / 464 expect, 17 files), tsc
+  --noEmit exit 0 (0 diagnostics).
 
 ## Re-verify
 

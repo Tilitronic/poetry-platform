@@ -5698,4 +5698,59 @@
     re-declared as read-verified orchestrator discipline, scripts/pending-gate-clear
     and its 14 bats tests deleted, three prose surfaces rewritten to discipline, DIA-260928-f3c4
     closed as superseded'
-  verification: make test-config exit 0 (55 PASS / 0 FAIL, 123 node subtests); make test-shell exit 0 (1..731, ok 731, not ok 0); bun test 333 pass / 0 fail / 21 files; npx tsc --noEmit -p .opencode/plugins/tsconfig.json exit 0 (0 diagnostics).
+  verification: make test-config exit 0 (55 PASS / 0 FAIL, 123 node subtests); make
+    test-shell exit 0 (1..731, ok 731, not ok 0); bun test 333 pass / 0 fail / 21
+    files; npx tsc --noEmit -p .opencode/plugins/tsconfig.json exit 0 (0 diagnostics).
+- date: '2026-12-08'
+  ticket: DIA-261112-exon
+  scope: 'A-E2 series closeout: V1 deadness removed, routing gate narrowed to three
+    path classes, config hygiene, promo cleanup, loop-stop gate-error replay, rmdir
+    traversal closed'
+  files:
+  - .opencode/plugins/delegation-observer.ts
+  - .opencode/plugins/lib/capability.ts
+  - .opencode/plugins/lib/circuit-breaker.ts
+  - .opencode/plugins/lib/routing-gate.ts
+  - .opencode/plugins/__tests__/delegation-observer.duplicate-call.test.mjs
+  - .opencode/plugins/__tests__/capability.test.mjs
+  - .opencode/plugins/__tests__/circuit-breaker.test.mjs
+  - .opencode/tools/get-my-session-id.ts
+  - .opencode/opencode.jsonc
+  - .opencode/oh-my-opencode-slim/coder.md
+  - .opencode/oh-my-opencode-slim/orchestrator_append.md
+  - .opencode/oh-my-opencode-slim/REFERENCE-ONLY.md
+  - .opencode/promo-registry.json
+  - .opencode/skills/promo-review/SKILL.md
+  - .opencode/learnings/external-patterns/2026-12-08-dia-261112-exon-loop-stop-gate-error-surfacing.md
+  - AGENTS.md
+  - scripts/validate-plugin-structure.sh
+  - scripts/test-builtin-containment.sh
+  - scripts/__tests__/batch-d-infra.test.mjs
+  - docs/dev-infra-audit/inventory.md
+  - docs/opencode-v2-migration-brief.md
+  - .opencode/CHANGELOG.yaml
+  summary: 'Change: DIA-261112-exon A-E2 series, six commits, all committed through
+    the husky pre-commit gate. A 59a06445 removes V1 deadness from delegation-observer
+    (adaptive routing, capability tokens, A1 batch classifier and the circuit breaker
+    plus apoptosis propagation deleted; formatter retained per ADR 16:175) and shrinks
+    the Gate A manifest to the six live lib modules. B c894c4f0 narrows CONFIG_WORK_PATTERN
+    to .opencode/*.jsonc, .opencode/plugins/** and .opencode/package.json and adds
+    the duplicate-call loop stop in execute.before. C 8c40ce39 pins @dietrichgebert/ponytail@5.3.3,
+    deletes provider.ollama and the dead V1 permission keys, and adds the .scratch
+    delete allows with the git rm / git restore rules. D 09e058d7 deletes .opencode/promo-registry.json
+    and .opencode/skills/promo-review/ and fixes the vacuous P2b rag.md leg in test-builtin-containment.sh.
+    E 039f43e8 replays the gate error in the LOOP STOP via a lastError field on the
+    streak record (one region try/catch, original error rethrown) and closes the cycle-1
+    review findings. E2 adfecf64 closes the rmdir traversal gap with the rmdir */..*
+    deny and drops the last capability-token claim. Two independent read-only reviews
+    ran three passes (cycle 1, re-review 1/2, re-review 2/2) and closed every accepted
+    finding; the developer deferred two items (bats fixture isolation for the validate-plugin-structure
+    leg, the Last gate error label wording). Measured at adfecf64: make test-config
+    exit 0 (54 PASS / 0 FAIL, 113 node subtests); make test-shell exit 0 (731 ok /
+    0 not ok); bun test exit 0 (254 pass / 0 fail / 464 expect across 17 files); tsc
+    --noEmit exit 0 (0 diagnostics).'
+  verification: make test-config exit 0 (54 PASS / 0 FAIL, 113 node subtests); make
+    test-shell exit 0 (1..731, ok 731, not ok 0); bun test exit 0 (254 pass / 0 fail
+    / 464 expect across 17 files); npx tsc --noEmit -p .opencode/plugins/tsconfig.json
+    exit 0 (0 diagnostics).
+  area: plugins
