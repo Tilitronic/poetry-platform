@@ -1,14 +1,17 @@
 # Section 2.5 gate record: final approved Commits A-D plan for config and plugin paths (DIA-261112-exon)
 
 Ticket: DIA-261112-exon
-Source: ai-specialist, two independent read-only section-2.5 gate passes 2026-12-08, plan consolidated and registered by the orchestrator, developer ruled on every conflict
+Source: orchestrator, plan consolidated and registered from read-only section-2.5 gate research, developer ruled on every conflict
 Date: 2026-12-08
 Scope: section-2.5 step-1 gate record for the final developer-approved plan covering Commits A, B, C and D under campaign DIA-261112-exon
 
-Status: routing-gate evidence record. Registers the step-1 gate findings and
-the developer rulings so a coder lane may implement Commits A-D (config and
-plugin paths) under DIA-261112-exon. Nothing in this file is evidence that any
-plugin, script, config, or prompt has been changed.
+Status: plan of record; NOT routing-gate evidence. Registers the final
+developer-approved Commits A-D plan and the developer rulings so a coder lane
+may implement Commits A-D (config and plugin paths) under DIA-261112-exon. The
+ai-specialist gate evidence for this ticket lives in other records (the
+2026-12-07 cleanup-cycle section-2.5 gate findings record and the loop-stop
+gate record). Nothing in this file is evidence that any plugin, script,
+config, or prompt has been changed.
 
 ---
 ## 1. Scope

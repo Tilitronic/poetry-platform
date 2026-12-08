@@ -425,6 +425,13 @@
           "rm -rf .scratch/*": "allow",
           "rmdir /workspace/.scratch/*": "allow",
           "rmdir .scratch/*": "allow",
+          // DIA-261112-exon E2: the rm-shaped traversal deny below has
+          // the literal prefix "rm ", so it cannot match rmdir and the
+          // rmdir allows above would escape it. This symmetric deny sits
+          // after them for findLast: rmdir .scratch/foo still matches
+          // only the allow, while either anchored form walked out with
+          // /.. is denied.
+          "rmdir */..*": "deny",
           // DIA-261112-exon E: the anchored .scratch allows above must not
           // be walked out of. findLast puts this deny after them, so a
           // traversal shape (rm .scratch/../tracked) is denied while a

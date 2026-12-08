@@ -7,22 +7,32 @@ Scope: verdict on carrying the last gate error text inside the LOOP STOP
 message of the delegation-observer duplicate-call streak
 (.opencode/plugins/delegation-observer.ts execute.before), pre-implementation
 gate research only
-Status: findings delivered to the orchestrator; no code changed. This record
-registers gate findings only and is not evidence that any code changed.
+Status: findings delivered to the orchestrator before the Commit E
+implementation and registered within the E cycle; this record registers gate
+findings only and is not evidence that any code changed. All line anchors in
+this record are baseline-relative to the pre-Commit-E tree, so a reader
+re-checking them against committed code will find an offset.
 
 ## Problem under gate
 
 Four byte-identical dispatches each rejected by a policy gate (envelope
 :300, ticket :444, bash tripwire :595, routing :638) surface LOOP STOP on
 the 4th call instead of the real gate error, masking the actionable
-diagnostic (confirmed by two independent reviewers).
+diagnostic (confirmed by the reviewer lane, session
+ses_da92b14fdffepfSZWtP0HTr3JB, task "Two-axis review A-D series", and the
+ai-auditor lane, session ses_da92b14f4ffey5FO0o6sYWuZLj, task "Config surface
+audit A-D series").
 
 ## Findings
 
 1. Throw semantics: a throw from execute.before skips the tool execute
    body and reaches the tool result the model sees; this is the documented
-   V2 block idiom (opencode.ai/docs/build/plugins/migrate-v1/, fetched
-   2026-12-08) and matches the in-repo contract comment
+   V2 block idiom (archived V2 material
+   knowledge/res-261113-hi88-opencode-v2-native-capabilities and
+   knowledge/res-261112-1ima-opencode-version-migration, dated 2026-11-13
+   and 2026-11-12; V1 throw semantics in
+   .opencode/learnings/external-patterns/2026-11-04-ft3z-tool-hook-permission-gate.md:20)
+   and matches the in-repo contract comment
    delegation-observer.ts:568-573. Catch-and-rethrow is transparent IFF the
    original error object is rethrown (no wrapping, no swallowing);
    plugin-harness.mjs:272-273 documents the propagating throw as the block
@@ -54,11 +64,14 @@ diagnostic (confirmed by two independent reviewers).
    contains the recorded gate text; a differing call between retries must
    restore the plain gate error (lastError not sticky); the read-tool
    suite stays green.
-6. No better primitive: the V2 server hook surface is exactly
-   execute.before/execute.after (opencode.ai/docs/build/plugins/server/,
-   fetched 2026-12-08); the after-hook error arm reports tool execution
-   failures, not before-hook aborts, with no cross-call memory; OMO grep
-   for lastError found nothing. The proposed field is not redundant.
+6. No better primitive: the V2 hook surface exposes only execute.before
+   and execute.after (archived V2 material
+   knowledge/res-261113-hi88-opencode-v2-native-capabilities and
+   knowledge/res-261112-1ima-opencode-version-migration, dated 2026-11-13
+   and 2026-11-12), and the after-hook error arm reports tool execution
+   failures rather than before-hook aborts, with no cross-call memory, so no
+   existing primitive replays a prior hook error. The proposed field is not
+   redundant.
 
 ## Verdict
 
