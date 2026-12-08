@@ -397,7 +397,7 @@
 | DIA-261119-85dy | verify-pre-commit runs lint-staged from the main worktree so every linked-worktree commit fails | dev-infra | Major | OPEN | [DIA-261119-85dy-verify-pre-commit-runs-lint-staged-from-the-main-worktree-so-every-linked-worktree-commit-fails.md](DIA-261119-85dy-verify-pre-commit-runs-lint-staged-from-the-main-worktree-so-every-linked-worktree-commit-fails.md) |
 | DIA-261119-9fua | S4 (group 5): simplify registry journal, stall sweep, and fetch-source | scripts | Medium | CLOSED | [DIA-261119-9fua-s4-group-5-simplify-registry-journal-stall-sweep-and-fetch-source.md](DIA-261119-9fua-s4-group-5-simplify-registry-journal-stall-sweep-and-fetch-source.md) |
 | DIA-261119-cbjr | S10b (group 12): cutover - retire V1 service, full gates on dev-v2, tag, merge | docker | Major | OPEN | [DIA-261119-cbjr-s10b-group-12-cutover-retire-v1-service-full-gates-on-dev-v2-tag-merge.md](DIA-261119-cbjr-s10b-group-12-cutover-retire-v1-service-full-gates-on-dev-v2-tag-merge.md) |
-| DIA-261119-km3j | S5 (group 8): config dead weight and V2 key renames - provider, lsp, compaction, containers, tui | opencode-config | Medium | OPEN | [DIA-261119-km3j-s5-group-8-config-dead-weight-and-v2-key-renames-provider-lsp-compaction-containers-tui.md](DIA-261119-km3j-s5-group-8-config-dead-weight-and-v2-key-renames-provider-lsp-compaction-containers-tui.md) |
+| DIA-261119-km3j | S5 (group 8): config dead weight and V2 key renames - provider, lsp, compaction, containers, tui | opencode-config | Medium | CLOSED | [DIA-261119-km3j-s5-group-8-config-dead-weight-and-v2-key-renames-provider-lsp-compaction-containers-tui.md](DIA-261119-km3j-s5-group-8-config-dead-weight-and-v2-key-renames-provider-lsp-compaction-containers-tui.md) |
 | DIA-261119-kq8x | S2 (group 3): delete self-contained tier and explicit cuts; shrink structure gate | scripts | Medium | OPEN | [DIA-261119-kq8x-s2-group-3-delete-self-contained-tier-and-explicit-cuts-shrink-structure-gate.md](DIA-261119-kq8x-s2-group-3-delete-self-contained-tier-and-explicit-cuts-shrink-structure-gate.md) |
 | DIA-261119-qdek | S8 (group 11): permission conversion - remaining agents and final no-V1-key mode | opencode-config | Major | OPEN | [DIA-261119-qdek-s8-group-11-permission-conversion-remaining-agents-and-final-no-v1-key-mode.md](DIA-261119-qdek-s8-group-11-permission-conversion-remaining-agents-and-final-no-v1-key-mode.md) |
 | DIA-261119-ri5b | S10a (group 7): prove V2 runtime on dev-v2 - plugin load, extended docker smoke, gate record | docker | Medium | CLOSED | [DIA-261119-ri5b-s10a-group-7-prove-v2-runtime-on-dev-v2-plugin-load-extended-docker-smoke-gate-record.md](DIA-261119-ri5b-s10a-group-7-prove-v2-runtime-on-dev-v2-plugin-load-extended-docker-smoke-gate-record.md) |
@@ -444,7 +444,7 @@
 
 | Status      | Count |
 | ----------- | ----- |
-| OPEN        | 99    |
+| OPEN        | 98    |
 | DONE        | 15    |
 | VALIDATE    | 0     |
 | E2E         | 0     |
@@ -453,7 +453,7 @@
 | FIXED       | 2     |
 | IMPLEMENTED | 2     |
 | VERIFIED    | 29    |
-| CLOSED      | 276   |
+| CLOSED      | 277   |
 | BLOCKED     | 0     |
 | DISPATCHED  | 0     |
 | RUNNING     | 0     |

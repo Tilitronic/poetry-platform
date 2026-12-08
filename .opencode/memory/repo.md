@@ -278,14 +278,18 @@ Note: These are navigational facts to help future humans find the infra/test art
   dual-compaction-pipeline (DCP) plugin was NOT fully removed on 2026-08-17.
   DIA-197 (commit 69dcdaf, 2026-08-17) removed DCP from the PROJECT config
   only. The GLOBAL config (in /app/.config/opencode/: opencode.json plugin
-  array, tui.json, dcp.jsonc) kept DCP ENABLED until 2026-08-21, when
+  array, tui.json [retired: .opencode/tui.json deleted in bec4e9e8; V2 client
+  configuration is global rather than project-local], dcp.jsonc) kept DCP
+  ENABLED until 2026-08-21, when
   DIA-260821-8kpc removed it from both project and global config. As of
   2026-08-21 DCP is fully removed from project + global config. The earlier
   "fully removed Aug 17" claim was false and caused repeated re-investigation.
 
 - OMO slim upgraded to 2.2.15 (DIA-187, 2026-08-17): oh-my-opencode-slim
   upgraded from 2.2.14 to 2.2.15 in global config. Two files changed:
-  ~/.config/opencode/tui.json (pin updated) and opencode.jsonc (pin updated).
+  ~/.config/opencode/tui.json [retired: .opencode/tui.json deleted in bec4e9e8;
+  V2 client configuration is global rather than project-local] (pin updated)
+  and opencode.jsonc (pin updated).
   No breaking changes; release includes task lifecycle hardening and new
   task_status/task_nudge tools.
 
@@ -315,7 +319,9 @@ Note: These are navigational facts to help future humans find the infra/test art
 - DCP plugin config surface (CORRECTED 2026-08-21, DIA-260821-8kpc): the
   earlier DIA-260819-9oxi entry claimed global ~/.config/opencode/dcp.jsonc
   was set to `enabled: false`. That was FALSE. DCP was ENABLED globally (in
-  /app/.config/opencode/opencode.json plugin array, tui.json, and dcp.jsonc)
+  /app/.config/opencode/opencode.json plugin array, tui.json [retired:
+  .opencode/tui.json deleted in bec4e9e8; V2 client configuration is global
+  rather than project-local], and dcp.jsonc)
   until removed 2026-08-21 as part of DIA-260821-8kpc. As of 2026-08-21 DCP
   is fully removed from both project and global config; no dcp.jsonc remains
   anywhere. The "enabled:false" belief was misinformation that caused repeated

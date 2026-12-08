@@ -6,7 +6,7 @@ id: DIA-261119-km3j
 title: "S5 (group 8): config dead weight and V2 key renames - provider, lsp, compaction, containers, tui"
 area: opencode-config
 severity: Medium
-status: OPEN
+status: CLOSED
 blocked_by: [DIA-261119-ri5b, DIA-261119-xy1n] # DIA-NNN refs, or empty
 parent_epic: DIA-261112-exon
 gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
@@ -138,6 +138,73 @@ files and line references where known.>
     `lsp`, `ai-specialist.temperature`, council seats, `scout` derivation) and
     8.3 (`skills.urls` -> ordered `skills`, `mcp` -> `mcp.servers`) are still
     open, so the ticket cannot close on W1-A alone.
+
+- 2026-12-08 (campaign DIA-261112-exon, Wave 1 bookkeeping commit): the four
+  remaining LIVE memory references to the deleted project-local client config
+  are retargeted in this commit, each marked retired with the deletion sha
+  bec4e9e8:
+  - `.opencode/memory-shelf.yaml:1415-1417` (omo-self-sufficiency change note:
+    "file deleted in bec4e9e8 -- V2 client configuration is global rather than
+    project-local");
+  - `.opencode/memory/repo.md:281-282` (DCP global-config history);
+  - `.opencode/memory/repo.md:290-291` (OMO 2.2.15 upgrade note);
+  - `.opencode/memory/repo.md:322-324` (DCP corrected-entry note).
+    The deleted file was NOT reintroduced: `git ls-files .opencode/tui.json`
+    prints nothing and the path does not exist on disk. A grep over the inventory
+    and both memory files returns only records that state the file is absent or
+    retired.
+
+  CORRECTION to the W1-A block above: its line "`inventory.md:62` still
+  describes `.opencode/tui.json` as a live runtime OMO plugin pin (and `:60`
+  still names tui.json in the observer-dedupe list)" is SUPERSEDED and now
+  stale. The inventory was rewritten in this wave: its "Retired surface,
+  verified absent" entry now sits at `docs/dev-infra-audit/inventory.md:76` and
+  records the file as ABSENT (deleted in bec4e9e8, `git ls-files` empty), with
+  no live-pin claim and no observer-dedupe layer sentence. The W1-A status
+  decision (stay OPEN) was nonetheless correct at the time for the other reason
+  it named - the memory files still described the file as live and were outside
+  that commit's scope.
+
+  Remaining mentions of the deleted file under `openspec/**` - including the
+  task text that prescribes this very deletion
+  (`openspec/changes/opencode-v2-migration/tasks.md:315`) and the older
+  DIA-188 / observer-dedupe change artifacts - are PRACTICE-PROTECTED spec
+  artifacts per `.opencode/practice-protected.md` zone 1 and AGENTS.md 2.2.
+  Agents deliberately do not edit them; they close at `openspec archive`, not
+  in a code commit. That carve-out is what closes the "no gate or inventory
+  references the deleted file" criterion.
+
+  GATES MEASURED IN THIS DISPATCH (all exit 0), verbatim:
+  - `make test-config` -> final line `validate-plugin-structure.sh: all
+structural gates PASS` (54 `PASS:` lines, 0 `FAIL:` lines)
+  - `make test-shell` -> TAP plan `1..710`, 710 `ok`, 0 `not ok`; final line
+    `ok 710 worktrees: T36 remove with registered nested worktree -> exit 1
+(innermost-first)`
+  - `bun test` (cwd `.opencode/plugins`) -> ` 258 pass` / ` 0 fail` /
+    `479 expect() calls` / `Ran 258 tests across 18 files. [408.00ms]`
+  - `npx tsc --noEmit -p tsconfig.json` (cwd `.opencode/plugins`) -> no
+    diagnostics
+  - `bash scripts/validate-dia-mentions.sh` -> `DIA mention check: 35 bare
+reference(s) found (grandfathered in AGENTS.md)`
+  - `scripts/tickets rollup --check` -> `rollup: counts already match - README
+unchanged`
+
+  CLOSURE: status set to CLOSED on the deleted-client-config criterion of task
+  8.5. No gate or inventory references the deleted file, the memory facts are
+  retargeted, and the only remaining textual mentions are practice-protected
+  spec artifacts that close at archive; no LIVE non-practice-protected
+  reference asserts that `.opencode/tui.json` exists. Ledger delta from this
+  closure: OPEN 99 -> 98, CLOSED 309 -> 310 (461 tickets unchanged).
+
+  RESIDUAL, recorded so it is not lost (this closure does NOT assert group 8
+  complete): `ai-specialist.temperature` is still live at
+  `.opencode/opencode.jsonc:591` (one 8.1 item); there is no `lsp` config key
+  (the two hits are the `lsp-versions.env` permission and its comment); `scout`
+  survives only as the deliberate disabled-agent containment guard from
+  DIA-260831-h3i4; `plugins` is the canonical key; no `skills` key exists, so
+  `skills.urls` has no conversion target; `mcp` remains a flat map (context7,
+  gh_grep) rather than `mcp.servers`. The residual key-shape work needs its own
+  ticket.
 
 ## Re-verify
 

@@ -1412,7 +1412,9 @@ shelf:
     description: 'OpenSpec change (DIA-188, scope opencode-config/dev-infra): project-level
       OMO plugin declaration + Docker cache pre-population + installer hardening. Adds
       oh-my-opencode-slim@2.2.14 to project .opencode/opencode.jsonc plugin array, project
-      .opencode/tui.json (panel registration via createLegacyTuiPluginHost), and
+      .opencode/tui.json (panel registration via createLegacyTuiPluginHost; file
+      deleted in bec4e9e8 -- V2 client configuration is global rather than
+      project-local), and
       tools/opencode-docker/config/opencode.json. Upgrades Dockerfile.dev OPENCODE_VERSION
       1.18.4 -> 1.18.18 (newest stable per res028; repo relocation sst/opencode ->
       anomalyco/opencode). Direct binary download + SHA256 (linux-x64 0cddc22...fdb2aaf;
