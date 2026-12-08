@@ -1,18 +1,23 @@
 #!/usr/bin/env bash
 # Active OMO runtime pin parity resolved PER SERVICE (DIA-261119-vioa task
 # 1.3, design D2 / ADR 11 decision 4): each service's opencode.jsonc /
-# tui.json / Dockerfile.dev declarations must agree WITHIN that service, and
-# the loaded package cache must hold the declared pin. Both services target
+# Dockerfile.dev declarations must agree WITHIN that service, and the loaded
+# package cache must hold the declared pin. Both services target
 # oh-my-opencode-slim@3.0.7; V1 container support was dropped, so there is a
 # single runtime line to audit.
 #   "V1" is a LEGACY LABEL for the repo-root pin line (opencode.jsonc /
-#        tui.json / Dockerfile.dev at this root), NOT a supported container.
-#        Its checks stay because the root pin must still agree with itself.
+#        Dockerfile.dev at this root), NOT a supported container. Its checks
+#        stay because the root pin must still agree with itself.
 #   V2 = the docker-compose dev-v2 service's working_dir, mapped from the
 #        /workspace mount to its repo-relative directory (default /workspace,
 #        i.e. this root, when the key is absent; DIA-261125-p1kd): config
 #        required, image build file / tui.json / prompt-override layer checked
-#        while they exist (task 8.5 deletes tui.json).
+#        while they exist.
+# BOTH legs treat a project-local tui.json as OPTIONAL and compare it only
+# when the file is present: task 8.5 deleted it (V2 client config is
+# global-only, so a project pin there no longer reaches the runtime). A
+# re-introduced file is still held to the same single-pin + within-service
+# parity rules.
 # Per-service resolution is retained: a worktree can be mid-upgrade while the
 # root is already aligned. The vendored source snapshot was removed 2026-10-22
 # (DIA-261022-5n2v); the npm package is the only runtime copy.
@@ -115,21 +120,23 @@ check_override_layer() {
   done
 }
 
-# ---- legacy root label (this root): all three declarations are required ----
+# ---- legacy root label (this root): config + image pin required, tui optional
 config="$root/.opencode/opencode.jsonc"
 tui="$root/.opencode/tui.json"
 dockerfile="$root/Dockerfile.dev"
 
 require_source "$config"
-require_source "$tui"
 require_source "$dockerfile"
 
 config_pin="$(config_pin_of "$config")"
-tui_pin="$(tui_pin_of "$tui")"
 image_pin="$(image_pin_of "$dockerfile")"
+tui_pin=""
+if [ -f "$tui" ]; then
+  tui_pin="$(tui_pin_of "$tui")"
+  require_one_pin "" "tui.json" "$tui_pin"
+fi
 
 require_one_pin "" "opencode.jsonc" "$config_pin"
-require_one_pin "" "tui.json" "$tui_pin"
 require_one_pin "" "Dockerfile.dev" "$image_pin"
 check_drift "" "$config_pin" "$tui_pin" "$image_pin"
 

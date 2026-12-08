@@ -44,10 +44,12 @@ else
 fi
 
 # --- Config layers to inspect -------------------------------------------------
+# `.opencode/tui.json` is deliberately absent: task 8.5 deleted it (V2 client
+# config is global-only). The project-level layer it represented no longer
+# exists, so listing it would fail closed on a file that cannot come back.
 CONFIGS=(
   "$ROOT/.opencode/opencode.jsonc"
   "$ROOT/.opencode/oh-my-opencode-slim.jsonc"
-  "$ROOT/.opencode/tui.json"
 )
 
 # Emit the plugin array (array of strings) as JSON. JSONC comment-stripping via

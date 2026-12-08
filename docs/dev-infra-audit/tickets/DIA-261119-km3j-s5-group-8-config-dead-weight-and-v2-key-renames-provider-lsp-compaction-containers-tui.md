@@ -74,6 +74,71 @@ files and line references where known.>
   it, so the deletion must land after the daemon restart with the probe
   evidence, not before.
 
+- 2026-12-08 (campaign DIA-261112-exon, Wave 1 commit W1-A = openspec task
+  8.5): `.opencode/tui.json` is DELETED and every gate that required it is
+  retargeted. This SUPERSEDES the DEFERRED block above - both of its
+  preconditions are now met (the V2 panel probe is developer-attested below;
+  the daemon was restarted onto 2.3.2 / OMO-Slim 3.0.7). What W1-A changed:
+  (a) `.opencode/tui.json` removed from the tree;
+  (b) `scripts/check-omo-version-sync.sh:123-141` - the root/legacy leg no
+  longer `require_source`s or unconditionally `require_one_pin`s tui.json. The
+  tui pin is read and single-pin checked only `if [ -f "$tui" ]`, mirroring the
+  V2 leg's pre-existing optional pattern, and `check_drift` still compares it
+  when present (so a re-introduced drifting file fails loud). Header comments
+  `:1-20` fixed: a project-local tui.json is optional at BOTH legs, not a
+  required declaration;
+  (c) `scripts/validate-observer-dedupe.sh:46-53` - tui.json dropped from the
+  CONFIGS layer list, which hard-fails on a missing listed layer;
+  (d) `.opencode/scripts/validate-opencode-config.sh:17-25` - tui.json dropped
+  from FILES;
+  (e) `scripts/__tests__/check-omo-version-sync.bats` - `setup()` no longer
+  plants tui.json (`:14-16`), so every test now runs in the real no-tui state;
+  the aligned-pins test asserts the fixture carries none (`:34-42`); the drift
+  test retargets from tui.json to the surviving required pin source,
+  Dockerfile.dev (`:44-52`); a NEW test "compares a present TUI pin against its
+  service and rejects drift" (`:70-78`) stops the optional leg decaying into a
+  no-op. Suite 18 -> 19 tests (one added, none removed).
+  No gate was weakened into a no-op: opencode.jsonc x Dockerfile.dev parity,
+  single-pin checks on both required sources, the prompt-override and knowledge
+  layers, the observer dedupe over the two remaining jsonc layers, and the
+  JSONC parse of the three remaining configs all still fail on a real
+  regression (proved by the surviving negative bats tests and by the suites
+  passing with the file gone).
+
+  DEVELOPER-ATTESTED HOST EVIDENCE, dated 2026-12-08, with NO on-disk artifact.
+  Nothing in this list was re-run by the W1-A lane; it is recorded as attested
+  host state, not as gate output:
+  - cold daemon restart: `podman restart poetry-dev-v2`; the former
+    `opencode.exe serve --service` process stopped; fresh OpenCode 2.3.2 +
+    OMO-Slim 3.0.7.
+  - post-restart smoke PASS: plugins `@dietrichgebert/ponytail@5.3.3` and
+    `envsitter-guard@0.1.1` active; `provider.ollama` absent;
+    `mint_capability`, `doom_loop`, `cancel_task`, `wait_for_user` absent; in
+    the RESOLVED coder shell rules the global `"rmdir *": "deny"` is overridden
+    by the `.scratch` rmdir allows, while `"rmdir */..*": "deny"` and
+    `"rm */..*": "deny"` sit at the TAIL (findLast winners); `promo-review` is
+    absent from the skill list.
+  - V2 panel probe for this file: the developer removed it
+    (`rm -f .opencode/tui.json`); a fresh V2 session (TUI / Web UI) loaded with
+    NO degradation (Orchestrator agent present, shift+tab agent switch, ctrl+p
+    command palette, panels, theme, 2 MCP servers identical); it was then
+    restored with `git restore .opencode/tui.json` purely so the W1-A commit
+    starts from a clean tree.
+
+  DECISION: stays OPEN. Task 8.5's acceptance is "no gate or inventory
+  references a deleted file"; the gates no longer do, the inventory still does,
+  and W1-A's dispatch put those files out of scope. Exact remainder:
+  - `docs/dev-infra-audit/inventory.md:62` still describes `.opencode/tui.json`
+    as a live "runtime OMO plugin pin" (and `:60` still names tui.json in the
+    observer-dedupe "no explicit entry in any layer" list).
+  - `.opencode/memory-shelf.yaml:1415` and
+    `.opencode/memory/repo.md:281,288,318` still describe the file as live
+    (openspec task 8.4/8.5 doc work, not this commit).
+  - the rest of group 8 is untouched: openspec 8.1 (ollama provider + models,
+    `lsp`, `ai-specialist.temperature`, council seats, `scout` derivation) and
+    8.3 (`skills.urls` -> ordered `skills`, `mcp` -> `mcp.servers`) are still
+    open, so the ticket cannot close on W1-A alone.
+
 ## Re-verify
 
 > To be filled at re-verify time.

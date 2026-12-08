@@ -17,7 +17,8 @@ LIB="$ROOT/.opencode/scripts/lib/jsonc-parse.js"
 FILES=(
   "$ROOT/.opencode/opencode.jsonc"
   "$ROOT/.opencode/oh-my-opencode-slim.jsonc"
-  "$ROOT/.opencode/tui.json"
+  # `.opencode/tui.json` is gone (task 8.5): V2 client config is global-only,
+  # so there is no project-level TUI file left to syntax-check.
   # DIA-126(a) overnight permission profile (2026-08-13): validated alongside
   # the main configs so a syntax error in the hardened profile fails test-config.
   "$ROOT/.opencode/opencode-overnight.jsonc"
