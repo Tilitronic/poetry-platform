@@ -17,7 +17,7 @@ discovered: 2026-12-04
 source: inventory
 date: 2026-12-04
 created: 2026-12-04
-updated: 2026-12-04
+updated: 2026-12-08
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -87,3 +87,62 @@ postCreateCommand. The fetch-source V2 port (plugin-side registration in
 .opencode/tools/fetch-source.ts) landed as the prerequisite slice; the
 `@opencode-ai/plugin` drop in .opencode/package.json is NOT durable until the
 tracking work above lands, because that manifest is untracked.
+
+## UPDATE (2026-12-08) - placement ruling, live registration proof, accepted review residuals
+
+### 1. Architectural ruling - dedicated plugin file, not the governance hub
+
+The fetch-source registration lives in a DEDICATED plugin file
+(.opencode/plugins/fetch-source-tool.ts) and is NOT folded into the
+governance-hub plugin. Developer ruling, 2026-12-08:
+
+- the separation isolates hot-reload risk from the gate hub;
+- it keeps the Gate A retained-module manifest at exactly six modules.
+
+The earlier single-plugin consolidation item in the migration spec concerned
+merging three V1 observer plugins and does not apply to a new capability
+registration.
+
+Provenance, stated honestly: the orchestrator raised this choice while the
+developer was unavailable, and it was subsequently blessed by the developer.
+It is recorded here as a developer ruling made after the fact, not as a
+pre-approved design decision.
+
+### 2. Registration proof - REGISTERED and VISIBLE to the researcher lane
+
+This replaces the earlier UNPROVEN verdict. Evidence: a read-only live lane (a
+researcher subagent on this daemon) inspected its OWN tool declarations and
+reported:
+
+- the tool name is `fetch-source`, with a hyphen and no underscore variant;
+- the input spec is JSON Schema style (type object, properties, required
+  array, minLength keyword) rather than a Zod-style argument map;
+- the fields `url` (string) and `output_path` (string) are both required;
+- the description opens with the researcher-lane purpose and names a FOUR-tier
+  fallback chain plus atomic publish via temp sibling and rename;
+- the tool is permitted in that lane, while bash and task are denied there.
+
+What this proves: the tool is REGISTERED and VISIBLE to its intended lane.
+
+What this does NOT prove: a successful end-to-end invocation with a real URL.
+No network call and no disk write was attempted, so that residual stays open.
+
+### 3. Review residuals - accepted and named so they do not rot
+
+- A sub-assertion in the new unit test cannot fail for its stated reason: the
+  harness tool map is keyed by tool name, so the entry asserts a name rather
+  than a registration count, and the harness dispose is a no-op. The
+  load-bearing disposal assertion does fire, so the takeover seam is genuinely
+  covered. Accepted as a documented residual rather than a cycle-2 fix.
+- If two setups OVERLAP across the async registration call, one Registration
+  can be orphaned. This hole is inherited verbatim from the in-repo precedent
+  the fix copies, and it is strictly better than the pre-fix behaviour (no
+  disposal at all). It was not introduced by the fix.
+
+### 4. Status - stays OPEN; remainder restated
+
+The ticket's own subject is still untouched: track .opencode/package.json and
+.opencode/.gitignore, keep the lockfile and node_modules ignored, and wire the
+package install (`npm --prefix .opencode install`) into the install target and
+the devcontainer postCreateCommand. This update records evidence only; it does
+not close the ticket.
