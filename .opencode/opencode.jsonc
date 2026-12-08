@@ -267,11 +267,7 @@
           "conspecter": "allow",
           "openspec-plan": "allow"
         },
-        "cancel_task": "allow",
-        "mint_capability": "allow",
-        "list": "allow",
         "question": "allow",
-        "wait_for_user": "allow",
         "todowrite": "allow",
         "skill": "allow",
         "websearch": "deny"
@@ -329,9 +325,9 @@
     // key was declared below (built-in rule [0] `* allow *`). The "task": "deny" entry closes
     // that. Note OpenCode's subagent_depth default of 1 already failed nested spawns at
     // runtime, so this is a config-truth fix, not a behavior change.
-    // One restriction (DIA-078, 2026-08-10): "doom_loop": "deny" is a mechanical halt on
-    // 3x-identical calls so a lane cannot keep repeating the same failing command
-    // (identical-command loop class, DIA-075/DIA-078 recurrence).
+    // The V1 doom_loop key was deleted (DIA-261112-exon C3): the 2.3.2
+    // runtime accepts it but enforces no halt, so the loop stop lives in the
+    // delegation observer's execute.before detector instead.
     // M2 decision (2026-08-01): document intent instead of restricting.
     // Retirement marker (2026-09-29): the two dormant bash deny rules
     // added by DIA-078 were retired under campaign ticket DIA-260929-sjwm
@@ -340,7 +336,6 @@
       "mode": "subagent",
       "color": "#3B82F6",
       "permission": {
-        "doom_loop": "deny",
         "task": "deny",
         "bash": {
           "yq *": "allow",
@@ -369,13 +364,13 @@
           "sha256sum *": "allow",
           "python3 *": "allow",
           "scripts/*": "allow",
-          // DIA-260825-nts7 audit-fix (ai-auditor CRITICAL/HIGH): the broad
-          // allows above admit destructive git forms. Deny beats allow by
-          // longest-pattern-wins regardless of position; placed after allows
-          // for readability. --no-verify would bypass the husky pre-commit
-          // docker gate (DIA-094/DIA-096). Bare forms paired with starred
-          // forms: "git branch -D *" does not match argument-less
-          // "git branch -D" (trailing-space gotcha).
+          // DIA-260825-nts7 + DIA-260926-5vin audit-fixes: the broad allows
+          // above admit destructive git forms. FINDLAST WINS - this agent map
+          // is appended after the global rules, so a narrow allow must sit
+          // AFTER the broad deny it carves out. --no-verify would bypass the
+          // husky pre-commit docker gate (DIA-094/DIA-096). Bare forms are
+          // paired with starred forms: "git branch -D *" does not match
+          // argument-less "git branch -D" (trailing-space gotcha).
           "git commit --no-verify *": "deny",
           "git commit * --no-verify *": "deny",
           "git commit * --no-verify": "deny",
@@ -383,13 +378,16 @@
           "git checkout -- *": "deny",
           "git checkout --": "deny",
           "git checkout .": "deny",
-          "git checkout .*": "deny",
+          // DIA-261112-exon C5: tracked deletion and targeted rollback are
+          // allowed; the wholesale forms stay denied. FINDLAST: these allows
+          // precede the two denies below so "git restore ." and
+          // "git restore --staged ." still lose to the deny.
+          "git rm *": "allow",
+          "git restore *": "allow",
+          "git restore .": "deny",
+          "git restore --staged .": "deny",
           "git branch -D *": "deny",
           "git branch -D": "deny",
-          // DIA-260926-5vin: this agent-level map MERGES after the global rules; the LAST matching
-          // rule wins (verified with `opencode debug agent coder`: global rules load first, agent
-          // rules are appended, findLast decides) - so an agent allow can out-rank a global deny
-          // only for its targeted patterns; all other forms still inherit the global denies.
           "git reset --hard *": "deny",
           "git reset --hard": "deny",
           // Verb-level git clean deny + dry-run allows; lockstep with the
@@ -417,6 +415,10 @@
           // mandated .scratch/ cleanup is not blocked. Narrow anchor - only
           // rm/rmdir whose target is a .scratch path; any other path is
           // denied by the global rules (DIA-261204-bnr2, no ask fallback).
+          "rm .scratch/*": "allow",
+          "rm -f .scratch/*": "allow",
+          "rm /workspace/.scratch/*": "allow",
+          "rm -f /workspace/.scratch/*": "allow",
           "rm -rf /workspace/.scratch/*": "allow",
           "rm -rf .scratch/*": "allow",
           "rmdir /workspace/.scratch/*": "allow",
@@ -614,47 +616,7 @@
         "envsitter_help": "deny",
         "read": "allow",
         "glob": "allow",
-        "grep": "allow",
-        "list": "allow"
-      }
-    }
-  },
-
-  // ---------------------------------------------------------------------------
-  // Provider Definitions — models available for all agents
-  // ---------------------------------------------------------------------------
-  "provider": {
-    "ollama": {
-      "npm": "@ai-sdk/openai-compatible",
-      "name": "Ollama (local)",
-      "options": {
-        "baseURL": "http://127.0.0.1:11434/v1"
-      },
-      "models": {
-        "qwen2.5-coder:14b": {
-          "name": "Qwen 2.5 Coder 14B (FAST)",
-          "roles": [
-            "chat",
-            "edit",
-            "apply"
-          ]
-        },
-        "qwen3-coder:30b": {
-          "name": "Qwen 3 Coder 30B (Heavy reasoning)",
-          "roles": [
-            "chat",
-            "edit",
-            "apply"
-          ]
-        },
-        "gemma3:12b": {
-          "name": "Gemma 3 12B (Lightweight — RAG / theory)",
-          "roles": [
-            "chat",
-            "edit",
-            "apply"
-          ]
-        }
+        "grep": "allow"
       }
     }
   },
@@ -681,7 +643,7 @@
     // Zero cache interaction, benchmarked -20% cost; installed via Bun at
     // startup from the plugin-array entry (NOT the root pnpm tree). Resolves
     // the 7 dangling `ponytail:` comment sites (harvested by /ponytail-debt).
-    "@dietrichgebert/ponytail",
+    "@dietrichgebert/ponytail@5.3.3",
     "envsitter-guard@0.1.1"
   ],
 
