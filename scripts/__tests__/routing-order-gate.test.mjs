@@ -7,7 +7,11 @@
  *
  * F1: Routing check fires BEFORE ticket-gate early returns
  * F2: Prior ai-specialist gate completion is checked on disk, ticket-scoped
- * F3: Config-work pattern coverage (commands/, rules/)
+ * F3: Config-work pattern coverage. DIA-261112-exon B2 NARROWED the gate to
+ * three path classes (.opencode/*.jsonc, .opencode/plugins/**,
+ * .opencode/package.json); the prompt/doc trees (agents/, skills/, commands/,
+ * rules/, AGENTS.md, practice-protected.md, orchestrator_append.md) are
+ * asserted NEGATIVE so the new boundary stays visible.
  * F4: Integration tests simulating full hook control flow
  * DIA-261021-cs3v: verification-only marker exempts a coder dispatch that
  * merely names a config path; the same text without the marker still violates.
@@ -66,42 +70,49 @@ describe('DIA-230: Config-work path detection (F3)', () => {
     assert.ok(isConfigWorkDispatch('Edit .opencode/plugins/delegation-observer.ts'));
   });
 
-  it('detects .opencode/oh-my-opencode-slim paths', () => {
+  it('detects .opencode/*.jsonc paths (oh-my-opencode-slim.jsonc)', () => {
     assert.ok(isConfigWorkDispatch('Update .opencode/oh-my-opencode-slim.jsonc'));
   });
 
-  it('detects orchestrator_append.md', () => {
-    assert.ok(isConfigWorkDispatch('Add orchestrator_append.md'));
+  // DIA-261112-exon B2: the gate covers exactly three path classes -
+  // .opencode/*.jsonc, .opencode/plugins/**, .opencode/package.json. Markdown
+  // prompts and docs follow the standard coder -> reviewer route, so these
+  // assertions are NEGATIVE on purpose: they document the new boundary.
+  it('does NOT detect orchestrator_append.md (prompt, standard route)', () => {
+    assert.ok(!isConfigWorkDispatch('Add orchestrator_append.md'));
   });
 
-  it('detects .opencode/agents/ paths', () => {
-    assert.ok(isConfigWorkDispatch('Create .opencode/agents/new-agent.md'));
+  it('does NOT detect .opencode/agents/ paths (prompt, standard route)', () => {
+    assert.ok(!isConfigWorkDispatch('Create .opencode/agents/new-agent.md'));
   });
 
-  it('detects .opencode/skills/ paths', () => {
-    assert.ok(isConfigWorkDispatch('Add .opencode/skills/new-skill/SKILL.md'));
+  it('does NOT detect .opencode/skills/ paths (prompt, standard route)', () => {
+    assert.ok(!isConfigWorkDispatch('Add .opencode/skills/new-skill/SKILL.md'));
   });
 
-  it('detects .opencode/commands/ paths (F3)', () => {
-    assert.ok(isConfigWorkDispatch('Create .opencode/commands/new-command.md'));
-    assert.ok(isConfigWorkDispatch('Edit .opencode/commands/deploy.sh'));
+  it('does NOT detect .opencode/commands/ paths (prompt, standard route)', () => {
+    assert.ok(!isConfigWorkDispatch('Create .opencode/commands/new-command.md'));
+    assert.ok(!isConfigWorkDispatch('Edit .opencode/commands/deploy.sh'));
   });
 
-  it('detects .opencode/rules/ paths (F3)', () => {
-    assert.ok(isConfigWorkDispatch('Add .opencode/rules/new-rule.md'));
-    assert.ok(isConfigWorkDispatch('Update .opencode/rules/lint-config'));
+  it('does NOT detect .opencode/rules/ paths (prompt, standard route)', () => {
+    assert.ok(!isConfigWorkDispatch('Add .opencode/rules/new-rule.md'));
+    assert.ok(!isConfigWorkDispatch('Update .opencode/rules/lint-config'));
   });
 
-  it('detects opencode.jsonc', () => {
-    assert.ok(isConfigWorkDispatch('Update opencode.jsonc agent config'));
+  it('detects .opencode/*.jsonc and .opencode/package.json, not a bare opencode.jsonc', () => {
+    assert.ok(isConfigWorkDispatch('Update .opencode/opencode.jsonc agent config'));
+    assert.ok(isConfigWorkDispatch('Add a dep in .opencode/package.json'));
+    // The three gated classes are PATHS; a bare filename is not one.
+    assert.ok(!isConfigWorkDispatch('Update opencode.jsonc agent config'));
   });
 
-  it('detects AGENTS.md', () => {
-    assert.ok(isConfigWorkDispatch('Edit AGENTS.md section 2.5'));
+  it('does NOT detect AGENTS.md (prompt, standard route)', () => {
+    assert.ok(!isConfigWorkDispatch('Edit AGENTS.md section 2.5'));
   });
 
-  it('detects practice-protected.md', () => {
-    assert.ok(isConfigWorkDispatch('Change practice-protected.md zones'));
+  it('does NOT detect practice-protected.md (prompt, standard route)', () => {
+    assert.ok(!isConfigWorkDispatch('Change practice-protected.md zones'));
   });
 
   it('does not detect non-config-work paths', () => {
@@ -118,10 +129,13 @@ describe('DIA-230: Config-work path detection (F3)', () => {
     assert.ok(!isConfigWorkDispatch('Update .opencode/learnings/external-patterns/'));
   });
 
-  it('is case-insensitive', () => {
-    assert.ok(isConfigWorkDispatch('Edit OPENCODE.JSONC'));
-    assert.ok(isConfigWorkDispatch('Update agents.md'));
+  it('is case-insensitive for the three gated path classes', () => {
+    assert.ok(isConfigWorkDispatch('Edit .OPENCODE/OPENCODE.JSONC'));
+    assert.ok(isConfigWorkDispatch('Add a dep in .OPENCODE/PACKAGE.JSON'));
     assert.ok(isConfigWorkDispatch('Fix .OPENCODE/PLUGINS/test.ts'));
+    // Case-insensitivity does not resurrect a path class outside the gate.
+    assert.ok(!isConfigWorkDispatch('Update .OPENCODE/AGENTS.MD'));
+    assert.ok(!isConfigWorkDispatch('Update agents.md'));
   });
 
   it('handles empty text', () => {
@@ -436,12 +450,14 @@ describe('DIA-230: Full routing gate simulation (F4)', () => {
     mkdirSync(ticketFixtureDir, { recursive: true });
     writeFileSync(join(ticketFixtureDir, `${TICKET}.md`), `# ${TICKET}\n\nStatus: OPEN\n`);
     const result = simulateRoutingGate(
-      gateInput({ dispatchText: 'Update opencode.jsonc agent config (DIA-261112-exon)' }),
+      gateInput({ dispatchText: 'Update .opencode/opencode.jsonc agent config (DIA-261112-exon)' }),
     );
     assert.ok(result.violation, 'routing check fires independently of ticket gate');
   });
 
-  it('F3: new config-work patterns trigger violation', () => {
+  it('B2 boundary: commands/ and rules/ are NOT config-work paths', () => {
+    // DIA-261112-exon B2 flipped these from positive to negative: prompt and
+    // doc trees left the gate. The assertion stays so the boundary is visible.
     const testCases = [
       'Create .opencode/commands/new-command.md (DIA-261112-exon)',
       'Edit .opencode/rules/lint-config (DIA-261112-exon)',
@@ -449,7 +465,7 @@ describe('DIA-230: Full routing gate simulation (F4)', () => {
 
     for (const text of testCases) {
       const result = simulateRoutingGate(gateInput({ dispatchText: text }));
-      assert.ok(result.violation, `expected violation for: ${text}`);
+      assert.equal(result.violation, false, `expected no violation for: ${text}`);
     }
   });
 

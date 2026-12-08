@@ -87,9 +87,9 @@ After the developer disposes review findings (accept/reject per practice-protect
 
 ### 2.5 OpenCode Configuration Changes
 
-- **Scope**: `.opencode/*` (opencode.jsonc, oh-my-opencode-slim.jsonc, `agents/*.md`, `skills/*/SKILL.md`, `commands/`), AGENTS.md edits, practice-protected.md.
+- **Scope**: the mandatory `ai-specialist` gate covers runtime configs and plugin code only — `.opencode/*.jsonc` (opencode.jsonc, oh-my-opencode-slim.jsonc), `.opencode/plugins/**`, and `.opencode/package.json`. Markdown prompts and docs (`.opencode/agents/*.md`, `skills/**`, `commands/**`, `rules/**`, `orchestrator_append.md`), AGENTS.md itself, and practice-protected.md follow the standard coder -> reviewer route and do NOT require a step-1 `ai-specialist` gate.
 - **Workflow**: routed through the AI Devtools Modernization Workflow (AGENTS.md section 2.5):
-  1. **Gate** — dispatch `ai-specialist` (read-only research); the orchestrator registers its findings in `.opencode/learnings/external-patterns/`.
+  1. **Gate** — for the gated scope above, dispatch `ai-specialist` (read-only research); the orchestrator registers its findings in `.opencode/learnings/external-patterns/`. The mechanical routing gate (`.opencode/plugins/lib/routing-gate.ts`) keys on exactly the same three path classes, so directive and gate agree.
   2. **User reviews & decides** (practice-protected — orchestrator does not silently apply).
   3. **Design** — if non-trivial, `architector`; every decision traces to a best-practice rule.
   4. **Implement** — `coder` applies approved design.

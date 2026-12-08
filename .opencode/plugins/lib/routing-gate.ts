@@ -23,12 +23,21 @@ import { join } from "node:path"
 // ticket a dispatch is about.
 import { resolveGoverningTicketId } from "./ticket-gate.ts"
 
-// Config-work path pattern: matches .opencode/ config directories, config
-// files, and agent instruction files listed in AGENTS.md section 2.5.
+// Config-work path pattern (narrowed by DIA-261112-exon B2 to the exact
+// three kinds AGENTS.md section 2.5 gates: runtime configs and plugin code):
+//   1. .opencode/*.jsonc        -> opencode.jsonc, oh-my-opencode-slim.jsonc,
+//                                  opencode-overnight.jsonc (single path segment)
+//   2. .opencode/plugins/**     -> every file under the plugin surface
+//   3. .opencode/package.json   -> the plugin surface's dependency manifest
+// Markdown prompts and docs (.opencode/agents/*.md, skills/**, commands/**,
+// rules/**, AGENTS.md, practice-protected.md, orchestrator_append.md) are NOT
+// matched: they follow the standard coder -> reviewer route. A bare
+// "opencode.jsonc" without the .opencode/ prefix is likewise not matched -
+// the gate keys on paths, and the three kinds are paths.
 // Deliberately excludes .opencode/session/* and .opencode/learnings/*
 // (runtime artifacts, not config).
 export const CONFIG_WORK_PATTERN =
-  /(\.opencode\/plugins\/|\.opencode\/oh-my-opencode-slim|orchestrator_append\.md|\.opencode\/agents\/|\.opencode\/skills\/|\.opencode\/commands\/|\.opencode\/rules\/|opencode\.jsonc|AGENTS\.md|practice-protected\.md)/i
+  /(\.opencode\/[^\s/]+\.jsonc|\.opencode\/plugins\/|\.opencode\/package\.json)/i
 
 /** Detect if a dispatch text contains config-work path indicators. */
 export function isConfigWorkDispatch(dispatchText: string): boolean {

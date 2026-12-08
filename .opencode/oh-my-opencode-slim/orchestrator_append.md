@@ -346,14 +346,20 @@ gates hard-throw on, and the orchestrator discipline that avoids the throws.
   the authored description and prompt. On success
   the plugin injects the immutable git envelope into the child prompt; the
   reviewer never runs git - the envelope is its only evidence.
-- Config-work routing gate: a coder dispatch naming a
-  config path throws UNLESS a verification-only marker ("verification-only",
-  "read-only verification", "verify-only") is present in the dispatch text,
-  OR an ai-specialist gate RECORD for the dispatch's governing ticket exists
-  in the on-disk learnings corpus (.opencode/learnings/external-patterns/
-  headers or the learnings index; lib/routing-gate.ts). A tickets-directory
-  file, a body-only mention, or a same-session dispatch without a record does
-  not count - the record is ticket-scoped on disk, not session-scoped.
+- Config-work routing gate: a coder dispatch naming one of the three gated
+  path classes - `.opencode/*.jsonc` (opencode.jsonc,
+  oh-my-opencode-slim.jsonc), `.opencode/plugins/**`, or
+  `.opencode/package.json` - throws UNLESS a verification-only marker
+  ("verification-only", "read-only verification", "verify-only") is present in
+  the dispatch text, OR an ai-specialist gate RECORD for the dispatch's
+  governing ticket exists in the on-disk learnings corpus
+  (.opencode/learnings/external-patterns/ headers or the learnings index;
+  lib/routing-gate.ts). A tickets-directory file, a body-only mention, or a
+  same-session dispatch without a record does not count - the record is
+  ticket-scoped on disk, not session-scoped. Markdown prompts and docs
+  (agents/, skills/, commands/, rules/, AGENTS.md, practice-protected.md,
+  orchestrator_append.md) are NOT gated: they follow the standard
+  coder -> reviewer route (AGENTS.md section 2.5).
 
 ### ORCHESTRATOR DISCIPLINE (not enforced - these are how you avoid the throws)
 

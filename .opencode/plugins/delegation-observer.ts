@@ -194,6 +194,49 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
   // See the bash tripwire branch in tool.execute.before for the honesty list.
   const sessionAgent = new Map<string, string>()
 
+  // DIA-261112-exon B3: the loop backstop that replaced ToolCircuitBreaker and
+  // its apoptosis propagation (both deleted in Commit A). In-memory only: one
+  // streak per session, keyed by tool name + the call's arguments. Four
+  // CONSECUTIVE byte-identical calls is a loop, not progress, so the fourth is
+  // refused and the agent has to change approach. Any other tool or different
+  // arguments resets the streak to 1; session.deleted drops the entry.
+  const CALL_STREAK_LIMIT = 4
+  const callStreak = new Map<string, { key: string; count: number }>()
+
+  /** Order-insensitive JSON so identical arguments always yield one key. */
+  function canonicalJson(value: unknown): string {
+    if (value === null || typeof value !== "object") {
+      return JSON.stringify(value) ?? "null"
+    }
+    if (Array.isArray(value)) {
+      return `[${value.map(canonicalJson).join(",")}]`
+    }
+    const object = value as Record<string, unknown>
+    return `{${Object.keys(object)
+      .sort()
+      .map((key) => `${JSON.stringify(key)}:${canonicalJson(object[key])}`)
+      .join(",")}}`
+  }
+
+  /** Register one call; throw when it repeats the previous calls' key. */
+  function checkDuplicateCall(
+    sessionID: string,
+    tool: string,
+    args: unknown
+  ): void {
+    const key = `${tool}:${canonicalJson(args)}`
+    const previous = callStreak.get(sessionID)
+    const count = previous?.key === key ? previous.count + 1 : 1
+    callStreak.set(sessionID, { key, count })
+    if (count >= CALL_STREAK_LIMIT) {
+      throw new Error(
+        `LOOP STOP: "${tool}" called ${count} times in a row with identical arguments.\n` +
+          "Action: change approach - pass different arguments, use a different tool, " +
+          "or re-read the task instead of retrying the same call."
+      )
+    }
+  }
+
   /**
    * Diagnostics sink: stderr via console.warn, never stdout. stdout is the
    * TUI's channel (res007), so a raw console.log would corrupt the render.
@@ -215,6 +258,11 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
   // (V1 read `output.args` / `input.callID`). The output alias below keeps every
   // gate body in this block byte-identical to its V1 form.
   await ctx.tool.hook("execute.before", async (event) => {
+    // DIA-261112-exon B3: duplicate-call loop stop, first so it covers every
+    // tool (see callStreak above). Deliberately before the policy gates: a
+    // looping call must stop regardless of which gate would run next.
+    checkDuplicateCall(event.sessionID, event.tool, event.input)
+
     const input = {
       sessionID: event.sessionID,
       tool: event.tool,
@@ -751,6 +799,8 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
         if (!sessionID) return
         childSessionAgent.delete(sessionID)
         sessionAgent.delete(sessionID)
+        // DIA-261112-exon B3: drop the loop-detector streak with the session.
+        callStreak.delete(sessionID)
         return
       }
 
