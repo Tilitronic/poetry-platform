@@ -27,19 +27,24 @@ fail_msg() { echo "FAIL: $1"; fail=1; }
 # Gate A — each retained lib's canonical symbols must be referenced outside import, not merely imported
 echo "=== Gate A: production symbol usage outside import ==="
 # Map of lib -> canonical symbols that must be used outside import.
+# DIA-261112-exon Commit A (closes DIA-261023-fuvx): the map is now exactly the
+# SIX live lib modules. lib/capability.ts and lib/circuit-breaker.ts are deleted,
+# so their symbols moved to the Gate B anti-resurrection list below; a manifest
+# entry for a deleted file can only ever pass vacuously.
 # DIA-261204-k6mf: TICKET_ID_FIND_RE left this list. Id semantics consolidated
 # into lib/ticket-gate.ts resolveGoverningTicketId, so the shell keeps the regex
 # ONLY as a re-export for the parser-contract tests (dia-ticket-id-parser) and
 # no longer uses it inline - the two remaining symbols still prove the seam is
 # imported and used rather than reimplemented.
 declare -A gateA_symbols=(
-  ["capability"]="mintCapabilityToken verifyCapabilityToken"
-  ["ticket-gate"]="scanTickets isMetaTaskBypass"
-  ["formatter"]="runEditTimeFormatter"
-  ["circuit-breaker"]="ToolCircuitBreaker"
   ["errors"]="errorMessage"
+  ["ticket-gate"]="scanTickets isMetaTaskBypass"
+  ["routing-gate"]="evaluateRoutingGate"
+  ["envelope-gate"]="evaluateEnvelopeDuplication"
+  ["bash-write-gate"]="classifyBashWrite"
+  ["formatter"]="runEditTimeFormatter"
 )
-retained=(capability ticket-gate formatter circuit-breaker errors)
+retained=(errors ticket-gate routing-gate envelope-gate bash-write-gate formatter)
 for lib in "${retained[@]}"; do
   # Check module is imported
   if ! grep -Fq "from \"./lib/${lib}.ts\"" "$PLUGIN" && ! grep -Fq "from './lib/${lib}.ts'" "$PLUGIN" && ! grep -Fq "from \"./lib/${lib}\"" "$PLUGIN"; then
@@ -72,6 +77,9 @@ echo "=== Gate B: no duplicate shell definitions (manifest) ==="
 # atomicWriteBootMarker (journal, ADR 16) and stallThresholdMinutes /
 # STALL_SWEEP_KEY (stall sweep) are gone. appendMessageRow stays on purpose:
 # an anti-resurrection guard on a name that must not come back.
+# DIA-261112-exon Commit A: the circuit-breaker and capability modules are now
+# DELETED, so their symbols are kept here as anti-resurrection guards - a
+# re-added local definition anywhere in the shell fails this gate.
 prohibited_symbols=(
   parseFrontmatterFields parseTicketDate scanTickets isMetaTaskBypass
   appendMessageRow
@@ -97,9 +105,11 @@ if grep -q "1024 *\* *1024" "$PLUGIN" && ! grep -q "from.*lib/formatter" "$PLUGI
     fail_msg "shell defines renamed duplicate formatter policy constant (MY_FORMATTER_*)"
   fi
 fi
-# Check for inline HMAC reimplementation outside lib/capability
-if grep -q "createHmac.*sha256" "$PLUGIN" && ! grep -q "from.*lib/capability" "$PLUGIN"; then
-  fail_msg "shell contains inline HMAC logic outside lib/capability"
+# Check for inline HMAC reimplementation. lib/capability.ts is deleted
+# (DIA-261112-exon Commit A), so this is now a pure anti-resurrection guard:
+# no HMAC may re-enter the shell at all.
+if grep -q "createHmac.*sha256" "$PLUGIN"; then
+  fail_msg "shell contains inline HMAC logic (capability tokens are deleted)"
 fi
 # Check for renamed stall logic: getStallMinutes, MY_STALL_KEY, etc.
 if grep -Eq "^\s*function\s+getStallMinutes\b|^\s*const\s+MY_STALL" "$PLUGIN"; then

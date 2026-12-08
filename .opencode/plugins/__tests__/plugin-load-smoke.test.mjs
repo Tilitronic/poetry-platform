@@ -84,7 +84,7 @@ describe("plugin-load smoke (DIA-260829-kxqu)", () => {
     assert.notEqual(typeof mod.default, "function", "V2 default must be an object, not the V1 factory")
   })
 
-  it("setup registers execute.before/execute.after and an event or tool registration", async () => {
+  it("setup registers execute.before/execute.after and the event subscription", async () => {
     const ctx = freshCtx()
     try {
       const harness = await createHarness(ctx.directory)
@@ -97,57 +97,12 @@ describe("plugin-load smoke (DIA-260829-kxqu)", () => {
         "setup must register an execute.after handler"
       )
       assert.ok(
-        harness.registrations.subscriptions + harness.registrations.transforms > 0,
-        "setup must subscribe to events or register tools"
+        harness.registrations.subscriptions > 0,
+        "setup must subscribe to session lifecycle events"
       )
       await harness.dispose()
     } finally {
       try { ctx.cleanup() } catch { /* ignore cleanup */ }
-    }
-  })
-
-  it("verifyCapabilityToken remains callable with string token and does not throw", async () => {
-    assert.equal(typeof mod.verifyCapabilityToken, "function")
-    const token = mod.mintCapabilityToken("test-scope", "smoke")
-    assert.ok(typeof token === "string" && token.startsWith("CAP-"), "mint must produce CAP- token")
-    const result = mod.verifyCapabilityToken(token)
-    assert.equal(result.valid, true, "valid token must verify")
-  })
-
-  it("verifyCapabilityToken does NOT throw when called with a non-string PluginInput-shaped value (helper guard)", async () => {
-    assert.equal(typeof mod.verifyCapabilityToken, "function")
-    const ctx = freshCtx()
-    let result
-    let threw = null
-    try {
-      result = mod.verifyCapabilityToken(ctx)
-    } catch (err) {
-      threw = err
-    } finally {
-      try { ctx.cleanup() } catch { /* ignore cleanup */ }
-    }
-    if (threw) {
-      assert.fail(`verifyCapabilityToken threw when called with PluginInput: ${threw.message} - this is the DIA-260829-kxqu crash`)
-    }
-    // The helper guard returns an object (valid:false) for a non-string value.
-    assert.ok(result && typeof result === "object", "loader-guarded call must return object, not throw")
-    assert.ok(!String(result).includes("token.startsWith"), "must not contain token.startsWith")
-  })
-
-  it("mintCapabilityToken does NOT throw when called with a non-string PluginInput-shaped value", async () => {
-    assert.equal(typeof mod.mintCapabilityToken, "function")
-    const ctx = freshCtx()
-    let threw = null
-    try {
-      const result = mod.mintCapabilityToken(ctx)
-      assert.ok(result !== undefined, "mint guard must return something")
-    } catch (err) {
-      threw = err
-    } finally {
-      try { ctx.cleanup() } catch { /* ignore cleanup */ }
-    }
-    if (threw) {
-      assert.fail(`mintCapabilityToken threw when called with PluginInput: ${threw.message}`)
     }
   })
 

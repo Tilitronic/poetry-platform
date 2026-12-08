@@ -14,12 +14,7 @@
  * The Makefile test-config wiring is the S2 GREEN phase (asserted RED in
  * section 3 below).
  *
- * Plain node ESM, zero npm deps. The only external bit is esbuild, invoked
- * as a subprocess to bundle the REAL delegation-observer plugin (which has
- * zero named exports) plus an export footer, mirroring the DIA-172
- * throwaway approach. NODE_PATH points at the OMO node_modules so the
- * @opencode-ai/plugin import resolves from any TEST_ROOT (worktrees have no
- * node_modules).
+ * Plain node ESM, zero npm deps.
  *
  * Run: TEST_ROOT=/workspace node scripts/__tests__/batch-d-infra.test.mjs
  *   TEST_ROOT defaults to the repo root of the tree the suite is checked out
@@ -29,7 +24,9 @@
  *   runs against the main tree or a worktree.
  *
  * Sections:
- *   1. PLUGIN CLASSIFICATION (batch D, post-DIA-172) - GREEN now
+ *   1. (retired) PLUGIN CLASSIFICATION - the A1 batch classifier it pinned was
+ *      deleted with the rest of the V1 surface (DIA-261112-exon Commit A); its
+ *      one surviving prompt-wording case moved into section 2.
  *   2. CONFIG DRIFT (post-DIA-172)                   - GREEN now
  *   3. STRUCTURAL CHECKS (.sdd ADR invariants, DD5)  - GREEN now
  *   4. NEW DIA-174 TARGETS (S3/S4/Makefile wiring)   - RED until S3/S4 land
@@ -38,19 +35,10 @@
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import {
-  appendFileSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 // DIA-184: host-aware root defaults. The previous defaults hardcoded the
 // CONTAINER mount path /workspace, which does not exist on the host, so a
@@ -80,9 +68,6 @@ function findUp(startDir, relPath) {
     dir = parent;
   }
 }
-const ESBUILD_BIN = process.env.ESBUILD_BIN || findUp(TEST_ROOT, 'node_modules/.bin/esbuild');
-const OMO_NODE_MODULES =
-  process.env.OMO_NODE_MODULES || findUp(TEST_ROOT, '.opencode/node_modules');
 
 const readRoot = (rel) => readFileSync(join(TEST_ROOT, rel), 'utf8');
 
@@ -211,118 +196,6 @@ function testInfraRecipe() {
 }
 
 // ============================================================================
-// S1 PLUGIN CLASSIFICATION (batch D, post-DIA-172) - GREEN now
-// ============================================================================
-describe('S1 PLUGIN CLASSIFICATION (batch D, post-DIA-172)', async () => {
-  // Bundle the REAL plugin (zero named exports by design) with esbuild and an
-  // export footer, exactly like the DIA-172 throwaway suite did.
-  const tmpDir = mkdtempSync(join(tmpdir(), 'dia134-suite-'));
-  process.on('exit', () => rmSync(tmpDir, { recursive: true, force: true }));
-  const bundlePath = join(tmpDir, 'delegation-observer.bundle.mjs');
-  execFileSync(
-    ESBUILD_BIN,
-    [
-      join(TEST_ROOT, '.opencode/plugins/delegation-observer.ts'),
-      '--bundle',
-      '--platform=node',
-      '--format=esm',
-      `--outfile=${bundlePath}`,
-      '--log-level=error',
-    ],
-    {
-      env: { ...process.env, NODE_PATH: OMO_NODE_MODULES },
-      stdio: ['ignore', 'pipe', 'pipe'],
-    },
-  );
-  appendFileSync(bundlePath, '\nexport { isSafeTaskBatch, READ_ONLY_LANES, WRITER_LANES }\n');
-  const { isSafeTaskBatch, READ_ONLY_LANES } = await import(pathToFileURL(bundlePath).href);
-
-  it('READ_ONLY_LANES includes architector (DIA-172 F5)', () => {
-    assert.ok(READ_ONLY_LANES.has('architector'), 'architector must be read-only by config');
-  });
-
-  // DIA-172 tasks.md 5.1 cases (a)-(i), reconstructed from the spec.
-  it('batch A: [architector, researcher] classified SAFE (read-only fan-out)', () => {
-    assert.equal(isSafeTaskBatch([{ agent: 'architector' }, { agent: 'researcher' }]), true);
-  });
-
-  it('batch A: full read-only fan-out (all 6 lanes) classified SAFE', () => {
-    const fanOut = [
-      'researcher',
-      'ai-specialist',
-      'ai-auditor',
-      'code-navigator',
-      'observer',
-      'architector',
-    ].map((agent) => ({ agent }));
-    assert.equal(isSafeTaskBatch(fanOut), true);
-  });
-
-  it('batch B: single writer + read-only reader classified SAFE', () => {
-    assert.equal(isSafeTaskBatch([{ agent: 'analyzer' }, { agent: 'researcher' }]), true);
-  });
-
-  it('batch C: reviewer + ai-auditor pair classified SAFE (post-fix review)', () => {
-    assert.equal(isSafeTaskBatch([{ agent: 'reviewer' }, { agent: 'ai-auditor' }]), true);
-  });
-
-  it('batch D: two coders with distinct worktrees classified SAFE', () => {
-    assert.equal(
-      isSafeTaskBatch([
-        { agent: 'coder', worktree: '/workspace/.worktrees/feature-s1' },
-        { agent: 'coder', worktree: '/workspace/.worktrees/feature-s2' },
-      ]),
-      true,
-    );
-  });
-
-  it('batch D: two coders sharing one worktree classified UNSAFE', () => {
-    assert.equal(
-      isSafeTaskBatch([
-        { agent: 'coder', worktree: '/workspace/.worktrees/feature-s1' },
-        { agent: 'coder', worktree: '/workspace/.worktrees/feature-s1' },
-      ]),
-      false,
-    );
-  });
-
-  it('batch D: two coders with missing worktrees classified UNSAFE', () => {
-    assert.equal(isSafeTaskBatch([{ agent: 'coder' }, { agent: 'coder' }]), false);
-  });
-
-  it('batch D: coder + analyzer classified UNSAFE (analyzer is a writer lane)', () => {
-    assert.equal(
-      isSafeTaskBatch([
-        { agent: 'coder', worktree: '/workspace/.worktrees/feature-s1' },
-        { agent: 'analyzer' },
-      ]),
-      false,
-    );
-  });
-
-  it('F4: singleton coder is not a batch shape - call-site guard prevents A1', () => {
-    // A lone delegation satisfies no approved-batch predicate, so
-    // isSafeTaskBatch returns false...
-    assert.equal(
-      isSafeTaskBatch([{ agent: 'coder', worktree: '/workspace/.worktrees/solo' }]),
-      false,
-    );
-    // ...and the call site only runs A1 when the turn holds MORE than one
-    // task() call (DIA-172 F4 singleton exemption - silent otherwise).
-    // Structural pin on the REAL plugin source so dropping the guard fails.
-    const src = readRoot('.opencode/plugins/delegation-observer.ts');
-    assert.match(src, /taskCalls\.length > 1/, 'F4 singleton guard must gate the A1 check');
-    assert.match(src, /F4 singleton exemption/, 'F4 exemption must be documented');
-  });
-
-  it("presets contain zero literal 'two coders' (wording is 'multiple @coder lanes')", () => {
-    for (const p of promptTexts) {
-      assert.doesNotMatch(p, /two coders/i, "preset must not use 'two coders'");
-    }
-  });
-});
-
-// ============================================================================
 // S2 CONFIG DRIFT (post-DIA-172) - GREEN now
 // ============================================================================
 describe('S2 CONFIG DRIFT (post-DIA-172)', () => {
@@ -391,6 +264,15 @@ describe('S2 CONFIG DRIFT (post-DIA-172)', () => {
   it('A6 item 6 (per-worktree review + serialized squash-merge) is present', () => {
     assert.match(orchAppend, /parallel coders -> reviewer/);
     assert.match(orchAppend, /squash-merges to the main branch MUST be serialized/);
+  });
+
+  // Relocated from the retired S1 plugin-classification describe
+  // (DIA-261112-exon Commit A): the batch-classifier it used to sit beside is
+  // gone, the prompt wording rule it asserts is not.
+  it("presets contain zero literal 'two coders' (wording is 'multiple @coder lanes')", () => {
+    for (const p of promptTexts) {
+      assert.doesNotMatch(p, /two coders/i, "preset must not use 'two coders'");
+    }
   });
 });
 

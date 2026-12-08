@@ -148,6 +148,28 @@ Decisions recorded while closing:
   status lookup, no block. Only `coder`, and any absent, empty or unlisted
   lane, must resolve a governing id and find it OPEN.
 
+## Updates
+
+- 2026-12-08 (campaign DIA-261112-exon, Commit A): the ToolCircuitBreaker half of
+  this ticket (part C) is SUPERSEDED, not reopened. `lib/circuit-breaker.ts` is
+  deleted, together with its apoptosis propagation (the `session.idle` /
+  `session.execution.failed` handlers, the `apoptosisSessions` short-circuit,
+  `sessionWorktrees`, `runApoptosis`, `safeRemoveWorktree`) and its suites
+  (`circuit-breaker.test.mjs`, `dia261204-k6mf-circuit-breaker.test.mjs`, the
+  apoptosis cases in `delegation-observer.subagent-result.test.mjs`, and
+  `delegation-observer.v2-state-lifecycle.test.mjs`).
+
+  Replacement, deliberately lighter: a duplicate-call detector in
+  `execute.before` that errors on the FOURTH consecutive byte-identical call of
+  (tool + canonical JSON.stringify(input)) within one session, resetting the
+  streak to 1 on any other tool or different arguments and clearing it on
+  `session.deleted`. It lands in Commit B of the same campaign.
+
+  Decision (b) of this ticket is UNCHANGED: the DIA-217 ticket gate stays
+  fail-closed and strict. The Commit B verification-only ticket-gate carve-out
+  was dropped by developer ruling for exactly that reason. `status` remains
+  CLOSED - this is a bookkeeping record, not a reopen.
+
 ## Re-verify
 
 Verified against review fixed point 1418181 ("docs(tickets): block kq8x on bnr2

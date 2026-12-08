@@ -49,26 +49,28 @@ run_gate_on_fixture() {
 }
 
 # Write a minimal CLEAN shell that passes Gate A + Gate B (used to isolate Gate C fixtures).
-# Imports mirror the live five retained libs: capability, ticket-gate, formatter,
-# circuit-breaker, errors. A fixture that imported deleted libs would pass the
-# grep gates while proving nothing about the surface they protect. One symbol per
-# line: Gate A's usage regex expects a `;`/`(`/`=` AFTER the symbol, so a symbol
-# ending its line reads as unused.
+# Imports mirror the live six retained libs: errors, ticket-gate, routing-gate,
+# envelope-gate, bash-write-gate, formatter (DIA-261112-exon Commit A). A fixture
+# that imported deleted libs would pass the grep gates while proving nothing
+# about the surface they protect. One symbol per line: Gate A's usage regex
+# expects a `;`/`(`/`=` AFTER the symbol, so a symbol ending its line reads as
+# unused.
 write_clean_plugin() {
   local target="${1:-$PLUGIN}"
   cat > "$target" <<'CLEAN'
-import { mintCapabilityToken, verifyCapabilityToken } from "./lib/capability.ts"
-import { scanTickets, isMetaTaskBypass } from "./lib/ticket-gate.ts"
-import { runEditTimeFormatter } from "./lib/formatter.ts"
-import { ToolCircuitBreaker } from "./lib/circuit-breaker.ts"
 import { errorMessage } from "./lib/errors.ts"
-const _a = mintCapabilityToken;
-const _b = verifyCapabilityToken;
-const _c = scanTickets;
-const _d = isMetaTaskBypass;
-const _e = runEditTimeFormatter;
-const _f = ToolCircuitBreaker;
-const _g = errorMessage;
+import { scanTickets, isMetaTaskBypass } from "./lib/ticket-gate.ts"
+import { evaluateRoutingGate } from "./lib/routing-gate.ts"
+import { evaluateEnvelopeDuplication } from "./lib/envelope-gate.ts"
+import { classifyBashWrite } from "./lib/bash-write-gate.ts"
+import { runEditTimeFormatter } from "./lib/formatter.ts"
+const _a = errorMessage;
+const _b = scanTickets;
+const _c = isMetaTaskBypass;
+const _d = evaluateRoutingGate;
+const _e = evaluateEnvelopeDuplication;
+const _f = classifyBashWrite;
+const _g = runEditTimeFormatter;
 CLEAN
 }
 
@@ -82,46 +84,34 @@ count_symbol_outside_import() {
 # ---------------------------------------------------------------------------
 
 @test "Gate A structural: each retained lib's canonical symbols are referenced outside import (not merely imported)" {
-  for sym in mintCapabilityToken verifyCapabilityToken; do
+  # The manifest is exactly the six live lib modules (DIA-261112-exon Commit A):
+  # capability and circuit-breaker are deleted, so their symbols are asserted in
+  # the Gate B anti-resurrection test below instead.
+  for sym in errorMessage scanTickets isMetaTaskBypass evaluateRoutingGate evaluateEnvelopeDuplication classifyBashWrite runEditTimeFormatter; do
     echo "# Testing $sym" >&3
-    run bash -c "grep -v '^\s*import' '$PLUGIN' | grep -q -E '\b${sym}\b'; echo "# grep exit:\$?" >&3"
-    assert_status 0
-    cnt=$(count_symbol_outside_import "$PLUGIN" "$sym")
-    [ "$cnt" -ge 1 ] || { echo "Gate A: symbol $sym not referenced outside import (count=$cnt)" >&2; return 1; }
-  done
-  for sym in scanTickets isMetaTaskBypass; do
     run bash -c "grep -v '^\s*import' '$PLUGIN' | grep -q -E '\b${sym}\b'"
     assert_status 0
     cnt=$(count_symbol_outside_import "$PLUGIN" "$sym")
     [ "$cnt" -ge 1 ] || { echo "Gate A: symbol $sym not referenced outside import (count=$cnt)" >&2; return 1; }
   done
-  for sym in runEditTimeFormatter; do
-    run bash -c "grep -v '^\s*import' '$PLUGIN' | grep -q -E '\b${sym}\b'"
-    assert_status 0
-  done
-  for sym in ToolCircuitBreaker; do
-    run bash -c "grep -v '^\s*import' '$PLUGIN' | grep -q -E '\b${sym}\b'"
-    assert_status 0
-  done
-  run bash -c "grep -v '^\s*import' '$PLUGIN' | grep -q -E '\berrorMessage\b'"
-  assert_status 0
 }
 
 @test "Gate A NEGATIVE FIXTURE: imported module but required symbol never used outside import — gate must FAIL" {
   fixture_setup() {
     local root="$1"
     cat > "$root/.opencode/plugins/delegation-observer.ts" <<'FIXTURE'
-import { mintCapabilityToken, verifyCapabilityToken } from "./lib/capability.ts"
-import { isMetaTaskBypass } from "./lib/ticket-gate.ts"
-import { runEditTimeFormatter } from "./lib/formatter.ts"
-import { ToolCircuitBreaker } from "./lib/circuit-breaker.ts"
 import { errorMessage } from "./lib/errors.ts"
-const _a = mintCapabilityToken;
-const _b = verifyCapabilityToken;
-const _d = isMetaTaskBypass;
-const _e = runEditTimeFormatter;
-const _f = ToolCircuitBreaker;
-const _g = errorMessage;
+import { isMetaTaskBypass } from "./lib/ticket-gate.ts"
+import { evaluateRoutingGate } from "./lib/routing-gate.ts"
+import { evaluateEnvelopeDuplication } from "./lib/envelope-gate.ts"
+import { classifyBashWrite } from "./lib/bash-write-gate.ts"
+import { runEditTimeFormatter } from "./lib/formatter.ts"
+const _a = errorMessage;
+const _c = isMetaTaskBypass;
+const _d = evaluateRoutingGate;
+const _e = evaluateEnvelopeDuplication;
+const _f = classifyBashWrite;
+const _g = runEditTimeFormatter;
 FIXTURE
   }
   run_gate_on_fixture fixture_setup
@@ -141,18 +131,19 @@ FIXTURE
   fixture_setup_unused() {
     local root="$1"
     cat > "$root/.opencode/plugins/delegation-observer.ts" <<'FIXTURE'
-import { mintCapabilityToken, verifyCapabilityToken } from "./lib/capability.ts"
-import { scanTickets, isMetaTaskBypass } from "./lib/ticket-gate.ts"
-import { runEditTimeFormatter } from "./lib/formatter.ts"
-import { ToolCircuitBreaker } from "./lib/circuit-breaker.ts"
 import { errorMessage } from "./lib/errors.ts"
-const _a = mintCapabilityToken
-const _b = verifyCapabilityToken
-const _c = scanTickets
-const _d = isMetaTaskBypass
-const _e = runEditTimeFormatter
-const _f = ToolCircuitBreaker
-const _g = errorMessage
+import { scanTickets, isMetaTaskBypass } from "./lib/ticket-gate.ts"
+import { evaluateRoutingGate } from "./lib/routing-gate.ts"
+import { evaluateEnvelopeDuplication } from "./lib/envelope-gate.ts"
+import { classifyBashWrite } from "./lib/bash-write-gate.ts"
+import { runEditTimeFormatter } from "./lib/formatter.ts"
+const _a = errorMessage
+const _b = scanTickets
+const _c = isMetaTaskBypass
+const _d = evaluateRoutingGate
+const _e = evaluateEnvelopeDuplication
+const _f = classifyBashWrite
+const _g = runEditTimeFormatter
 FIXTURE
   }
   run_gate_on_fixture fixture_setup_unused
@@ -187,11 +178,12 @@ FIXTURE
   fixture_setup_renamed_stall() {
     local root="$1"
     cat > "$root/.opencode/plugins/delegation-observer.ts" <<'FIXTURE'
-import { mintCapabilityToken, verifyCapabilityToken } from "./lib/capability.ts"
-import { scanTickets, isMetaTaskBypass } from "./lib/ticket-gate.ts"
-import { runEditTimeFormatter } from "./lib/formatter.ts"
-import { ToolCircuitBreaker } from "./lib/circuit-breaker.ts"
 import { errorMessage } from "./lib/errors.ts"
+import { scanTickets, isMetaTaskBypass } from "./lib/ticket-gate.ts"
+import { evaluateRoutingGate } from "./lib/routing-gate.ts"
+import { evaluateEnvelopeDuplication } from "./lib/envelope-gate.ts"
+import { classifyBashWrite } from "./lib/bash-write-gate.ts"
+import { runEditTimeFormatter } from "./lib/formatter.ts"
 function getStallMinutes(envName, fallback) {
   const raw = process.env[envName]
   if (!raw) return fallback
@@ -200,13 +192,13 @@ function getStallMinutes(envName, fallback) {
 }
 const STALL_INTERVAL = 60_000
 const MY_STALL_KEY = Symbol.for("delegation-observer.stallSweepInterval")
-const _a = mintCapabilityToken;
-const _b = verifyCapabilityToken;
-const _c = scanTickets;
-const _d = isMetaTaskBypass;
-const _e = runEditTimeFormatter;
-const _f = ToolCircuitBreaker;
-const _g = errorMessage;
+const _a = errorMessage;
+const _b = scanTickets;
+const _c = isMetaTaskBypass;
+const _d = evaluateRoutingGate;
+const _e = evaluateEnvelopeDuplication;
+const _f = classifyBashWrite;
+const _g = runEditTimeFormatter;
 const _h = STALL_INTERVAL;
 const _i = MY_STALL_KEY;
 FIXTURE
@@ -222,24 +214,25 @@ FIXTURE
   fixture_setup_formatter_dup() {
     local root="$1"
     cat > "$root/.opencode/plugins/delegation-observer.ts" <<'FIXTURE'
-import { mintCapabilityToken, verifyCapabilityToken } from "./lib/capability.ts"
-import { scanTickets, isMetaTaskBypass } from "./lib/ticket-gate.ts"
-import { runEditTimeFormatter } from "./lib/formatter.ts"
-import { ToolCircuitBreaker } from "./lib/circuit-breaker.ts"
 import { errorMessage } from "./lib/errors.ts"
+import { scanTickets, isMetaTaskBypass } from "./lib/ticket-gate.ts"
+import { evaluateRoutingGate } from "./lib/routing-gate.ts"
+import { evaluateEnvelopeDuplication } from "./lib/envelope-gate.ts"
+import { classifyBashWrite } from "./lib/bash-write-gate.ts"
+import { runEditTimeFormatter } from "./lib/formatter.ts"
 const MY_FORMATTER_LIMIT = 1024 * 1024
 const MY_FORMATTER_TIMEOUT = 30_000
 const MY_IGNORE_LIST = [".opencode/session/", "knowledge/"]
 function checkIgnored(filePath, root) {
   return MY_IGNORE_LIST.some(p => filePath.startsWith(p))
 }
-const _a = mintCapabilityToken;
-const _b = verifyCapabilityToken;
-const _c = scanTickets;
-const _d = isMetaTaskBypass;
-const _e = runEditTimeFormatter;
-const _f = ToolCircuitBreaker;
-const _g = errorMessage;
+const _a = errorMessage;
+const _b = scanTickets;
+const _c = isMetaTaskBypass;
+const _d = evaluateRoutingGate;
+const _e = evaluateEnvelopeDuplication;
+const _f = classifyBashWrite;
+const _g = runEditTimeFormatter;
 FIXTURE
   }
   run_gate_on_fixture fixture_setup_formatter_dup

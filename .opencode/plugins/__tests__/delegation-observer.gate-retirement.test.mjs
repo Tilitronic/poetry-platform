@@ -67,31 +67,31 @@ describe("DIA-261119-ui01 item 1: section-10 edit gate retired", () => {
 
 describe("DIA-261119-ui01 item 2: diagnostics sink works without ctx.client", () => {
   it("warns to stderr, never stdout, and does not throw when client is absent", () => {
+    // Subject: the diagnostics sink itself (stderr, never stdout), driven by a
+    // dispatch that emits an ordinary TUI warn. The meta-task carve-out is the
+    // cheapest such warn and needs no ledger fixture; the DIA-217 blocking
+    // behaviour itself is covered by dia217-ticket-gate.test.mjs.
+    //
     // Run in a child process so the stdout/stderr split is observable at the
     // fd level: Bun's console writes straight to fd 2 and bypasses a
     // process.stderr.write override, so an in-process capture would be blind.
     const harnessPath = new URL("./helpers/plugin-harness.mjs", import.meta.url).pathname
-    const pluginPath = new URL("../delegation-observer.ts", import.meta.url).pathname
     const script = `
-const { createHarness } = await import(${JSON.stringify(harnessPath)})
-const mod = await import(${JSON.stringify(pluginPath)})
-const { mkdtempSync, mkdirSync } = await import("node:fs")
-const { tmpdir } = await import("node:os")
-const { join } = await import("node:path")
-const directory = mkdtempSync(join(tmpdir(), "observer-no-client-"))
-mkdirSync(join(directory, ".opencode", "session"), { recursive: true })
+const { createHarness, createTempWorkspace } = await import(${JSON.stringify(harnessPath)})
+const { directory } = createTempWorkspace("observer-no-client-")
 const harness = await createHarness(directory)
-const token = mod.mintCapabilityToken("ticket-creation", "ui01 logger test")
-const dispatch = (id, prompt) => ({
+await harness.before({
   tool: "subagent",
   sessionID: "ses_ui01_logger",
   agent: "orchestrator",
-  messageID: "msg_" + id,
-  id,
-  input: { agent: "custom-lane", description: "ui01", prompt },
+  messageID: "msg_call_ui01_logger",
+  id: "call_ui01_logger",
+  input: {
+    agent: "coder",
+    description: "Create the campaign ticket",
+    prompt: "Run scripts/tickets new --title 'Diagnostics sink'",
+  },
 })
-await harness.before(dispatch("call_ui01_logger_1", "[CAPABILITY: " + token + "] first"))
-await harness.before(dispatch("call_ui01_logger_2", "[CAPABILITY: " + token + "] second"))
 console.error("UI01_NO_THROW")
 `
 
@@ -101,7 +101,7 @@ console.error("UI01_NO_THROW")
     })
 
     assert.equal(result.status, 0, `hook run failed: ${result.stderr}`)
-    assert.match(result.stderr, /A1 VIOLATION/)
+    assert.match(result.stderr, /\[meta-task\] bypassing ticket gate/)
     assert.match(result.stderr, /\[delegation-observer\]/)
     assert.match(result.stderr, /UI01_NO_THROW/)
     assert.equal(result.stdout, "", "diagnostics must never write to stdout")

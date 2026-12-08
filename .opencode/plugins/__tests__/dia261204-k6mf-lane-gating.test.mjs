@@ -16,15 +16,13 @@
  *   - coder with an OPEN ticket still passes and coder citing only a CLOSED
  *     ticket still blocks (the relaxation must not leak)
  *   - isMetaTaskBypass is untouched
- *   - the section-10 correlation block stays retired for capability-token
- *     dispatches, while the routing-order gate keeps blocking un-researched
- *     coder config work
+ *   - the routing-order gate keeps blocking un-researched coder config work
  *
  * DISCIPLINE NOTE: an allowed assertion (no thrown error) does not by itself
  * prove the gate ran and chose to allow - a hook that never ran looks the
  * same. Every allow case below is therefore paired with a control dispatch
  * from the same harness that strips the one signal under test (the lane, the
- * ticket status, the capability token) and must then be blocked.
+ * ticket status) and must then be blocked.
  *
  * Hermetic: every harness gets a fresh mkdtemp workspace; the real tickets
  * ledger, the real learnings tree and the real workspace repo are never
@@ -62,9 +60,6 @@ afterEach(() => {
 
 // ---- @opencode-ai/plugin mock (registered BEFORE the plugin import) ----
 mockOpencodePlugin()
-
-// Dynamic import AFTER mock.module registration (defeats ESM hoisting).
-const { mintCapabilityToken } = await import("../delegation-observer.ts")
 
 // ---------------------------------------------------------------------------
 // Harness plumbing
@@ -312,44 +307,6 @@ test("DIA-261204-k6mf: meta-task procedural dispatch still bypasses DIA-217", as
   })
   expect(control.error).not.toBeNull()
   expect(control.error.message).toContain("DIA-217 GATE:")
-})
-
-// ---------------------------------------------------------------------------
-// 4. Capability bypass on the STILL-GATED lane (section-10 correlation retired)
-// ---------------------------------------------------------------------------
-
-test("DIA-261204-k6mf: capability token is what lets a coder dispatch through (gated lane, readable-but-empty ledger)", async () => {
-  const directory = freshWorkspace()
-  // A readable-but-empty ledger is required here: the gated lane resolves the
-  // cited id and finds no OPEN record, so the control below blocks at DIA-217.
-  // That makes the token case attributable to the token itself, not to a lane
-  // exemption (non-coder lanes are exempt and would pass with or without it).
-  mkdirSync(join(directory, "docs/dev-infra-audit/tickets"), { recursive: true })
-  const harness = await createHarness(directory)
-  const token = mintCapabilityToken("ai-infra-application", "gate ergonomics test")
-  const prompt =
-    "Apply the approved recommendation to the AGENTS.md config. " +
-    "History: DIA-260101-aaaa. " +
-    `[CAPABILITY: ${token}]`
-
-  const { error } = await dispatch(harness, {
-    agent: "coder",
-    prompt,
-    description: "capability dispatch",
-  })
-  expect(
-    error,
-    `capability dispatch must bypass the gated lane's ticket gate; got: ${error?.message ?? ""}`
-  ).toBeNull()
-
-  // Control: the same text on the same lane without the token is blocked by
-  // DIA-217 (the hook is live, and the token is the only difference).
-  const control = await dispatch(harness, {
-    agent: "coder",
-    prompt: "Apply the approved recommendation to the AGENTS.md config. History: DIA-260101-aaaa.",
-    description: "capability dispatch",
-  })
-  expect(control.error).not.toBeNull()
 })
 
 // ---------------------------------------------------------------------------

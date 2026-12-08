@@ -17,7 +17,7 @@ discovered: 2026-11-19
 source: inventory
 date: 2026-11-19
 created: 2026-11-19
-updated: 2026-12-07
+updated: 2026-12-08
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -103,6 +103,56 @@ Nothing in this ticket was closed; a partial deletion set would leave the tree h
   `scripts/validate-plugin-structure.sh` shrink (`gateA_symbols` at :35 and
   `retained` at :42 still map capability/formatter/circuit-breaker).
   `status` remains OPEN.
+
+- 2026-12-08 (campaign DIA-261112-exon, Commit A): 3.2, 3.3, 3.4 and 3.8 all
+  land. Item by item:
+
+  3.2 `lib/circuit-breaker.ts`: DELETED. The "separate review" this ticket
+  demanded at :95-99 IS this cycle - the developer-approved four-commit package
+  recorded at
+  `.opencode/learnings/external-patterns/2026-12-08-dia-261112-exon-commits-a-b-c-d-plan.md`
+  section 2. Deleted with the module: its import and instantiation, the
+  `apoptosisSessions` short-circuit in both hooks, `sessionWorktrees`,
+  `safeRemoveWorktree`, `runApoptosis`, and the whole `session.idle` /
+  `session.execution.failed` handlers (with the breaker gone they held only a
+  role computation nothing read). Its replacement is a lightweight
+  `execute.before` duplicate-call detector landing in Commit B of the same
+  campaign - recorded as an UPDATE bullet on DIA-261204-k6mf. Suites deleted
+  with it: `circuit-breaker.test.mjs`,
+  `dia261204-k6mf-circuit-breaker.test.mjs`,
+  `delegation-observer.v2-state-lifecycle.test.mjs` (its only two cases were
+  apoptosis), plus the apoptosis cases in
+  `delegation-observer.subagent-result.test.mjs`.
+
+  3.3 `lib/capability.ts`: DELETED, and its AGENTS.md doc half with it.
+  AGENTS.md:28-29 no longer names a capability token as an escape and states
+  that bootstrap / ai-infra-application go through a normal OPEN ticket created
+  first via `scripts/tickets new`. The `mint_capability` tool registration, the
+  `[CAPABILITY: ...]` ticket-gate bypass and `isScopeExempt`'s capability
+  branch are gone too (the helper had no other caller, so it died whole). ADR
+  16:167 is now fully implemented for the capability half; the narrowed
+  `isMetaTaskBypass` is the deliberate remainder recorded in DIA-261203-uwmi.
+  Suites deleted: `capability.test.mjs`, `capability-tokens.test.mjs`, plus the
+  capability cases in `dia217-ticket-gate.test.mjs`,
+  `dia261204-k6mf-lane-gating.test.mjs`, `plugin-load-smoke.test.mjs` and
+  `delegation-observer.tool-result-shape.test.mjs`.
+
+  3.4 `.opencode/tools/get-my-session-id.ts`: DELETED (ADR 16:172). No code
+  reference remains; only prose (`to-tickets/SKILL.md`, `_TEMPLATE.md`, older
+  tickets) still names the tool, and prose is not a consumer.
+
+  3.8 `scripts/validate-plugin-structure.sh`: SHRUNK to the six live lib
+  modules - errors, ticket-gate, routing-gate, envelope-gate, bash-write-gate,
+  formatter - in both `gateA_symbols` and `retained`, with the deleted modules'
+  symbols kept in Gate B as anti-resurrection guards. 3.5
+  `lib/bash-write-gate.ts` is now IN the retained map with its
+  `classifyBashWrite` symbol, so the DIA-261204-bnr2 retain constraint is
+  structural rather than a comment. Measured evidence and the bats fixture
+  rewrite are on DIA-261023-fuvx, which this change closes.
+
+  `status` stays OPEN in this commit: every sub-item is now answered, but
+  closing this ticket was not part of Commit A's authorised scope - that is the
+  campaign closeout's call.
 
 ## Re-verify
 

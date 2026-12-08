@@ -215,15 +215,15 @@ leaves nothing to review afterwards.
 
 ### A3 - Retroactive Consistency Check (Manual)
 Nothing reconciles in-flight dispatches against session outcomes any more: the
-plugin's comparison pass went with the journal (ADR 16), and `session.idle` /
-`session.error` now only fire apoptosis on a subagent whose circuit breaker is
-OPEN. A lane that never returns a terminal report is therefore invisible to every
-gate - no dangling-dispatch alert exists. You own the reconciliation: after each
-batch, check every dispatch you made against the terminal reports you actually
-hold, and treat any missing one as dangling (resume by session id per A2, or
-record it as an open item in the ticket and the handoff). This remains the fix
-for the 3 original false-delegation incidents - it is now a discipline, not a
-native check.
+plugin's comparison pass went with the journal (ADR 16), and the circuit breaker
+and its apoptosis propagation are removed outright (DIA-261112-exon) - no
+lifecycle event fires any plugin-side consequence now. A lane that never returns
+a terminal report is therefore invisible to every gate - no dangling-dispatch
+alert exists. You own the reconciliation: after each batch, check every dispatch
+you made against the terminal reports you actually hold, and treat any missing
+one as dangling (resume by session id per A2, or record it as an open item in
+the ticket and the handoff). This remains the fix for the 3 original
+false-delegation incidents - it is now a discipline, not a native check.
 
 ### A4 - Artifact Gate
 Every delegation result MUST include at least one artifact reference (file path,

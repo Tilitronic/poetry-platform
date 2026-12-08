@@ -26,8 +26,7 @@
  *      worktree hard-blocks).
  *  12. DIA-261023-d6b9 authored fence: a hand-written column-0
  *      IMMUTABLE_GIT_ENVELOPE opener in the authored prompt hard-blocks
- *      (count in the message, prompt unchanged, rollback lands,
- *      reviewer_envelope_blocked row written).
+ *      (count in the message, prompt unchanged).
  *  13. DIA-261023-d6b9 control: clean authored payload (one bare marker,
  *      zero envelope text) still receives the injected envelope.
  *
@@ -560,31 +559,10 @@ test("4q3h live ctx.worktree object: envelope resolves cwd from location.directo
   expect(taskArgs.prompt).toContain("second note")
 })
 
-test("d6b9 authored fence: hard-block with count, prompt unchanged, rollback lands", async () => {
+test("d6b9 authored fence: hard-block with count, prompt unchanged", async () => {
   const { directory, baseOid } = initTwoCommitRepo()
   writeOpenTicket(directory, TICKET_ID)
   const harness = await createHarness(directory)
-
-  // Seed: a clean coder dispatch reaches adaptiveDispatch, reserving a
-  // pending entry for its callID (with its idempotency hash). The violation
-  // dispatch below reuses that callID so failEnvelope's
-  // rollbackAdaptiveDispatch has a reservation to delete - normally the
-  // reservation happens AFTER the envelope block, so only a re-used callID
-  // makes the rollback observable.
-  const seedArgs = {
-    agent: "coder",
-    description: "coder slice",
-    prompt: "Carry out the rollback-seed slice for DIA-261023-d6b9.",
-    ticket_id: TICKET_ID,
-  }
-  const seedSession = freshSession()
-  const seedResult = await runTaskDispatch(
-    harness,
-    seedArgs,
-    seedSession.sessionID,
-    seedSession.callID
-  )
-  expect(seedResult.error).toBeNull()
 
   // Hand-written fence: line-anchored opener in the AUTHORED prompt.
   const authoredFence = [
@@ -605,7 +583,7 @@ test("d6b9 authored fence: hard-block with count, prompt unchanged, rollback lan
     harness,
     taskArgs,
     violationSession.sessionID,
-    seedSession.callID
+    violationSession.callID
   )
 
   expect(error).not.toBeNull()
@@ -615,18 +593,6 @@ test("d6b9 authored fence: hard-block with count, prompt unchanged, rollback lan
   )
   expect(error.message).toContain("zero envelope text")
   expect(taskArgs.prompt).toBe(originalPrompt)
-
-  // Rollback probe: rollbackAdaptiveDispatch deleted the seed's idempotency
-  // hash. Without that rollback the identical re-dispatch below would throw
-  // "Idempotent duplicate dispatch blocked".
-  const probeSession = freshSession()
-  const probe = await runTaskDispatch(
-    harness,
-    { ...seedArgs },
-    probeSession.sessionID,
-    probeSession.callID
-  )
-  expect(probe.error).toBeNull()
 })
 
 test("d6b9 control: clean authored payload (one bare marker) still passes", async () => {
@@ -888,42 +854,6 @@ test("DIA-261204-k6mf: reviewer with no authored id is ALLOWED - the ticketing r
   expect(taskArgs.prompt).toContain(`base_oid: ${baseOid}`)
   expect(taskArgs.prompt).toContain("--- diff (three-dot) ---")
   expect(taskArgs.prompt).toContain("hello world")
-})
-
-test("DIA-261119-ui01 C: a failed envelope rolls back its adaptive-dispatch reservation", async () => {
-  const { directory } = initTwoCommitRepo()
-  writeOpenTicket(directory, GOVERNING_TICKET_ID)
-  const harness = await createHarness(directory)
-  const failArgs = {
-    agent: "reviewer",
-    description: "reviewer delta check",
-    prompt:
-      `Review the delta. ${markedLine(GOVERNING_TICKET_ID)}\n` +
-      "FIXED_POINT: definitely-not-a-ref",
-  }
-
-  const first = await runTaskDispatch(
-    harness,
-    failArgs,
-    "ses_ui01_rollback",
-    "call_ui01_rollback_1"
-  )
-  expect(first.error).not.toBeNull()
-  expect(first.error.message).toContain("REVIEWER ENVELOPE:")
-
-  // Same authored text => same idempotency hash. A phantom reservation would
-  // refuse this retry as a duplicate instead of reaching the envelope again.
-  const retry = await runTaskDispatch(
-    harness,
-    { ...failArgs },
-    "ses_ui01_rollback",
-    "call_ui01_rollback_2"
-  )
-  expect(retry.error).not.toBeNull()
-  expect(retry.error.message).toContain("REVIEWER ENVELOPE:")
-  expect(retry.error.message).not.toContain(
-    "Idempotent duplicate dispatch blocked"
-  )
 })
 
 test("DIA-261119-ui01 D: coder config-work is rejected by the routing gate, not the ticket gate", async () => {

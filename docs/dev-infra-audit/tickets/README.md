@@ -383,7 +383,7 @@
 | DIA-261023-60ol | audit the test surface left behind by the vendored oh-my-opencode-slim removal | tests-infra | Medium | CLOSED | [DIA-261023-60ol-audit-the-test-surface-left-behind-by-the-vendored-oh-my-opencode-slim-removal.md](DIA-261023-60ol-audit-the-test-surface-left-behind-by-the-vendored-oh-my-opencode-slim-removal.md) |
 | DIA-261023-d3rw | WORKTREE marker collision: the injected envelope worktree field breaks after-hook worktree tracking | opencode-config | Medium | OPEN | [DIA-261023-d3rw-worktree-marker-collision-the-injected-envelope-worktree-field-breaks-after-hook-worktree-tracking.md](DIA-261023-d3rw-worktree-marker-collision-the-injected-envelope-worktree-field-breaks-after-hook-worktree-tracking.md) |
 | DIA-261023-d6b9 | dispatch guard: reject a task payload that carries more than one envelope block | opencode-config | Major | OPEN | [DIA-261023-d6b9-dispatch-guard-reject-a-task-payload-that-carries-more-than-one-envelope-block.md](DIA-261023-d6b9-dispatch-guard-reject-a-task-payload-that-carries-more-than-one-envelope-block.md) |
-| DIA-261023-fuvx | validate-plugin-structure Gate A does not enumerate newer lib helpers (envelope-gate, routing-gate) | scripts | Minor | OPEN | [DIA-261023-fuvx-validate-plugin-structure-gate-a-does-not-enumerate-newer-lib-helpers-envelope-gate-routing-gate.md](DIA-261023-fuvx-validate-plugin-structure-gate-a-does-not-enumerate-newer-lib-helpers-envelope-gate-routing-gate.md) |
+| DIA-261023-fuvx | validate-plugin-structure Gate A does not enumerate newer lib helpers (envelope-gate, routing-gate) | scripts | Minor | CLOSED | [DIA-261023-fuvx-validate-plugin-structure-gate-a-does-not-enumerate-newer-lib-helpers-envelope-gate-routing-gate.md](DIA-261023-fuvx-validate-plugin-structure-gate-a-does-not-enumerate-newer-lib-helpers-envelope-gate-routing-gate.md) |
 | DIA-261023-jdx3 | budget gate: re-baseline the plugin LOC ceilings and own the refactor campaign | scripts | Medium | OPEN | [DIA-261023-jdx3-budget-gate-re-baseline-the-plugin-loc-ceilings-and-own-the-refactor-campaign.md](DIA-261023-jdx3-budget-gate-re-baseline-the-plugin-loc-ceilings-and-own-the-refactor-campaign.md) |
 | DIA-261023-kkjr | deliver the reviewer git envelope post-spawn instead of mutating the task args | opencode-config | Medium | OPEN | [DIA-261023-kkjr-deliver-the-reviewer-git-envelope-post-spawn-instead-of-mutating-the-task-args.md](DIA-261023-kkjr-deliver-the-reviewer-git-envelope-post-spawn-instead-of-mutating-the-task-args.md) |
 | DIA-261103-bxj0 | de-scope console-charting from agent skill lists; fix termatplotlib naming in the skill | scripts | Medium | FIXED | [DIA-261103-bxj0-de-scope-console-charting-from-agent-skill-lists-fix-termatplotlib-naming-in-the-skill.md](DIA-261103-bxj0-de-scope-console-charting-from-agent-skill-lists-fix-termatplotlib-naming-in-the-skill.md) |
@@ -444,7 +444,7 @@
 
 | Status      | Count |
 | ----------- | ----- |
-| OPEN        | 102   |
+| OPEN        | 101   |
 | DONE        | 15    |
 | VALIDATE    | 0     |
 | E2E         | 0     |
@@ -453,7 +453,7 @@
 | FIXED       | 2     |
 | IMPLEMENTED | 2     |
 | VERIFIED    | 29    |
-| CLOSED      | 273   |
+| CLOSED      | 274   |
 | BLOCKED     | 0     |
 | DISPATCHED  | 0     |
 | RUNNING     | 0     |

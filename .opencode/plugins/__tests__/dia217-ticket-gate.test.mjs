@@ -31,7 +31,6 @@
 import { test, expect, afterEach } from "bun:test"
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { createHmac, randomUUID } from "node:crypto"
 import { createTempWorkspace, mockOpencodePlugin, createHarness } from "./helpers/plugin-harness.mjs"
 
 const workspaceCleanups = []
@@ -55,11 +54,6 @@ afterEach(() => {
 
 // ---- @opencode-ai/plugin mock (registered BEFORE the plugin import) ----
 mockOpencodePlugin()
-
-// Dynamic import AFTER mock.module registration (defeats ESM hoisting).
-const { CAPABILITY_SECRET, mintCapabilityToken } = await import(
-  "../delegation-observer.ts"
-)
 
 // ---------------------------------------------------------------------------
 // Harness plumbing
@@ -267,14 +261,11 @@ test("DIA-260825-lro1: rejected preflight does not poison corrected retry", asyn
   )
   expect(corrected).toBeNull()
 
-  const duplicate = await runTaskDispatchWithCallID(
-    harness,
-    ctx,
-    { ...dispatch, ticket_id: "DIA-260825-lro1" },
-    "call_true_duplicate"
-  )
-  expect(duplicate).not.toBeNull()
-  expect(duplicate.message).toContain("Idempotent duplicate dispatch blocked")
+  // DIA-261112-exon: the third leg of this case pinned the adaptive-dispatch
+  // idempotency cache (a byte-identical re-dispatch refused as a duplicate).
+  // That cache is deleted with the rest of adaptive routing; the surviving
+  // property is the one above - a blocked dispatch leaves nothing behind that
+  // can refuse the corrected retry.
 })
 
 test("DIA-260826-pjm: datetime-format ticket file is recognized by the gate with its FULL id (no warn-and-allow truncation)", async () => {
@@ -366,9 +357,9 @@ test("DIA-260826-pjm F1: datetime ticket correlates through section-10 Path 1 re
 
 
 // ADR 16 (DIA-261112-exon): the JSONL journal is retired, so the gate's
-// registry rows (gate_blocked / meta_task_bypass / capability_used) are no
-// longer written. Each restored scenario below keeps its ORIGINAL inputs and
-// re-expresses the observation against the surviving signal.
+// registry rows (gate_blocked / meta_task_bypass) are no longer written. Each
+// restored scenario below keeps its ORIGINAL inputs and re-expresses the
+// observation against the surviving signal.
 // DISCRIMINATION HONESTY: a BLOCKED assertion discriminates the branch - the
 // thrown message names the failing check. An ALLOWED assertion (error null)
 // does NOT by itself: the same observation is produced by any allow path (the
@@ -718,65 +709,9 @@ test("DIA-261204-k6mf: exempt lane citing an unresolved ticket is ALLOWED (super
   // POLICY CHANGE (DIA-261204-k6mf): only the coder lane resolves a governing
   // id and requires it OPEN. An exempt lane carries no ticket requirement, so
   // citing an id that does not resolve cannot block it. Coder blocking,
-  // capability-token bypass, meta-task bypass and fail-closed unknown lanes are
-  // covered by the other cases in this file.
+  // meta-task bypass and fail-closed unknown lanes are covered by the other
+  // cases in this file.
   expect(error).toBeNull()
-})
-
-test("DIA-260820-jlu0 B1: valid capability token (real mint) bypasses the REAL gate", async () => {
-  const { harness, ctx } = await makeHarness()
-  const token = mintCapabilityToken("ticket-creation", "test")
-  const taskArgs = {
-    agent: "coder",
-    prompt: `Apply the recommendation via [CAPABILITY: ${token}]`,
-    description: "capability bypass dispatch",
-  }
-  const { error } = await runTaskDispatch(harness, ctx, taskArgs)
-  expect(error).toBeNull()
-  // Control: the same dispatch without the token must block. The companion
-  // test below covers the other competing allow path (a signed token with the
-  // wrong shape), so together the two pin the capability branch.
-  const control = await runTaskDispatch(harness, ctx, {
-    agent: "coder",
-    prompt: "Apply the recommendation.",
-    description: "capability bypass dispatch",
-  })
-  expect(control.error).not.toBeNull()
-  expect(control.error.message).toContain("DIA-217 GATE:")
-})
-
-// ---------------------------------------------------------------------------
-// DIA-260820-jlu0 B1: capability-token scope tightening (REAL hook path)
-// ---------------------------------------------------------------------------
-// Driven through the actual gate (not a replica): mintCapabilityToken and
-// CAPABILITY_SECRET are exported from the plugin so we can mint a validly-
-// signed token WITHOUT a scope and assert the REAL gate rejects it.
-function forgeCapabilityToken(payload) {
-  const payloadB64 = Buffer.from(JSON.stringify(payload)).toString("base64url")
-  const sig = Buffer.from(
-    createHmac("sha256", CAPABILITY_SECRET).update(payloadB64).digest()
-  ).toString("base64url")
-  return `CAP-${payloadB64}.${sig}`
-}
-
-
-test("DIA-260820-jlu0 B1: validly-signed token WITHOUT scope is rejected by the REAL gate", async () => {
-  const { harness, ctx } = await makeHarness()
-  // Forge a token with a valid HMAC (real secret) but no `scope` in the payload.
-  const noScopeToken = forgeCapabilityToken({
-    id: randomUUID(),
-    reason: "test",
-    exp: Date.now() + 5 * 60 * 1000,
-  })
-  const taskArgs = {
-    agent: "coder",
-    prompt: `Apply via [CAPABILITY: ${noScopeToken}]`,
-    description: "scope-leak attempt",
-  }
-  const { error, registryRows } = await runTaskDispatch(harness, ctx, taskArgs)
-  expect(error).not.toBeNull()
-  expect(error.message).toContain("Capability token invalid")
-  expect(registryRows.find((r) => r.event === "capability_used")).toBeUndefined()
 })
 
 // ---------------------------------------------------------------------------

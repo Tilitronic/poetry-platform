@@ -101,3 +101,5 @@ Orchestrator prose currently instructs "check for this file at session start
 and after each researcher completion" - after deletion that instruction is
 permanently unsatisfiable, so the rewrite must make the gate read-verified
 discipline, not file-backed.
+
+Outcome 2026-12-08: the follow-on Commits A-D plan (2026-12-08-dia-261112-exon-commits-a-b-c-d-plan.md) builds on this record's finding and was gated twice on 2026-12-08.

@@ -14,16 +14,18 @@
  *     a completion signal.
  *   - the call id is `ev.id` (call_<24hex>), distinct from `ev.messageID`.
  *
- * Public observables used here (no internals poked):
- *   - circuit-breaker state through the apoptosis dual-key: N execute.after
- *     results, then emit `session.execution.failed`; if the breaker is OPEN the
- *     event arms apoptosis and a later execute.before throws APOPTOSIS.
- *   - per-task identity through the shell write-tripwire lane lookup.
+ * Public observable used here (no internals poked):
+ *   - per-task identity through the shell write-tripwire lane lookup: the child
+ *     session id captured from a completed result is the only thing that makes
+ *     a protected write from that child attributable, and therefore denied.
+ *
+ * DIA-261112-exon: the circuit-breaker / apoptosis cases that used to live here
+ * are gone with the breaker itself (Commit A). This file keeps the identity
+ * contract only.
  *
  * RED basis (at authoring time): the plugin classified a subagent result by
- * grepping the result text for `state...completed`, so a real completed result
- * was counted as an error and opened the breaker. That grep is gone
- * (DIA-261204-b5we); the assertions below still pin the observable contract,
+ * grepping the result text for `state...completed`. That grep is gone
+ * (DIA-261204-b5we); the assertion below still pins the identity contract, and
  * success is `ev.status !== "error"` only.
  *
  * DIA-079: this file is ASCII-only.
@@ -94,84 +96,6 @@ function subagentAfter({ sessionID, callID, messageID, status, result, error }) 
     ...(status === "completed" ? { result } : { error }),
   }
 }
-
-/** Probe apoptosis through execute.before; returns the thrown Error or null. */
-async function probeEdit(harness, sessionID, callID) {
-  try {
-    await harness.before({
-      tool: "edit",
-      sessionID,
-      agent: "coder",
-      messageID: `msg_${callID}`,
-      id: callID,
-      input: { path: "AGENTS.md", oldString: "a", newString: "b" },
-    })
-    return null
-  } catch (err) {
-    return err instanceof Error ? err : new Error(String(err))
-  }
-}
-
-// ---------------------------------------------------------------------------
-// B1: completed subagent results are successes, not circuit errors
-// ---------------------------------------------------------------------------
-
-test("B1: completed subagent results (status completed, no V1 markers) do not open the breaker", async () => {
-  const harness = await createHarness(freshDirectory())
-  const sessionID = "ses_result_success"
-  const childID = "ses_child_success"
-
-  // Three REAL completed results. The plugin currently counts each as an error
-  // because the result text has no `state=...completed` marker.
-  for (let n = 0; n < 3; n += 1) {
-    await harness.after(
-      subagentAfter({
-        sessionID,
-        callID: `call_ok_${n}`,
-        status: "completed",
-        result: completedResult(childID),
-      })
-    )
-  }
-
-  // A CLOSED breaker leaves the apoptosis dual-key unarmed.
-  await harness.emit("session.execution.failed", {
-    sessionID,
-    error: { message: "boom" },
-  })
-
-  const probe = await probeEdit(harness, sessionID, "call_probe_after_success")
-  expect(probe).toBeNull()
-})
-
-// ---------------------------------------------------------------------------
-// B2: error subagent results open the breaker (positive control)
-// ---------------------------------------------------------------------------
-
-test("B2: error subagent results (status error + error payload) open the breaker", async () => {
-  const harness = await createHarness(freshDirectory())
-  const sessionID = "ses_result_error"
-
-  for (let n = 0; n < 3; n += 1) {
-    await harness.after(
-      subagentAfter({
-        sessionID,
-        callID: `call_err_${n}`,
-        status: "error",
-        error: { message: "dispatch failed" },
-      })
-    )
-  }
-
-  await harness.emit("session.execution.failed", {
-    sessionID,
-    error: { message: "boom" },
-  })
-
-  const probe = await probeEdit(harness, sessionID, "call_probe_after_error")
-  expect(probe).not.toBeNull()
-  expect(String(probe.message)).toContain("APOPTOSIS")
-})
 
 // ---------------------------------------------------------------------------
 // B3: child/task identity comes from result.metadata.sessionID
