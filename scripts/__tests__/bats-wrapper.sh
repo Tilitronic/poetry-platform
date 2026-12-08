@@ -94,10 +94,9 @@ fi
 # bats itself reports syntax errors in them.)
 #
 # Auto-discovered (DIA-168): every *.sh under scripts/ and .opencode/scripts/,
-# plus dev-entrypoint.sh (repo root) and the three extension-less artifacts
-# scripts/session-log, scripts/__tests__/test-helper.bash, and scripts/tickets
-# (the DIA ledger CLI). New shell scripts get syntax-checked for free — no
-# hand-maintained list.
+# plus dev-entrypoint.sh (repo root) and the two extension-less artifacts
+# scripts/__tests__/test-helper.bash and scripts/tickets (the DIA ledger CLI).
+# New shell scripts get syntax-checked for free — no hand-maintained list.
 #
 # Exclusion escape hatch: append path substrings to BASH_N_EXCLUDE for files
 # that must NOT be syntax-checked (deliberately non-bash, generated, or
@@ -116,7 +115,7 @@ while IFS= read -r -d '' script; do
   bash -n "$script"
 done < <(
   find "$ROOT/scripts" "$ROOT/.opencode/scripts" \
-    -type f \( -name '*.sh' -o -name 'test-helper.bash' -o -name 'session-log' -o -name 'tickets' \) -print0
+    -type f \( -name '*.sh' -o -name 'test-helper.bash' -o -name 'tickets' \) -print0
   find "$ROOT" -maxdepth 1 -name '*.sh' -print0
 )
 echo "ok: shell syntax (bash -n) passed for all scripts under test"

@@ -1,109 +1,122 @@
 # Dev-Infrastructure Inventory — poetry-platform
 
-Repo root: /home/qualt/Projects/poetry-platform · Git tracked, hooksPath .husky/\_ · No .github/ directory exists — no CI config anywhere.
+Measured inside the dev container (`hostname` -> `poetry-dev-v2`, `bash scripts/in-container.sh` exit 0) at HEAD `4c6b3b65` with the W1-C working tree applied. Every statement below comes from a command run against this tree; where nothing was measured the entry says so instead of repeating an older claim.
 
 ## 1. Root Toolchain
 
-- Workspace scripts (package.json): dev/build/lint/typecheck/clean = turbo run <task>; stack = bash scripts/dev-stack.sh; format/format:check = prettier; test = turbo test; verify:format→format:check; verify:js→lint+typecheck; verify:js-tests→test; verify:python→scripts/verify-python.sh; verify = all four; prepare = husky.
-- pnpm-workspace.yaml: globs apps/_ + packages/_; onlyBuiltDependencies: @parcel/watcher, esbuild.
-- turbo.json tasks: compile:lezer, generate:phonetic-atlas, codegen, build (dependsOn compile:lezer+^build), test (dependsOn build), dev (cache:false, persistent), lint, typecheck, format (cache:false). Note: codegen/generate:phonetic-atlas inputs reference paths existing only in packages/phonetics-core.
-- .npmrc: shamefully-hoist=true (audit-plan m1 — antipattern, unaddressed).
-- .gitignore: node_modules, dist, .turbo, .env*, jsconfig.json, knowledge/*/sources/, knowledge/context7-docs/, scripts/**tests**/vendor/, secrets/\* except secrets/README.md.
-- .gitattributes: _ text=auto eol=lf; _.lock text eol=lf.
-- .prettierignore: deps/build/Python/generated + .opencode/, tools/, secrets/, knowledge/, scripts/**tests**/vendor/, jsconfig.json.
+- Repo root inside the container is `/workspace`; the host path is not measured.
+- Workspace packages: `apps/{api-server,author-studio,publishing-platform}` and `packages/{analytics-pipeline,data-contracts,editor-engine,phonetics-core,stress-lang-core,visualizer-2d,visualizer-3d}`.
+- package.json scripts: dev/build/lint/typecheck/clean = `turbo run <task>`; test = `turbo test`; stack = `bash scripts/dev-stack.sh`; format/format:check = prettier; verify:format → format:check; verify:js → lint+typecheck; verify:js-tests → test; verify:python → scripts/verify-python.sh; verify = all four; prepare = husky.
+- pnpm-workspace.yaml: globs `apps/*` + `packages/*`; onlyBuiltDependencies `@parcel/watcher`, `esbuild`.
+- turbo.json declares 8 tasks: generate:phonetic-atlas, codegen, build, test, dev, lint, typecheck, format.
+- .npmrc: `shamefully-hoist` is NOT set (the file records its removal under DIA-002).
+- .gitattributes: `* text=auto eol=lf`, binary markers for image/archive types, `*.lock text eol=lf`.
+- .gitignore covers node_modules, build outputs, .turbo, Python artifacts, the `.env` family, logs, IDE dirs, generated `jsconfig.json`, `knowledge/*/sources/`, `knowledge/context7-docs/`, coverage, `.worktrees/`, `scripts/__tests__/vendor/`, `secrets/*` (README.md excepted), `.opencode/session/`, `.opencode/images/`, `.scratch/`, `.slim/worktrees*`.
+- .prettierignore: deps/build outputs, Python artifacts, `**/generated/`, `.opencode/`, `tools/`, `secrets/`, `knowledge/`, `scripts/__tests__/vendor/`, `docs/dev-infra/eval-lite-tasks.md`, `openspec/changes/*/baseline-traces/**`, `jsconfig.json`.
+- `tools/` exists but contains no entries.
 
 ## 2. Linters / Formatters / Static Analysis
 
-- eslint.base.config.js: JS recommended + Vue flat/essential + TS rules (consistent-type-imports, no-unused-vars w/ ^\_ ignore); ignores apps/api-server, packages/analytics-pipeline, generated/.
-- eslint.config.js (root): [...baseConfig]. apps/author-studio/eslint.config.js: base + @quasar/app-vite/eslint + vueTsConfigs.recommendedTypeChecked + PWA globals.
-- .prettierrc.json: singleQuote, printWidth 100.
-- lint-staged (package.json): js/ts/vue → eslint --fix + prettier --write; css/scss/html/md/json/yaml → prettier --write; apps/api-server/\*_/_.py → scripts/lint-python-files.sh; sh/bats → bash -n.
-- pyrightconfig.json: include api-server + analytics-pipeline, python 3.13, basic mode.
-- Ruff: apps/api-server/pyproject.toml [tool.ruff] line-length 100, E+F+I. packages/analytics-pipeline/pyproject.toml has NO ruff config and no dev deps.
-- scripts/lint-python-files.sh: lint-staged bridge (cd api-server, uv-venv, ruff check --fix + ruff format).
-- No mypy config anywhere.
+- eslint flat configs: `eslint.config.js` (root), `eslint.base.config.js`, `apps/author-studio/eslint.config.js`.
+- .prettierrc.json: singleQuote true, printWidth 100.
+- lint-staged (package.json): js/ts/mjs/cjs/tsx/vue → eslint --fix + prettier --write; css/scss/html/md/json/yaml/yml → prettier --write; `apps/api-server`, `packages/analytics-pipeline` and `packages/phonetics-core` `**/*.py` → scripts/lint-python-files.sh; `*.sh` → `scripts/__tests__/bats-wrapper.sh --quick`.
+- pyrightconfig.json: include apps/api-server + packages/analytics-pipeline + packages/phonetics-core, python 3.13, basic mode.
+- `[tool.ruff]` is declared in three pyproject.toml files: apps/api-server, packages/analytics-pipeline, packages/phonetics-core.
+- mypy: not measured.
 
-## 3. TypeScript Configs
+## 3. Git Hooks (husky v9)
 
-- Root tsconfig.json (ESNext/Preserve/Bundler, strict, noEmit) + per-package extends with paths @poetry/data-contracts → schemas/contract.json etc. author-studio extends generated .quasar/tsconfig.json (produced by quasar prepare postinstall). Typecheck: tsc --noEmit (packages) / vue-tsc --noEmit (author-studio).
+- `core.hooksPath` = `.husky/_`.
+- Four tracked hooks (`git ls-files .husky`): pre-commit → `bash scripts/verify-pre-commit.sh`; pre-push → `bash scripts/verify-pre-push.sh`; commit-msg → `bash scripts/check-budget-gate.sh "$1"`; post-push → advisory `scripts/worktrees.sh cleanup --dry-run`.
 
-## 4. Git Hooks (husky v9)
+## 4. Gates
 
-- core.hooksPath = .husky/\_ (husky v9 scaffolding, gitignored, regenerated by pnpm prepare).
-- .husky/pre-commit → bash scripts/verify-pre-commit.sh (npx lint-staged --allow-empty; FAILS exit 1 when dev container down; --allow-empty for no-staged-files).
-- .husky/pre-push → bash scripts/verify-pre-push.sh (pnpm verify:format → verify:js → verify:js-tests → verify:python; warns+passes when container down).
-- Test coverage: scripts/**tests**/verify-pre-commit.bats (4), verify-pre-push.bats (4). Gate: make test-shell.
-- PROBLEM: git status shows .husky/pre-push staged but .husky/pre-commit untracked — pre-commit hook risks vanishing on fresh clone.
+### 4.1 `make test-shell` — exit 0
 
-## 5. Makefile Targets
+Legs, in log order:
 
-stack (scripts/dev-stack.sh host bootstrap) · build (docker compose build dev) · up (docker compose up -d) · shell (docker compose exec dev bash) · opencode (docker compose exec -it dev opencode) · dev (exec -it pnpm dev) · install · db-psql · logs · down · clean (down -v) · gen-jsconfig (scripts/gen-jsconfig.sh > jsconfig.json) · test-shell (bats-wrapper.sh) · test-infra (gen-jsconfig test-shell → test-docker-smoke.sh → up --build → test-python → down) · test-python (uv venv + uv pip install -e ".[dev]" + pytest in container) · test-config (prereqs test-interview + test-skills, then docker compose config --quiet → validate-opencode-config.sh → validate-agent-names.sh → validate-output-contracts.sh → validate-reviewer-sections.sh → test-ticket-gate.sh → audit-agent-tool-coverage.sh x2 (both configs) → node scripts/**tests**/batch-d-infra.test.mjs) · context7-docs (node scripts/context7-docs.mjs; dry-run without key; NOT in test-infra — quota).
+1. `scripts/check-pin-sync.sh` — 4 ok / 0 fail / 0 skip (node 24.18.0, pnpm 10.33.0, opencode V2 2.3.2, bun 1.4.2, all parity with Dockerfile.dev).
+2. `scripts/check-host-jq.sh` — 1 ok / 0 fail.
+3. `scripts/check-host-lsp.sh` — 4 ok / 0 fail (typescript-language-server 5.3.0, yaml-language-server 1.24.0, pyright 1.1.411, rust-analyzer 1.97.1).
+4. `scripts/__tests__/bats-wrapper.sh` — `bash -n` over the auto-discovered shell set (44 `scripts/*.sh`, `.opencode/scripts/*.sh`, `dev-entrypoint.sh`, `test-helper.bash`, `scripts/tickets`), `node --check` over `scripts/context7-docs.mjs`, then the bats suites.
 
-- PROBLEM: RESOLVED 2026-08-14 — scripts/test-interview-enforcement.sh IS wired via make test-interview (Makefile:159-160), itself a prereq of test-config; the stale CHANGELOG-vs-Makefile gap was closed by DIA-009.
+Measured TAP: plan `1..711`, 711 `ok`, 0 `not ok`, 16 skipped by design. 50 suite files live under `scripts/__tests__/`. Wrapper warning (non-fatal): vendored bats-core is v1.11.0 while the wrapper pins v1.14.0.
 
-## 6. scripts/
+### 4.2 `make test-config` — exit 0
 
-dev-stack.sh (host bootstrap: .env from example → docker-info gate → compose up --build → conditional pnpm install → pnpm dev; bats 5) · dev-secrets-profile.sh (/etc/profile.d/secrets.sh re-exporting 5 whitelisted /run/secrets files into interactive shells — fixes `docker compose exec` losing entrypoint exports; copied by Dockerfile.dev:188; covered by dev-entrypoint.bats 10) · gen-jsconfig.sh (jsconfig.json from pnpm-workspace + packages; bats 5) · lint-python-files.sh (ruff bridge; bats 6) · test-docker-smoke.sh (heavy: build+start, healthchecks, runtimes, playwright, openspec 1.7.0, make, secrets mounts, LS binaries, pg_isready, Xvfb probes, tini PID1, author-studio :9000 HTTP 200 if node_modules present; self is the test) · test-interview-enforcement.sh (5 checks: OMO presets deny openspec-propose to orchestrator, banned phrases absent, interview-first present, no tdd-cycle/test-package direct-coder blocks (DIA-260831-h3i4 F2), boss fast-path gate; wired: make test-interview → test-config prereq) · verify-pre-commit.sh (autofix gate; fails when container down; bats 4) · verify-pre-push.sh (full gate; warns+passes when container down; bats 4) · verify-python.sh (uv venv → ruff check . → ruff format --check . → pytest; bats 4) · context7-docs.mjs (no deps; Context7 pipeline, dedupe, retry policy, dry-run/mock/real modes, API base https://context7.com; bats 16 + fixtures).
+Prerequisites (`test-config: test-interview test-skills test-typecheck`):
+
+- `scripts/test-interview-enforcement.sh` — 5 checks PASS.
+- `.opencode/scripts/validate-skills.sh` — 23 passed / 0 failed / 36 warnings.
+- `npx --no-install tsc --noEmit -p .opencode/plugins/tsconfig.json` — 0 diagnostics.
+
+Recipe legs, in log order: `validate-opencode-config.sh` (3 JSONC configs valid, deny-first contract over 13 in-scope agents), `check-omo-version-sync.sh` (pins aligned at 3.0.7), `validate-agent-names.sh`, `validate-output-contracts.sh`, `validate-reviewer-sections.sh`, `validate-decision-variants.sh`, `validate-grilling-gate.sh`, `check-orchestrator-prompt-drift.sh`, `validate-plugin-loads.sh`, `test-builtin-containment.sh`, `validate-memory-shelf.sh`, `validate-changelog.sh`, `validate-dia-mentions.sh`, `validate-model-ids.sh`, `audit-agent-tool-coverage.sh .opencode/opencode.jsonc` (19 agents audited, 0 gaps, 390 warnings), then five node suites — `batch-d-infra.test.mjs` (55 pass), `routing-order-gate.test.mjs` (40), `envelope-gate.test.mjs` (5), `destination-policy.test.mjs` (7), `tripwire-classifier.test.mjs` (6) — then `validate-observer-dedupe.sh` and `validate-plugin-structure.sh`.
+
+Aggregate measured: 54 `PASS:` lines, 0 `FAIL:`, 113 node subtests passing, 0 failing. Compose validation is deliberately NOT part of this gate; the recipe prints that it is host-scoped.
+
+### 4.3 Other declared gate targets
+
+Present in the Makefile (`grep -oE '^[a-zA-Z][a-zA-Z0-9_-]*:'`): stack, build, up, shell, opencode, presets, preset, dev, install, db-psql, logs, down, clean, check-pin-sync, check-omo-version-sync, check-compose-config, check-tools, check-host-lsp, check-host-jq, test-shell, eval-lite, gen-jsconfig, test-infra, test-python, test-interview, test-skills, test-config, test-typecheck, audit-python, context7-docs, test-harness, worktree-gc. Not executed in this measurement: test-infra, test-python, audit-python, eval-lite, check-compose-config, check-tools, worktree-gc, context7-docs. `test-harness` runs the same bun suite inside the container (`cd .opencode/plugins/__tests__ && bun test`).
+
+## 5. OpenCode Configuration
+
+- Runtime: `opencode --version` → `opencode v2.3.2`; Dockerfile.dev `ARG OPENCODE_VERSION=2.3.2`; the compose `dev-v2` service defaults `OPENCODE_VERSION_V2` to 2.3.2.
+- Active plugin pins in `.opencode/opencode.jsonc` (`plugins` array): `oh-my-opencode-slim@3.0.7`, `@dietrichgebert/ponytail@5.3.3`, `envsitter-guard@0.1.1`. `scripts/check-omo-version-sync.sh` reports all OMO pins aligned at 3.0.7 for the V2 service.
+- Local dependency manifest `.opencode/package.json` (untracked) declares `@opencode/plugin` 2.3.2; `.opencode/node_modules/@opencode/plugin` resolves to 2.3.2. `@opencode-ai/plugin` 1.19.6 is still installed but no non-test module imports it (the V1 imports are gone; the remaining references are test mocks and comments).
+- Config files present and JSONC-valid: `.opencode/opencode.jsonc`, `.opencode/oh-my-opencode-slim.jsonc`, `.opencode/opencode-overnight.jsonc`.
+- Agents: the tool-coverage audit resolves 19 agents from config; `.opencode/agents/` holds 6 markdown files (ai-auditor, ai-specialist, analyzer, conspecter, memory-manager, researcher) — the other lanes are config-only entries.
+- Skills: `.opencode/skills/` holds 22 directory entries plus README.md. Commands: 11 files in `.opencode/commands/`.
+- MCP servers: `context7` (remote, Bearer via env, oauth false, timeout 15000) and `gh_grep`.
+- Plugin tool code: `.opencode/plugins/` contains delegation-observer.ts, fetch-source-tool.ts, permission-ask-watchdog.ts and lib/. There is no `.opencode/tools/` directory any more.
+
+### 5.1 Retired surface, verified absent
+
+- `provider.ollama`: 0 hits in `.opencode/opencode.jsonc` (deleted in 8c40ce39).
+- The four V1 permission keys deleted from the orchestrator block — `mint_capability`, `cancel_task`, `wait_for_user`, `list` — each return 0 hits in `.opencode/opencode.jsonc`. `doom_loop` appears exactly once, inside the comment that records its deletion; no agent declares it.
+- Project-local TUI client config `.opencode/tui.json`: the file does not exist and `git ls-files .opencode/tui.json` is empty (deleted in bec4e9e8). The gates that required it were retargeted; `.opencode/scripts/validate-opencode-config.sh` records that V2 client config is global-only. The global client dir `~/.config/opencode/` holds only `service.json` — no `tui.json`.
+- `scripts/session-analytics.sh` and `scripts/__tests__/session-analytics.bats`: absent (this commit). The `session-analytics` Makefile target is absent from both the target list and `.PHONY`, and the string has no hit in Makefile, AGENTS.md, scripts/ or `.opencode/scripts/`.
+- Retired jsonl session tooling: `scripts/jsonl-stats.sh`, `scripts/jsonl-cross-check.sh`, `scripts/session-log-render`, `scripts/session-query`, `scripts/session-log`, `.opencode/scripts/jsonl-stats.sh` and `.opencode/scripts/jsonl-cross-check.sh` are all absent, and no matching Make target remains. `git ls-files .opencode/session` is empty: session state is gitignored, so no session artifact is tracked.
+
+## 6. scripts/ and Test Suites
+
+- `scripts/` holds 44 `*.sh` files plus the extension-less CLIs `changelog-add`, `changelog-render`, `tickets`, `allocate-id`, `opencode-dev`.
+- `.opencode/scripts/` holds `validate-opencode-config.sh`, `validate-skills.sh` and `lib/`.
+- `scripts/__tests__/` holds 50 `*.bats` suites, `bats-wrapper.sh`, `test-helper.bash`, `check-bats-vendor-drift.sh` and the node/mjs suites used by test-config.
 
 ## 7. Docker
 
-- docker-compose.yml: dev service (Dockerfile.dev, ports 9000/8000/3000, volumes .:/workspace:Z + pnpm_store/dev_state/dev_cache, env DATABASE_URL + 5 API keys, 5 file secrets → /run/secrets, depends_on postgres healthy, tty, restart unless-stopped) + postgres service (postgres:16-alpine, pg_isready healthcheck 5s/10 retries, pgdata volume).
-- Dockerfile.dev: debian:13-slim @ SHA256; pinned ARGs (node 24.18.0, opencode 1.18.32, pnpm 10.33.0, bun 1.4.2, openspec 1.7.0, uv 0.11.29, mise v2026.8.0, rust 1.83.0, tini 0.19.0, TS-LS 5.3.0, pyright 1.1.411); SHA256-verified installs; Xvfb/xclip/rg/jq/make/dbus; Playwright+crawl4ai PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright; non-root dev UID 1000; healthcheck opencode --version; ENTRYPOINT tini -- /usr/local/bin/dev-entrypoint.sh; CMD bash.
-- dev-entrypoint.sh: load 5 whitelisted secrets -> env; Xvfb :99 -ac -noreset; exec "$@". Whitelist must stay in sync with dev-secrets-profile.sh + compose secrets (smoke-tested).
-- .dockerignore: .git, node_modules, dist, .turbo, .venv, .env*, secrets/, docs/knowledge/*.md.
-- tools/opencode-docker/ was retired in DIA-260824-8k62 (PHASE 3, commit 63d6478). Only Dockerfile.dev is maintained.
-- .devcontainer/devcontainer.json: dockerComposeFile ../docker-compose.yml, service dev, workspaceFolder /workspace, shutdownAction stopCompose, 7 extensions, postCreate pnpm install && gen-jsconfig.sh, forwardPorts 9000/8000/3000, remoteUser dev.
-- Docs: docs/docker-dev.md (CONTAINER-SETUP.md removed 2026-08-14 as superseded, DIA-176).
+- docker-compose.yml services: `dev` (image poetry-platform-dev:latest), `dev-v2` (image poetry-platform-dev-v2:latest, container/hostname poetry-dev-v2, host ports 9100/8100/3100 mapped to container 9000/8000/3000, userns keep-id), `postgres` (postgres:16-alpine with a healthcheck; its host port mapping is commented out), plus the `pgdata` volume and `poetry-net` network.
+- Dockerfile.dev: `FROM debian:13-slim@sha256:4e401d95…`; ARGs measured: USER_UID/GID 1000, NODE 24.18.0, OPENCODE 2.3.2, OMO 3.0.7, PNPM 10.33.0, BUN 1.4.2, OPENSPEC 1.7.0, UV 0.11.29, RUST 1.83.0, RUSTUP 1.28.2, TINI 0.19.0, TYPESCRIPT_LS 5.3.0, TYPESCRIPT 5.9.3, PYRIGHT 1.1.411, YAML_LS 1.24.0, RUST_ANALYZER 1.97.1, MISE 2026.8.0, TRAFILATURA 2.2.0.
+- `.devcontainer/devcontainer.json` is present. `tools/` is empty, so no second server-side image config exists in the tree.
 
-## 8. OpenCode Configuration
+## 8. Test Infrastructure
 
-- .opencode/opencode.jsonc: default_agent orchestrator; compaction auto/prune; permission baseline (edit allow, sudo/git push/remote denied, destructive ask); lsp: true; agents (orchestrator edit/write/bash deny -- mechanical delegation; architector deny; analyzer; reviewer; coder unrestricted w/ M2 intent comment; code-navigator; researcher; designer; observer; explorer; memory-manager; council deny; ai-specialist subagent qwen3.7-plus edit deny bash curl/wget); references.shelf; project plugins (oh-my-opencode-slim@3.0.7, @dietrichgebert/ponytail@5.3.3, envsitter-guard@0.1.1). Observer plugins delegation-observer + permission-ask-watchdog load via AUTO-DISCOVERY of .opencode/plugins/ (single source of truth, DIA-188 / OMO 2.2.19) and MUST NOT be added as explicit plugin-array entries in any config layer (opencode.jsonc, oh-my-opencode-slim.jsonc, tui.json) -- doing so double-loads them (explicit + auto-discovery). Enforced by scripts/validate-observer-dedupe.sh (make test-config). MCP context7 (Bearer, oauth:false, timeout 15000) + gh_grep; commands arch-check/code-ownership (tdd-cycle/test-package removed DIA-260831-h3i4 F2).
-- .opencode/oh-my-opencode-slim.jsonc (39KB): presets mimo-balanced (default), openai-first-cost-balanced; orchestrator skills ["*","!openspec-propose"]; disabled_agents [oracle,fixer,explorer,librarian]; live prompt-override dir at .opencode/oh-my-opencode-slim/ (REFERENCE-ONLY; npm 3.0.7 live).
-- .opencode/tui.json: runtime OMO plugin pin aligned to 3.0.7.
-- .opencode/practice-protected.md: 4 zones (spec authoring, TDD edge cases, architector decisions, review disposition) + 3-tier permission classification + ownership tracking.
-- .opencode/memory-shelf.yaml: res001 conspect, ana002/ana004 analyses, 1 ADR, spec context7-docs-pipeline (implemented).
-- .opencode/agents/memory-manager.md: writes adr.md/lessons.md/repo.md/failures.md.
-- .opencode/commands/: frontier, opsx-propose/new/continue/update/sync/apply/archive/explore.
-- .opencode/skills/ (21): code-review-fowler, console-charting, data-reducer, debugging-workflow, domain-grilling, git-diff, git-permissions, mermaid-diagramming, openspec-apply-change/archive-change/explore/propose/sync-specs/update-change, playwright-browser, research-pipeline, resolving-merge-conflicts, resume-truncated-lane, review-re-verify, tdd-craftsman, to-tickets.
-- .opencode/scripts/: validate-opencode-config.sh, validate-skills.sh (make test-config / test-skills), jsonl-stats.sh, jsonl-cross-check.sh, test_query_rag.py.
-- .opencode/CHANGELOG.md: 2026-08-02 context7 MCP fix, P1–P9/N1–N5 config audit, orchestrator-first default, cebula cleanup, interview-first enforcement.
+- bats (make test-shell): 50 suites, TAP plan 1..711 as measured above.
+- Plugin surface: `bun test` from `.opencode/plugins` → 254 pass / 0 fail / 464 expect() calls across 17 files; `npx tsc --noEmit -p .opencode/plugins/tsconfig.json` → 0 diagnostics.
+- Vitest: configs exist in apps/author-studio, packages/data-contracts, packages/editor-engine and packages/phonetics-core; 6 `*.test.ts` files were found. The turbo `test` task was not executed in this measurement.
+- Pytest: tests directories exist for apps/api-server (2 `test_*.py`), packages/analytics-pipeline (2) and packages/phonetics-core (3); `scripts/verify-python.sh` runs ruff + pytest for all three (`verify_package` calls at the end of the script). `make test-python` was not executed in this measurement.
 
-## 9. Test Infrastructure
+## 9. Ticket Ledger
 
-- Vitest: packages/editor-engine/vitest.config.ts, packages/phonetics-core/vitest.config.ts (include src/\*_/_.test.ts, node env) — only these 2 run real JS tests; root has no vitest config.
-- Pytest api-server: apps/api-server/pyproject.toml dev extras pytest>=8, pytest-asyncio, ruff; asyncio_mode=auto; gate make test-python / pnpm verify:python. Pytest analytics: packages/analytics-pipeline/pyproject.toml asyncio_mode auto only — NO dev deps, NO tests dir, NOT covered by verify-python.sh.
-- Bats wrapper: scripts/**tests**/bats-wrapper.sh — bash -n over 10 shell scripts + node --check context7-docs.mjs; system bats or vendored bats-core v1.11.0 (gitignored vendor/); gate make test-shell. Suites: context7-docs(16), dev-entrypoint(10), lint-python-files(6), dev-stack(5), gen-jsconfig(5), verify-pre-commit(4), verify-pre-push(4), verify-python(4) + test-helper.bash (mock_docker, unshare isolation) + context7-mock fixtures.
-- Playwright: skill only; container Playwright probed by smoke test; no committed E2E test files.
+`scripts/tickets stats` at this commit: 461 tickets total — OPEN 99, CLOSED 309, VERIFIED 28, DONE 17, COMPLETE 2, FIXED 2, IMPLEMENTED 2, DEFERRED 1, MONITOR 1; VALIDATE, E2E, BLOCKED, DISPATCHED and RUNNING are 0. Severity split: Medium 237, Major 119, Low 40, Critical 26, High 21, Blocker 8, Minor 6, Info 3. `docs/dev-infra-audit/tickets/` holds 464 `*.md` files: the 461 DIA tickets plus README.md, COORDINATION.md and \_TEMPLATE.md.
 
-## 10. Docs / Process
+## 10. Secrets / Env Handling
 
-- docs/docker-dev.md, docs/onboarding.md, docs/workflow-loop.md (6-phase loop), docs/dev-infra-audit-plan.md (C/M/m status).
-- AGENTS.md (root + apps/author-studio): feature chain architector → openspec-plan → coder → reviewer; design authority order; practice-protected. (tools/opencode-docker/AGENTS.md retired DIA-260824-8k62.)
-- architecture.md (52KB), .sdd/README.md (3 planned module docs, none authored).
-- openspec/config.yaml + openspec/changes/: context7-docs-pipeline (implemented), dev-infra-language-servers, dev-infra-stack-hardening (implemented, 7 tasks), pre-commit-autofix (proposed); NO openspec/specs/ dir.
-- knowledge/: res001, ana002, ana004, context7-docs.
-- PROBLEMS: onboarding.md references nonexistent prompts/ dir (lines 303/323/333); onboarding agent/skill tables stale (test-architect, feature-interviewer, 6 agents); onboarding claims "api-server — not yet created" (contradicts existing apps/api-server).
+- `secrets/` on disk holds README.md (tracked) plus six key files; `git ls-files secrets/` returns only README.md, so every key file is ignored.
+- Sizes measured: anthropic_api_key, exa_api_key, github_token and openai_api_key are 0 bytes; context7_api_key is 44 bytes; openai_api_key.disabled is 165 bytes. Key files are mode 600, README.md is 644.
+- `.env` content: not measured (gitignored).
 
-## 11. Secrets / Env Handling
+## 11. Docs / Process
 
-- secrets/: README.md tracked + 5 key files, all gitignored (git ls-files = README only). Permissions: anthropic/exa/github/openai keys are 0-byte empty placeholders; context7_api_key 44B real; README advises chmod 600 but files are default perms.
-- Compose mounts secrets → /run/secrets/<name> read-only in dev container. Whitelist (5): anthropic/openai/context7/github/exa, mirrored by dev-secrets-profile.sh + compose (M2 sync enforced by smoke test).
-- .env (gitignored) has 6 keys (POSTGRES\_\*, ports) — MISSING CONTEXT7_API_KEY that .env.example declares (pending user step; compose default :- makes it non-fatal).
-- Smoke probe skips mount checks when host file empty.
+- Root design docs: `architecture.md`, `AGENTS.md`, `CONTEXT.md`; `.sdd/` holds README.md plus capability-authorization, dev-infra, dia-redispatch-cycle, opencode-config, permission-stall-hardening and scratch-lifecycle.
+- `docs/`: PONYTAIL-DEBT.md, dev-infra-audit-plan.md, docker-dev.md, onboarding.md, opencode-v2-migration-audit-register.md, opencode-v2-migration-brief.md, workflow-loop.md.
+- `openspec/` holds config.yaml, changes (61 entries), schemas, specs and templates.
+- `knowledge/` holds the research/analysis conspects and `model-registry.yaml`; the sources directories are gitignored.
 
-## 12. CI — .github/ does NOT exist. All gates local: make test-infra / make test-config / pnpm verify + husky hooks.
+## 12. CI
+
+There is no `.github/` directory, so every gate in this inventory runs locally or in husky hooks; no hosted CI configuration exists in the tree.
 
 ## 13. .vscode
 
-- settings.json: formatOnSave, source.fixAll explicit, prettier default, eslint.validate js/ts/vue/html/markdown, LF+trim, ruler 100, ruff python formatter, rust-analyzer clippy, typescript.tsdk node_modules/typescript/lib.
-- extensions.json: 12 recs (eslint, prettier, remote-containers, remote-wsl, markdown-preview-enhanced, editorconfig, python, pylance, debugpy, ruff, rust-analyzer, vue.volar).
-
-## Reconciliation of docs/dev-infra-audit-plan.md
-
-DONE (verified): C1 (compose+Dockerfile stack), C2 (OMO slim in Docker), C3 (configs merged), C4 (agent naming), C5 (plugin pinning), C6 (ai-specialist rights), M2 (coder unrestricted), M9 (preset cleanup), m6, m7, m8.
-IN-PROGRESS (commit pending): M1 (devcontainer.json), M7 (postgres defined).
-OPEN: M4 (ghost agents — now partially moot: code-navigator actively used), M5 (ai-assist-sources.yaml — file EXISTS at .opencode/oh-my-opencode-slim/knowledge/, path concern moot), M6 (api-server production Dockerfile), M8 (split ai-specialist), m1 (shamefully-hoist), m2 (ports — substantively done), m3 (references.shelf.path → still directory .opencode at opencode.jsonc:227, CONFIRMED unfixed), m5 (skills-lock only cli-review), m9 (duplicate agents in system prompt).
-
-## New findings (not in old plan)
-
-N1: .husky/pre-commit untracked (would vanish on clone). N2: test-interview-enforcement.sh orphaned (CHANGELOG claims Makefile registration). N3: onboarding.md prompts/ broken ref + stale content. N4: openspec version skew RESOLVED (tools/opencode-docker retired DIA-260824-8k62; only Dockerfile.dev 1.7.0 remains). N5: .env missing CONTEXT7_API_KEY. N6: analytics-pipeline pytest config without dev deps/tests/ruff; verify-python covers api-server only. N7: empty secret placeholder files (4/5) violate README non-empty rule (by design; smoke test skips empty).
+- `settings.json` and `extensions.json` are the only two files; their contents were not re-measured in this pass.
