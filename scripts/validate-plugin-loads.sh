@@ -10,8 +10,8 @@ cd "$(dirname "$0")/.."
 # SchemaError(Expected object at ["default"]), and `server` is not a schema key.
 # Only the default export is validated. The export loop that used to live here
 # required every export to be a function or carry `.server`; that rule is gone
-# in V2 and is exactly why lib/capability.ts and lib/ticket-gate.ts grew
-# `.server` guards. Do NOT re-add it.
+# in V2 and is exactly why lib/ticket-gate.ts grew `.server` guards. Do NOT
+# re-add it.
 if command -v bun >/dev/null 2>&1; then
   BUN_BIN="$(command -v bun)"
 elif [ -x "$HOME/.bun/bin/bun" ]; then

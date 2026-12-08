@@ -8,8 +8,8 @@
 #   P2. No tdd-cycle / test-package command blocks remain in opencode.jsonc
 #       (F2: direct agent:coder bindings removed); arch-check /
 #       code-ownership (architector, read-only) retained.
-#   P2b. frontier.md + rag.md carry no agent binding (fall back to the
-#       invoking orchestrator; read-only, no ticket-gate bypass).
+#   P2b. frontier.md carries no agent binding (falls back to the invoking
+#       orchestrator; read-only, no ticket-gate bypass).
 #   P3. ticket-gate.ts whitelist is ONLY the literal `scripts/tickets new`
 #       invocation (F3: no natural-language substrings, no bookkeeping pair -
 #       bookkeeping uses the capability-token path).
@@ -123,8 +123,8 @@ else
   fail_check "P2 arch-check / code-ownership commands missing"
 fi
 
-# --- P2b: frontier.md + rag.md carry no agent binding ---
-for cmd in frontier rag; do
+# --- P2b: frontier.md carries no agent binding ---
+for cmd in frontier; do
   if grep -Eq "^agent:" "$ROOT/.opencode/commands/$cmd.md"; then
     fail_check "P2b $cmd.md still carries an agent binding"
   else

@@ -23,7 +23,7 @@ repo.
 
 ## Which skills live where (post-DIA-084)
 
-### Project-pinned skills (22)
+### Project-pinned skills (21)
 
 These resolve in this repo regardless of where the repo is cloned or run. Three
 skills (`tdd-craftsman`, `mermaid-diagramming`, `console-charting`)
@@ -40,7 +40,7 @@ code-review-fowler, console-charting, data-reducer,
 debugging-workflow, domain-grilling, git-diff, git-permissions,
 mermaid-diagramming, openspec-apply-change, openspec-archive-change,
 openspec-explore, openspec-propose, openspec-sync-specs,
-openspec-update-change, playwright-browser, promo-review,
+openspec-update-change, playwright-browser,
 research-pipeline, resolving-merge-conflicts, resume-truncated-lane,
 review-re-verify, tdd-craftsman, to-tickets
 ```
