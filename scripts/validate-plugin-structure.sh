@@ -47,9 +47,11 @@ declare -A gateA_symbols=(
 retained=(errors ticket-gate routing-gate envelope-gate bash-write-gate formatter)
 # Manifest boundary (DIA-261112-exon E): these six are the lib modules
 # delegation-observer.ts imports. A seventh live file, destination-policy.ts,
-# is imported by .opencode/tools/fetch-source.ts and is deliberately NOT in
-# this manifest - this gate proves the observer's own seams, and adding a
-# module the observer never imports would make the leg pass vacuously.
+# is imported by .opencode/plugins/fetch-source-tool.ts (the V2 custom-tool
+# plugin; it moved there from .opencode/tools in DIA-261204-l2kw) and is
+# deliberately NOT in this manifest - this gate proves the observer's own
+# seams, and adding a module the observer never imports would make the leg
+# pass vacuously.
 for lib in "${retained[@]}"; do
   # Check module is imported
   if ! grep -Fq "from \"./lib/${lib}.ts\"" "$PLUGIN" && ! grep -Fq "from './lib/${lib}.ts'" "$PLUGIN" && ! grep -Fq "from \"./lib/${lib}\"" "$PLUGIN"; then

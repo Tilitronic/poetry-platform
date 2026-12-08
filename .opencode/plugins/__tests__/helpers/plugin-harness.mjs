@@ -55,15 +55,12 @@ export function createTempWorkspace(prefix) {
   return { directory, cleanup }
 }
 
-export function mockOpencodePlugin() {
-  if (!_mock?.module) return
-  const desc = { describe: () => desc }
-  const withOptional = { optional: () => desc }
-  const schema = { enum: () => withOptional, string: () => withOptional }
-  const toolFn = (def) => def
-  toolFn.schema = schema
-  _mock.module("@opencode-ai/plugin", () => ({ tool: toolFn }))
-}
+// DIA-261204-l2kw: no live module imports @opencode-ai/plugin any more (the V1
+// `tool()` file is retired and both plugins import TYPES only, which the loader
+// strips), so the module mock this helper registered is dead. Kept as a no-op
+// because the existing suites still call it before importing the plugin, and
+// the import order they document is what keeps them honest.
+export function mockOpencodePlugin() {}
 
 // ---------------------------------------------------------------------------
 // V2 plugin harness (DIA-261112-exon / DIA-261119-ui01)

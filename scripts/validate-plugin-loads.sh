@@ -12,6 +12,15 @@ cd "$(dirname "$0")/.."
 # required every export to be a function or carry `.server`; that rule is gone
 # in V2 and is exactly why lib/ticket-gate.ts grew `.server` guards. Do NOT
 # re-add it.
+#
+# DIA-261204-l2kw: the same V2-shape assertion now covers every hand-written
+# plugin file in .opencode/plugins. fetch-source-tool.ts registers a custom
+# tool through ctx.tool.transform, so a regression to the V1 `tool()` form has
+# to fail here rather than leave the researcher lane without a capture path.
+PLUGIN_FILES=(
+  ".opencode/plugins/delegation-observer.ts"
+  ".opencode/plugins/fetch-source-tool.ts"
+)
 if command -v bun >/dev/null 2>&1; then
   BUN_BIN="$(command -v bun)"
 elif [ -x "$HOME/.bun/bin/bun" ]; then
@@ -20,18 +29,22 @@ elif [ -x "/tmp/bun-1.4.2" ]; then
   BUN_BIN="/tmp/bun-1.4.2"
 else
   echo "bun not found; running node fallback check"
-  node --experimental-strip-types -e "import('$(pwd)/.opencode/plugins/delegation-observer.ts').then(m=>{const d=m.default;if(!d||typeof d!=='object'){console.error('FAIL: default export is not a plugin object (V2 expects { id, setup })');process.exit(1)};if(typeof d.id!=='string'||d.id.length===0){console.error('FAIL: default.id must be a non-empty string');process.exit(1)};if(typeof d.setup!=='function'){console.error('FAIL: default.setup must be a function');process.exit(1)};if('server' in d){console.error('FAIL: default export has the V1 server key');process.exit(1)};console.log('OK (node): V2 plugin object')}).catch(e=>{console.error('FAIL: import error',e.message);process.exit(1)})"
+  for rel in "${PLUGIN_FILES[@]}"; do
+    node --experimental-strip-types -e "import('$(pwd)/$rel').then(m=>{const d=m.default;if(!d||typeof d!=='object'){console.error('FAIL: $rel: default export is not a plugin object (V2 expects { id, setup })');process.exit(1)};if(typeof d.id!=='string'||d.id.length===0){console.error('FAIL: $rel: default.id must be a non-empty string');process.exit(1)};if(typeof d.setup!=='function'){console.error('FAIL: $rel: default.setup must be a function');process.exit(1)};if('server' in d){console.error('FAIL: $rel: default export has the V1 server key');process.exit(1)};console.log('OK (node): $rel V2 plugin object')}).catch(e=>{console.error('FAIL: import error',e.message);process.exit(1)})"
+  done
   exit 0
 fi
-# resolve plugin path relative to repo root for both host and container
-PLUGIN_PATH="$(pwd)/.opencode/plugins/delegation-observer.ts"
-"$BUN_BIN" -e "
+# resolve each plugin path relative to repo root for both host and container
+for rel in "${PLUGIN_FILES[@]}"; do
+  PLUGIN_PATH="$(pwd)/$rel"
+  "$BUN_BIN" -e "
 import('$PLUGIN_PATH').then(m=>{
   const d=m.default
-  if(!d||typeof d!=='object'){console.error('FAIL: default export is not a plugin object (V2 expects { id, setup })');process.exit(1)}
-  if(typeof d.id!=='string'||d.id.length===0){console.error('FAIL: default.id must be a non-empty string');process.exit(1)}
-  if(typeof d.setup!=='function'){console.error('FAIL: default.setup must be a function');process.exit(1)}
-  if('server' in d){console.error('FAIL: default export has the V1 server key');process.exit(1)}
-  console.log('OK: delegation-observer loads under Bun (V2 plugin object { id, setup })')
+  if(!d||typeof d!=='object'){console.error('FAIL: $rel: default export is not a plugin object (V2 expects { id, setup })');process.exit(1)}
+  if(typeof d.id!=='string'||d.id.length===0){console.error('FAIL: $rel: default.id must be a non-empty string');process.exit(1)}
+  if(typeof d.setup!=='function'){console.error('FAIL: $rel: default.setup must be a function');process.exit(1)}
+  if('server' in d){console.error('FAIL: $rel: default export has the V1 server key');process.exit(1)}
+  console.log('OK: $rel loads under Bun (V2 plugin object { id, setup })')
 }).catch(e=>{console.error('FAIL: import error', e.message);process.exit(1)})
 "
+done

@@ -20,34 +20,11 @@
 
 import { describe, it } from "node:test"
 import assert from "node:assert/strict"
-import {
-  createHarness,
-  createTempWorkspace,
-  mockOpencodePlugin,
-} from "./helpers/plugin-harness.mjs"
+import { createHarness, createTempWorkspace } from "./helpers/plugin-harness.mjs"
 
-// Try to mock @opencode-ai/plugin for bun; for node the real module is fine.
-// We attempt bun's mock.module if available, otherwise skip.
-let mocked = false
-try {
-  const { mock } = await import("bun:test")
-  if (mock && typeof mock.module === "function") {
-    mockOpencodePlugin()
-    mocked = true
-  }
-} catch {
-  // bun:test not available or mock failed - fall through to real import
-}
-
-if (!mocked) {
-  // For node:test, ensure @opencode-ai/plugin can be resolved via .opencode/node_modules
-  // The plugin file imports from "@opencode-ai/plugin" which is available under
-  // .opencode/node_modules but not necessarily in node's resolution. We rely on
-  // import map via NODE_PATH or direct path. If import fails, the test will
-  // report it clearly.
-}
-
-// Dynamic import after mock attempt
+// DIA-261204-l2kw: the @opencode-ai/plugin module mock is gone with the V1
+// `tool()` file it served - the plugin surface is type-only, so the real import
+// below resolves against @opencode/plugin types (erased) and node builtins.
 let mod
 try {
   mod = await import("../delegation-observer.ts")
