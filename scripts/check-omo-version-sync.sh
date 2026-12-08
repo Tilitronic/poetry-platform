@@ -11,13 +11,12 @@
 #   V2 = the docker-compose dev-v2 service's working_dir, mapped from the
 #        /workspace mount to its repo-relative directory (default /workspace,
 #        i.e. this root, when the key is absent; DIA-261125-p1kd): config
-#        required, image build file / tui.json / prompt-override layer checked
-#        while they exist.
-# BOTH legs treat a project-local tui.json as OPTIONAL and compare it only
-# when the file is present: task 8.5 deleted it (V2 client config is
-# global-only, so a project pin there no longer reaches the runtime). A
-# re-introduced file is still held to the same single-pin + within-service
-# parity rules.
+#        required, image build file checked while it exists.
+# BOTH legs treat a project-local tui.json as RETIRED, not optional: V2 client
+# config is global-only (task 8.5 deleted the file in bec4e9e8), so a
+# re-introduced tui.json can never reach the runtime and its presence FAILS the
+# gate (DIA-261112-exon Wave 1 review) instead of being silently ignored. The
+# old optional pin-comparison leg was deleted with the file it read.
 # Per-service resolution is retained: a worktree can be mid-upgrade while the
 # root is already aligned. The vendored source snapshot was removed 2026-10-22
 # (DIA-261022-5n2v); the npm package is the only runtime copy.
@@ -29,10 +28,6 @@ compose="$root/docker-compose.yml"
 # ---- pin extraction (one implementation, reused per service) ---------------
 config_pin_of() { # <opencode.jsonc>
   sed -nE 's/^[[:space:]]*"oh-my-opencode-slim@([0-9]+\.[0-9]+\.[0-9]+)"[,]?[[:space:]]*$/\1/p' "$1"
-}
-
-tui_pin_of() { # <tui.json>
-  grep -oE '"oh-my-opencode-slim@[0-9]+\.[0-9]+\.[0-9]+"' "$1" | sed -E 's/^"oh-my-opencode-slim@//; s/"$//' || true
 }
 
 image_pin_of() { # <Dockerfile.dev>
@@ -55,18 +50,26 @@ require_one_pin() {
   fi
 }
 
-# check_drift <service tag> <config pin> <tui pin or empty> <image pin or
-# empty>: all present legs of ONE service must agree; an absent optional leg
-# is skipped, never compared. The legacy root label (empty tag) keeps the
-# legacy single-line message byte-for-byte; the V2 tag names the service and
-# the drifting file.
+# require_absent_tui <abs path> <service label>: a project-local TUI client
+# config is RETIRED (V2 client config is global-only), so its reappearance is a
+# hard failure rather than a file this gate silently ignores - a silently
+# ignored file is exactly how the old optional pin leg decayed into dead weight.
+require_absent_tui() {
+  local path="$1"
+  [ ! -e "$path" ] && return 0
+  echo "fail: project-local TUI client config is retired but present: ${path#"$root/"} ($2)" >&2
+  exit 2
+}
+
+# check_drift <service tag> <config pin> <image pin or empty>: all present legs
+# of ONE service must agree; an absent optional leg is skipped, never compared.
+# The legacy root label (empty tag) keeps the legacy single-line message
+# byte-for-byte; the V2 tag names the service and the drifting file.
 check_drift() {
-  local tag="$1" c="$2" t="$3" i="$4" msg drifting=""
-  [ -z "$t" ] || [ "$t" = "$c" ] || drifting=" tui.json=$t"
+  local tag="$1" c="$2" i="$3" msg drifting=""
   [ -z "$i" ] || [ "$i" = "$c" ] || drifting=" Dockerfile.dev=$i"
   [ -n "$drifting" ] || return 0
   msg="opencode.jsonc=$c"
-  [ -z "$t" ] || msg="$msg tui.json=$t"
   [ -z "$i" ] || msg="$msg Dockerfile.dev=$i"
   if [ -n "$tag" ]; then
     echo "fail: OMO version drift: $msg [$tag; drifting file:$drifting]" >&2
@@ -120,25 +123,20 @@ check_override_layer() {
   done
 }
 
-# ---- legacy root label (this root): config + image pin required, tui optional
+# ---- legacy root label (this root): config + image pin required, no tui -----
 config="$root/.opencode/opencode.jsonc"
-tui="$root/.opencode/tui.json"
 dockerfile="$root/Dockerfile.dev"
 
+require_absent_tui "$root/.opencode/tui.json" "root"
 require_source "$config"
 require_source "$dockerfile"
 
 config_pin="$(config_pin_of "$config")"
 image_pin="$(image_pin_of "$dockerfile")"
-tui_pin=""
-if [ -f "$tui" ]; then
-  tui_pin="$(tui_pin_of "$tui")"
-  require_one_pin "" "tui.json" "$tui_pin"
-fi
 
 require_one_pin "" "opencode.jsonc" "$config_pin"
 require_one_pin "" "Dockerfile.dev" "$image_pin"
-check_drift "" "$config_pin" "$tui_pin" "$image_pin"
+check_drift "" "$config_pin" "$image_pin"
 
 check_override_layer "$root/.opencode/oh-my-opencode-slim" "root"
 
@@ -193,26 +191,19 @@ esac
 
 if [ -n "$v2_root" ]; then
   v2_config="$v2_root/.opencode/opencode.jsonc"
-  v2_tui="$v2_root/.opencode/tui.json"
   v2_dockerfile="$v2_root/Dockerfile.dev"
   v2_omo="$v2_root/.opencode/oh-my-opencode-slim"
 
+  require_absent_tui "$v2_root/.opencode/tui.json" "$v2_tag"
   require_source "$v2_config"
   v2_config_pin="$(config_pin_of "$v2_config")"
-  v2_tui_pin=""
-  if [ -f "$v2_tui" ]; then
-    v2_tui_pin="$(tui_pin_of "$v2_tui")"
-  fi
   v2_image_pin=""
   if [ -f "$v2_dockerfile" ]; then
     v2_image_pin="$(image_pin_of "$v2_dockerfile")"
     require_one_pin "$v2_tag" "Dockerfile.dev" "$v2_image_pin"
   fi
   require_one_pin "$v2_tag" "opencode.jsonc" "$v2_config_pin"
-  if [ -n "$v2_tui_pin" ]; then
-    require_one_pin "$v2_tag" "tui.json" "$v2_tui_pin"
-  fi
-  check_drift "$v2_tag" "$v2_config_pin" "$v2_tui_pin" "$v2_image_pin"
+  check_drift "$v2_tag" "$v2_config_pin" "$v2_image_pin"
 
   if [ -d "$v2_omo" ]; then
     check_override_layer "$v2_omo" "${v2_omo#"$root/"}"

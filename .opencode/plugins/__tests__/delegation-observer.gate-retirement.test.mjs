@@ -20,15 +20,7 @@ import { spawnSync } from "node:child_process"
 import {
   createHarness,
   createTempWorkspace,
-  mockOpencodePlugin,
 } from "./helpers/plugin-harness.mjs"
-
-try {
-  const { mock } = await import("bun:test")
-  if (mock && typeof mock.module === "function") mockOpencodePlugin()
-} catch {
-  // node run: the real @opencode-ai/plugin module resolves normally
-}
 
 describe("DIA-261119-ui01 item 1: section-10 edit gate retired", () => {
   it("edit/write/apply_patch on .opencode/ or AGENTS.md are not blocked", async () => {

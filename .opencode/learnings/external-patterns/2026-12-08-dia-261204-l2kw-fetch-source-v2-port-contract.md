@@ -123,3 +123,23 @@ port. (`opencode debug agent researcher` does not exist on this daemon -
 package manifest) and `package-lock.json` (its lockfile) - both are currently
 UNTRACKED, so dropping the `@opencode-ai/plugin` pin only becomes durable
 once this ticket's tracking/wiring work lands.
+
+## Outcome: superseded in Wave 1 (commit 4c6b3b65)
+
+- The port landed: registration now lives in
+  `.opencode/plugins/fetch-source-tool.ts` via
+  `ctx.tool.transform(editor => editor.add(...))`, with the effective tool
+  name `fetch-source` (hyphen preserved).
+- The V1 file `.opencode/tools/fetch-source.ts` was DELETED, so the three
+  present-tense statements above are now superseded: (a) "exactly ONE live
+  value import" -> zero live value imports remain; (b) "the real control ...
+  fetch-source.ts:140-142" -> the guard now lives in `fetch-source-tool.ts`
+  (researcher-only check); (c) "validate-plugin-loads.sh: NO change needed" ->
+  that conditional executed the other way: the validator now checks BOTH
+  plugin files (the V2 export-shape load assertion).
+- The dependency outcome: `.opencode/package.json` no longer names the V1
+  plugin package, but that manifest is gitignored, so the drop is not
+  commit-visible and is durable only once the ticket's tracking item lands
+  (this remains true).
+- This note supersedes those statements; the original dated findings are
+  preserved unedited as the record of what was true at gate time.

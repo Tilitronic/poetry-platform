@@ -39,7 +39,6 @@ import { spawnSync } from "node:child_process"
 import {
   createHarness,
   createTempWorkspace,
-  mockOpencodePlugin,
 } from "./helpers/plugin-harness.mjs"
 
 const workspaceCleanups = []
@@ -57,9 +56,6 @@ afterEach(() => {
     }
   }
 })
-
-// ---- @opencode-ai/plugin mock (registered BEFORE the plugin import) ----
-mockOpencodePlugin()
 
 // ---------------------------------------------------------------------------
 // Harness plumbing

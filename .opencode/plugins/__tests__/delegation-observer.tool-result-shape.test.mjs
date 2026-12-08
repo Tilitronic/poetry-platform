@@ -16,7 +16,6 @@ import { test, expect, afterEach } from "bun:test"
 import {
   createHarness,
   createTempWorkspace,
-  mockOpencodePlugin,
 } from "./helpers/plugin-harness.mjs"
 
 const workspaceCleanups = []
@@ -34,9 +33,6 @@ afterEach(() => {
     }
   }
 })
-
-// ---- @opencode-ai/plugin mock (registered BEFORE the plugin import) ----
-mockOpencodePlugin()
 
 function freshDirectory() {
   const { directory, cleanup } = createTempWorkspace("ui01-tool-shape-")

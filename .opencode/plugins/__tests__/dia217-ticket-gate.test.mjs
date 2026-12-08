@@ -13,8 +13,8 @@
  *
  * The tests invoke the REAL plugin (dynamic import) and drive its
  * tool.execute.before path via mocked hook inputs, exactly like the
- * DIA-085/DIA-189 harness pattern. The only external module is
- * @opencode-ai/plugin: mocked before the plugin import (ESM hoisting).
+ * DIA-085/DIA-189 harness pattern. The plugin surface is type-only, so no
+ * module mock is needed.
  *
  * Hermetic: every harness gets a fresh mkdtemp workspace with a
  * .opencode/session/ directory. Tests that need a ticket file create a
@@ -31,7 +31,7 @@
 import { test, expect, afterEach } from "bun:test"
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { createTempWorkspace, mockOpencodePlugin, createHarness } from "./helpers/plugin-harness.mjs"
+import { createTempWorkspace, createHarness } from "./helpers/plugin-harness.mjs"
 
 const workspaceCleanups = []
 afterEach(() => {
@@ -51,9 +51,6 @@ afterEach(() => {
   }
 })
 
-
-// ---- @opencode-ai/plugin mock (registered BEFORE the plugin import) ----
-mockOpencodePlugin()
 
 // ---------------------------------------------------------------------------
 // Harness plumbing

@@ -81,6 +81,17 @@ type FetchSourceResult =
   | { status: "ok"; tier: number; bytes: number; resolved_path: string }
   | { status: "failed"; tier: number; bytes: 0; resolved_path: string; reason: string }
 
+/** V2 setup returns the cleanup for plugin-OWNED resources (the Registration). */
+type Cleanup = () => Promise<void> | void
+
+// 2.3.2 hot-reloads by re-running setup WITHOUT awaiting the prior cleanup, so
+// the live Registration is owned through a globalThis takeover slot: each setup
+// disposes the previous run before registering its own. Without the takeover a
+// file edit leaks one transform registration per reload, and each leaked
+// registration keeps its own workspace-directory closure alive.
+const RUN_KEY = Symbol.for("opencode.fetch-source-tool")
+const runStore = globalThis as unknown as Record<symbol, Cleanup | undefined>
+
 /**
  * Run one spawned tier with stdout redirected straight into the temp
  * sibling: no shell, no maxBuffer ceiling (spawnSync caps piped stdout, a
@@ -139,14 +150,25 @@ async function runRegistryTier(
   }
 }
 
-async function setup(ctx: Plugin.Context): Promise<void> {
+async function setup(ctx: Plugin.Context): Promise<Cleanup> {
+  // Take over the previous run first: hot reload does not await its cleanup.
+  const prior = runStore[RUN_KEY]
+  runStore[RUN_KEY] = undefined
+  if (prior !== undefined) {
+    try {
+      await prior()
+    } catch {
+      // A dead run must never block its replacement.
+    }
+  }
+
   // V2 Tool.Context carries no workspace path, so the destination root is
   // captured once at registration time (port delta 4).
   const workspaceDirectory = ctx.location.directory
 
   // The transform callback is synchronous and side-effect-free by contract:
   // it only contributes the definition; all work happens in execute.
-  await ctx.tool.transform((editor) => {
+  const registration = await ctx.tool.transform((editor) => {
     editor.add({
       name: TOOL_NAME,
       description:
@@ -259,6 +281,19 @@ async function setup(ctx: Plugin.Context): Promise<void> {
       },
     })
   })
+
+  // Idempotent: cleanup may run from the daemon unload and again from the next
+  // setup's takeover. It clears the slot only while it still owns it, so a
+  // stale cleanup from a replaced run cannot orphan the live registration.
+  let closed = false
+  const cleanup: Cleanup = async () => {
+    if (closed) return
+    closed = true
+    if (runStore[RUN_KEY] === cleanup) runStore[RUN_KEY] = undefined
+    await registration.dispose()
+  }
+  runStore[RUN_KEY] = cleanup
+  return cleanup
 }
 
 const fetchSourceTool = {

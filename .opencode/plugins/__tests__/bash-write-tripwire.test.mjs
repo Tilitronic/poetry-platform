@@ -30,8 +30,7 @@
  *
  * The tests drive the REAL plugin (dynamic import) through the real
  * execute.before handler, exactly like the dia217-ticket-gate harness.
- * The only external module is @opencode-ai/plugin, mocked BEFORE the plugin
- * import (ESM hoisting).
+ * The plugin surface is type-only, so no module mock is needed.
  *
  * Hermetic: every harness gets a fresh mkdtemp workspace with a
  * .opencode/session/ directory; the REAL registry and tickets directory are
@@ -45,7 +44,6 @@
 import { test, expect, afterEach } from "bun:test"
 import {
   createTempWorkspace,
-  mockOpencodePlugin,
   createHarness,
 } from "./helpers/plugin-harness.mjs"
 
@@ -66,10 +64,7 @@ afterEach(() => {
   }
 })
 
-// ---- @opencode-ai/plugin mock (registered BEFORE the plugin import) ----
-mockOpencodePlugin()
-
-// Dynamic import AFTER mock.module registration (defeats ESM hoisting).
+// Dynamic import of the plugin module the harness drives.
 await import("../delegation-observer.ts")
 
 // ---------------------------------------------------------------------------

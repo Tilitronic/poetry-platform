@@ -29,15 +29,8 @@
  *   bun test dia-ticket-id-parser.test.mjs
  */
 import { test, expect } from "bun:test"
-import { mockOpencodePlugin } from "./helpers/plugin-harness.mjs"
 
-// ---- @opencode-ai/plugin mock (registered BEFORE the plugin import) ----
-// Same mock shape as dia217-ticket-gate.test.mjs: the plugin module imports
-// the tool helper at load time; resolution must not depend on node_modules.
-mockOpencodePlugin()
-
-// Dynamic import AFTER mock.module registration (defeats ESM hoisting).
-// Wrapped so a hard import failure still yields per-test clear messages.
+// Dynamic import, wrapped so a hard load failure still yields clear messages.
 let observerModule = null
 let moduleImportError = null
 try {

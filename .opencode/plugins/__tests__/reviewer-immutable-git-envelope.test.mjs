@@ -31,11 +31,11 @@
  *      zero envelope text) still receives the injected envelope.
  *
  * The tests drive the REAL plugin (dynamic import) via mocked hook inputs,
- * exactly like the dia217-ticket-gate harness. Two mocks are registered
- * BEFORE the plugin import (ESM hoisting): @opencode-ai/plugin (same helper
- * as dia217) and node:child_process (recording wrapper delegating to the
-  * REAL implementation, so git runs for real against temp repos while spawn
-  * args stay observable for the --no-color/--no-ext-diff assertion).
+ * exactly like the dia217-ticket-gate harness. One mock is registered
+ * BEFORE the plugin import (ESM hoisting): node:child_process (recording
+ * wrapper delegating to the REAL implementation, so git runs for real
+ * against temp repos while spawn args stay observable for the
+ * --no-color/--no-ext-diff assertion).
  *
  * Hermetic: every repo lives in a fresh mkdtemp workspace; the REAL tickets
  * directory and the REAL workspace repo are never touched.
@@ -52,7 +52,6 @@ import {
   createHarness,
   createTempWorkspace,
   liveWorktreeService,
-  mockOpencodePlugin,
 } from "./helpers/plugin-harness.mjs"
 
 // Real child_process fns, snapshotted BEFORE mock.module registration.
@@ -77,9 +76,6 @@ function registerRecordingWrapper() {
   }))
 }
 registerRecordingWrapper()
-
-// ---- @opencode-ai/plugin mock (registered BEFORE the plugin import) ----
-mockOpencodePlugin()
 
 const workspaceCleanups = []
 afterEach(() => {

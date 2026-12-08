@@ -1,6 +1,6 @@
 # Dev-Infrastructure Inventory — poetry-platform
 
-Measured inside the dev container (`hostname` -> `poetry-dev-v2`, `bash scripts/in-container.sh` exit 0) at HEAD `4c6b3b65` with the W1-C working tree applied. Every statement below comes from a command run against this tree; where nothing was measured the entry says so instead of repeating an older claim.
+Measured inside the dev container (`hostname` -> `poetry-dev-v2`, `bash scripts/in-container.sh` exit 0) at HEAD `4c6b3b65` with the W1-C working tree applied. Each statement below carries one of three provenance kinds: MEASURED from the live tree by a command named or implied in the entry; ATTRIBUTED from git history (`git log` / `git show`, e.g. "deleted in <sha>"); DEVELOPER-ATTESTED host or global-config notes that cannot be measured from inside this tree (e.g. the `~/.config/opencode/` contents). Where nothing was measured the entry says so instead of repeating an older claim.
 
 ## 1. Root Toolchain
 
@@ -74,7 +74,7 @@ Present in the Makefile (`grep -oE '^[a-zA-Z][a-zA-Z0-9_-]*:'`): stack, build, u
 - `provider.ollama`: 0 hits in `.opencode/opencode.jsonc` (deleted in 8c40ce39).
 - The four V1 permission keys deleted from the orchestrator block — `mint_capability`, `cancel_task`, `wait_for_user`, `list` — each return 0 hits in `.opencode/opencode.jsonc`. `doom_loop` appears exactly once, inside the comment that records its deletion; no agent declares it.
 - Project-local TUI client config `.opencode/tui.json`: the file does not exist and `git ls-files .opencode/tui.json` is empty (deleted in bec4e9e8). The gates that required it were retargeted; `.opencode/scripts/validate-opencode-config.sh` records that V2 client config is global-only. The global client dir `~/.config/opencode/` holds only `service.json` — no `tui.json`.
-- `scripts/session-analytics.sh` and `scripts/__tests__/session-analytics.bats`: absent (this commit). The `session-analytics` Makefile target is absent from both the target list and `.PHONY`, and the string has no hit in Makefile, AGENTS.md, scripts/ or `.opencode/scripts/`.
+- `scripts/session-analytics.sh` and `scripts/__tests__/session-analytics.bats`: absent (this commit, MEASURED). The defensible claim is narrower than "nothing mentions it": no LIVE Makefile target names it (absent from the target list and `.PHONY`), no ACTIVE validator (`scripts/*.sh`, `.opencode/scripts/*.sh`) references it, and no AGENTS.md directive names it. Historical tickets and dated learnings records keep their archive mentions by design; those are not evidence of a live surface.
 - Retired jsonl session tooling: `scripts/jsonl-stats.sh`, `scripts/jsonl-cross-check.sh`, `scripts/session-log-render`, `scripts/session-query`, `scripts/session-log`, `.opencode/scripts/jsonl-stats.sh` and `.opencode/scripts/jsonl-cross-check.sh` are all absent, and no matching Make target remains. `git ls-files .opencode/session` is empty: session state is gitignored, so no session artifact is tracked.
 
 ## 6. scripts/ and Test Suites

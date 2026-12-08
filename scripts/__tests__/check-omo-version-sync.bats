@@ -13,7 +13,7 @@ setup() {
   printf '%s\n' '{' '  "plugin": [' '    "oh-my-opencode-slim@2.2.19",' '  ]' '}' > "$OMO_SYNC_ROOT/.opencode/opencode.jsonc"
   # No `.opencode/tui.json` in the fixture: task 8.5 deleted it from the tree
   # (V2 client config is global-only), so every test below starts from the
-  # real no-tui state. Tests that need one plant it themselves.
+  # real state. Only the retired-file guard plants one.
   printf '%s\n' 'ARG OMO_VERSION=2.2.19' > "$OMO_SYNC_ROOT/Dockerfile.dev"
   # Seed the full prompt-override layer so every test starts from the
   # all-present state the script now requires (DIA-261022-5n2v).
@@ -58,23 +58,14 @@ setup() {
   assert_output_contains "OMO pin source missing"
 }
 
-@test "OMO sync rejects duplicate TUI pins even on one line" {
-  # The tui leg is optional now (task 8.5), not removed: a re-introduced file
-  # must still declare exactly ONE active pin, so this plants one.
-  printf '%s\n' '{"plugin":["oh-my-opencode-slim@2.2.18","oh-my-opencode-slim@2.2.19"]}' > "$OMO_SYNC_ROOT/.opencode/tui.json"
+@test "OMO sync fails when the retired project-local tui.json reappears" {
+  # V2 client config is global-only, so a planted file must fail loud (exit 2)
+  # - never be silently ignored, which is how the old optional pin leg decayed.
+  printf '%s\n' '{"plugin":["oh-my-opencode-slim@2.2.19"]}' > "$OMO_SYNC_ROOT/.opencode/tui.json"
   run bash "$REPO_ROOT/scripts/check-omo-version-sync.sh"
   assert_status 2
-  assert_output_contains "tui.json must declare exactly one active OMO version pin"
-}
-
-@test "OMO sync compares a present TUI pin against its service and rejects drift" {
-  # The optional leg must not become a no-op: a present-but-drifting tui.json
-  # has to fail, naming the file and its value.
-  printf '%s\n' '{"plugin":["oh-my-opencode-slim@2.2.18"]}' > "$OMO_SYNC_ROOT/.opencode/tui.json"
-  run bash "$REPO_ROOT/scripts/check-omo-version-sync.sh"
-  assert_status 1
-  assert_output_contains "OMO version drift"
-  assert_output_contains "tui.json=2.2.18"
+  assert_output_contains "project-local TUI client config is retired but present"
+  assert_output_contains ".opencode/tui.json"
 }
 
 @test "OMO sync rejects a missing prompt override file" {
@@ -113,13 +104,13 @@ setup() {
 
 # ---- Task 1.3 (S1.1): per-service OMO sources (V1 root + V2 worktree) -------
 # Campaign DIA-261119-vioa. Design D2 INVARIANT: the gate resolves PER-SERVICE
-# sources (V1: root config + Dockerfile; V2: the v2 worktree's config, its
-# build source and its tui.json when present) instead of one global set,
-# because V1 stays on 2.2.19 while the V2 side moves to 3.0.7 together - a
-# single cross-service equality is forbidden, and a gate that resolves only the
-# V1 root (never the worktree) cannot fail on V2 drift. Fixture: V1 stays
-# aligned (setup), V2-side config and tui.json drift against each other, so the
-# run must exit non-zero and name the V2 side.
+# sources (V1: root config + Dockerfile; V2: the v2 worktree's config and its
+# build source) instead of one global set, because V1 stays on 2.2.19 while the
+# V2 side moves to 3.0.7 together - a single cross-service equality is
+# forbidden, and a gate that resolves only the V1 root (never the worktree)
+# cannot fail on V2 drift. Fixture: V1 stays aligned (setup), V2-side config
+# and Dockerfile.dev drift against each other, so the run must exit non-zero
+# and name the V2 side.
 @test "OMO sync resolves per-service sources: V2 worktree pin drift fails while V1 stays aligned (task 1.3)" {
   local v2opencode="$OMO_SYNC_ROOT/.worktrees/opencode-v2/.opencode"
   mkdir -p "$v2opencode/oh-my-opencode-slim/knowledge"
@@ -127,11 +118,10 @@ setup() {
   # this fixture points that key at the worktree it plants below.
   printf '%s\n' 'services:' '  dev-v2:' '    working_dir: /workspace/.worktrees/opencode-v2' > "$OMO_SYNC_ROOT/docker-compose.yml"
   printf '%s\n' '{' '  "plugin": [' '    "oh-my-opencode-slim@3.0.7",' '  ]' '}' > "$v2opencode/opencode.jsonc"
-  printf '%s\n' '{"plugin":["oh-my-opencode-slim@3.0.6"]}' > "$v2opencode/tui.json"
   # V2 build source + full override/knowledge layer, so a stricter
-  # per-service gate sees every V2 file present: drift, not missing-source,
-  # is the reported failure class.
-  printf '%s\n' 'ARG OMO_VERSION=3.0.7' > "$OMO_SYNC_ROOT/.worktrees/opencode-v2/Dockerfile.dev"
+  # per-service gate sees every V2 file present: drift (config 3.0.7 vs image
+  # 3.0.6), not missing-source, is the reported failure class.
+  printf '%s\n' 'ARG OMO_VERSION=3.0.6' > "$OMO_SYNC_ROOT/.worktrees/opencode-v2/Dockerfile.dev"
   local name
   for name in architector.md coder.md coder_append.md openspec-plan.md orchestrator.md orchestrator_append.md reviewer.md; do
     printf 'prompt\n' > "$v2opencode/oh-my-opencode-slim/$name"
@@ -142,7 +132,7 @@ setup() {
   run bash "$REPO_ROOT/scripts/check-omo-version-sync.sh"
 
   [ "$status" -ne 0 ] || {
-    echo "RED task 1.3: gate ignored the V2 worktree sources (V1 aligned at 2.2.19, V2 config 3.0.7 vs tui 3.0.6) and exited 0" >&2
+    echo "RED task 1.3: gate ignored the V2 worktree sources (V1 aligned at 2.2.19, V2 config 3.0.7 vs image 3.0.6) and exited 0" >&2
     return 1
   }
   # The failure must name the V2 side (drifted value or worktree/dev-v2 path):
@@ -173,7 +163,6 @@ setup() {
   local v2omo="$v2/.opencode/oh-my-opencode-slim"
   mkdir -p "$v2omo/knowledge"
   printf '%s\n' '{' '  "plugin": [' '    "oh-my-opencode-slim@3.0.7",' '  ]' '}' > "$v2/.opencode/opencode.jsonc"
-  printf '%s\n' '{"plugin":["oh-my-opencode-slim@3.0.7"]}' > "$v2/.opencode/tui.json"
   printf '%s\n' 'ARG OMO_VERSION=3.0.7' > "$v2/Dockerfile.dev"
   local name
   for name in architector.md coder.md coder_append.md openspec-plan.md orchestrator.md orchestrator_append.md reviewer.md; do

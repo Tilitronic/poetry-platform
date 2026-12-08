@@ -133,6 +133,9 @@ finding of this record.
   .opencode/scripts/validate-opencode-config.sh:20,33-36) plus two bats
   assertions (:38-43 retarget, :52-57 delete). Deletion lands after the
   daemon restart, with the probe evidence.
+  Resolution (2026-12-08): the deferral resolved in Wave 1 commit bec4e9e8
+  after the host V2 panel probe returned PASS (developer-attested 2026-12-08,
+  no on-disk artifact).
 - REPORT-ONLY, no action: .opencode/NOTES/ holds one tracked file
   (otlp-genai-pin.md, 20 lines, its subject cancelled by ADR 16:168,
   "Consumers: None today"); .opencode/images/ is empty and gitignored.

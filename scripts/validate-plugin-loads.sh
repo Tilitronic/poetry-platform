@@ -13,10 +13,12 @@ cd "$(dirname "$0")/.."
 # in V2 and is exactly why lib/ticket-gate.ts grew `.server` guards. Do NOT
 # re-add it.
 #
-# DIA-261204-l2kw: the same V2-shape assertion now covers every hand-written
-# plugin file in .opencode/plugins. fetch-source-tool.ts registers a custom
-# tool through ctx.tool.transform, so a regression to the V1 `tool()` form has
-# to fail here rather than leave the researcher lane without a capture path.
+# DIA-261204-l2kw: the same assertion now covers every hand-written plugin file
+# in .opencode/plugins. WHAT THIS PROVES: the module loads at top level under
+# Bun and its default export is the V2 { id, setup } object (no V1 `server`
+# key). WHAT IT DOES NOT PROVE: any setup(ctx) behaviour - dynamic tool
+# registration, the hot-reload takeover and tool execution are covered by the
+# unit suites under .opencode/plugins/__tests__/ (e.g. fetch-source-tool.test.mjs).
 PLUGIN_FILES=(
   ".opencode/plugins/delegation-observer.ts"
   ".opencode/plugins/fetch-source-tool.ts"

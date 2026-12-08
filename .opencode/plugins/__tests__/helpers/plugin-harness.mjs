@@ -55,13 +55,6 @@ export function createTempWorkspace(prefix) {
   return { directory, cleanup }
 }
 
-// DIA-261204-l2kw: no live module imports @opencode-ai/plugin any more (the V1
-// `tool()` file is retired and both plugins import TYPES only, which the loader
-// strips), so the module mock this helper registered is dead. Kept as a no-op
-// because the existing suites still call it before importing the plugin, and
-// the import order they document is what keeps them honest.
-export function mockOpencodePlugin() {}
-
 // ---------------------------------------------------------------------------
 // V2 plugin harness (DIA-261112-exon / DIA-261119-ui01)
 // ---------------------------------------------------------------------------
@@ -166,6 +159,7 @@ export async function createHarness(directory, options = {}) {
   const hookHandlers = new Map()
   const subscriptions = []
   const transforms = []
+  const transformDisposals = []
   const tools = new Map()
   let eventSeq = 0
 
@@ -206,7 +200,13 @@ export async function createHarness(directory, options = {}) {
       transform: (callback) => {
         transforms.push(callback)
         callback(editor)
-        return Promise.resolve({ dispose: async () => {} })
+        // The plugin owns this Registration. dispose() is counted so a suite can
+        // prove a hot-reload takeover disposes the previous run exactly once.
+        return Promise.resolve({
+          dispose: async () => {
+            transformDisposals.push(callback)
+          },
+        })
       },
       hook: (name, callback) => {
         const handlers = hookHandlers.get(name) ?? []
@@ -307,6 +307,9 @@ export async function createHarness(directory, options = {}) {
     },
     get transforms() {
       return transforms.length
+    },
+    get transformDisposals() {
+      return transformDisposals.length
     },
   }
 
