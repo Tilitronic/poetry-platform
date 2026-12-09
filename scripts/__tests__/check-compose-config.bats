@@ -266,152 +266,138 @@ FAKEHOST
 }
 
 # ---------------------------------------------------------------------------
-# tasks.md 1.1 (S1.1): dev-v2 compose service shape, campaign DIA-261119-vioa.
-# Asserted against the real docker-compose.yml at file level (the same seam
-# compose-overrides.bats uses for service shape; no engine needed). INVARIANT
-# pinned: dev-v2 is a full parallel workstation - its own image, container
-# name, hostname, host ports and cache/state/pnpm volumes, all disjoint from
-# V1, rooted at the repo root rather than a worktree (DIA-261125-p1kd) - while
-# the unchanged V1 `dev` service keeps its identity.
-# Guards on the V1 service run first so a V1 regression is reported separately
-# from a dev-v2 gap.
+# W4-A cutover shape (DIA-261119-cbjr / ADR 17): ONE canonical `dev` service
+# carrying the promoted V2 build and volumes, and no parallel service at all.
+# Asserted against the real docker-compose.yml at file level (no engine
+# needed). The retired `dev-v2` block, its `v2` profile and the disjoint
+# 9100/8100/3100 host ports must never come back: a re-appearing parallel
+# service would silently split the volumes the cutover relies on.
 # ---------------------------------------------------------------------------
 
-@test "task 1.1: dev-v2 mounts the full repo at /workspace and roots at the repo root, not a v2 worktree" {
+@test "W4-A: the canonical dev service mounts the full repo at /workspace and roots at the repo root" {
   local block
-  block="$(compose_service_block dev-v2)"
-  [ -n "$block" ] || { echo "docker-compose.yml: missing service block 'dev-v2'" >&2; return 1; }
-  # INVARIANT (DIA-261125-p1kd): the v2 service roots at the image WORKDIR
-  # /workspace like `dev`, so it must not point working_dir at another tree
-  # (the retired .worktrees/opencode-v2 path must not come back).
+  block="$(compose_service_block dev)"
+  [ -n "$block" ] || { echo "docker-compose.yml: missing service block 'dev'" >&2; return 1; }
+  # INVARIANT (DIA-261125-p1kd): the service roots at the image WORKDIR
+  # /workspace, so it must not point working_dir at another tree.
   if grep -qE '^[[:space:]]*working_dir:[[:space:]]+' <<<"$block" \
     && ! grep -qE '^[[:space:]]*working_dir:[[:space:]]+/workspace[[:space:]]*$' <<<"$block"; then
-    echo "dev-v2 must not set working_dir outside /workspace:" >&2
+    echo "dev must not set working_dir outside /workspace:" >&2
     echo "$block" >&2
     return 1
   fi
   # Full-repo mount: source is exactly '.', optional mode suffix (:z etc).
   grep -qE '^[[:space:]]*-[[:space:]]+\.:/workspace(:[a-zA-Z]+)?[[:space:]]*$' <<<"$block" || {
-    echo "dev-v2 must mount the full repo as '- .:/workspace' (NOT a single directory):" >&2
+    echo "dev must mount the full repo as '- .:/workspace' (NOT a single directory):" >&2
     echo "$block" >&2
     return 1
   }
   # NEGATIVE: no './<subdir>:/workspace' bind -- it would hide /workspace/.git/objects.
   if grep -qE '^[[:space:]]*-[[:space:]]+\./[^:]+:/workspace(:[a-zA-Z]+)?[[:space:]]*$' <<<"$block"; then
-    echo "dev-v2 must not bind a subdirectory over /workspace (breaks git object store):" >&2
+    echo "dev must not bind a subdirectory over /workspace (breaks git object store):" >&2
     echo "$block" >&2
     return 1
   fi
 }
 
-@test "task 1.1: dev-v2 declares its own image, container name, hostname and cache/state/pnpm volumes" {
+@test "W4-A: the canonical dev service carries the promoted pins, pinned image tag, poetry-dev identity and V2 volumes" {
   local compose="$REPO_ROOT/docker-compose.yml"
-  # INVARIANT: dev-v2 carries its own hostname poetry-dev-v2 (the container
-  # detector and container_name must both see it, distinct from V1).
-  assert_file_contains "$compose" "hostname: poetry-dev-v2"
-  local block dev_block top_volumes src v1_srcs v2_srcs shared_srcs
-  block="$(compose_service_block dev-v2)"
-  [ -n "$block" ] || { echo "docker-compose.yml: missing service block 'dev-v2'" >&2; return 1; }
-  dev_block="$(compose_service_block dev)"
-  # Own image tag (design D1 table: poetry-platform-dev-v2:<tag>).
-  grep -qE '^[[:space:]]*image:[[:space:]]+poetry-platform-dev-v2' <<<"$block" || {
-    echo "dev-v2 must declare its own image tag poetry-platform-dev-v2:" >&2; echo "$block" >&2; return 1; }
-  # Own container name: declared, and not V1's poetry-dev.
-  grep -qE '^[[:space:]]*container_name:' <<<"$block" || {
-    echo "dev-v2 must declare its own container_name:" >&2; echo "$block" >&2; return 1; }
-  if grep -qE '^[[:space:]]*container_name:[[:space:]]+poetry-dev[[:space:]]*$' <<<"$block"; then
-    echo "dev-v2 container_name must differ from V1's poetry-dev:" >&2; echo "$block" >&2; return 1
+  local block dev_srcs top_volumes src
+  block="$(compose_service_block dev)"
+  [ -n "$block" ] || { echo "docker-compose.yml: missing service block 'dev'" >&2; return 1; }
+  # Promoted build args (ADR 17 decision 2): OpenCode 2.3.2, OMO-Slim 3.0.7,
+  # env-overridable under the canonical (non-V2) names.
+  grep -qF 'OPENCODE_VERSION: ${OPENCODE_VERSION:-2.3.2}' <<<"$block" || {
+    echo "dev must pass the OpenCode 2.3.2 build ARG:" >&2; echo "$block" >&2; return 1; }
+  grep -qF 'OMO_VERSION: ${OMO_VERSION:-3.0.7}' <<<"$block" || {
+    echo "dev must pass the OMO-Slim 3.0.7 build ARG:" >&2; echo "$block" >&2; return 1; }
+  # Version-pinned image tag (ADR 17 decision 5): the old `:latest` tag would
+  # let a stale V1 image start without a build.
+  grep -qE '^[[:space:]]*image:[[:space:]]+poetry-platform-dev:2\.3\.2[[:space:]]*$' <<<"$block" || {
+    echo "dev must pin its image tag to poetry-platform-dev:2.3.2 (never :latest):" >&2; echo "$block" >&2; return 1; }
+  if grep -qE '^[[:space:]]*image:.*:latest[[:space:]]*$' <<<"$block"; then
+    echo "dev image tag must not be :latest (stale cached V1 image risk):" >&2; echo "$block" >&2; return 1
   fi
-  # V1 identity unchanged (guard).
-  grep -qE '^[[:space:]]*container_name:[[:space:]]+poetry-dev[[:space:]]*$' <<<"$dev_block" || {
-    echo "V1 dev lost its container_name poetry-dev:" >&2; echo "$dev_block" >&2; return 1; }
-  grep -qE '^[[:space:]]*image:[[:space:]]+poetry-platform-dev:latest' <<<"$dev_block" || {
-    echo "V1 dev lost its image poetry-platform-dev:latest:" >&2; echo "$dev_block" >&2; return 1; }
-  # Own volumes: pnpm store at the repo-root node_modules (the worktree path
-  # was retired by DIA-261125-p1kd), plus dedicated cache/state volumes.
+  # Canonical identity survives the promotion.
+  grep -qE '^[[:space:]]*container_name:[[:space:]]+poetry-dev[[:space:]]*$' <<<"$block" || {
+    echo "dev lost its container_name poetry-dev:" >&2; echo "$block" >&2; return 1; }
+  grep -qE '^[[:space:]]*hostname:[[:space:]]+poetry-dev[[:space:]]*$' <<<"$block" || {
+    echo "dev lost its hostname poetry-dev:" >&2; echo "$block" >&2; return 1; }
+  # State continuity by volume reuse (ADR 17 decision 3): the V2 keys are
+  # mounted as-is and the V1 keys are NOT mounted.
+  dev_srcs="$(compose_volume_sources dev)"
+  [ -n "$dev_srcs" ] || { echo "dev: parsed ZERO volume sources (vacuity guard)" >&2; return 1; }
+  [ "$(printf '%s\n' "$dev_srcs" | sort -u | paste -sd' ' -)" = "dev_v2_cache dev_v2_state pnpm_store_v2" ] || {
+    echo "dev must mount exactly {pnpm_store_v2,dev_v2_state,dev_v2_cache}; parsed: $(printf '%s ' $(printf '%s\n' "$dev_srcs" | sort -u))" >&2
+    return 1; }
   grep -qF 'pnpm_store_v2:/workspace/node_modules' <<<"$block" || {
-    echo "dev-v2 must mount pnpm_store_v2 at the repo-root node_modules path:" >&2; echo "$block" >&2; return 1; }
-  grep -qF 'dev_v2_cache' <<<"$block" || {
-    echo "dev-v2 must mount its own dev_v2_cache volume:" >&2; echo "$block" >&2; return 1; }
-  grep -qF 'dev_v2_state' <<<"$block" || {
-    echo "dev-v2 must mount its own dev_v2_state volume:" >&2; echo "$block" >&2; return 1; }
-  # Named volumes must be declared top-level or compose rejects the file.
+    echo "dev must mount pnpm_store_v2 at the repo-root node_modules path:" >&2; echo "$block" >&2; return 1; }
+  # Top-level volumes: all six keys stay declared - the three V1 keys as the
+  # unmounted rollback snapshot (ADR 17 decision 4).
   top_volumes="$(awk '/^volumes:/{f=1;next} /^[A-Za-z]/{f=0} f' "$compose")"
-  for src in pnpm_store_v2 dev_v2_cache dev_v2_state; do
+  for src in pgdata pnpm_store dev_state dev_cache pnpm_store_v2 dev_v2_cache dev_v2_state; do
     grep -qE "^  ${src}:" <<<"$top_volumes" || {
       echo "top-level volumes: missing named volume '$src'" >&2; return 1; }
   done
-  # SET comparison (D1a N2): the two services' volume SOURCE sets must be
-  # disjoint - the shared repo bind '.' is excluded on purpose (D1a N1). Each
-  # side is extracted shape-independently (plain name, ./path, ${VAR}, ~) from
-  # its own volumes: sub-block, in BOTH directions; an empty extraction fails
-  # loudly instead of passing as "no overlap".
-  v1_srcs="$(compose_volume_sources dev)"
-  v2_srcs="$(compose_volume_sources dev-v2)"
-  [ -n "$v1_srcs" ] || { echo "dev: parsed ZERO volume sources (vacuity guard)" >&2; return 1; }
-  [ -n "$v2_srcs" ] || { echo "dev-v2: parsed ZERO volume sources (vacuity guard)" >&2; return 1; }
-  shared_srcs="$(comm -12 <(printf '%s\n' "$v1_srcs" | sort -u) <(printf '%s\n' "$v2_srcs" | sort -u))"
-  [ -z "$shared_srcs" ] || {
-    echo "dev-v2 shares V1 volume source(s): $(tr '\n' ' ' <<<"$shared_srcs")(cache/state/pnpm must be disjoint)" >&2
-    return 1
-  }
-  # V1 keeps its existing volumes (guard).
-  grep -qF 'pnpm_store:/workspace/node_modules' <<<"$dev_block" || {
-    echo "V1 dev lost its pnpm_store mount:" >&2; echo "$dev_block" >&2; return 1; }
-  grep -qF 'dev_state:' <<<"$dev_block" || {
-    echo "V1 dev lost its dev_state mount:" >&2; echo "$dev_block" >&2; return 1; }
-  grep -qF 'dev_cache:' <<<"$dev_block" || {
-    echo "V1 dev lost its dev_cache mount:" >&2; echo "$dev_block" >&2; return 1; }
 }
 
-@test "task 1.1: dev-v2 publishes 9100/8100/3100 with env overrides on poetry-net; dev keeps 9000/8000/3000" {
+@test "W4-A: the canonical dev service publishes 9000/8000/3000 through the canonical env names" {
   local compose="$REPO_ROOT/docker-compose.yml"
-  # INVARIANT: dev-v2 publishes V2 host ports 9100/8100/3100 (env-overridable).
-  assert_file_contains "$compose" "9100"
-  local block dev_block pairs host_set container_set
-  block="$(compose_service_block dev-v2)"
-  [ -n "$block" ] || { echo "docker-compose.yml: missing service block 'dev-v2'" >&2; return 1; }
-  dev_block="$(compose_service_block dev)"
-  # Env-overridable HOST ports: the ${VAR:-default} default MUST be the V2
-  # host port, whatever the variable is called. The container side is pinned
-  # by the strict set comparison below (an app listening on V1's ports, only
-  # the host side differing).
-  grep -qF ':-9100}' <<<"$block" || {
-    echo "dev-v2 must publish host port 9100 env-overridable (default 9100):" >&2; echo "$block" >&2; return 1; }
-  grep -qF ':-8100}' <<<"$block" || {
-    echo "dev-v2 must publish host port 8100 env-overridable (default 8100):" >&2; echo "$block" >&2; return 1; }
-  grep -qF ':-3100}' <<<"$block" || {
-    echo "dev-v2 must publish host port 3100 env-overridable (default 3100):" >&2; echo "$block" >&2; return 1; }
-  # Shared postgres network (both services on poetry-net).
+  local block pairs host_set container_set
+  block="$(compose_service_block dev)"
+  [ -n "$block" ] || { echo "docker-compose.yml: missing service block 'dev'" >&2; return 1; }
+  # The disjoint-port rationale died with the second container: the canonical
+  # env names and defaults are the only port hooks (no _PORT_V2 leftovers).
+  grep -qF ':-9000}:9000' <<<"$block" || {
+    echo "dev must publish host port 9000 env-overridable:" >&2; echo "$block" >&2; return 1; }
+  grep -qF ':-8000}:8000' <<<"$block" || {
+    echo "dev must publish host port 8000 env-overridable:" >&2; echo "$block" >&2; return 1; }
+  grep -qF ':-3000}:3000' <<<"$block" || {
+    echo "dev must publish host port 3000 env-overridable:" >&2; echo "$block" >&2; return 1; }
+  if grep -qE '_PORT_V2' <<<"$block"; then
+    echo "dev must not carry a _PORT_V2 interpolation hook:" >&2; echo "$block" >&2; return 1
+  fi
+  # Shared postgres network.
   grep -qE '^[[:space:]]*-[[:space:]]*poetry-net[[:space:]]*$' <<<"$block" || {
-    echo "dev-v2 must join the shared poetry-net network:" >&2; echo "$block" >&2; return 1; }
-  # STRICT parse of every published mapping: expand ${VAR:-default}, split the
-  # HOST and CONTAINER sides, compare both as sets. (The old digits:digits
-  # feeder matched ZERO lines - the '}' in ${VAR:-9100} splits the two numbers
-  # - so its negative loop passed for free.) Vacuity guard: a parse yielding
-  # zero mappings fails loudly, never reads as "no violations".
-  pairs="$(compose_port_pairs dev-v2)"
+    echo "dev must join the shared poetry-net network:" >&2; echo "$block" >&2; return 1; }
+  # STRICT parse of every published mapping, compared as sets (vacuity guard
+  # on an empty parse).
+  pairs="$(compose_port_pairs dev)"
   [ -n "$pairs" ] || {
-    echo "dev-v2: parsed ZERO published port mappings (vacuity guard - ports: shape drifted)" >&2
+    echo "dev: parsed ZERO published port mappings (vacuity guard - ports: shape drifted)" >&2
     return 1
   }
   host_set="$(awk '{print $1}' <<<"$pairs" | sort -nu | paste -sd' ' -)"
   container_set="$(awk '{print $2}' <<<"$pairs" | sort -nu | paste -sd' ' -)"
-  [ "$host_set" = "3100 8100 9100" ] || {
-    echo "dev-v2 host ports must be exactly {9100,8100,3100} (no V1 overlap); parsed: {$host_set}" >&2
+  [ "$host_set" = "3000 8000 9000" ] || {
+    echo "dev host ports must be exactly {9000,8000,3000}; parsed: {$host_set}" >&2
     return 1
   }
   [ "$container_set" = "3000 8000 9000" ] || {
-    echo "dev-v2 container ports must be exactly {9000,8000,3000} (the app listens on V1's ports; only the host side differs); parsed: {$container_set}" >&2
+    echo "dev container ports must be exactly {9000,8000,3000}; parsed: {$container_set}" >&2
     return 1
   }
-  # V1 keeps its own ports with their env defaults (guard).
-  grep -qF ':-9000}:9000' <<<"$dev_block" || {
-    echo "V1 dev lost host port 9000:" >&2; echo "$dev_block" >&2; return 1; }
-  grep -qF ':-8000}:8000' <<<"$dev_block" || {
-    echo "V1 dev lost host port 8000:" >&2; echo "$dev_block" >&2; return 1; }
-  grep -qF ':-3000}:3000' <<<"$dev_block" || {
-    echo "V1 dev lost host port 3000:" >&2; echo "$dev_block" >&2; return 1; }
+}
+
+@test "W4-A: the retired dev-v2 service, its v2 profile and the disjoint ports are gone" {
+  local compose="$REPO_ROOT/docker-compose.yml"
+  [ -z "$(compose_service_block dev-v2)" ] || {
+    echo "docker-compose.yml still declares the retired dev-v2 service:" >&2
+    compose_service_block dev-v2 >&2
+    return 1
+  }
+  ! grep -qE '^[[:space:]]*profiles:' "$compose" || {
+    echo "docker-compose.yml still carries a profiles: entry (the v2 profile must be gone):" >&2
+    return 1
+  }
+  ! grep -qE '_PORT_V2|OPENCODE_VERSION_V2|OMO_VERSION_V2' "$compose" || {
+    echo "docker-compose.yml still carries a _V2 interpolation variable:" >&2
+    return 1
+  }
+  ! grep -qE '91[0-9]{2}:' "$compose" || {
+    echo "docker-compose.yml still publishes a disjoint V2 host port:" >&2
+    return 1
+  }
 }
 
 @test "task 1.8: detector allowlist accepts poetry-dev-v2 and poetry-dev, rejects lookalikes" {

@@ -131,13 +131,17 @@ FAKEMAKE
   [ ! -s "$FAKE_DOCKER_LOG" ]
 }
 
-@test "verify-pre-push: skips with a warning when the dev container is not running" {
+@test "verify-pre-push: blocks with guidance when the dev container is not running (host context)" {
+  # DIA-261119-cbjr: the old behaviour exited 0 with a skip line, so a host
+  # push with the stack down passed every delegated gate. The push must now be
+  # refused with actionable guidance instead.
   export FAKE_DOCKER_SERVICES="postgres"
 
   run bash "$SCRIPTS_DIR/verify-pre-push.sh"
 
-  assert_status 0
-  assert_output_contains "pre-push verification skipped: dev container not running"
+  assert_status 1
+  assert_output_contains "pre-push blocked: dev container not running"
+  assert_output_contains "make up"
   # no verification step is delegated when the stack is down
   run grep -c "compose exec" "$FAKE_DOCKER_LOG"
   [ "$output" = "0" ]
@@ -403,17 +407,17 @@ EOF
   [ ! -s "$FAKE_DOCKER_LOG" ]
 }
 
-@test "verify-pre-push: budget range block precedes the container-down early exit (C1 static ordering pin)" {
+@test "verify-pre-push: budget range block precedes the container-down block (C1 static ordering pin)" {
   # C1: the range backstop must execute even when the dev stack is offline.
   # Pin the order statically (batch-D grep pattern, mirror of the home-qualt
   # wiring test above): the range-gate invocation line must precede the
-  # container-down skip exit. Moving the block back below the exit fails
-  # this pin (and the behavioral pin below).
-  local range_line skip_line
+  # container-down block. Moving the block back below it fails this pin (and
+  # the behavioral pin below).
+  local range_line down_line
   range_line="$(grep -n 'check-budget-gate.sh' "$SCRIPTS_DIR/verify-pre-push.sh" | head -n 1 | cut -d: -f1)"
-  skip_line="$(grep -n "pre-push verification skipped" "$SCRIPTS_DIR/verify-pre-push.sh" | head -n 1 | cut -d: -f1)"
-  [ -n "$range_line" ] && [ -n "$skip_line" ]
-  [ "$range_line" -lt "$skip_line" ]
+  down_line="$(grep -n "pre-push blocked: dev container not running" "$SCRIPTS_DIR/verify-pre-push.sh" | head -n 1 | cut -d: -f1)"
+  [ -n "$range_line" ] && [ -n "$down_line" ]
+  [ "$range_line" -lt "$down_line" ]
 }
 
 @test "verify-pre-push: container-down push carrying pushed refs still hits the budget range check (C1 behavioral pin)" {
@@ -484,13 +488,13 @@ Budget-Scope: refactor"
   [ ! -s "$FAKE_DOCKER_LOG" ]
 }
 
-@test "verify-pre-push: compose-config host check precedes the container-down early exit (P6, T12.3 ordering pin)" {
+@test "verify-pre-push: compose-config host check precedes the container-down block (P6, T12.3 ordering pin)" {
   # P6: the host-side compose-config validation (check-compose-config.sh)
-  # must run BEFORE the container-down skip, matching the home-qualt and
-  # budget-range ordering pins. Moving it below the exit breaks this pin.
-  local compose_config_line skip_line
+  # must run BEFORE the container-down block, matching the home-qualt and
+  # budget-range ordering pins. Moving it below breaks this pin.
+  local compose_config_line down_line
   compose_config_line="$(grep -n 'check-compose-config.sh' "$SCRIPTS_DIR/verify-pre-push.sh" | head -n 1 | cut -d: -f1)"
-  skip_line="$(grep -n "pre-push verification skipped" "$SCRIPTS_DIR/verify-pre-push.sh" | head -n 1 | cut -d: -f1)"
-  [ -n "$compose_config_line" ] && [ -n "$skip_line" ]
-  [ "$compose_config_line" -lt "$skip_line" ]
+  down_line="$(grep -n "pre-push blocked: dev container not running" "$SCRIPTS_DIR/verify-pre-push.sh" | head -n 1 | cut -d: -f1)"
+  [ -n "$compose_config_line" ] && [ -n "$down_line" ]
+  [ "$compose_config_line" -lt "$down_line" ]
 }

@@ -82,9 +82,9 @@ RUN apt-get update && apt-get install --no-install-recommends -y \
 # NOTE (PHASE 5, T12.5): Docker CLI removed from the image (~90MB savings).
 # Client-side compose validation happens host-side via check-compose-config.sh
 # (wired into verify-pre-push.sh). The engine adapter form is
-# `container-engine.sh compose -f docker-compose.yml --user dev`, not
-# `docker compose exec -T dev`. The real failure mode when the CLI was absent
-# was `bash: docker: command not found`.
+# `container-engine.sh compose -f docker-compose.yml exec -T --user dev dev`,
+# not a bare `docker compose exec -T dev`. The real failure mode when the CLI
+# was absent was `bash: docker: command not found`.
 # === tini — PID 1 init for zombie reaping ===
 # Docker's default PID 1 does not reap orphaned children; playwright/crawl4ai
 # spawn short-lived processes that would accumulate as zombies. tini-static is

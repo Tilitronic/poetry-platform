@@ -1,6 +1,6 @@
 # Dev-Infrastructure Inventory — poetry-platform
 
-Measured inside the dev container (`hostname` -> `poetry-dev-v2`, `bash scripts/in-container.sh` exit 0) at HEAD `4c6b3b65` with the W1-C working tree applied. Each statement below carries one of three provenance kinds: MEASURED from the live tree by a command named or implied in the entry; ATTRIBUTED from git history (`git log` / `git show`, e.g. "deleted in <sha>"); DEVELOPER-ATTESTED host or global-config notes that cannot be measured from inside this tree (e.g. the `~/.config/opencode/` contents). Where nothing was measured the entry says so instead of repeating an older claim.
+Measured inside the dev container at HEAD `4c6b3b65` with the W1-C working tree applied; that container was the pre-cutover `poetry-dev-v2` service (`hostname` -> `poetry-dev-v2`, `bash scripts/in-container.sh` exit 0). The rows refreshed by W4-A (DIA-261119-cbjr) describe the post-cutover tree: one canonical `dev` service with `container_name`/`hostname` `poetry-dev`. Each statement below carries one of three provenance kinds: MEASURED from the live tree by a command named or implied in the entry; ATTRIBUTED from git history (`git log` / `git show`, e.g. "deleted in <sha>"); DEVELOPER-ATTESTED host or global-config notes that cannot be measured from inside this tree (e.g. the `~/.config/opencode/` contents). Where nothing was measured the entry says so instead of repeating an older claim.
 
 ## 1. Root Toolchain
 
@@ -60,8 +60,8 @@ Present in the Makefile (`grep -oE '^[a-zA-Z][a-zA-Z0-9_-]*:'`): stack, build, u
 
 ## 5. OpenCode Configuration
 
-- Runtime: `opencode --version` → `opencode v2.3.2`; Dockerfile.dev `ARG OPENCODE_VERSION=2.3.2`; the compose `dev-v2` service defaults `OPENCODE_VERSION_V2` to 2.3.2.
-- Active plugin pins in `.opencode/opencode.jsonc` (`plugins` array): `oh-my-opencode-slim@3.0.7`, `@dietrichgebert/ponytail@5.3.3`, `envsitter-guard@0.1.1`. `scripts/check-omo-version-sync.sh` reports all OMO pins aligned at 3.0.7 for the V2 service.
+- Runtime: `opencode --version` → `opencode v2.3.2`; Dockerfile.dev `ARG OPENCODE_VERSION=2.3.2`; the canonical `dev` service forwards `${OPENCODE_VERSION:-2.3.2}` to that ARG (the `_V2` runtime variables retired with the parallel service in W4-A).
+- Active plugin pins in `.opencode/opencode.jsonc` (`plugins` array): `oh-my-opencode-slim@3.0.7`, `@dietrichgebert/ponytail@5.3.3`, `envsitter-guard@0.1.1`. `scripts/check-omo-version-sync.sh` reports all OMO pins aligned at 3.0.7 for the `dev` service.
 - Local dependency manifest `.opencode/package.json` is TRACKED (W3-A, DIA-261204-l2kw) and declares `@opencode/plugin` 2.3.2; `.opencode/node_modules/@opencode/plugin` resolves to 2.3.2. `@opencode-ai/plugin` 1.19.6 is still installed but no non-test module imports it (the V1 imports are gone; the remaining references are test mocks and comments).
 - Config files present and JSONC-valid: `.opencode/opencode.jsonc` (100% native OpenCode 2.3.2 V2 schema since DIA-261119-yuv6: `agents`, ordered `permissions`, `mcp.servers`), `.opencode/oh-my-opencode-slim.jsonc`. The overnight profile `.opencode/opencode-overnight.jsonc` was retired in the same change (its rules were merged into `opencode.jsonc`; `scripts/overnight.sh` now launches the unified config with `--auto` after resolving the 15-rule destructive baseline per active agent).
 - Agents: the tool-coverage audit resolves 19 agents from config (V2 `agents` block); `.opencode/agents/` holds 6 markdown files (ai-auditor, ai-specialist, analyzer, conspecter, memory-manager, researcher) — the other lanes are config-only entries.
@@ -85,7 +85,8 @@ Present in the Makefile (`grep -oE '^[a-zA-Z][a-zA-Z0-9_-]*:'`): stack, build, u
 
 ## 7. Docker
 
-- docker-compose.yml services: `dev` (image poetry-platform-dev:latest), `dev-v2` (image poetry-platform-dev-v2:latest, container/hostname poetry-dev-v2, host ports 9100/8100/3100 mapped to container 9000/8000/3000, userns keep-id), `postgres` (postgres:16-alpine with a healthcheck; its host port mapping is commented out), plus the `pgdata` volume and `poetry-net` network.
+- docker-compose.yml services (W4-A, DIA-261119-cbjr): `dev` only workstation service - image `poetry-platform-dev:2.3.2` (version-pinned tag, not `:latest`), container/hostname `poetry-dev`, host ports 9000/8000/3000 mapped to the same container ports through the canonical env names, userns keep-id, and the promoted V2 build args `OPENCODE_VERSION` 2.3.2 / `OMO_VERSION` 3.0.7; and `postgres` (postgres:16-alpine with a healthcheck; its host port mapping is commented out). Named volumes: `pgdata`, `pnpm_store_v2`, `dev_v2_state`, `dev_v2_cache` mounted, plus `pnpm_store`/`dev_state`/`dev_cache` declared but UNMOUNTED as the V1 rollback snapshot; network `poetry-net`.
+- Retired by the same change: the `dev-v2` service, its `v2` compose profile, the 9100/8100/3100 disjoint host ports and the `_PORT_V2` / `_V2` pin interpolation hooks. `make clean` refuses to wipe volumes while the V1 rollback keys are still declared (`CLEAN_CONFIRM=1` overrides).
 - Dockerfile.dev: `FROM debian:13-slim@sha256:4e401d95…`; ARGs measured: USER_UID/GID 1000, NODE 24.18.0, OPENCODE 2.3.2, OMO 3.0.7, PNPM 10.33.0, BUN 1.4.2, OPENSPEC 1.7.0, UV 0.11.29, RUST 1.83.0, RUSTUP 1.28.2, TINI 0.19.0, TYPESCRIPT_LS 5.3.0, TYPESCRIPT 5.9.3, PYRIGHT 1.1.411, YAML_LS 1.24.0, RUST_ANALYZER 1.97.1, MISE 2026.8.0, TRAFILATURA 2.2.0.
 - `.devcontainer/devcontainer.json` is present. `tools/` is empty, so no second server-side image config exists in the tree.
 

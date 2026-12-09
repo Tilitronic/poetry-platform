@@ -1,12 +1,9 @@
 # Poetry Platform — Dev Orchestration
 #
-# Architecture:
-#   - `dev`       — ONE dev workstation container (opencode + all runtimes).
+# Architecture (ADR 17): ONE workstation service.
+#   - `dev`       — the dev workstation container (opencode + all runtimes).
 #                   Monorepo mounted at /workspace; app services run inside
 #                   via `pnpm dev` (turbo). Ports for browser access only.
-#   - `dev-v2`    - parallel OpenCode V2 workstation (ADR 11): same repo
-#                   mount, repo-root working directory, isolated cache/state/pnpm
-#                   volumes and disjoint host ports.
 #   - `postgres`  — stateful infrastructure service. Data survives restarts
 #                   (named volume `pgdata`). Reachable from dev as `postgres:5432`.
 #
@@ -18,7 +15,8 @@
 #   docker compose exec dev bash # shell into the workstation
 #   docker compose exec dev pnpm dev   # start all app services (turbo)
 #   docker compose down          # stop
-#   docker compose down -v       # stop + wipe postgres data
+#   docker compose down -v       # stop + wipe ALL project volumes (destructive:
+#                                # also removes the V1 rollback snapshot)
 
 # Explicit project name (DIA-121): compose otherwise derives the project from
 # the compose file's directory. On the host the repo dir is 'poetry-platform',
@@ -39,13 +37,20 @@ services:
       args:
         USER_UID: ${USER_UID:-1000}
         USER_GID: ${USER_GID:-1000}
-    image: poetry-platform-dev:latest
+        # OpenCode + OMO pins promoted from the retired parallel service
+        # (ADR 17 decision 2; DIA-261119-cbjr). The defaults match the
+        # Dockerfile.dev ARGs, so a plain build without overrides is unchanged.
+        OPENCODE_VERSION: ${OPENCODE_VERSION:-2.3.2}
+        OMO_VERSION: ${OMO_VERSION:-3.0.7}
+    # Version-pinned tag, deliberately NOT `:latest`: a stale V1 image caching
+    # under `:latest` must never be startable by `make up` without a build
+    # (ADR 17). Bump the tag in lockstep with the OPENCODE_VERSION pin above.
+    image: poetry-platform-dev:2.3.2
     container_name: poetry-dev
     hostname: poetry-dev
-    # podman-specific key; container uid maps to the host user so both
-    # containers agree on file ownership and git refs stay writable; Docker
-    # does not accept keep-id, so Docker hosts must drop these two lines
-    # (DIA-261125-z4ij durable fix, 2026-11-25).
+    # podman-specific key; container uid maps to the host user so file
+    # ownership and git refs stay writable; Docker does not accept keep-id, so
+    # Docker hosts must drop these two lines (DIA-261125-z4ij, 2026-11-25).
     userns_mode: keep-id
     # Author-studio (Quasar/Vite), api-server (FastAPI), publishing-platform (Nuxt)
     ports:
@@ -56,11 +61,14 @@ services:
     # - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - .:/workspace:z
-      # Named volume to keep pnpm store + node_modules inside container.
-      # Host node_modules (if any) must not overwrite the container's.
-      - pnpm_store:/workspace/node_modules
-      - dev_state:/home/dev/.local/share
-      - dev_cache:/home/dev/.cache
+      # The promoted service keeps the V2 volume KEYS (ADR 17 decision 3):
+      # state continuity is by volume reuse, not migration. The compose project
+      # name is unchanged, so these resolve to the same host volumes the V2
+      # service used - authenticated state, session DB and global TUI config
+      # carry over untouched. Do not rename them.
+      - pnpm_store_v2:/workspace/node_modules
+      - dev_v2_state:/home/dev/.local/share
+      - dev_v2_cache:/home/dev/.cache
     # DEV-ONLY credentials (SEC-DOCKER-003): the `poetry` user/password
     # fallback is for local development only. Outside dev (CI, staging, prod)
     # POSTGRES_USER/POSTGRES_PASSWORD/POSTGRES_DB MUST be set explicitly —
@@ -86,79 +94,6 @@ services:
     stdin_open: true
     tty: true
     # Match postgres: restart the dev workstation when the daemon/host reboots.
-    restart: unless-stopped
-    networks:
-      - poetry-net
-
-  # Parallel V2 workstation (ADR 11 decision 2; DIA-261125-p1kd): OpenCode V2
-  # runs side by side with the V1 `dev` service. It builds from and runs the
-  # repository root, exactly like `dev`, so V2 runs the migration tree rather
-  # than a separate feature worktree (a branch cannot be checked out twice).
-  # The full-repo mount stays - a single-directory worktree mount would hide
-  # /workspace/.git/objects and break git for any linked worktree (D1a N1).
-  dev-v2:
-    # Opt-in only (DIA-261119-vioa): a plain `docker compose up -d` must not
-    # build or start the V2 workstation, so it carries the `v2` profile.
-    # Explicit form: docker compose --profile v2 up -d dev-v2
-    profiles: [v2]
-    build:
-      context: .
-      dockerfile: Dockerfile.dev
-      # UID/GID alignment as in `dev` (DIA-260821-m7vk): the bind-mounted
-      # .git/ must stay writable by the container user.
-      args:
-        USER_UID: ${USER_UID:-1000}
-        USER_GID: ${USER_GID:-1000}
-        # V2 OpenCode release pin (DIA-261119-vioa): default 2.3.2, the same
-        # pin Dockerfile.dev declares; a 0.0.0 default made npm resolve
-        # "notarget" and the build failed. Override via OPENCODE_VERSION_V2.
-        OPENCODE_VERSION: ${OPENCODE_VERSION_V2:-2.3.2}
-        # OMO split (DIA-261119-vioa): dev-v2 pins the 3.x line explicitly. On
-        # this V2 tree the Dockerfile default is already 3.0.7, so the override
-        # keeps dev-v2 on 3.x independent of that default; OMO 3.x targets
-        # OpenCode 2.
-        OMO_VERSION: ${OMO_VERSION_V2:-3.0.7}
-    image: poetry-platform-dev-v2:latest
-    container_name: poetry-dev-v2
-    hostname: poetry-dev-v2
-    userns_mode: keep-id
-    # Roots at the image WORKDIR /workspace, like `dev` (DIA-261125-p1kd).
-    # Same three services as `dev`: only the HOST side is disjoint (D1a N2).
-    # Host ports are env-overridable, defaults 9100/8100/3100, never colliding
-    # with V1's 9000/8000/3000. The container ports stay the applications'
-    # listen ports (9000/8000/3000) - same as V1, since the apps inside
-    # dev-v2 listen on the same container ports.
-    ports:
-      - '${AUTHOR_STUDIO_PORT_V2:-9100}:9000'
-      - '${API_SERVER_PORT_V2:-8100}:8000'
-      - '${PUBLISHING_PORT_V2:-3100}:3000'
-    volumes:
-      # Full repo mount (D1a N1) - git must see the real object store.
-      - .:/workspace:z
-      # Own pnpm store at the repo root: task 6.2's SDK swap must not poison
-      # V1's store (D1a N2).
-      - pnpm_store_v2:/workspace/node_modules
-      # Own state/cache (ADR 11 decision 3): V1 and V2 SQLite schemas and OMO
-      # caches are incompatible; sharing them corrupts the V1 rollback point.
-      - dev_v2_state:/home/dev/.local/share
-      - dev_v2_cache:/home/dev/.cache
-    # DEV-ONLY credentials (SEC-DOCKER-003): same `poetry` fallback pattern as
-    # `dev`; API keys arrive via the read-only /run/secrets mounts below and
-    # are loaded by dev-entrypoint.sh.
-    environment:
-      - DATABASE_URL=postgresql://${POSTGRES_USER:-poetry}:${POSTGRES_PASSWORD:-poetry}@postgres:5432/${POSTGRES_DB:-poetry}
-      - OPENCODE_ENABLE_EXA=1
-    secrets:
-      - anthropic_api_key
-      - openai_api_key
-      - context7_api_key
-      - github_token
-      - exa_api_key
-    depends_on:
-      postgres:
-        condition: service_healthy
-    stdin_open: true
-    tty: true
     restart: unless-stopped
     networks:
       - poetry-net
@@ -202,10 +137,14 @@ secrets:
 
 volumes:
   pgdata:
+  # Rollback snapshot (ADR 17 decision 4, Group 12 retention rule): declared
+  # but UNMOUNTED since the cutover. Removed only after the migration branch
+  # merges - `make clean` refuses to wipe them until then.
   pnpm_store:
   dev_state:
   dev_cache:
-  # V2 service volumes (ADR 11 decision 3): disjoint from the V1 set above.
+  # Mounted by the canonical `dev` service (keys kept from the promoted V2
+  # service so the host volumes resolve unchanged; ADR 17 decision 3).
   pnpm_store_v2:
   dev_v2_state:
   dev_v2_cache:

@@ -53,18 +53,18 @@ Open in browser: `http://localhost:9000` (author-studio), `:8000` (api), `:3000`
 
 ## Make Targets
 
-| Target          | What it does                                                           |
-| --------------- | ---------------------------------------------------------------------- |
-| `make build`    | Build the dev image                                                    |
-| `make up`       | Start dev + postgres in background                                     |
-| `make shell`    | Open a bash shell in the dev container                                 |
-| `make opencode` | Run `opencode` in the dev container                                    |
-| `make dev`      | `pnpm dev` → turbo starts author-studio (only app with a `dev` script) |
-| `make install`  | `pnpm install` inside the dev container                                |
-| `make db-psql`  | `psql` into postgres                                                   |
-| `make logs`     | Follow compose logs                                                    |
-| `make down`     | Stop containers (keep data)                                            |
-| `make clean`    | Stop containers + wipe volumes (postgres data, pnpm store)             |
+| Target          | What it does                                                                                                              |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `make build`    | Build the dev image                                                                                                       |
+| `make up`       | Start dev + postgres in background                                                                                        |
+| `make shell`    | Open a bash shell in the dev container                                                                                    |
+| `make opencode` | Run `opencode` in the dev container                                                                                       |
+| `make dev`      | `pnpm dev` → turbo starts author-studio (only app with a `dev` script)                                                    |
+| `make install`  | `pnpm install` inside the dev container                                                                                   |
+| `make db-psql`  | `psql` into postgres                                                                                                      |
+| `make logs`     | Follow compose logs                                                                                                       |
+| `make down`     | Stop containers (keep data)                                                                                               |
+| `make clean`    | Stop containers + wipe volumes (guarded: refuses while the V1 rollback volumes are declared; `CLEAN_CONFIRM=1` overrides) |
 
 ## Secrets
 
@@ -90,9 +90,15 @@ browser automation under a virtual X display (Xvfb).
 
 ## Notes
 
-- `node_modules` lives in a named volume (`pnpm_store`), not on the host — the
-  host repo stays clean and the container keeps its own dependency tree.
-- Postgres data lives in named volume `pgdata`. `make clean` wipes it.
+- `node_modules` lives in a named volume (`pnpm_store_v2`), not on the host —
+  the host repo stays clean and the container keeps its own dependency tree.
+  The `_v2` key is deliberate (ADR 17): the promoted service reuses the V2
+  host volumes so authenticated state and the session DB carry over untouched.
+- Postgres data lives in named volume `pgdata`.
+- `make clean` wipes every declared project volume, so it REFUSES while
+  `docker-compose.yml` still declares the V1 rollback snapshot (`pnpm_store`,
+  `dev_state`, `dev_cache`, unmounted since the cutover). `CLEAN_CONFIRM=1
+make clean` wipes them anyway - it also destroys the postgres data.
 - To run opencode interactively inside the container: `make opencode`.
 - For a full end-to-end stack in one shot (author-studio + opencode), use two
   terminals: `make dev` in one, `make opencode` in the other.
@@ -115,7 +121,8 @@ browser automation under a virtual X display (Xvfb).
      (see `.env.example`).
   3. Rebuild the image so the `dev` user is created with your UID/GID, and the
      entrypoint migrates ownership of `.git/` + the named volumes at boot:
-     `make clean && make up`.
+     `CLEAN_CONFIRM=1 make clean && make up` (the explicit override is required
+     while the V1 rollback volumes are still declared).
 - **Warning:** `make clean` wipes the named volumes — including PostgreSQL data
   (`pgdata`) and the pnpm store. Back up first if you need to keep them. This
   is the only supported rollback if the permission migration goes wrong.
@@ -160,19 +167,28 @@ Podman is the supported path, WSL2 included: `scripts/compose-env.sh` adds
 from `/proc/version`, or forced with `COMPOSE_OS=wsl`).
 
 Known limitation: Docker does not currently bring up cleanly on this branch. The
-base `docker-compose.yml` carries `userns_mode: keep-id` for `dev` and `dev-v2`,
-which Docker rejects, and the Docker overlay does not reset it. Tracked as an
-open ticket on Docker host parity.
+base `docker-compose.yml` carries `userns_mode: keep-id` for `dev`, which Docker
+rejects, and the Docker overlay does not reset it. Tracked as an open ticket on
+Docker host parity.
 
 ### Minimum sequence
 
     bash scripts/container-engine.sh compose up -d
     bash scripts/container-engine.sh compose exec -T dev pnpm install
-    bash scripts/container-engine.sh compose --profile v2 up -d --build dev-v2
-    bash scripts/container-engine.sh compose --profile v2 exec --user dev dev-v2 bash
+    bash scripts/container-engine.sh compose exec --user dev dev bash
 
-`make up` starts only `dev`; `dev-v2` sits behind the `v2` profile and there is
-currently no make target for it.
+One workstation service (`dev`), one stateful service (`postgres`); there is no
+profile to select any more (ADR 17).
+
+**Switchover (once, on the host):** the canonical host ports 9000/8000/3000 are
+shared, so stop the old container before starting the promoted service:
+
+    # strong recommendation: take a postgres dump first (see docs/dev-infra)
+    bash scripts/container-engine.sh compose down   # stops poetry-dev-v2 too
+    bash scripts/container-engine.sh compose up -d --build
+
+The host volumes are reused by key, so the authenticated OpenCode state, the
+session DB and the global TUI config survive the switchover with no migration.
 
 ### WSL2 specifics
 

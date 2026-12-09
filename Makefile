@@ -12,7 +12,8 @@
 #   make db-psql      psql into postgres
 #   make logs         follow compose logs
 #   make down         stop containers (keep data)
-#   make clean        stop containers + wipe volumes (postgres data, pnpm store)
+#   make clean        stop containers + wipe volumes (refuses while the V1
+#                     rollback volumes are declared; CLEAN_CONFIRM=1 overrides)
 #
 #   make test-shell   unit-test dev-infra shell scripts (bats; Docker mocked)
 #   make check-tools  host-runnable tool integrity check (mise vs node/pnpm/opencode/bun pins)
@@ -103,21 +104,35 @@ logs:
 down:
 	$(COMPOSE) down
 
+# Destructive clean. `down -v` removes EVERY named volume the project declares,
+# which now includes the V1 rollback snapshot (pnpm_store/dev_state/dev_cache,
+# declared-but-unmounted since the ADR 17 cutover) and the postgres data. The
+# compose service is the only volume-enumeration source available to make (the
+# engine adapter routes compose/select/reachable, not volume ls), so the guard
+# reads docker-compose.yml: while the V1 keys are still declared, refuse unless
+# CLEAN_CONFIRM=1. Remove the guard together with the keys after merge.
 clean:
+	@if grep -qE '^  (pnpm_store|dev_state|dev_cache):' docker-compose.yml && [ "$${CLEAN_CONFIRM:-}" != "1" ]; then \
+	  echo "refusing 'make clean': docker-compose.yml still declares the V1 rollback volumes (pnpm_store, dev_state, dev_cache)."; \
+	  echo "They are the rollback snapshot until this branch merges (ADR 17 decision 4)."; \
+	  echo "Re-run with CLEAN_CONFIRM=1 to wipe them anyway (also destroys postgres data)."; \
+	  exit 1; \
+	fi
 	$(COMPOSE) down -v
 
 # Standalone source-parity validator (scripts/check-pin-sync.sh). Asserts
-# .mise.toml <-> Dockerfile.dev parity for node/pnpm/bun, plus one per-service
-# opencode declared-vs-runtime verdict (opencode has no .mise.toml parity pin:
-# the declared value is the Dockerfile.dev ARG). Exit precedence 2>1>0
-# (INFRA>mismatch>match). 3 comparisons (3 pins x 1 Dockerfile) + 1 opencode
-# verdict. See openspec/changes/dev-infra-pin-sync/.
+# .mise.toml <-> Dockerfile.dev parity for node/pnpm/bun, plus one opencode
+# declared-vs-runtime verdict (opencode has no .mise.toml parity pin: the
+# declared value is always the Dockerfile.dev ARG; ADR 17). Exit precedence
+# 2>1>0 (INFRA>mismatch>match). 3 comparisons (3 pins x 1 Dockerfile) + 1
+# opencode verdict. See openspec/changes/dev-infra-pin-sync/.
 check-pin-sync:
 	bash scripts/check-pin-sync.sh
 
-# OMO pin gate (scripts/check-omo-version-sync.sh): per-service declared pin
-# parity (V1 root + .worktrees/opencode-v2) plus the loaded package cache.
-# Dedicated entry point for tasks.md group-1 references (DIA-261119-vioa
+# OMO pin gate (scripts/check-omo-version-sync.sh): pin parity inside the
+# canonical `dev` service tree (resolved from its compose working_dir) plus the
+# loaded package cache. Fails closed when the service or compose file is
+# absent. Dedicated entry point for tasks.md group-1 references (DIA-261119-vioa
 # task 1.6); test-config below also runs the script directly as a recipe step.
 check-omo-version-sync:
 	bash scripts/check-omo-version-sync.sh

@@ -3,16 +3,17 @@
 #   prettier --check, eslint, typecheck, JS tests (vitest), python pytest.
 #
 # Execution context:
-#   - inside the dev container -> run pnpm directly in /workspace
+#   - inside the dev container -> run pnpm directly in /workspace, no engine probe
 #   - on the host              -> delegate each step via the selected native
 #     compose command (scripts/container-engine.sh)
 #
-# An offline dev stack never blocks the delegated verification steps: if the
-# container is not running those steps print a warning and pass (start it
-# with `make up`, then push again). EXCEPTION: the F budget-gate range
-# backstop below is host-local and always blocking, so an offline push that
-# carries a budget violation is still refused. Each failing step aborts the
-# script with a non-zero exit code, which makes the hook block the push.
+# A push is ALWAYS verified (DIA-261119-cbjr): on the host with the dev stack
+# down the hook now BLOCKS with guidance to start it, instead of exiting 0 with
+# a skip line that silently passed the push from both contexts. The F
+# budget-gate range backstop below is host-local and runs before either
+# context is resolved, so an offline push carrying a budget violation is still
+# refused. Each failing step aborts the script with a non-zero exit code, which
+# makes the hook block the push.
 set -euo pipefail
 
 # Recursion guard (ana015): if this script is already running in the process
@@ -81,7 +82,7 @@ guard_no_home_qualt
 
 # F budget-gate range backstop (DIA-260903-o7n0): re-check every pushed commit
 # through the budget gate in always-blocking --range mode. Placed ABOVE the
-# container-down early exit (mirroring the home-qualt placement): the push
+# container-down block (mirroring the home-qualt placement): the push
 # must hit this check even when the dev stack is offline. Host-local
 # (bash/git/jq only, never delegated to the container) so it also covers
 # pushes made with --no-verify; the gate itself ignores BUDGET_GATE_MODE in
@@ -128,19 +129,23 @@ else
 fi
 
 # Host-side compose-config validation (PHASE 5, T12.3): client-side compose
-# validation runs above the container-down early-exit. It needs no daemon, so
-# the "offline dev stack never blocks" contract holds. A missing CLI blocks
-# the push with actionable guidance.
+# validation runs above the container-down block. It needs no daemon (only the
+# engine CLI), so it can still report a broken compose file before the stack
+# readiness check steers the developer to `make up`. A missing CLI blocks the
+# push with actionable guidance.
 if ! is_in_dev_container; then
   bash "$ROOT/scripts/check-compose-config.sh" || exit 1
 fi
 
 if is_in_dev_container; then
+  # In-container: the steps below run locally through run_workspace. No engine
+  # probe is attempted here - the engine may be absent from the image and the
+  # verification still has to happen.
   echo "== poetry-platform pre-push: running inside dev container =="
 else
   if ! container_running; then
-    echo "!! pre-push verification skipped: dev container not running (start with 'make up')"
-    exit 0
+    echo "!! pre-push blocked: dev container not running - start the stack with 'make up', then push again" >&2
+    exit 1
   fi
   echo "== poetry-platform pre-push: delegating to dev container =="
 fi

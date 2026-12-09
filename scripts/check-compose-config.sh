@@ -17,8 +17,8 @@ ENGINE_ADAPTER="$ROOT_DIR/scripts/container-engine.sh"
 # Source shared in-container detection (S6, DIA-260922-cp0m).
 source "$ROOT_DIR/scripts/in-container.sh"
 
-# Detect in-container: hostname "poetry-dev" signals the in-container path.
-# When running in-container, print a visible host-scoped note instead of
+# Detect in-container: the dev-container hostname signals the in-container
+# path. When running in-container, print a visible host-scoped note instead of
 # silently passing.
 if is_in_dev_container; then
   echo "NOTE: compose config validation is host-scoped and runs host-side via check-compose-config (see verify-pre-push.sh). Skipped in-container."

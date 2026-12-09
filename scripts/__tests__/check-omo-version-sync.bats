@@ -5,9 +5,8 @@ load test-helper
 setup() {
   export OMO_SYNC_ROOT="$BATS_TEST_TMPDIR/tree"
   # Hermetic cache seam: point the loaded-cache probe at a fixture path that
-  # does not exist yet, so the suite never reads the host ~/.cache/opencode
-  # (which differs per image -- pnpm-style in V1, npm-style in V2). Tests
-  # that exercise a layout plant their own tree under this root.
+  # does not exist yet, so the suite never reads the host ~/.cache/opencode.
+  # Tests that exercise a layout plant their own tree under this root.
   export OMO_CACHE_ROOT="$BATS_TEST_TMPDIR/cache/node_modules"
   mkdir -p "$OMO_SYNC_ROOT/.opencode"
   printf '%s\n' '{' '  "plugin": [' '    "oh-my-opencode-slim@2.2.19",' '  ]' '}' > "$OMO_SYNC_ROOT/.opencode/opencode.jsonc"
@@ -25,10 +24,10 @@ setup() {
   done
   printf 'sources\n' > "$omo/knowledge/ai-assist-sources.yaml"
   printf 'best\n' > "$omo/knowledge/opencode-best-practices.md"
-  # Default compose fixture: dev-v2 present with no working_dir, so the V2 tree
-  # resolves to /workspace (this root) per DIA-261125-p1kd. Tests that need a
-  # different resolution overwrite this file.
-  printf '%s\n' 'services:' '  dev-v2: {}' > "$OMO_SYNC_ROOT/docker-compose.yml"
+  # Default compose fixture: the canonical `dev` service present with no
+  # working_dir, so the audited tree resolves to /workspace (this root) per
+  # DIA-261125-p1kd. Tests that need a different resolution overwrite this file.
+  printf '%s\n' 'services:' '  dev: {}' > "$OMO_SYNC_ROOT/docker-compose.yml"
 }
 
 @test "OMO sync accepts aligned pins with all override files present" {
@@ -102,21 +101,20 @@ setup() {
   assert_output_contains "ai-assist-sources.yaml"
 }
 
-# ---- Task 1.3 (S1.1): per-service OMO sources (V1 root + V2 worktree) -------
-# Campaign DIA-261119-vioa. Design D2 INVARIANT: the gate resolves PER-SERVICE
-# sources (V1: root config + Dockerfile; V2: the v2 worktree's config and its
-# build source) instead of one global set, because V1 stays on 2.2.19 while the
-# V2 side moves to 3.0.7 together - a single cross-service equality is
-# forbidden, and a gate that resolves only the V1 root (never the worktree)
-# cannot fail on V2 drift. Fixture: V1 stays aligned (setup), V2-side config
-# and Dockerfile.dev drift against each other, so the run must exit non-zero
-# and name the V2 side.
-@test "OMO sync resolves per-service sources: V2 worktree pin drift fails while V1 stays aligned (task 1.3)" {
+# ---- Task 1.3 (S1.1): the audited sources come from the compose service -----
+# Campaign DIA-261119-vioa, retargeted by DIA-261119-cbjr (ADR 17: one `dev`
+# service). INVARIANT: the gate resolves the tree from the compose service
+# instead of assuming the repo root, so a service rooted elsewhere is audited
+# where it actually runs. Fixture: the `dev` service is rooted at a planted
+# subtree whose config and Dockerfile.dev drift against each other, so the run
+# must exit non-zero and name that tree.
+@test "OMO sync resolves the dev service tree: pin drift there fails (task 1.3)" {
   local v2opencode="$OMO_SYNC_ROOT/.worktrees/opencode-v2/.opencode"
   mkdir -p "$v2opencode/oh-my-opencode-slim/knowledge"
-  # The V2 tree now comes from the dev-v2 working_dir (DIA-261125-p1kd), so
-  # this fixture points that key at the worktree it plants below.
-  printf '%s\n' 'services:' '  dev-v2:' '    working_dir: /workspace/.worktrees/opencode-v2' > "$OMO_SYNC_ROOT/docker-compose.yml"
+  # The audited tree comes from the `dev` service working_dir
+  # (DIA-261125-p1kd), so this fixture points that key at the worktree it
+  # plants below.
+  printf '%s\n' 'services:' '  dev:' '    working_dir: /workspace/.worktrees/opencode-v2' > "$OMO_SYNC_ROOT/docker-compose.yml"
   printf '%s\n' '{' '  "plugin": [' '    "oh-my-opencode-slim@3.0.7",' '  ]' '}' > "$v2opencode/opencode.jsonc"
   # V2 build source + full override/knowledge layer, so a stricter
   # per-service gate sees every V2 file present: drift (config 3.0.7 vs image
@@ -132,33 +130,32 @@ setup() {
   run bash "$REPO_ROOT/scripts/check-omo-version-sync.sh"
 
   [ "$status" -ne 0 ] || {
-    echo "RED task 1.3: gate ignored the V2 worktree sources (V1 aligned at 2.2.19, V2 config 3.0.7 vs image 3.0.6) and exited 0" >&2
+    echo "RED task 1.3: gate ignored the resolved service tree (config 3.0.7 vs image 3.0.6) and exited 0" >&2
     return 1
   }
-  # The failure must name the V2 side (drifted value or worktree/dev-v2 path):
-  # a V1-only global-set failure cannot carry any of these.
-  [[ "$output" == *3.0.6* || "$output" == *[Ww]orktree* || "$output" == *dev-v2* ]] || {
-    echo "failure does not name the V2 source (expected 3.0.6 / worktree / dev-v2):" >&2
+  # The failure must name the resolved tree (drifted value or the worktree
+  # path): a root-only global-set failure cannot carry either.
+  [[ "$output" == *3.0.6* || "$output" == *[Ww]orktree* || "$output" == *service\ dev* ]] || {
+    echo "failure does not name the resolved service tree (expected 3.0.6 / worktree / service dev):" >&2
     echo "$output" >&2
     return 1
   }
 }
 
-# ---- V2 tree resolution from the dev-v2 service (DIA-261125-p1kd) ----------
-# The gate previously hardcoded .worktrees/opencode-v2. dev-v2 now roots at the
-# repository root, so the V2 tree is derived from the compose service's
-# working_dir (default /workspace when the key is absent), mapped from the
-# /workspace mount to the matching repo-relative directory.
+# ---- dev tree resolution from the compose service (DIA-261125-p1kd) --------
+# The audited tree is derived from the `dev` service's working_dir (default
+# /workspace when the key is absent), mapped from the /workspace mount to the
+# matching repo-relative directory.
 
-@test "OMO sync resolves dev-v2 with no working_dir to the repo root" {
-  printf '%s\n' 'services:' '  dev-v2:' '    image: poetry-platform-dev-v2:latest' > "$OMO_SYNC_ROOT/docker-compose.yml"
+@test "OMO sync resolves the dev service with no working_dir to the repo root" {
+  printf '%s\n' 'services:' '  dev:' '    image: poetry-platform-dev:2.3.2' > "$OMO_SYNC_ROOT/docker-compose.yml"
   run bash "$REPO_ROOT/scripts/check-omo-version-sync.sh"
   assert_status 0
-  assert_output_contains "ok: OMO pins aligned at 2.2.19 (V2 service dev-v2 at /workspace)"
+  assert_output_contains "ok: OMO pins aligned at 2.2.19 (service dev at /workspace)"
   assert_output_contains "ok: active OMO pins aligned at 2.2.19"
 }
 
-@test "OMO sync resolves dev-v2 with an explicit working_dir to that path" {
+@test "OMO sync resolves the dev service with an explicit working_dir to that path" {
   local v2="$OMO_SYNC_ROOT/v2tree"
   local v2omo="$v2/.opencode/oh-my-opencode-slim"
   mkdir -p "$v2omo/knowledge"
@@ -170,28 +167,31 @@ setup() {
   done
   printf 'sources\n' > "$v2omo/knowledge/ai-assist-sources.yaml"
   printf 'best\n' > "$v2omo/knowledge/opencode-best-practices.md"
-  printf '%s\n' 'services:' '  dev-v2:' '    working_dir: /workspace/v2tree' > "$OMO_SYNC_ROOT/docker-compose.yml"
+  printf '%s\n' 'services:' '  dev:' '    working_dir: /workspace/v2tree' > "$OMO_SYNC_ROOT/docker-compose.yml"
 
   run bash "$REPO_ROOT/scripts/check-omo-version-sync.sh"
 
   assert_status 0
-  assert_output_contains "ok: OMO pins aligned at 3.0.7 (V2 service dev-v2 at /workspace/v2tree)"
+  assert_output_contains "ok: OMO pins aligned at 3.0.7 (service dev at /workspace/v2tree)"
 }
 
-@test "OMO sync degrades to a skip when dev-v2 is absent" {
-  printf '%s\n' 'services:' '  dev:' '    image: poetry-platform-dev:latest' > "$OMO_SYNC_ROOT/docker-compose.yml"
+@test "OMO sync fails closed when the dev service is absent" {
+  # DIA-261119-cbjr: the degrade-to-skip branch is gone. With no `dev` service
+  # in the compose file the gate has nothing to audit and must SAY so, not
+  # exit 0 with a skip line (that was a vacuous green).
+  printf '%s\n' 'services:' '  postgres:' '    image: postgres:16-alpine' > "$OMO_SYNC_ROOT/docker-compose.yml"
   run bash "$REPO_ROOT/scripts/check-omo-version-sync.sh"
-  assert_status 0
-  assert_output_contains "skip: dev-v2 service not found in docker-compose.yml (V2 pin check skipped)"
-  assert_output_contains "ok: active OMO pins aligned at 2.2.19"
+  assert_status 2
+  assert_output_contains "fail: 'dev' service not found in docker-compose.yml"
+  assert_output_not_contains "skip:"
 }
 
-@test "OMO sync degrades to a skip when docker-compose.yml is absent" {
+@test "OMO sync fails closed when docker-compose.yml is absent" {
   rm "$OMO_SYNC_ROOT/docker-compose.yml"
   run bash "$REPO_ROOT/scripts/check-omo-version-sync.sh"
-  assert_status 0
-  assert_output_contains "skip: docker-compose.yml not found (V2 pin check skipped)"
-  assert_output_contains "ok: active OMO pins aligned at 2.2.19"
+  assert_status 2
+  assert_output_contains "fail: docker-compose.yml not found"
+  assert_output_not_contains "skip:"
 }
 
 # ---- Loaded-cache layouts (DIA-261119-vioa) --------------------------------
