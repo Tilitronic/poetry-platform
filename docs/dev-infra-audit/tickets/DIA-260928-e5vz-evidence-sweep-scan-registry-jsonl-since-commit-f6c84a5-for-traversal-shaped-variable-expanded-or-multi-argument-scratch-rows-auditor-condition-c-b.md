@@ -6,7 +6,7 @@ id: DIA-260928-e5vz
 title: "evidence sweep: scan registry.jsonl since commit f6c84a5 for traversal-shaped, variable-expanded or multi-argument .scratch rows (auditor condition C-B)"
 area: scripts
 severity: Medium
-status: OPEN
+status: CLOSED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: ""
 gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
@@ -128,3 +128,10 @@ store (`make session-analytics` over opencode stats/db), not this registry.
 This keeps the current decision justified (the clean-sweep outcome the Fix
 section describes), and it does NOT supersede the separate High-severity
 multi-argument rm ride-along finding (DIA-260928-rzty).
+
+## Closure - obsolete-v1 (V2-only cutover)
+
+The sweep target, `.opencode/session/registry.jsonl`, is cancelled by ADR 16 Decision 2,
+and capability minting - the only `.scratch` rows the sweep ever found - is removed with
+lib/capability.ts (ADR 16:167, campaign DIA-261112-exon). The recorded clean sweep stands
+as the final V1 state; with no surviving surface, no further row can qualify.

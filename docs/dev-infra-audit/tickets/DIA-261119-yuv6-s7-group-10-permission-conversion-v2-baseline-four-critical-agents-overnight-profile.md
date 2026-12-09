@@ -50,3 +50,19 @@ files and line references where known.>
 ## Re-verify
 
 > To be filled at re-verify time.
+
+## UPDATE (2026-12-09)
+
+The residual config items left outside the S7 permission conversion are assigned
+to **Wave 3, the V2-schema conversion**. They are listed here so S7 can close its
+permission scope without silently absorbing schema work:
+
+- `ai-specialist.temperature: 0.3` - agent-level schema field
+- the flat `mcp` map -> `mcp.servers`
+- `color: "info"` - must become a hex-only color
+- `apply_patch` - V2 tool-inventory item
+- the 23 `envsitter_*` permission keys - V2 tool-name conversion
+- `scout` - the built-in scout guard is disabled under V2
+
+No config file is edited by this section; it records the assignment and the wave
+that owns it.

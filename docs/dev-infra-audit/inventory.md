@@ -98,7 +98,7 @@ Present in the Makefile (`grep -oE '^[a-zA-Z][a-zA-Z0-9_-]*:'`): stack, build, u
 
 ## 9. Ticket Ledger
 
-`scripts/tickets stats` at this commit: 461 tickets total — OPEN 99, CLOSED 309, VERIFIED 28, DONE 17, COMPLETE 2, FIXED 2, IMPLEMENTED 2, DEFERRED 1, MONITOR 1; VALIDATE, E2E, BLOCKED, DISPATCHED and RUNNING are 0. Severity split: Medium 237, Major 119, Low 40, Critical 26, High 21, Blocker 8, Minor 6, Info 3. `docs/dev-infra-audit/tickets/` holds 464 `*.md` files: the 461 DIA tickets plus README.md, COORDINATION.md and \_TEMPLATE.md.
+`scripts/tickets stats` at this commit: 461 tickets total — OPEN 86, CLOSED 322, VERIFIED 28, DONE 17, COMPLETE 2, FIXED 2, IMPLEMENTED 2, DEFERRED 1, MONITOR 1; VALIDATE, E2E, BLOCKED, DISPATCHED and RUNNING are 0. Severity split: Medium 237, Major 119, Low 40, Critical 26, High 21, Blocker 8, Minor 6, Info 3. `docs/dev-infra-audit/tickets/` holds 464 `*.md` files: the 461 DIA tickets plus README.md, COORDINATION.md and \_TEMPLATE.md.
 
 ## 10. Secrets / Env Handling
 

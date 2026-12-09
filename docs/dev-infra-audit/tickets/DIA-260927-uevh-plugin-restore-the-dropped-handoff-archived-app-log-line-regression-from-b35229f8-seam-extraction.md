@@ -6,7 +6,7 @@ id: DIA-260927-uevh
 title: "plugin: restore the dropped handoff-archived app.log line (regression from b35229f8 seam extraction)"
 area: scripts
 severity: Major
-status: OPEN
+status: CLOSED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: ""
 gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
@@ -82,3 +82,10 @@ non-breaking for the suite.
     grep -n "handoff archived: ses_A" .opencode/plugins/__tests__/parallel-handoff.test.mjs
     cd .opencode/plugins/__tests__ && bun test    # or: make test-harness (Makefile:381-384)
     grep -n "DIA-260927-uevh" .opencode/CHANGELOG.yaml    # cited in the DIA-260926-ch1d entry summary
+
+## Closure - obsolete-v1 (V2-only cutover)
+
+The `handoff archived` app.log line and its seam (lib/handoff.ts plus the caller) are
+deleted with the automatic plugin handoff contract (ADR 16 Decision 2); app.log itself
+is gone because V2 has no ctx.client. Nothing replaced it - handoffs are manual slash
+commands with no archival path to log.

@@ -36,24 +36,24 @@ evidence: []
 
 ## Description
 
-`tool.execute.before` exposes only `{ args: any }`
-(`@opencode-ai/plugin/dist/index.d.ts:239-241`); there is no `parts` or
-`message` surface on tool-dispatch hooks, and the child prompt comes from
-`args.prompt`. Injection therefore must mutate text: the envelope is
-constructed at `.opencode/plugins/delegation-observer.ts:1927` and written
-back via `taskArgRecord.prompt = ...` at
-`.opencode/plugins/delegation-observer.ts:1951`.
+The V2 tool hook (runtime `@opencode/plugin` 2.3.2, `.opencode/package.json:3`)
+exposes `{ sessionID, tool, input, id }` on `ctx.tool.hook("execute.before", ...)`:
+there is no `parts` or `message` surface on tool-dispatch hooks, and the child
+prompt arrives as a tool ARGUMENT (`input.prompt`). Injection therefore must
+mutate text: the envelope is constructed in that hook and written back via
+`taskArgRecord.prompt = envelopeInject` at
+`.opencode/plugins/delegation-observer.ts:728`, from the authored text read at
+`.opencode/plugins/delegation-observer.ts:345`.
 
 Consequence: the injected block is indistinguishable from authored text,
 which is what let three fabrication incidents through
 (`.opencode/learnings/external-patterns/2026-10-22-orchestrator-envelope-fabrication.md`).
 
 Feasible alternative from the layer-4 recon: delete the write at
-`:1951`; keep the block for marker validation and pinning only; deliver
+`:728`; keep the block for marker validation and pinning only; deliver
 the envelope to the spawned child as a separate message after spawn
-(`tool.execute.after` already resolves the lane taskId; `ctx.client` is
-already used in the same reviewer-envelope block at
-`.opencode/plugins/delegation-observer.ts:1976`).
+(`ctx.tool.hook("execute.after", ...)` already captures the child session at
+`.opencode/plugins/delegation-observer.ts:747`).
 
 Risks to weigh:
 
@@ -71,7 +71,7 @@ re-homing is therefore unproven - a precondition for doing this work is
 establishing that render path.
 
 Note: the provenance line added in DIA-261023-d6b9
-(`.opencode/plugins/delegation-observer.ts:1937`) is the interim
+(`.opencode/plugins/delegation-observer.ts:446-447`) is the interim
 mitigation.
 
 ## Verification
@@ -93,3 +93,19 @@ mitigation.
 ## Re-verify
 
 > To be filled at re-verify time.
+
+## UPDATE (2026-12-09 V2 retarget)
+
+Removed from the premise: the V1 plugin SDK citation
+(`@opencode-ai/plugin/dist/index.d.ts:239-241`) and the `ctx.client`
+post-spawn-delivery example. The live hook contract is V2 `ToolHooks` on
+runtime 2.3.2 (`.opencode/package.json:3`): `ctx.tool.hook("execute.before", ...)`
+receives `{ sessionID, tool, input, id }` with `input` holding the tool
+ARGUMENTS only (ADR 16 ERRATA, 2026-12-04), and V2 has NO `ctx.client` - the
+diagnostics sink is stderr (`delegation-observer.ts:276-288`).
+
+Live remainder: the prompt mutation itself, still at
+`delegation-observer.ts:728` with the authored text read at `:345` (the live
+`taskArgRecord.prompt` line), and the fabrication risk it carries. A post-spawn
+delivery mechanism must be re-derived against the V2 hook surface; the
+`execute.after` hook at `:747` is the live anchor for the child session id.

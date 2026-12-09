@@ -6,7 +6,7 @@ id: DIA-260929-bgnw
 title: "ai-specialist gate token ownership under edit deny"
 area: scripts
 severity: Medium
-status: OPEN
+status: CLOSED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: ""
 gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
@@ -113,3 +113,11 @@ No new file, no new tool, no permission-key change.
     grep -c gate_token .opencode/session/registry.jsonl                 # 0 before one mint, >0 after
     cat .opencode/session/gate-tokens/ai-specialist-reviewed            # carries owner + timestamp after re-mint
     make test-config
+
+## Closure - obsolete-v1 (V2-only cutover)
+
+The section-10 gate token and its writer are CANCELLED (ADR 16 Decision 1 Layer 2:
+log_decision and the ctx.storage gate-token carrier are deleted). The replacement is a
+direct on-disk check - the routing gate verifies prior ai-specialist gate evidence in
+`.opencode/learnings/external-patterns/` and `docs/dev-infra-audit/tickets/` - so no
+token exists to own.

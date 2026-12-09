@@ -44,11 +44,12 @@ evidence: []
   the sanctioned scratch cleanup no longer raises a permission ask.
 - A coder lane running in a git worktree (batch D) whose scratch path is
   ABSOLUTE under the worktree root (e.g.
-  `/workspace/.slim/worktrees/<branch>/.scratch/...`) is NOT covered by either
+  `/workspace/.worktrees/<branch>/.scratch/...`) is NOT covered by either
   anchor and will raise the permission ask again.
 - An unanswered ask is what kills the lane: 300 s auto-reject
-  (`PERMISSION_STALL_TIMEOUT_MINUTES`, .opencode/plugins/needs-input-observer.ts
-  ~:316-323) -> `permission_auto_rejected` -> empty envelope / lost report.
+  (`PERMISSION_STALL_TIMEOUT_MINUTES`,
+  `.opencode/plugins/permission-ask-watchdog.ts:40-46`) -> the ask is rejected
+  -> empty envelope / lost report.
 
 ### Verified by
 
@@ -62,13 +63,13 @@ evidence: []
 ## Verification
 
 - [ ] the actual emitted worktree scratch command form is captured from a real
-      lane (evidence: registry row + command string)
+      lane (evidence: the command string from that lane's bash call)
 - [ ] an anchored allow for exactly that form is added to
       `agent.coder.permission.bash` and mirrored byte-identically into
       `agent.coder-escalated.permission.bash`
 - [ ] `make test-config` exit 0 with the lockstep validator green
-- [ ] a worktree coder lane performs its scratch cleanup with zero
-      `permission_asked` / `permission_auto_rejected` rows
+- [ ] a worktree coder lane performs its scratch cleanup with zero permission
+      asks
 
 ## Fix
 
@@ -77,3 +78,16 @@ evidence: []
 ## Re-verify
 
 > To be filled at re-verify time.
+
+## UPDATE (2026-12-09 V2 retarget)
+
+Removed from the premise: the `needs-input-observer.ts` auto-reject citation and
+the `.slim/worktrees` path example, both deleted/renamed in the V2 cutover. The
+watchdog is now `.opencode/plugins/permission-ask-watchdog.ts` (same
+`PERMISSION_STALL_TIMEOUT_MINUTES`, same 5-minute default), the worktree base is
+`.worktrees/`, and the V1 `permission_asked` / `permission_auto_rejected`
+registry rows no longer exist (ADR 16), so the evidence requirement is restated
+as the observed command string plus zero asks.
+
+Live remainder: the CAUSE B residual itself - an absolute `.scratch` path under
+a worktree root is outside both anchored allows and still asks.

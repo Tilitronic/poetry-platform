@@ -6,7 +6,7 @@ id: DIA-260916-z5pf
 title: "Optimize archive-aware jsonl cross-check for bounded interactive latency"
 area: dev-infra
 severity: Medium
-status: OPEN
+status: CLOSED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: ""
 gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
@@ -70,3 +70,10 @@ Verdict: UNSAFE_AS_SPECIFIED - the repo over-engineering audit's P8 proposal (de
 - The named replacement is itself a deletion target: Makefile:329-330 runs `bash scripts/session-log render`, so deleting session-log breaks `make session-log-render` unless that target is relocated first.
 - .opencode/scripts/jsonl-stats.sh:69-128 implements the A3 dangling-delegation and C3 orphan-dispatch detectors over the append-only registry; scripts/session-query.mjs cannot express them - port or retain before deleting.
   Honest cost: ~351 lines, but they are not duplicates (Makefile dependency + two unique detectors); deletion as specified breaks a make target and drops two checks.
+
+## Closure - obsolete-v1 (V2-only cutover)
+
+`.opencode/scripts/jsonl-cross-check.sh` and the JSONL journal it read (registry.jsonl /
+messages.jsonl, lib/registry.ts, lib/stall-sweep.ts) are deleted by ADR 16 Decision 2,
+together with their Makefile targets. Nothing replaced it - there is no cross-check
+job left to bound.

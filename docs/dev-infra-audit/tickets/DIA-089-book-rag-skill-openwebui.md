@@ -10,7 +10,7 @@ id: DIA-089
 title: "add the book_rag skill and connect it to OpenWebUI (hybrid RAG over local engineering textbooks)"
 area: skills
 severity: Medium
-status: OPEN
+status: CLOSED
 blocked_by: [] # DIA-NNN refs, or empty
 discovered: 2026-08-10
 source: inventory
@@ -124,3 +124,9 @@ Phase C (retrieval quality + integration, depends on Phase B functional):
 
 Dependency note: do NOT start Phase B until Phase A investigation is
 closed. Status stays OPEN with phases noted.
+
+## Closure - obsolete-v1 (V2-only cutover)
+
+The V1 `book-rag` skill surface (`.opencode/skills/book-rag/`: SKILL.md, the
+`query_rag.py` retrieval scripts, its OpenWebUI hybrid-RAG contract and the `rag`
+command) is absent from the V2 tree. Nothing replaced it: capability removed.

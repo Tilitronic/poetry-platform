@@ -45,12 +45,9 @@ recoverable.
 
 ## Problem
 
-- The 2026-09-17 campaign ran three lanes under this ticket ID
-  (`.opencode/session/messages.jsonl` rows with task_ref
-  "Recon audit file states campaign ticket DIA-260917-bm5k", "Query DIA
-  ticket ledger campaign ticket DIA-260917-bm5k", "Persist audit verification
-  findings campaign ticket DIA-260917-bm5k") but produced no
-  audit-verification artifact:
+- The 2026-09-17 campaign produced no audit-verification artifact:
+  `git log --since=2026-09-17 --until=2026-09-18 --oneline` shows only the two
+  side-workstream commits filed under this ID (below), and
   `grep -rn "audit verification" knowledge/ .opencode/learnings/` returns 0
   hits outside this ticket's own title/README.
 - The only durable outputs filed under this ticket are unrelated to audit
@@ -95,10 +92,21 @@ make test-config                          # exit 0
 
 ## References
 
-- `.opencode/session/messages.jsonl` (task_ref rows for the three campaign lanes, 2026-09-17)
+- `git log --since=2026-09-17 --until=2026-09-18 --oneline` (the only two commits filed under this ID: `e1c038d8`, `55837f2c`)
 - `.opencode/learnings/external-patterns/2026-09-17-skills-lock-extension-gate.md:4` (side workstream filed under this ticket)
 - `.opencode/learnings/external-patterns/2026-08-01-aihero-vertical-slice-alignment.md:17` (only 2026-08-01 audit record found)
 - Commits `e1c038d8` (M6 note), `55837f2c` (skills-lock learnings)
+
+## UPDATE (2026-12-09 V2 retarget)
+
+Removed from the premise: the campaign-lane reconstruction, which relied on
+`.opencode/session/messages.jsonl` task_ref rows. That journal is cancelled
+(ADR 16), and the file is a gitignored V1 leftover, so it is not evidence.
+
+Rebound to live artifacts: `git log` for the two commits filed under this ID
+(`e1c038d8`, `55837f2c`), the on-disk learnings files quoted above, and the
+`grep` result over `knowledge/` + `.opencode/learnings/`. Scopes (a), (b) and
+(c) are live and unchanged.
 
 ## Update 2026-09-17 -- M6 decision (prod image postponed)
 

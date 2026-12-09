@@ -6,7 +6,7 @@ id: DIA-260926-9p7x
 title: "surface blocked lanes: orchestrator reads ticker.json on wake and resumes via DIA-099 instead of silent death"
 area: scripts
 severity: Major
-status: OPEN
+status: CLOSED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: ""
 gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
@@ -68,3 +68,11 @@ evidence: []
 ## Fix
 
 > To be completed when the fix is implemented.
+
+## Closure - obsolete-v1 (V2-only cutover)
+
+The `.opencode/session/ticker.json` `waiting[]` queue this ticket consumed was written
+by needs-input-observer.ts, which ADR 16 deletes; only the ask-timeout watchdog
+survives (`.opencode/plugins/permission-ask-watchdog.ts`) and it writes no queue. The
+replacement is the native V2 `permission.request.list` / `form.list` API, so no
+repo-side ticker reader is needed.

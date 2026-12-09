@@ -59,15 +59,15 @@ Candidate A):
 
 Scope (3 slices, from the ana023 Candidate A proposal):
 
-- **Slice 1 - unify the plugin test harnesses**: the
-  `.opencode/plugins/__tests__/parallel-handoff.test.mjs` and
-  `needs-input-observer.dia189.test.mjs` are bun harnesses; the
-  `batch-d-infra.test.mjs` is a node harness; the DIA-189 follow-up introduced
-  a third harness flavor. Unify under one runner (bun or node) and wire all of
-  them host-side into `make test-config` (precedent: DIA-085 wiring decision
-  was "manual in-container", DIA-189 harness). Add an RLM data-reduce step to
-  each harness so large fixture outputs are compressed before assertion (apply
-  the DIA-181 pattern to test assertions).
+- **Slice 1 - unify the plugin test harnesses**: the live plugin suites under
+  `.opencode/plugins/__tests__/` run on bun (18 `*.test.mjs` files, reached only
+  in-container via `make test-harness`), while the `scripts/__tests__/` suites
+  (`batch-d-infra`, `routing-order-gate`, `envelope-gate`, `destination-policy`,
+  `tripwire-classifier`) run on node and are already wired into `make test-config`.
+  Unify both under one runner and wire the bun set host-side into `make test-config`
+  (precedent: DIA-085 wiring decision was "manual in-container"). Add an RLM
+  data-reduce step to each harness so large fixture outputs are compressed before
+  assertion (apply the DIA-181 pattern to test assertions).
 - **Slice 2 - RLM workflow guard**: codify the threshold at which
   analyzer/conspecter lanes MUST invoke the data-reducer skill before reading
   source data (>100 KB / ~2000 lines). Currently advisory (skill-level
@@ -99,3 +99,15 @@ Acceptance criteria at fix time:
 ## Re-verify
 
 > To be filled at re-verify time.
+
+## UPDATE (2026-12-09 V2 retarget)
+
+Removed from the premise: Slice 1's named harnesses
+(`.opencode/plugins/__tests__/parallel-handoff.test.mjs` and
+`needs-input-observer.dia189.test.mjs`) were deleted with the V1 plugin surface
+(ADR 16), so the "three harness flavors" framing is void.
+
+Live remainder: Slice 1 now unifies the 18 live bun `*.test.mjs` suites with the
+five node `scripts/__tests__/` suites (retargeted in the Slice 1 bullet above).
+Slices 2 (RLM workflow guard) and 3 (harness observability) are live and
+unchanged.

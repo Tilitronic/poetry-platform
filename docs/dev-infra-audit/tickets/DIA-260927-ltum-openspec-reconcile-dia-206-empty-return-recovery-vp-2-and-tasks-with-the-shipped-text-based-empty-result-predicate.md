@@ -6,7 +6,7 @@ id: DIA-260927-ltum
 title: "openspec: reconcile dia-206 empty-return-recovery VP-2 and tasks with the shipped text-based empty-result predicate"
 area: scripts
 severity: Low
-status: OPEN
+status: CLOSED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: ""
 gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
@@ -106,3 +106,11 @@ Acceptance: the change's validation points pass as written against HEAD.
     grep -n "NO_TEXT_RESULT\|SILENT_FAILURE" openspec/changes/dia-206-empty-return-recovery/proposal.md
     grep -n "hasKnownResult && resultLen === 0" .opencode/plugins/delegation-observer.ts   # spec agrees with this line
     make test-config
+
+## Closure - obsolete-v1 (V2-only cutover)
+
+The ground truth this reconciliation targeted - the text-based empty-result predicate
+(`empty_result_detected` / `status: NO_TEXT_RESULT`) in `delegation-observer.ts` - is
+deleted with the V1 journal/observability tier (ADR 16), so the change can no longer be
+reconciled against shipped code. Nothing replaced it:
+`openspec/changes/dia-206-empty-return-recovery/` is now an orphan record.

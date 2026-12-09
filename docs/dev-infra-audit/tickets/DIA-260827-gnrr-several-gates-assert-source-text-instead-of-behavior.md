@@ -36,11 +36,11 @@ evidence: []
 
 ## Description
 
-scripts/test-ticket-gate.sh:3-28 is a static probe; 44-100 pass on grep literals and comments. scripts/**tests**/test-config-wiring.bats:16-22 searches the entire Makefile despite claiming to check the test-config recipe body. Impact: dead code/comments/references in unrelated targets can keep a gate green after real wiring or runtime behavior breaks.
+`scripts/__tests__/test-config-wiring.bats:16-22` searches the entire Makefile despite claiming to check the test-config recipe body. Impact: dead code/comments/references in unrelated targets can keep the wiring gate green after real wiring breaks.
 
 ## Verification
 
-Makefile parsing scoped to recipe blocks; plugin grep checks replaced with real hook execution using controlled ticket fixtures.
+Makefile parsing scoped to recipe blocks.
 
 ## Fix
 
@@ -49,3 +49,12 @@ Makefile parsing scoped to recipe blocks; plugin grep checks replaced with real 
 ## Re-verify
 
 > To be filled at re-verify time.
+
+## UPDATE (2026-12-09 V2 retarget)
+
+Removed from the premise: `scripts/test-ticket-gate.sh` is RETIRED (Makefile
+test-config comment: it grepped the section-10 correlation code that was deleted,
+and its two remaining checks asserted literals inside a now-deleted function).
+
+Live remainder: `scripts/__tests__/test-config-wiring.bats:16-22`, which still
+searches the whole Makefile instead of the test-config recipe body.

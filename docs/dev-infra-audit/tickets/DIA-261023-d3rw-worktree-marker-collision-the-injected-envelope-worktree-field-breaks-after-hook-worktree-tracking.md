@@ -6,7 +6,7 @@ id: DIA-261023-d3rw
 title: "WORKTREE marker collision: the injected envelope worktree field breaks after-hook worktree tracking"
 area: opencode-config
 severity: Medium
-status: OPEN
+status: CLOSED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: DIA-261023-d6b9
 gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
@@ -84,3 +84,11 @@ Origin: layer-4 recon (code-navigator) during DIA-261023-d6b9.
 ## Re-verify
 
 > To be filled at re-verify time.
+
+## Closure - obsolete-v1 (V2-only cutover)
+
+`extractWorktreeMarker` and `sessionWorktrees` (the V1 after-hook worktree tracking plus
+the DIA-220 apoptosis cleanup that consumed it) are deleted in the V2 cutover. The
+envelope still injects an informational `worktree: <path>` field
+(`delegation-observer.ts:448`), but no extractor reads markers, so the collision cannot
+fire.

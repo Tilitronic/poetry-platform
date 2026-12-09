@@ -37,14 +37,17 @@ evidence: []
 ## Description
 
 The plugin LOC ceilings in `scripts/budget-baselines.json` were frozen on
-2026-09-09 at prod 5900 / shell 4037 (measured then: prod 5814). Live today:
-prod 7546 / shell 4148 = +1646 / +111 over the frozen ceilings, after 351
+2026-09-09 at prod 5900 / shell 4037 (measured then: prod 5814). Live at this
+ticket's filing (2026-10-23, V1): prod 7546 / shell 4148 = +1646 / +111 over the
+frozen ceilings, after 351
 commits of legitimate feature growth. The gate never compared feature
 commits, so the ceiling is an aged snapshot, but any refactor commit now
 blocks fail-closed because both prior campaigns (DIA-260903-o7n0,
 DIA-260909-zeik) are CLOSED.
 
-Measured per-file growth since 2026-09-09 (plugin src/ unless noted):
+Measured per-file growth since 2026-09-09 (plugin src/ unless noted; VOID post-V1 -
+every module in this table except routing-gate.ts and ticket-gate.ts was deleted in the
+V2 cutover; see UPDATE):
 
 | File                       | Growth |
 | -------------------------- | ------ |
@@ -144,3 +147,17 @@ Review-fix pass (same session, developer-accepted findings, 2026-10-23):
 ## Re-verify
 
 > To be filled at re-verify time.
+
+## UPDATE (2026-12-09 V2 retarget)
+
+The LOC baseline must be RE-MEASURED post-V1 before this finding can be sized.
+The table above measured growth into modules that no longer exist (registry.ts,
+journal-persistence.ts, permission-fast-resolve.ts, stall-sweep.ts, handoff.ts),
+so +1646 / +111 is a V1 number.
+
+Re-measured with the gate's own definition (`delegation-observer.ts` as prod +
+shell, single-level `lib/*.ts` as prod): prod 2294 / shell 915 against ceilings
+prod 7800 / shell 4300. The ceilings are no longer exceeded, so the re-baseline
+decision itself is moot and the live question is whether the ceilings should be
+lowered to keep the gate meaningful. Sizing the shrink follow-up waits on a
+fresh measurement and on the post-V1 seam list, not on the V1 table.

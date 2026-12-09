@@ -123,18 +123,21 @@ How to reproduce / confirm the defect:
    the keyboard, each ask stalls the lane until the DIA-098 R3 watchdog
    auto-rejects (default PERMISSION_STALL_TIMEOUT_MINUTES=5).
 
-2. **Confirm from logs (post-hoc):** grep the session registries for
-   permission events during the overnight window 00:30-01:00Z on 2026-08-15
-   across the four coder sessions listed above:
-   - `grep -i "permission" .opencode/session/registry.jsonl` - look for
-     `permission_asked_logged` rows (every ask is logged per DIA-098 R3)
-     and `permission_auto_rejected` rows (watchdog timeouts proving the ask
-     stalled without a human).
-   - `grep -i "permission" .opencode/session/messages.jsonl` - semantic
-     events referencing permission asks / auto-rejects in the same window.
+2. **Confirm from live evidence (post-hoc):** the V1 session journals are gone
+   (ADR 16), so the ask history must be reconstructed from committed artifacts
+   rather than from logged permission rows:
+   - `git log --since=2026-08-15 --until=2026-08-16 --oneline` - the commit
+     trail for the overnight window: which of the four lanes landed work and
+     which produced only bookkeeping.
+   - `make test-shell` -> `scripts/__tests__/overnight.bats` - the S1 oracle
+     proves the exported profile still carries all 15 deny rules and the
+     approved allow set, and S2 proves the fail-closed shape; a green run shows
+     the config gap stays closed.
+   - `bash scripts/overnight.sh --help` - the live allow/deny set a lane actually
+     receives.
 
-   A cluster of `permission_asked_logged` rows attributable to the four
-   overnight coder sessions during that window confirms the defect.
+   A green suite while a supervised overnight window still surfaces asks keeps
+   this ticket OPEN; no asks in that window is the confirmation.
 
 3. **Config gap check (static):** inspect the coder agent's permission block
    in `.opencode/opencode.jsonc` (and the effective merged config via
@@ -199,3 +202,18 @@ this ticket), pre-commit hook enforced (no --no-verify).
 > end-to-end `scripts/overnight.sh` launch asserting 15/15 deny in a live
 > overnight window has not been observed by a human. Status stays OPEN
 > until that long-run re-verification completes.
+
+## UPDATE (2026-12-09 V2 retarget)
+
+Removed from the premise: Verification step 2's registry greps
+(`permission_asked_logged` / `permission_auto_rejected` rows in
+`.opencode/session/registry.jsonl` and `.opencode/session/messages.jsonl`).
+Both journals are cancelled by ADR 16 and no V2 telemetry row of that shape is
+written, so the post-hoc ask history cannot be reconstructed from logs.
+
+Live remainder: step 2 now uses git history for the overnight window plus the
+`overnight.bats` S1/S2 payload proofs and the `scripts/overnight.sh` exported
+set; steps 1 and 3 are unchanged, and the long-run supervised-window
+confirmation is still the open item. Their `.slim/worktrees/*` references are the
+V1 worktree base - the live base is `.worktrees/` (see DIA-260927-vw0o), so read
+them as `.worktrees/*`.

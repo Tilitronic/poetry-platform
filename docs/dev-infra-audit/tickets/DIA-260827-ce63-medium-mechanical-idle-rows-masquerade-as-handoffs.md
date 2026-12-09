@@ -6,7 +6,7 @@ id: DIA-260827-ce63
 title: "[MEDIUM] Mechanical idle rows masquerade as handoffs"
 area: opencode-config
 severity: Medium
-status: OPEN
+status: CLOSED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: ""
 gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
@@ -53,3 +53,10 @@ Fix: use a distinct event type or add explicit handoff_written:false.
 ## Re-verify
 
 > To be filled at re-verify time.
+
+## Closure - obsolete-v1 (V2-only cutover)
+
+The V1 journal that carried these rows is cancelled by ADR 16 (Decision 2:
+registry.jsonl / messages.jsonl and lib/registry.ts deleted), and the V2 plugin has
+no `handoff` event path at all - handoffs are the manual `/make-handoff` +
+`/read-handoff` pair. Nothing replaced the row class: it cannot be emitted.

@@ -6,7 +6,7 @@ id: DIA-260918-ok9m
 title: "Investigate slash-new preset inheritance without fork"
 area: scripts
 severity: Medium
-status: OPEN
+status: CLOSED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: ""
 gate_state: "grilled" # grilled | waived | bypassed | partial | skipped
@@ -74,3 +74,11 @@ switched when divergent.
 - Focused T1/T3/T5 11/11 pass exit 0; test-config PASS (78 PASS, 359/359).
 - Residual: full-suite fails pre-existing; wiring registration proof
   deferred; S1 spike still open.
+
+## Closure - obsolete-v1 (V2-only cutover)
+
+The spike under test, `.opencode/plugins/preset-model-guard.ts`, is deleted in the V2
+plugin consolidation (ADR 16 Decision 3: one delegation-observer plugin). The
+`openspec/changes/dia-260918-ok9m-s1-switchmodel-guard/` record survives but nothing
+ships, and no repo-side preset/model guard replaced it - model resolution belongs to
+the V2 host and OMO 3.0.7.

@@ -38,11 +38,11 @@ evidence: []
 
 Post-audit cleanup item 3 from ponytail audit /tmp/architecture-review-20260909-170245.html (ephemeral; substance carried here). Parent context: DIA-260903-o7n0 de-bloat + observer-lib extraction work. Item 1 ALREADY FIXED at 420ce4f.
 
-Extract repeated workspace-cleanup retry loops from 16 Bun suites into helpers/plugin-harness.mjs. Today 16 Bun suites duplicate the same tmpdir cleanup with retry/backoff (fs.rm with retries, EAGAIN/EBUSY handling, setTimeout loops). Centralize into a shared helper: `cleanupWorkspace` or `createTempWorkspace`/`cleanupTempWorkspace` pair in .opencode/plugins/**tests**/helpers/plugin-harness.mjs.
+Extract repeated workspace-cleanup retry loops from the live 18 Bun suites into helpers/plugin-harness.mjs. Today those suites duplicate the same tmpdir cleanup with retry/backoff (fs.rm with retries, EAGAIN/EBUSY handling, setTimeout loops). Centralize into a shared helper: `cleanupWorkspace` or `createTempWorkspace`/`cleanupTempWorkspace` pair in `.opencode/plugins/__tests__/helpers/plugin-harness.mjs`.
 
 Estimated savings: -120..-200 LOC deduplicated. The helper already hosts mockOpencodePlugin / harness scaffolds per DIA-260903-o7n0 disposition D - extend it, do not create a new helper file.
 
-Guard (MANDATORY): do NOT delete the 7 extracted production modules, capability loader guards, or independent checksum logic. This ticket is test-helper extraction only - no production module deletions.
+Guard (MANDATORY): do NOT delete the 7 extracted production modules. This ticket is test-helper extraction only - no production module deletions.
 
 Constraints from DIA-260903-o7n0 disposition:
 
@@ -54,12 +54,12 @@ Source: ponytail audit item 3, DIA-260903-o7n0 follow-up. Campaign ticket DIA-26
 
 ## Verification
 
-- [ ] 16 Bun suites no longer contain inline cleanup retry loops (grep for retry/fs.rm loops confined to helper)
-- [ ] helpers/plugin-harness.mjs exports cleanup helper(s) and all 16 suites import it
+- [ ] The 18 Bun suites no longer contain inline cleanup retry loops (grep for retry/fs.rm loops confined to helper)
+- [ ] helpers/plugin-harness.mjs exports cleanup helper(s) and all 18 suites import it
 - [ ] Helper handles EAGAIN/EBUSY with bounded retries, removes path from exit-handler registry on success
-- [ ] 7 extracted production modules, capability loader guards, checksum logic untouched
+- [ ] The 7 extracted production modules untouched
 - [ ] LOC delta -120..-200 verified via git diff --stat
-- [ ] All 16 Bun suites pass with helper in place
+- [ ] All 18 Bun suites pass with helper in place
 
 ## Fix
 
@@ -68,3 +68,15 @@ Source: ponytail audit item 3, DIA-260903-o7n0 follow-up. Campaign ticket DIA-26
 ## Re-verify
 
 > To be filled at re-verify time.
+
+## UPDATE (2026-12-09 V2 retarget)
+
+Removed from the premise: the capability-loader guards and the independent
+checksum logic named in the mandatory guard. Both were deleted with the V1
+plugin surface (ADR 16 - capability minting and the SHA256 handoff checksum are
+cancelled), so there is nothing left to protect.
+
+Live remainder: the extraction itself, now against the live 18 Bun suites (the
+premise's "16 suites" was the V1 count) and the still-present
+`helpers/plugin-harness.mjs`; the 7 extracted production modules remain the
+do-not-delete set.

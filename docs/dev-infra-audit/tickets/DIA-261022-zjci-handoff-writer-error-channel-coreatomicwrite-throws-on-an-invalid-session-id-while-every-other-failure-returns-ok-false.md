@@ -6,7 +6,7 @@ id: DIA-261022-zjci
 title: "handoff writer error channel: coreAtomicWrite throws on an invalid session id while every other failure returns ok:false"
 area: opencode-config
 severity: Medium
-status: OPEN
+status: CLOSED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: ""
 gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
@@ -82,3 +82,10 @@ public API.
 
 > To be filled at re-verify time.
 > Absorbed scope (audit DIA-261022-5n2v): DIA-261022-m6l8 - the two unawaited app.log promises at this same handoff seam; .catch(() => {}) is already the neighbouring convention, so no separate ticket.
+
+## Closure - obsolete-v1 (V2-only cutover)
+
+`.opencode/plugins/lib/handoff.ts` - including `coreAtomicWrite` and the
+invalid-session-id throw weighed here against its `{ok, ...}` contract - is deleted with
+the automatic handoff contract (ADR 16 Decision 2). Nothing replaced it: the function
+does not exist, and handoff files are written by the manual `/make-handoff` command.
