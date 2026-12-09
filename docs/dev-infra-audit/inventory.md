@@ -38,21 +38,21 @@ Legs, in log order:
 1. `scripts/check-pin-sync.sh` — 4 ok / 0 fail / 0 skip (node 24.18.0, pnpm 10.33.0, opencode V2 2.3.2, bun 1.4.2, all parity with Dockerfile.dev).
 2. `scripts/check-host-jq.sh` — 1 ok / 0 fail.
 3. `scripts/check-host-lsp.sh` — 4 ok / 0 fail (typescript-language-server 5.3.0, yaml-language-server 1.24.0, pyright 1.1.411, rust-analyzer 1.97.1).
-4. `scripts/__tests__/bats-wrapper.sh` — `bash -n` over the auto-discovered shell set (44 `scripts/*.sh`, `.opencode/scripts/*.sh`, `dev-entrypoint.sh`, `test-helper.bash`, `scripts/tickets`), `node --check` over `scripts/context7-docs.mjs`, then the bats suites.
+4. `scripts/__tests__/bats-wrapper.sh` — `bash -n` over the auto-discovered shell set (41 `scripts/*.sh`, `.opencode/scripts/*.sh`, `dev-entrypoint.sh`, `test-helper.bash`, `scripts/tickets`), `node --check` over `scripts/context7-docs.mjs`, then the bats suites.
 
-Measured TAP: plan `1..711`, 711 `ok`, 0 `not ok`, 16 skipped by design. 50 suite files live under `scripts/__tests__/`. Wrapper warning (non-fatal): vendored bats-core is v1.11.0 while the wrapper pins v1.14.0.
+Measured TAP: plan `1..688`, 688 `ok`, 0 `not ok`, 16 skipped by design (W2-A2 measurement; the retired `validate-output-contracts.sh` leaves the suite count untouched). 48 suite files live under `scripts/__tests__/`. Wrapper warning (non-fatal): vendored bats-core is v1.11.0 while the wrapper pins v1.14.0.
 
 ### 4.2 `make test-config` — exit 0
 
 Prerequisites (`test-config: test-interview test-skills test-typecheck`):
 
-- `scripts/test-interview-enforcement.sh` — 5 checks PASS.
+- `scripts/test-interview-enforcement.sh` — 4 checks PASS (the former Check 4 moved into `test-builtin-containment.sh` P2; DIA-261112-exon W2-A2).
 - `.opencode/scripts/validate-skills.sh` — 23 passed / 0 failed / 36 warnings.
 - `npx --no-install tsc --noEmit -p .opencode/plugins/tsconfig.json` — 0 diagnostics.
 
-Recipe legs, in log order: `validate-opencode-config.sh` (3 JSONC configs valid, deny-first contract over 13 in-scope agents), `check-omo-version-sync.sh` (pins aligned at 3.0.7), `validate-agent-names.sh`, `validate-output-contracts.sh`, `validate-reviewer-sections.sh`, `check-orchestrator-prompt-drift.sh`, `validate-plugin-loads.sh`, `test-builtin-containment.sh`, `validate-memory-shelf.sh`, `validate-changelog.sh`, `validate-dia-mentions.sh`, `validate-model-ids.sh`, `audit-agent-tool-coverage.sh .opencode/opencode.jsonc` (19 agents audited, 0 gaps, 390 warnings), then five node suites — `batch-d-infra.test.mjs` (55 pass), `routing-order-gate.test.mjs` (40), `envelope-gate.test.mjs` (5), `destination-policy.test.mjs` (7), `tripwire-classifier.test.mjs` (6) — then `validate-observer-dedupe.sh` and `validate-plugin-structure.sh`.
+Recipe legs, in log order: `validate-opencode-config.sh` (3 JSONC configs valid, deny-first contract over 13 in-scope agents), `check-omo-version-sync.sh` (pins aligned at 3.0.7), `validate-agent-names.sh`, `validate-reviewer-sections.sh` (M1/M2 output-contract blocks + the M3 Falsification section: 3 passed — the separate `validate-output-contracts.sh` leg was folded into it in DIA-261112-exon W2-A2), `check-orchestrator-prompt-drift.sh`, `validate-plugin-loads.sh`, `test-builtin-containment.sh` (its N3 §9-row check was dropped in W2-A2: `validate-agent-names.sh` invariant 2 owns that lockstep on the parsed §9 column), `validate-memory-shelf.sh`, `validate-changelog.sh`, `validate-dia-mentions.sh`, `validate-model-ids.sh`, `audit-agent-tool-coverage.sh .opencode/opencode.jsonc` (19 agents audited, 0 gaps, 390 warnings), then five node suites — `batch-d-infra.test.mjs` (55 pass), `routing-order-gate.test.mjs` (40), `envelope-gate.test.mjs` (5), `destination-policy.test.mjs` (7), `tripwire-classifier.test.mjs` (6) — then `validate-observer-dedupe.sh` and `validate-plugin-structure.sh`.
 
-Aggregate measured: 54 `PASS:` lines, 0 `FAIL:`, 113 node subtests passing, 0 failing. Compose validation is deliberately NOT part of this gate; the recipe prints that it is host-scoped.
+Aggregate measured: 50 `PASS:` lines, 0 `FAIL:`, 113 node subtests passing, 0 failing. Compose validation is deliberately NOT part of this gate; the recipe prints that it is host-scoped.
 
 ### 4.3 Other declared gate targets
 
@@ -79,9 +79,9 @@ Present in the Makefile (`grep -oE '^[a-zA-Z][a-zA-Z0-9_-]*:'`): stack, build, u
 
 ## 6. scripts/ and Test Suites
 
-- `scripts/` holds 44 `*.sh` files plus the extension-less CLIs `changelog-add`, `changelog-render`, `tickets`, `allocate-id`, `opencode-dev`.
+- `scripts/` holds 41 `*.sh` files plus the extension-less CLIs `changelog-add`, `changelog-render`, `tickets`, `allocate-id`, `opencode-dev`.
 - `.opencode/scripts/` holds `validate-opencode-config.sh`, `validate-skills.sh` and `lib/`.
-- `scripts/__tests__/` holds 50 `*.bats` suites, `bats-wrapper.sh`, `test-helper.bash`, `check-bats-vendor-drift.sh` and the node/mjs suites used by test-config.
+- `scripts/__tests__/` holds 48 `*.bats` suites, `bats-wrapper.sh`, `test-helper.bash`, `check-bats-vendor-drift.sh` and the node/mjs suites used by test-config.
 
 ## 7. Docker
 
@@ -91,8 +91,8 @@ Present in the Makefile (`grep -oE '^[a-zA-Z][a-zA-Z0-9_-]*:'`): stack, build, u
 
 ## 8. Test Infrastructure
 
-- bats (make test-shell): 50 suites, TAP plan 1..711 as measured above.
-- Plugin surface: `bun test` from `.opencode/plugins` → 254 pass / 0 fail / 464 expect() calls across 17 files; `npx tsc --noEmit -p .opencode/plugins/tsconfig.json` → 0 diagnostics.
+- bats (make test-shell): 48 suites, TAP plan 1..688 as measured above.
+- Plugin surface: `bun test` from `.opencode/plugins` → 258 pass / 0 fail / 479 expect() calls across 18 files; `npx tsc --noEmit -p .opencode/plugins/tsconfig.json` → 0 diagnostics.
 - Vitest: configs exist in apps/author-studio, packages/data-contracts, packages/editor-engine and packages/phonetics-core; 6 `*.test.ts` files were found. The turbo `test` task was not executed in this measurement.
 - Pytest: tests directories exist for apps/api-server (2 `test_*.py`), packages/analytics-pipeline (2) and packages/phonetics-core (3); `scripts/verify-python.sh` runs ruff + pytest for all three (`verify_package` calls at the end of the script). `make test-python` was not executed in this measurement.
 

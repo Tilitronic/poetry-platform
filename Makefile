@@ -263,7 +263,8 @@ test-config: test-interview test-skills test-typecheck
 	bash .opencode/scripts/validate-opencode-config.sh
 	bash scripts/check-omo-version-sync.sh
 	bash scripts/validate-agent-names.sh
-	bash scripts/validate-output-contracts.sh
+	# DIA-261112-exon W2-A2: validate-output-contracts.sh was folded into
+	# validate-reviewer-sections.sh (same artifact class, assertion-for-assertion).
 	bash scripts/validate-reviewer-sections.sh
 	bash scripts/check-orchestrator-prompt-drift.sh
 	# DIA-261119-ui01: the 2.3.2 loader only accepts the V2 { id, setup } default

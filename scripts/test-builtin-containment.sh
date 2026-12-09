@@ -15,7 +15,10 @@
 #   N1. No bare "meta-task" / "[meta-task]" entry remains in the whitelist
 #       array (marker alone must NOT authorize engineering work).
 #   N2. The orchestrator task allow-list admits no build/plan/scout lane.
-#   N3. AGENTS.md section 9 table lists build/plan/scout (S1 lockstep).
+#
+# N3 (AGENTS.md §9 lists build/plan/scout) is deliberately NOT here: it is a
+# duplicate of scripts/validate-agent-names.sh invariant 2, which parses the
+# §9 Internal-name column (DIA-261112-exon W2-A2).
 #
 # Run: bash scripts/test-builtin-containment.sh
 # Wired into `make test-config` (DIA-260831-h3i4) — must exit 0.
@@ -25,7 +28,6 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OPENCODE="$ROOT/.opencode/opencode.jsonc"
 GATE="$ROOT/.opencode/plugins/lib/ticket-gate.ts"
-AGENTS_MD="$ROOT/AGENTS.md"
 
 fail=0
 pass() { echo "PASS: $1"; }
@@ -155,14 +157,12 @@ else
   pass "N1 no bare meta-task marker in whitelist array"
 fi
 
-# --- N3: AGENTS.md section 9 rows ---
-for name in build plan scout; do
-  if grep -Fq "\`$name\`" "$AGENTS_MD"; then
-    pass "N3 AGENTS.md section 9 lists \`$name\`"
-  else
-    fail_check "N3 AGENTS.md section 9 missing \`$name\`"
-  fi
-done
+# --- N3 (AGENTS.md §9 rows: build/plan/scout) is NOT checked here ---
+# The §9 lockstep for those three names is owned by scripts/validate-agent-names.sh
+# invariant 2 ("every S2∪S3-declared name appears in §9"): build/plan/scout are
+# `agent` keys in .opencode/opencode.jsonc (S2), so dropping any §9 row hard-fails
+# that validator - on the PARSED Internal-name column, not on whole-file backtick
+# text. Duplicating it here (DIA-261112-exon W2-A2 dedup) added no coverage.
 
 if [ "$fail" -ne 0 ]; then
   echo "FAIL: builtin containment gate failed." >&2

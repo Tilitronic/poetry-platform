@@ -5,17 +5,21 @@
 #   2. Banned "one-step" / momentum phrases are gone from the openspec-propose
 #      skill and the /opsx-* commands.
 #   3. The openspec-propose skill leads with interview-first language.
-#   4. No tdd-cycle / test-package direct-coder command blocks in opencode.jsonc
-#      (DIA-260831-h3i4 F2 containment).
-#   5. The boss fast-path opt-in gate exists in orchestrator_append.md (the live
+#   4. The boss fast-path opt-in gate exists in orchestrator_append.md (the live
 #      prompt file; boss_append.md was deleted as a dead duplicate - DIA-160).
+#
+# The former Check 4 (no tdd-cycle / test-package direct-coder command blocks,
+# DIA-260831-h3i4 F2) was a raw-text proxy for two keys that
+# scripts/test-builtin-containment.sh P2 already asserts on the PARSED
+# `command` map - same invariant, same hard-fail semantics, but not fooled by a
+# comment naming the retired keys. Dropped here in DIA-261112-exon W2-A2 so the
+# invariant has one owner.
 # Run from the repo root: bash scripts/test-interview-enforcement.sh
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 OMO="$ROOT/.opencode/oh-my-opencode-slim.jsonc"
-OPENCODE="$ROOT/.opencode/opencode.jsonc"
 SKILL="$ROOT/.opencode/skills/openspec-propose/SKILL.md"
 CMD_PROPOSE="$ROOT/.opencode/commands/opsx-propose.md"
 CMD_NEW="$ROOT/.opencode/commands/opsx-new.md"
@@ -119,43 +123,21 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# Check 4 (DIA-260831-h3i4 F2): direct-coder TDD/test shortcuts are GONE from
-# opencode.jsonc. tdd-cycle + test-package carried agent:coder bindings that
-# execute as coder with no task() dispatch, so the DIA-217 ticket gate never
-# fired. TDD now flows through @coder lane dispatch (with ticket) via the
-# tdd-craftsman skill; tests via make test-*. Neither block may reappear.
+# Check 4: boss fast-path opt-in gate present
 # ---------------------------------------------------------------------------
 check4_ok=1
-if grep -Fq '"tdd-cycle"' "$OPENCODE"; then
-    echo "  'tdd-cycle' command block present in opencode.jsonc (direct-coder bypass)" >&2
-    check4_ok=0
-fi
-if grep -Fq '"test-package"' "$OPENCODE"; then
-    echo "  'test-package' command block present in opencode.jsonc (direct-coder bypass)" >&2
-    check4_ok=0
-fi
-if [ "$check4_ok" -eq 1 ]; then
-    pass "Check 4: no tdd-cycle / test-package direct-coder blocks in opencode.jsonc"
-else
-    fail "Check 4: no tdd-cycle / test-package direct-coder blocks in opencode.jsonc"
-fi
-
-# ---------------------------------------------------------------------------
-# Check 5: boss fast-path opt-in gate present
-# ---------------------------------------------------------------------------
-check5_ok=1
 if ! grep -Fq "fast-path approved" "$BOSS_APPEND"; then
     echo "  'fast-path approved' missing from orchestrator_append.md" >&2
-    check5_ok=0
+    check4_ok=0
 fi
 if ! grep -Fq "NEVER auto-classifies" "$BOSS_APPEND"; then
     echo "  'NEVER auto-classifies' missing from orchestrator_append.md" >&2
-    check5_ok=0
+    check4_ok=0
 fi
-if [ "$check5_ok" -eq 1 ]; then
-    pass "Check 5: orchestrator_append.md contains fast-path opt-in gate ('fast-path approved' + 'NEVER auto-classifies')"
+if [ "$check4_ok" -eq 1 ]; then
+    pass "Check 4: orchestrator_append.md contains fast-path opt-in gate ('fast-path approved' + 'NEVER auto-classifies')"
 else
-    fail "Check 5: orchestrator_append.md contains fast-path opt-in gate ('fast-path approved' + 'NEVER auto-classifies')"
+    fail "Check 4: orchestrator_append.md contains fast-path opt-in gate ('fast-path approved' + 'NEVER auto-classifies')"
 fi
 
 # ---------------------------------------------------------------------------

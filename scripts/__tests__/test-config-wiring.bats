@@ -48,11 +48,15 @@ require_analyzer_docs() {
     || { echo "Makefile still wires deleted validate-handoff.sh" >&2; return 1; }
   # DIA-261112-exon (W2-A): validate-decision-variants.sh and
   # validate-grilling-gate.sh are retired (YAGNI) - the target must no longer
-  # wire either.
-  for retired in validate-decision-variants validate-grilling-gate; do
+  # wire either. W2-A2 folds validate-output-contracts.sh into
+  # validate-reviewer-sections.sh, so that invocation is retired too.
+  for retired in validate-decision-variants validate-grilling-gate validate-output-contracts; do
     ! grep -qF -- "bash scripts/$retired.sh" "$REPO_ROOT/Makefile" \
       || { echo "Makefile still wires deleted $retired.sh" >&2; return 1; }
   done
+  # The merge survivor must stay wired: its M1/M2 checks are the only place the
+  # analyzer/conspecter output-contract blocks are validated.
+  assert_file_contains "$REPO_ROOT/Makefile" "bash scripts/validate-reviewer-sections.sh"
   # Pre-existing baseline preserved: validate-opencode-config.sh still wired.
   assert_file_contains "$REPO_ROOT/Makefile" "bash .opencode/scripts/validate-opencode-config.sh"
 }
