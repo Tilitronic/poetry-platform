@@ -1481,3 +1481,9 @@
 - **Change:** W3-C plus W3-D1: drop the V1 transitional plugin shims and close the wave-3 review findings (overnight fail-closed preflight, zero-V1-key gate, native commands key, non-vacuous zero-agent audit, fail-closed config gates, observer vision route restored)
 - **Files:** .opencode/plugins - scripts/overnight.sh - .opencode/opencode.jsonc - .opencode/scripts/lib/jsonc-parse.js - .opencode/scripts/validate-opencode-config.sh - scripts/test-builtin-containment.sh - scripts/validate-observer-dedupe.sh - scripts/audit-agent-tool-coverage.sh - docs/opencode-v2-migration-audit-register.md
 - **Verification:** manual
+
+## 2026-12-09 - DIA-261112-exon: config
+
+- **Change:** W3-D2 (fb0d43fe) plus the W3-D3 closure commit: drop the stale overnight-profile reference and dead plugin fallbacks, resolve the destructive baseline PER ACTIVE AGENT in the launcher preflight (R-01), and land the Wave 3 doc/process residuals (register table shape, changelog provenance, learnings outcome row)
+- **Files:** .opencode/plugins/lib/formatter.ts - .opencode/plugins/lib/routing-gate.ts - .opencode/scripts/lib/jsonc-parse.js - scripts/overnight.sh - scripts/__tests__/overnight.bats - docs/opencode-v2-migration-audit-register.md - .opencode/learnings/index.md
+- **Verification:** manual

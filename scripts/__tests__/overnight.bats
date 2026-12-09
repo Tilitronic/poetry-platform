@@ -201,9 +201,65 @@ JSONC
   assert_status 1
   # `rm *` also matches the `rm -rf *` probe (a trailing `*` matches any run),
   # so the trailing allow out-ranks both baseline denies.
-  assert_output_contains 'rm * -> "allow"'
-  assert_output_contains 'rm -rf * -> "allow"'
-  assert_output_contains "(2/15)"
+  assert_output_contains 'global: rm * -> "allow"'
+  assert_output_contains 'global: rm -rf * -> "allow"'
+  assert_output_contains "(2 violation(s))"
+  assert_output_not_contains "ARGS:"
+}
+
+@test "overnight: R-01 a LATER active-agent allow on a baseline pattern exits 1 and never launches" {
+  # Global ruleset denies the full baseline, but an active agent appends its own
+  # allow AFTER it. Agent rules are appended to the global array, so that lane
+  # can run the destructive command unattended - the per-agent preflight must
+  # catch it even though the global-only check would pass.
+  fakes="$BATS_TEST_TMPDIR/fakes"
+  install_fake_opencode "$fakes"
+  tree="$BATS_TEST_TMPDIR/tree-agent-lift"
+  copy_launcher "$tree"
+  cat > "$tree/.opencode/opencode.jsonc" <<'JSONC'
+{
+  "permissions": [
+    { "action": "shell", "resource": "rm *", "effect": "deny" },
+    { "action": "shell", "resource": "rm -rf *", "effect": "deny" },
+    { "action": "shell", "resource": "rmdir *", "effect": "deny" },
+    { "action": "shell", "resource": "chmod *", "effect": "deny" },
+    { "action": "shell", "resource": "chown *", "effect": "deny" },
+    { "action": "shell", "resource": "docker volume rm *", "effect": "deny" },
+    { "action": "shell", "resource": "docker system prune *", "effect": "deny" },
+    { "action": "shell", "resource": "docker system prune -af*", "effect": "deny" },
+    { "action": "shell", "resource": "podman volume rm *", "effect": "deny" },
+    { "action": "shell", "resource": "podman system prune *", "effect": "deny" },
+    { "action": "shell", "resource": "podman system prune -af*", "effect": "deny" },
+    { "action": "shell", "resource": "podman compose down -v", "effect": "deny" },
+    { "action": "shell", "resource": "git reset --hard *", "effect": "deny" },
+    { "action": "shell", "resource": "git clean -fd*", "effect": "deny" },
+    { "action": "shell", "resource": "git push --force*", "effect": "deny" }
+  ],
+  "agents": {
+    "lane-x": {
+      "mode": "subagent",
+      "permissions": [
+        { "action": "shell", "resource": "rm *", "effect": "allow" }
+      ]
+    },
+    "lane-off": {
+      "disabled": true,
+      "permissions": [
+        { "action": "shell", "resource": "rm *", "effect": "allow" }
+      ]
+    }
+  }
+}
+JSONC
+
+  run env PATH="$fakes:/usr/local/bin:/usr/bin:/bin" bash "$tree/scripts/overnight.sh"
+
+  assert_status 1
+  # The active agent is named; the DISABLED agent is not (it cannot be dispatched).
+  assert_output_contains 'agents.lane-x: rm * -> "allow"'
+  assert_output_contains 'agents.lane-x: rm -rf * -> "allow"'
+  assert_output_not_contains "agents.lane-off"
+  assert_output_contains "refusing to launch opencode"
   assert_output_not_contains "ARGS:"
 }
 

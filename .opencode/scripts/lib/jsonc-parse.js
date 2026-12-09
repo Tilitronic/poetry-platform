@@ -567,13 +567,20 @@ if (args[0] === '--doc-drift') {
   process.exit(0);
 }
 
-// --- Overnight launcher preflight (DIA-261119-yuv6 F-01) ---------------------
+// --- Overnight launcher preflight (DIA-261119-yuv6 F-01, R-01) ---------------
 // An unattended `opencode --auto` run auto-approves everything that is NOT
 // explicitly denied, so the destructive baseline must resolve to `deny` under
 // V2 last-match evaluation - key presence is not enough (a later allow rule
 // out-ranks an earlier deny). The launcher passes the patterns it owns; the
 // resolution reuses this library's parser and resolver, so no second JSONC
 // tokenizer exists in the tree.
+//
+// R-01 (W3-D3): the check is PER AGENT, not global-only. Agent rules are
+// APPENDED to the global array, so an active agent can lift a global deny with
+// its own later allow; resolving only `cfg.permissions` would pass a config
+// where that lane can run a destructive baseline command unattended. Every
+// ACTIVE agent (`disabled !== true`) is therefore resolved over
+// [...cfg.permissions, ...(agent.permissions ?? [])].
 if (args[0] === '--deny-baseline') {
   const file = args[1];
   const baseline = args.slice(2);
@@ -592,20 +599,42 @@ if (args[0] === '--deny-baseline') {
     console.error(`FAIL  ${file}: no native V2 "permissions" ruleset (got ${JSON.stringify(cfg.permissions)})`);
     process.exit(1);
   }
+  const unresolved = (ruleset) =>
+    baseline
+      .map((pattern) => {
+        const effect = resolveEffect(ruleset, 'shell', pattern);
+        return { pattern, effect };
+      })
+      .filter((r) => r.effect !== 'deny');
+
   const problems = [];
-  for (const pattern of baseline) {
-    const effect = resolveEffect(cfg.permissions, 'shell', pattern);
-    if (effect !== 'deny') {
-      problems.push(`${pattern} -> ${effect === undefined ? 'no matching rule' : `"${effect}"`}`);
+  for (const r of unresolved(cfg.permissions)) {
+    problems.push(`global: ${r.pattern} -> ${r.effect === undefined ? 'no matching rule' : `"${r.effect}"`}`);
+  }
+  // Per-agent pass: a disabled agent cannot be dispatched, so its rules cannot
+  // lift anything at runtime; every other agent gets its own resolution.
+  const agents = cfg.agents && typeof cfg.agents === 'object' ? cfg.agents : {};
+  let activeAgents = 0;
+  for (const [name, agent] of Object.entries(agents)) {
+    if (!agent || typeof agent !== 'object' || agent.disabled === true) continue;
+    activeAgents += 1;
+    const own = Array.isArray(agent.permissions) ? agent.permissions : [];
+    const effective = [...cfg.permissions, ...own];
+    for (const r of unresolved(effective)) {
+      problems.push(
+        `agents.${name}: ${r.pattern} -> ${r.effect === undefined ? 'no matching rule' : `"${r.effect}"`}`
+      );
     }
   }
   if (problems.length > 0) {
-    console.error(`FAIL  ${file}: destructive baseline is not fully denied (${problems.length}/${baseline.length}):`);
+    console.error(`FAIL  ${file}: destructive baseline is not fully denied (${problems.length} violation(s)):`);
     for (const p of problems) console.error(`  - ${p}`);
-    console.error('fix: every baseline pattern must resolve to "deny" (a later allow rule overrides an earlier deny)');
+    console.error('fix: every baseline pattern must resolve to "deny" for the global ruleset AND every active agent (a later allow rule overrides an earlier deny; append the deny after the allow, never delete the allow)');
     process.exit(1);
   }
-  console.log(`ok: ${baseline.length}/${baseline.length} destructive baseline patterns resolve to deny`);
+  console.log(
+    `ok: ${baseline.length}/${baseline.length} destructive baseline patterns resolve to deny (global + ${activeAgents} active agents)`
+  );
   process.exit(0);
 }
 
