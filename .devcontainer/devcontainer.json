@@ -23,7 +23,7 @@
   "postCreateCommand": [
     "bash",
     "-c",
-    "pnpm install && bash scripts/gen-jsconfig.sh > jsconfig.json"
+    "pnpm install && npm --prefix .opencode install && bash scripts/gen-jsconfig.sh > jsconfig.json"
   ],
   "forwardPorts": [9000, 8000, 3000],
   "remoteUser": "dev"

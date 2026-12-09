@@ -444,7 +444,7 @@
 
 | Status      | Count |
 | ----------- | ----- |
-| OPEN        | 86    |
+| OPEN        | 85    |
 | DONE        | 15    |
 | VALIDATE    | 0     |
 | E2E         | 0     |
@@ -453,7 +453,7 @@
 | FIXED       | 2     |
 | IMPLEMENTED | 2     |
 | VERIFIED    | 29    |
-| CLOSED      | 289   |
+| CLOSED      | 290   |
 | BLOCKED     | 0     |
 | DISPATCHED  | 0     |
 | RUNNING     | 0     |

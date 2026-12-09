@@ -8,7 +8,7 @@
 #   make presets      list available preset names (registry keys)
 #   make preset       DEPRECATED stub (exit 2, writes nothing)
 #   make dev          start all app services (turbo run dev)
-#   make install      pnpm install inside the dev container
+#   make install      pnpm install + the .opencode dependency install, in the dev container
 #   make db-psql      psql into postgres
 #   make logs         follow compose logs
 #   make down         stop containers (keep data)
@@ -84,8 +84,15 @@ preset:
 dev:
 	$(COMPOSE) exec -it --user dev dev pnpm dev
 
+# .opencode is a SEPARATE dependency tree: its manifest is tracked
+# (.opencode/package.json) while node_modules and the lockfile stay local, so
+# the root pnpm install never covers it. Without the second step a fresh clone
+# has no plugin SDK and the 2.3.2 loader cannot resolve @opencode/plugin
+# (DIA-261204-l2kw). `npm install` reconciles against the manifest, so
+# re-running this target is a no-op rather than a rebuild.
 install:
 	$(COMPOSE) exec -it --user dev dev pnpm install
+	$(COMPOSE) exec -it --user dev dev npm --prefix .opencode install
 
 db-psql:
 	$(COMPOSE) exec postgres psql -U $${POSTGRES_USER:-poetry} -d $${POSTGRES_DB:-poetry}

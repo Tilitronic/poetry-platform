@@ -6,7 +6,7 @@ id: DIA-261204-l2kw
 title: "opencode deps durability: track .opencode/package.json and .opencode/.gitignore, keep the lockfile and node_modules ignored, and wire npm --prefix .opencode install into make install and devcontainer postCreateCommand"
 area: scripts
 severity: Medium
-status: OPEN
+status: CLOSED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: ""
 gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
@@ -17,7 +17,7 @@ discovered: 2026-12-04
 source: inventory
 date: 2026-12-04
 created: 2026-12-04
-updated: 2026-12-08
+updated: 2026-12-09
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -146,3 +146,59 @@ The ticket's own subject is still untouched: track .opencode/package.json and
 package install (`npm --prefix .opencode install`) into the install target and
 the devcontainer postCreateCommand. This update records evidence only; it does
 not close the ticket.
+
+## Closure (2026-12-09) - W3-A: manifest tracked, both bootstrap surfaces wired
+
+Every item of this ticket's own subject is now in place. Nothing about the
+fetch-source slice is re-claimed here (see the scope note at the end).
+
+1. `.opencode/package.json` is TRACKED. Its `package.json` line is removed from
+   `.opencode/.gitignore`, so the manifest commits and every clone/worktree
+   carries it.
+2. `.opencode/.gitignore` is TRACKED. It ignores itself, so it was staged with
+   an explicit `git add -f`; the point is lesson L20260825-007 - an untracked
+   ignore file is why fresh worktrees bootstrapped differently from the main
+   checkout.
+3. The lockfile and node_modules stay IGNORED: `node_modules`,
+   `package-lock.json` and `bun.lock` keep their rules. Measured:
+   `git check-ignore -q --no-index .opencode/node_modules` exit 0,
+   `... .opencode/package-lock.json` exit 0,
+   `... .opencode/package.json` exit 1 (no rule matches any more).
+4. The manifest is minimal and V2-clean, unchanged by this slice: its only
+   dependency is `@opencode/plugin` 2.3.2 and `@opencode-ai/plugin` 1.19.6 is
+   absent. It was already clean, so no edit was needed.
+5. `make install` now runs `npm --prefix .opencode install` after the root
+   `pnpm install`, in the dev service.
+6. `.devcontainer/devcontainer.json` `postCreateCommand` is now
+   `pnpm install && npm --prefix .opencode install && bash scripts/gen-jsconfig.sh > jsconfig.json`.
+7. Idempotency was measured, not assumed: the first run removed the 18 stale V1
+   packages (`@opencode-ai/plugin` 1.19.6 plus its transitive tree) and the
+   third run printed `up to date, audited 276 packages in 785ms`.
+
+Evidence, measured in the dev container (poetry-dev-v2) on this working tree
+on top of da7661bf:
+
+- `make test-config` -> exit 0 -> last line
+  `validate-plugin-structure.sh: all structural gates PASS`; zero FAIL/not-ok
+  lines; its `==> typecheck .opencode/plugins` prerequisite printed with no
+  diagnostics.
+- `make test-shell` -> exit 0 -> `1..695`, 695 ok, 0 not ok (5 of them the new
+  `scripts/__tests__/opencode-deps-durability.bats`).
+- `bun test` (in `.opencode/plugins/__tests__`) -> exit 0 -> `258 pass` /
+  `0 fail` / `479 expect() calls`, 18 files.
+- `npx tsc --noEmit` (in `.opencode/plugins`) -> exit 0 -> 0 diagnostic lines.
+- The new suite is discriminating, not descriptive: with `Makefile` and
+  `devcontainer.json` restored to HEAD, cases 4 and 5 (the two wiring
+  assertions) fail; the tracked-file cases cannot pass at HEAD either, because
+  neither `.opencode/package.json` nor `.opencode/.gitignore` exists there.
+
+Scope note, so the status is not read wider than it is: the end-to-end
+fetch-source invocation residual recorded in section 2 above (no real URL
+fetch, no disk write) belongs to the prerequisite plugin slice, and the two
+accepted review residuals in section 3 stand unchanged. Neither is claimed
+closed here, and neither is part of this ticket's subject.
+
+Status: CLOSED. The `## Verification` block above was never authored (template
+placeholder only), so the criteria applied are the subject restated in the two
+earlier status-decision sections - and each one is now met with the evidence
+listed above.
