@@ -11,8 +11,8 @@
 # The script greps the hoisted orchestrator prompt
 # (.opencode/oh-my-opencode-slim/orchestrator.md) for REQUIRED delegation-rule
 # markers and fails the config gate when any marker is missing, when the prompt
-# file is missing, or when an audited preset (mimo-balanced /
-# openai-first-cost-balanced) carries an inline orchestrator.prompt - an inline
+# file is missing, or when the audited preset (mimo-balanced) carries an
+# inline orchestrator.prompt - an inline
 # copy silently overrides the md at runtime (OMO 3.0.7 precedence).
 #
 # Isolation strategy (validate-agent-names.bats convention): every test builds
@@ -95,13 +95,15 @@ write_prompt() {
 }
 
 # write_config <file> [inline_preset] [inline_prompt]:
-# writes a minimal JSONC config with the 2 audited presets and NO inline
+# writes a minimal JSONC config with the audited preset and NO inline
 # orchestrator.prompt - the hoisted md is the single source post-ADR-16.
-# Passing inline_preset re-adds an inline prompt to that one preset, which is
+# Passing inline_preset re-adds an inline prompt to that preset, which is
 # exactly the silent-override hazard the checker must reject.
+# DIA-261119-yuv6: the registry is down to mimo-balanced (the openai-only
+# preset was retired), so the fixture carries exactly that one preset.
 write_config() {
   local file="$1" inline_name="${2:-}" inline_prompt="${3:-}"
-  local names=(mimo-balanced openai-first-cost-balanced)
+  local names=(mimo-balanced)
   local name
   {
     printf '{\n  "presets": {\n'
@@ -112,9 +114,7 @@ write_config() {
       else
         printf '        "variant": "high"\n'
       fi
-      printf '      }\n    }'
-      [ "$name" = "openai-first-cost-balanced" ] || printf ','
-      printf '\n'
+      printf '      }\n    }\n'
     done
     printf '  }\n}\n'
   } > "$file"
@@ -177,8 +177,7 @@ write_config_agents() {
     printf '{\n'
     [ -z "$agents_json" ] || printf '  "agents": %s,\n' "$agents_json"
     printf '  "presets": {\n'
-    printf '    "mimo-balanced": { "orchestrator": { "model": "test/model" } },\n'
-    printf '    "openai-first-cost-balanced": { "orchestrator": { "model": "test/model" } }\n'
+    printf '    "mimo-balanced": { "orchestrator": { "model": "test/model" } }\n'
     printf '  }\n}\n'
   } > "$file"
 }
@@ -203,7 +202,7 @@ run_checker() {
   SLIM_JSONC="$dir/ok.jsonc" ORCH_PROMPT_MD="$dir/orchestrator.md" run bash "$CHECKER"
 
   assert_status 0
-  assert_output_contains "2 preset(s) checked, 7 markers each, 0 gaps"
+  assert_output_contains "1 preset(s) checked, 7 markers each, 0 gaps"
   assert_output_contains "no inline prompt"
   assert_output_not_contains "FAIL"
 }
@@ -293,14 +292,13 @@ run_checker() {
 @test "check-orchestrator-prompt-drift: inline orchestrator.prompt reappearing in a preset FAILS (silent override)" {
   dir="$(fixture_dir)"
   write_prompt "$dir"
-  write_config "$dir/inline.jsonc" openai-first-cost-balanced "$FULL_PROMPT"
+  write_config "$dir/inline.jsonc" mimo-balanced "$FULL_PROMPT"
 
   SLIM_JSONC="$dir/inline.jsonc" ORCH_PROMPT_MD="$dir/orchestrator.md" run bash "$CHECKER"
 
   assert_status 1
-  assert_output_contains "FAIL: openai-first-cost-balanced: inline orchestrator.prompt present"
+  assert_output_contains "FAIL: mimo-balanced: inline orchestrator.prompt present"
   assert_output_contains "silently overrides"
-  assert_output_not_contains "FAIL: mimo-balanced"
 }
 
 @test "check-orchestrator-prompt-drift: missing prompt file FAILS (prompt gone entirely)" {
@@ -319,7 +317,7 @@ run_checker() {
   cat > "$dir/nopreset.jsonc" <<JSONC
 {
   "presets": {
-    "mimo-balanced": {
+    "some-other-preset": {
       "orchestrator": {}
     }
   }
@@ -329,7 +327,7 @@ JSONC
   SLIM_JSONC="$dir/nopreset.jsonc" ORCH_PROMPT_MD="$dir/orchestrator.md" run bash "$CHECKER"
 
   assert_status 1
-  assert_output_contains "FAIL: openai-first-cost-balanced: preset missing from config"
+  assert_output_contains "FAIL: mimo-balanced: preset missing from config"
 }
 
 @test "check-orchestrator-prompt-drift: JSONC comments and trailing commas are tolerated" {
@@ -341,13 +339,8 @@ JSONC
 {
   // a comment before presets
   "presets": {
+    /* block comment */
     "mimo-balanced": {
-      "orchestrator": {
-        "model": "test/model",
-      },
-    },
-    "openai-first-cost-balanced": {
-      /* block comment */
       "orchestrator": {
         "model": "test/model",
       },
@@ -359,7 +352,7 @@ JSONC
   SLIM_JSONC="$dir/commenty.jsonc" ORCH_PROMPT_MD="$dir/orchestrator.md" run bash "$CHECKER"
 
   assert_status 0
-  assert_output_contains "2 preset(s) checked, 7 markers each, 0 gaps"
+  assert_output_contains "1 preset(s) checked, 7 markers each, 0 gaps"
 }
 
 @test "check-orchestrator-prompt-drift: invalid JSONC exits 1 (config defect, not INFRA)" {
@@ -387,7 +380,7 @@ JSONC
   dir="$(fixture_dir)"
   write_prompt "$dir"
   # Only mimo-balanced present in the fixture config: scoping the audit to it
-  # must not report the absent openai-first-cost-balanced preset.
+  # must not report any other preset.
   cat > "$dir/one.jsonc" <<JSONC
 {
   "presets": {
@@ -442,7 +435,7 @@ JSONC
   assert_output_not_contains "FAIL"
   # Hard constraint for the implementer: new routing statistics may only be
   # APPENDED to the existing summary tokens, never replace them.
-  assert_output_contains "2 preset(s) checked, 7 markers each, 0 gaps"
+  assert_output_contains "1 preset(s) checked, 7 markers each, 0 gaps"
   assert_output_contains "no inline prompt"
 }
 
@@ -535,9 +528,6 @@ JSONC
     "mimo-balanced": {
       "orchestrator": { "model": "test/model" },
       "researcher": { "orchestratorPrompt": "Route research to the researcher lane." }
-    },
-    "openai-first-cost-balanced": {
-      "orchestrator": { "model": "test/model" }
     }
   }
 }
@@ -860,9 +850,6 @@ MD
     "mimo-balanced": {
       "orchestrator": { "model": "test/model" },
       "coder": { "prompt": "Inline lane body copy that is dead config." }
-    },
-    "openai-first-cost-balanced": {
-      "orchestrator": { "model": "test/model" }
     }
   }
 }

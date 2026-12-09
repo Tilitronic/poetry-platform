@@ -82,8 +82,28 @@ plugin_array() {
       out += c;
     }
     const cfg = JSON.parse(out);
+    // Fail closed (DIA-261119-yuv6): a plugin-related key the gate does not
+    // recognize would make every entry list empty and pass the duplicate check
+    // vacuously. The V2 key is `plugins`; `plugin` is the deprecated V1 alias.
+    const RECOGNIZED = ["plugins", "plugin"];
+    const pluginish = Object.keys(cfg).filter((k) => /plugin/i.test(k) && !RECOGNIZED.includes(k));
+    if (pluginish.length > 0) {
+      console.error("unrecognized plugin key(s): " + pluginish.join(", "));
+      process.exit(1);
+    }
     const configured = cfg.plugins ?? cfg.plugin;
-    const entries = Array.isArray(configured) ? configured : [];
+    // A config that declares no plugin array at all is not a plugin manifest
+    // (the preset registry). "null" tells the caller nothing was checked here;
+    // the caller fails closed when NO listed config declares one.
+    if (configured === undefined) {
+      process.stdout.write("null");
+      process.exit(0);
+    }
+    if (!Array.isArray(configured)) {
+      console.error("recognized plugin key is not an array");
+      process.exit(1);
+    }
+    const entries = configured;
     const pkgs = entries.map((e) => {
       if (typeof e === "string") return e;
       if (Array.isArray(e)) return typeof e[0] === "string" ? e[0] : "";
@@ -95,13 +115,23 @@ plugin_array() {
 }
 
 fail=0
+checked=0
 for cfg in "${CONFIGS[@]}"; do
   if [ ! -f "$cfg" ]; then
     echo "FAIL  listed config layer not found: $cfg" >&2
     fail=1
     continue
   fi
-  arr_json="$(plugin_array "$cfg")"
+  arr_json="$(plugin_array "$cfg")" || {
+    echo "FAIL  unrecognized plugin array in: $cfg (expected the V2 'plugins' key or the V1 'plugin' alias)" >&2
+    fail=1
+    continue
+  }
+  if [ "$arr_json" = "null" ]; then
+    echo "ok:   no plugin array declared in: $cfg (not a plugin manifest)"
+    continue
+  fi
+  checked=$((checked + 1))
   # Resolve each entry to a canonical basename and flag duplicates:
   #   within_dup  - same basename twice in this array
   #   explicit_dup - a basename matches an auto-discovered observer
@@ -134,6 +164,11 @@ for cfg in "${CONFIGS[@]}"; do
     echo "ok:   no duplicate observer registration in: $cfg"
   fi
 done
+
+if [ "$checked" -eq 0 ]; then
+  echo "FAIL  no listed config declares a plugin array - the duplicate check would pass vacuously" >&2
+  fail=1
+fi
 
 if [ "$fail" -ne 0 ]; then
   echo "error: observer duplicate-registration gate failed." >&2

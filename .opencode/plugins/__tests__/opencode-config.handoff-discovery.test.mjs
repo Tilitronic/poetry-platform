@@ -64,21 +64,30 @@ function readRootConfig() {
 describe("DIA-261204-k6mf: orchestrator read map covers the session root", () => {
   it("carries an exact-path allow for .opencode/session", () => {
     const config = readRootConfig()
-    const readMap = config?.agent?.orchestrator?.permission?.read
+    // V2-native read (DIA-261119-yuv6): the per-agent permission surface is an
+    // ordered `permissions` ruleset. A V1-only read (`agent.orchestrator
+    // .permission.read`) now resolves to undefined, so the shape assert below
+    // is also the fail-closed guard against a vacuous pass.
+    const ruleset = config?.agents?.orchestrator?.permissions
     assert.ok(
-      readMap && typeof readMap === "object",
-      "agent.orchestrator.permission.read must exist"
+      Array.isArray(ruleset),
+      "agents.orchestrator.permissions must be the V2 ordered ruleset array"
     )
-    const exactKeys = Object.keys(readMap).filter(
-      (key) => key.replace(/\/+$/, "") === SESSION_ROOT
+    const readRules = ruleset.filter((rule) => rule && rule.action === "read")
+    assert.ok(
+      readRules.length > 0,
+      "agents.orchestrator.permissions must carry read rules"
+    )
+    const exactRules = readRules.filter(
+      (rule) => rule.resource.replace(/\/+$/, "") === SESSION_ROOT
     )
     assert.ok(
-      exactKeys.length > 0,
-      "read map must contain an exact-path entry for '.opencode/session' " +
-        `(a wildcard such as '.opencode/session/*' does not cover the root); got keys: ${Object.keys(readMap).join(", ")}`
+      exactRules.length > 0,
+      "read ruleset must contain an exact-path entry for '.opencode/session' " +
+        `(a wildcard such as '.opencode/session/*' does not cover the root); got resources: ${readRules.map((rule) => rule.resource).join(", ")}`
     )
-    for (const key of exactKeys) {
-      assert.equal(readMap[key], "allow", `read map entry '${key}' must be allow`)
+    for (const rule of exactRules) {
+      assert.equal(rule.effect, "allow", `read rule '${rule.resource}' must be allow`)
     }
   })
 })

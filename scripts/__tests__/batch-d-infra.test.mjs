@@ -122,27 +122,47 @@ const omoConfig = parseJsonc('.opencode/oh-my-opencode-slim.jsonc');
  * DIA-261204-k6mf F2: every ask rule in the WHOLE config, not only the global
  * shell map. A per-agent bash map merges AFTER the global one and last match
  * wins, so an `ask` there out-ranks the global `deny` - and `ask` resolves to
- * ALLOW when nobody is at the keyboard (DIA-261204-bnr2). Both config shapes
- * are handled because the live tree uses both: a bare verdict string on most
- * agents, a pattern map on coder / memory-manager / openspec-plan.
+ * ALLOW when nobody is at the keyboard (DIA-261204-bnr2).
+ *
+ * DIA-261119-yuv6: both schema generations are read. V2 is an ordered
+ * `permissions` ruleset ({action, resource, effect}) - a bare verdict string on
+ * most agents and a pattern map on coder / memory-manager / openspec-plan are
+ * the V1 spellings. Reading only one generation would make this guard go
+ * vacuous the moment the config flips, which is exactly what happened when the
+ * tree went V2-native.
  */
 function collectAskRules(config) {
   const asked = [];
-  const collect = (label, map) => {
-    if (typeof map === 'string') {
-      if (map === 'ask') asked.push(label);
+  const collect = (label, perms) => {
+    if (typeof perms === 'string') {
+      if (perms === 'ask') asked.push(label);
       return;
     }
-    for (const [pattern, verdict] of Object.entries(map ?? {})) {
+    if (Array.isArray(perms)) {
+      for (const rule of perms) {
+        if (rule && rule.effect === 'ask')
+          asked.push(`${label} -> ${rule.action}:${rule.resource}`);
+      }
+      return;
+    }
+    for (const [pattern, verdict] of Object.entries(perms ?? {})) {
       if (verdict === 'ask') asked.push(`${label} -> ${pattern}`);
     }
   };
-  collect('global', config?.permission?.bash);
-  for (const [agent, body] of Object.entries(config?.agent ?? {})) {
-    collect(`agent:${agent}`, body?.permission?.bash);
+  collect('global', config?.permissions ?? config?.permission?.bash);
+  for (const [agent, body] of Object.entries(config?.agents ?? config?.agent ?? {})) {
+    collect(`agent:${agent}`, body?.permissions ?? body?.permission?.bash);
   }
   return asked;
 }
+
+// V2 ruleset helpers: the agent's OWN rules (global rules are prepended by the
+// runtime, so effective coverage of a lane is global ∪ agent).
+const agentRules = (name) => opencodeConfig.agents?.[name]?.permissions ?? [];
+const hasRule = (name, action, resource, effect) =>
+  agentRules(name).some(
+    (rule) => rule.action === action && rule.resource === resource && rule.effect === effect,
+  );
 
 const presetPrompts = Object.values(omoConfig.presets)
   .map((p) => (p.orchestrator ? p.orchestrator.prompt : undefined))
@@ -199,20 +219,35 @@ function testInfraRecipe() {
 // S2 CONFIG DRIFT (post-DIA-172) - GREEN now
 // ============================================================================
 describe('S2 CONFIG DRIFT (post-DIA-172)', () => {
-  it('code-navigator has bash: deny', () => {
-    assert.equal(opencodeConfig.agent['code-navigator'].permission.bash, 'deny');
+  it('the config is V2-native: agents / permissions / mcp.servers, no V1 keys', () => {
+    // DIA-261119-yuv6: this is the anti-vacuity guard for every V2 read below.
+    // If the schema key drifts again, these assertions fail loudly instead of
+    // letting the ask/coverage checks scan an empty set.
+    assert.ok(opencodeConfig.agents, 'expected the V2 `agents` block');
+    assert.ok(Array.isArray(opencodeConfig.permissions), 'expected the V2 `permissions` array');
+    assert.ok(opencodeConfig.mcp?.servers, 'expected native `mcp.servers`');
+    assert.equal(opencodeConfig.agent, undefined, 'the V1 `agent` block must not come back');
+    assert.equal(
+      opencodeConfig.permission,
+      undefined,
+      'the V1 `permission` block must not come back',
+    );
   });
 
-  it('observer has bash: deny', () => {
-    assert.equal(opencodeConfig.agent['observer'].permission.bash, 'deny');
+  it('code-navigator has shell: deny', () => {
+    assert.ok(hasRule('code-navigator', 'shell', '*', 'deny'));
+  });
+
+  it('observer has shell: deny', () => {
+    assert.ok(hasRule('observer', 'shell', '*', 'deny'));
   });
 
   // DIA-261204-bnr2: a headless `ask` verdict resolves to ALLOW, so an ask rule
   // is a silent blanket grant rather than a guard. No ask value may come back
-  // ANYWHERE - global shell map or any per-agent bash map (F2: a per-agent map
+  // ANYWHERE - global ruleset or any per-agent ruleset (F2: a per-agent rule
   // merges after the global one and last-match wins, so a global-only scan
   // would pass a config whose per-agent ask out-ranks the global deny).
-  it('no ask rule anywhere: global shell map or any per-agent bash map (DIA-261204-bnr2)', () => {
+  it('no ask rule anywhere: global ruleset or any per-agent ruleset (DIA-261204-bnr2)', () => {
     assert.deepEqual(
       collectAskRules(opencodeConfig),
       [],
@@ -220,29 +255,47 @@ describe('S2 CONFIG DRIFT (post-DIA-172)', () => {
     );
   });
 
-  // Guard self-test: a per-agent ask MUST be reported. Without this case the
-  // guard could silently degrade to the global map again and still pass.
+  // Guard self-test: a per-agent ask MUST be reported, in BOTH generations.
+  // Without these cases the guard could silently degrade to one schema shape
+  // and still pass.
   it('the ask guard finds a per-agent ask value (guard self-test)', () => {
-    const synthetic = {
+    const syntheticV1 = {
       permission: { bash: { '*': 'deny' } },
       agent: {
         coder: { permission: { bash: { '*': 'deny', 'gh pr *': 'ask' } } },
         reviewer: { permission: { bash: 'ask' } },
       },
     };
-    assert.deepEqual(collectAskRules(synthetic), ['agent:coder -> gh pr *', 'agent:reviewer']);
+    assert.deepEqual(collectAskRules(syntheticV1), ['agent:coder -> gh pr *', 'agent:reviewer']);
     assert.deepEqual(collectAskRules({ permission: { bash: { '*': 'deny' } } }), []);
+
+    const syntheticV2 = {
+      permissions: [{ action: 'shell', resource: '*', effect: 'allow' }],
+      agents: {
+        coder: {
+          permissions: [
+            { action: 'shell', resource: '*', effect: 'deny' },
+            { action: 'shell', resource: 'gh pr *', effect: 'ask' },
+          ],
+        },
+      },
+    };
+    assert.deepEqual(collectAskRules(syntheticV2), ['agent:coder -> shell:gh pr *']);
+    assert.deepEqual(
+      collectAskRules({ permissions: [{ action: '*', resource: '*', effect: 'ask' }] }),
+      ['global -> *:*'],
+    );
   });
 
   it('conspecter edit allow is knowledge/* only (agent md + opencode config agree)', () => {
     assert.match(readRoot('.opencode/agents/conspecter.md'), /knowledge\/\*/);
-    const edit = opencodeConfig.agent['conspecter'].permission.edit;
+    const edit = agentRules('conspecter').filter((rule) => rule.action === 'edit');
     // DIA-143 (VERIFIED) keeps memory-manager the SOLE memory-shelf writer;
     // DIA-190 reverted to direction B (delegation) on 2026-08-16 - the
     // conspecter edit allow must stay knowledge/* only, no memory-shelf.yaml.
-    assert.deepEqual(Object.keys(edit).sort(), ['*', 'knowledge/*']);
-    assert.equal(edit['*'], 'deny');
-    assert.equal(edit['knowledge/*'], 'allow');
+    assert.deepEqual(edit.map((rule) => rule.resource).sort(), ['*', 'knowledge/*']);
+    assert.equal(edit.find((rule) => rule.resource === '*').effect, 'deny');
+    assert.equal(edit.find((rule) => rule.resource === 'knowledge/*').effect, 'allow');
   });
 
   it('A1 NEVER clause byte-identical across A1 section and all prompt sources (whitespace-normalized)', () => {

@@ -19,9 +19,9 @@ FILES=(
   "$ROOT/.opencode/oh-my-opencode-slim.jsonc"
   # `.opencode/tui.json` is gone (task 8.5): V2 client config is global-only,
   # so there is no project-level TUI file left to syntax-check.
-  # DIA-126(a) overnight permission profile (2026-08-13): validated alongside
-  # the main configs so a syntax error in the hardened profile fails test-config.
-  "$ROOT/.opencode/opencode-overnight.jsonc"
+  # The DIA-126(a) overnight permission profile is gone too (DIA-261119-yuv6,
+  # wave 3): its surviving rules were merged into opencode.jsonc and the file
+  # was retired, so listing it here would fail closed on a deleted file.
 )
 
 if ! command -v node >/dev/null 2>&1; then

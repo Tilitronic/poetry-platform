@@ -91,18 +91,56 @@ function resolveRule(map, probe) {
   return last;
 }
 
+// --- V2 ruleset support (DIA-261119-yuv6) ------------------------------------
+// V2 replaced the per-key `permission` maps with ordered `permissions` arrays
+// of {action, resource, effect}, and agent rules are APPENDED to the global
+// array ("agent rules do not replace the global array"). Both generations are
+// resolved here so this gate cannot go vacuous the day a config flips to V2 -
+// and a config declaring NEITHER form is a hard failure in --doc-drift below,
+// not a green zero-agent run.
+//
+// A flat verdict string is a catch-all in BOTH generations: V1 `"bash": "deny"`
+// means "deny every command", V2 expresses the same thing as one rule with
+// resource "*". `*` is also the catch-all ACTION (the built-in base policy is
+// `* * allow`), so it participates in every action's resolution.
+function isRuleset(value) {
+  return Array.isArray(value);
+}
+
+// One action's rules, in evaluation order, from a V2 ruleset.
+function actionRules(value, action) {
+  if (!isRuleset(value)) return [];
+  return value.filter(
+    (rule) => rule && typeof rule === 'object' && (rule.action === action || rule.action === '*')
+  );
+}
+
+// Resolve a permission source for one action + probe. Accepts the flat string,
+// the V1 pattern map and the V2 ordered array: last match wins, undefined when
+// nothing matches.
+function resolveEffect(value, action, probe) {
+  if (typeof value === 'string') return value;
+  if (Array.isArray(value)) {
+    let last;
+    for (const rule of actionRules(value, action)) {
+      if (wildcardMatch(rule.resource, probe)) last = rule.effect;
+    }
+    return last;
+  }
+  if (value === null || typeof value !== 'object') return undefined;
+  return resolveRule(value, probe);
+}
+
 // Two probes no legitimate allow pattern targets. Two rather than one so a map
 // that allows a probe-shaped command is caught from the other direction too.
 const RESTRICTION_PROBES = ['__dia_probe_denied__', 'zzz_nonexistent_cmd --flag'];
 
 // Deny-by-default probe: EVERY restriction probe resolves to deny. A flat
-// "deny" passes, a flat "allow" does not, and a map whose last match for a
-// probe is allow does not. This alone is NOT enough to call a map restricted -
-// see the dangerous-allow probe below.
-function isDenyByDefault(bash) {
-  if (typeof bash === 'string') return bash === 'deny';
-  if (bash === null || typeof bash !== 'object' || Array.isArray(bash)) return false;
-  return RESTRICTION_PROBES.every((probe) => resolveRule(bash, probe) === 'deny');
+// "deny" passes, a flat "allow" does not, and a map/ruleset whose last match
+// for a probe is allow does not. This alone is NOT enough to call a map
+// restricted - see the dangerous-allow probe below.
+function isDenyByDefault(value, action) {
+  return RESTRICTION_PROBES.every((probe) => resolveEffect(value, action, probe) === 'deny');
 }
 
 // Dangerous-allow probe: shapes that execute arbitrary code OR write to an
@@ -150,19 +188,20 @@ const DANGEROUS_EXECUTION_SHAPES = [
   "git -c core.pager=x log",
 ];
 
-// First dangerous shape the map resolves to allow, else null. On the real tree
-// this now returns null for every agent (the former researcher `curl *` allow
-// is gone as of DIA-260827-ft3z design D1/D6); it still names any map that
-// re-opens a write shape, which is what the invariant below reports.
-function allowedDangerousShape(bash) {
-  if (bash === null || typeof bash !== 'object' || Array.isArray(bash)) return null;
-  return DANGEROUS_EXECUTION_SHAPES.find((shape) => resolveRule(bash, shape) === 'allow') || null;
+// First dangerous shape the source resolves to allow, else null. On the real
+// tree this now returns null for every agent (the former researcher `curl *`
+// allow is gone as of DIA-260827-ft3z design D1/D6); it still names any map
+// that re-opens a write shape, which is what the invariant below reports.
+function allowedDangerousShape(value, action) {
+  return DANGEROUS_EXECUTION_SHAPES.find((shape) => resolveEffect(value, action, shape) === 'allow') || null;
 }
 
-// bash is restricted iff it is deny-by-default AND no dangerous execution
-// shape resolves to allow.
-function isBashRestricted(bash) {
-  return isDenyByDefault(bash) && allowedDangerousShape(bash) === null;
+// shell is restricted iff it is deny-by-default AND no dangerous execution
+// shape resolves to allow. `permission` is the agent's own source (V2
+// `permissions` array, V1 map or flat string), `global` the top-level one.
+function isBashRestricted(permission, global) {
+  const shell = effectiveSource(permission, global, 'bash', 'shell');
+  return isDenyByDefault(shell, 'shell') && allowedDangerousShape(shell, 'shell') === null;
 }
 
 // Edit-side probes are PATH-shaped (a bare name plus a nested path), unlike the
@@ -181,11 +220,30 @@ function isBashRestricted(bash) {
 // this tripwire.
 const EDIT_PATH_PROBES = ['dia_edit_probe', 'nested/dir/dia_edit_probe'];
 
-function isDenyScoped(edit) {
-  if (typeof edit === 'string') return edit === 'deny';
-  if (edit === null || typeof edit !== 'object' || Array.isArray(edit)) return false;
-  const resolved = EDIT_PATH_PROBES.map((probe) => resolveRule(edit, probe));
+function isDenyScoped(permission, global) {
+  const edit = effectiveSource(permission, global, 'edit', 'edit');
+  const resolved = EDIT_PATH_PROBES.map((probe) => resolveEffect(edit, 'edit', probe));
   return resolved.includes('deny') && !resolved.includes('allow');
+}
+
+// V1 value (flat verdict string or pattern map) expressed as V2-style rules
+// for one action, so a mixed tree still resolves instead of dropping one side.
+function toRules(value, action) {
+  if (isRuleset(value)) return actionRules(value, action);
+  if (typeof value === 'string') return [{ action, resource: '*', effect: value }];
+  if (value === null || typeof value !== 'object') return [];
+  return Object.keys(value).map((key) => ({ action, resource: key, effect: value[key] }));
+}
+
+// Effective permission source for one action, across BOTH generations.
+// V1 keeps the legacy replace-by-key reading (an agent key wins over the global
+// key). V2 returns the concatenation global-then-agent, exactly the runtime's
+// composition order, so a later agent allow still lifts a preceding global deny.
+function effectiveSource(agentPermission, globalPermission, v1Key, action) {
+  if (isRuleset(agentPermission) || isRuleset(globalPermission)) {
+    return [...toRules(globalPermission, action), ...toRules(agentPermission, action)];
+  }
+  return effectivePermission(agentPermission, globalPermission, v1Key);
 }
 
 // Effective permission value: an UNDECLARED agent key has no agent rule at all,
@@ -212,6 +270,18 @@ if (args[0] === '--doc-drift') {
   // This is a tripwire, not a full prose-vs-token parity check.
   const cfg = parseJsonc(args[1]);
   const dir = path.dirname(args[1]);
+  // V2 `agents` first, then the deprecated V1 `agent`. A config declaring
+  // neither form would make every loop below iterate zero times and print a
+  // green "0 in-scope agents" line - the vacuous pass this gate exists to
+  // prevent, so it is a HARD failure.
+  const agents = cfg.agents ?? cfg.agent;
+  if (!agents || typeof agents !== 'object' || Array.isArray(agents) || Object.keys(agents).length === 0) {
+    console.error(`FAIL  no agents block (neither "agents" nor "agent") in ${args[1]}: refusing to pass vacuously`);
+    process.exit(1);
+  }
+  // Top-level permission source: V2 `permissions` array wins; the singular V1
+  // map is the fallback.
+  const globalPermission = cfg.permissions ?? cfg.permission;
   // Tripwire phrase list with a KNOWN PARAPHRASE CEILING: it catches the
   // spellings that actually appeared in review, nothing more. "shell is open",
   // "no command restrictions" and the like walk straight past it - closing that
@@ -296,7 +366,7 @@ if (args[0] === '--doc-drift') {
   // `<name>:` (the hit directly follows the label), or the claim's clause
   // opens with `<name>:` (`coder: this lane grants bash: allow`). The subject
   // must not be named anywhere in that clause.
-  const agentNames = Object.keys(cfg.agent || {});
+  const agentNames = Object.keys(agents);
   const namesAgent = (line, name) => {
     const hay = line.toLowerCase();
     const needle = name.toLowerCase();
@@ -359,13 +429,13 @@ if (args[0] === '--doc-drift') {
   // re-reading and re-parsing the same file for every in-scope agent.
   const slimFile = path.join(dir, 'oh-my-opencode-slim.jsonc');
   const slim = fs.existsSync(slimFile) ? parseJsonc(slimFile) : null;
-  for (const name of Object.keys(cfg.agent || {})) {
-    const agent = cfg.agent[name] || {};
-    const perm = agent.permission || {};
+  for (const name of agentNames) {
+    const agent = agents[name] || {};
+    const perm = agent.permissions ?? agent.permission ?? {};
     // G3.1/G2: scope is the SEMANTIC predicate, so the flat-"deny" agents
     // (MORE restrictive than a deny-first object) are checked too - their docs
     // must not claim an allow either.
-    if (!isBashRestricted(effectivePermission(perm, cfg.permission, 'bash'))) continue;
+    if (!isBashRestricted(perm, globalPermission)) continue;
     inScope.push(name);
 
     const mdFile = path.join(dir, 'agents', name + '.md');
@@ -452,16 +522,16 @@ if (args[0] === '--doc-drift') {
   // gate fires the day its edit becomes deny-scoped without a deny-scoped
   // bash.
   const invariantFailures = [];
-  for (const name of Object.keys(cfg.agent || {})) {
+  for (const name of agentNames) {
     if (EXEMPT_EDIT_BASH.has(name)) continue;
-    const perm = (cfg.agent[name] || {}).permission || {};
-    const edit = effectivePermission(perm, cfg.permission, 'edit');
-    const bash = effectivePermission(perm, cfg.permission, 'bash');
-    if (isDenyScoped(edit) && !isBashRestricted(bash)) {
+    const entry = agents[name] || {};
+    const perm = entry.permissions ?? entry.permission ?? {};
+    if (isDenyScoped(perm, globalPermission) && !isBashRestricted(perm, globalPermission)) {
       // C1: when the map is deny-by-default but still allows a dangerous
       // execution shape, name the shape - "bash is not" alone hides WHICH
       // grant reopens the write-scope hole.
-      const shape = isDenyByDefault(bash) ? allowedDangerousShape(bash) : null;
+      const shell = effectiveSource(perm, globalPermission, 'bash', 'shell');
+      const shape = isDenyByDefault(shell, 'shell') ? allowedDangerousShape(shell, 'shell') : null;
       const why = shape
         ? `bash is deny-by-default but allows the dangerous execution shape "${shape}"`
         : 'bash resolves to allow for an arbitrary command';

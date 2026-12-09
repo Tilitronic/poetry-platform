@@ -33,8 +33,13 @@
     //   minimax-m3.1-flash) - different family from ai-specialist
     //   per knowledge/model-registry.yaml independence invariant.
     // - Vision lane: observer moved from opencode-go/qwen3.8-flash (+ kimi-k2.7-code fallback,
-    //   DIA-260929-nc6w) to opencode-go/hy4-flash in the wave-3 routing pass.
-    // - openai-first-cost-balanced remains the separate openai-only preset.
+    //   DIA-260929-nc6w) to opencode-go/hy4-flash in the wave-3 routing pass. KEPT there
+    //   (DIA-261119-yuv6) because hy4-flash accepts image input in the live catalog:
+    //   `curl -s https://models.dev/api.json` -> providers["opencode-go"].models["hy4-flash"]
+    //   .modalities.input = ["text","image"]. No revert to qwen3.8-flash is needed.
+    // - DIA-261119-yuv6: the openai-only preset (`openai-first-cost-balanced`) was RETIRED.
+    //   The provider invariant is opencode-go-only, so the preset was dead config and its
+    //   removal keeps the registry at exactly one preset (mimo-balanced).
     "mimo-balanced": {
       "orchestrator": {
         "model": [
@@ -205,59 +210,6 @@
           "gh_grep"
         ]
       }
-    },
-    // DIA-260912-dean: strict OpenAI-only routing, activated by explicit
-    // developer approval on 2026-09-12 after the config gate.
-    "openai-first-cost-balanced": {
-      "orchestrator": {
-        "model": "openai/gpt-5.6-luna",
-        "variant": "medium",
-        "temperature": 0.3,
-        "skills": ["*", "!openspec-propose"],
-        "mcps": ["*", "!context7"]
-      },
-      "openspec-plan": {
-        "model": "openai/gpt-5.6-terra",
-        "variant": "medium",
-        "skills": ["domain-grilling", "to-tickets", "openspec-propose", "openspec-update-change", "openspec-sync-specs", "openspec-archive-change"],
-        "mcps": []
-      },
-      "coder": {
-        "model": "openai/gpt-5.6-luna",
-        "variant": "high",
-        "temperature": 0.1,
-        "skills": ["playwright-browser", "debugging-workflow", "tdd-craftsman", "git-diff", "to-tickets", "resolving-merge-conflicts", "openspec-apply-change", "data-reducer"],
-        "mcps": []
-      },
-      "reviewer": {
-        "model": "openai/gpt-5.6-terra",
-        "variant": "medium",
-        "temperature": 0.1,
-        "skills": ["code-review-fowler", "review-re-verify"],
-        "mcps": []
-      },
-      "analyzer": {
-        "model": "openai/gpt-5.6-terra",
-        "variant": "medium",
-        "skills": ["mermaid-diagramming"],
-        "mcps": ["websearch"]
-      },
-      "architector": {
-        "model": "openai/gpt-5.6-sol",
-        "variant": "medium",
-        "temperature": 0.1,
-        "skills": ["mermaid-diagramming", "domain-grilling"],
-        "mcps": [],
-        "options": {"reasoningEffort": "high", "thinking": {"type": "enabled"}}
-      },
-      "ai-specialist": {"model": "openai/gpt-5.6-terra", "variant": "high", "skills": [], "mcps": ["websearch"]},
-      "ai-auditor": {"model": "openai/gpt-5.6-sol", "variant": "medium", "skills": [], "mcps": ["websearch"]},
-      "code-navigator": {"model": "openai/gpt-5.6-luna", "variant": "medium", "skills": [], "mcps": []},
-      "researcher": {"model": "openai/gpt-5.6-luna", "variant": "high", "temperature": 0.3, "skills": ["mermaid-diagramming"], "mcps": ["websearch", "context7", "gh_grep"]},
-      "memory-manager": {"model": "openai/gpt-5.6-luna", "variant": "medium", "temperature": 0.1, "skills": ["git-diff"], "mcps": []},
-      "conspecter": {"model": "openai/gpt-5.6-luna", "variant": "medium", "temperature": 0.1, "skills": [], "mcps": []},
-      "designer": {"model": "openai/gpt-5.6-luna", "variant": "medium", "skills": ["playwright-browser"], "mcps": []},
-      "observer": {"model": "openai/gpt-5.6-luna", "variant": "medium", "skills": [], "mcps": []}
     }
   },
   "agents": {

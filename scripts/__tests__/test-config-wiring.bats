@@ -261,20 +261,109 @@ MD
     // subcommands and the preprocessor deny block.
     const GONE = ["jq", "rg", "wc", "data-reduce", "query_rag.py", "openspec", "--pre"];
     const problems = [];
-    const perm = (cfg.agent["analyzer"] || {}).permission || {};
-    const bash = perm.bash;
-    if (bash !== "deny") problems.push("analyzer: bash is " + JSON.stringify(bash) + ", expected the flat string \"deny\"");
-    if (bash && typeof bash === "object") {
-      for (const k of Object.keys(bash)) {
-        if (bash[k] === "allow") problems.push("analyzer: bash still carries an allow rule: " + k);
-        for (const g of GONE) if (k.includes(g)) problems.push("analyzer: bash still lists the abandoned " + g + " form: " + k);
+    // V2-native read (DIA-261119-yuv6): the analyzer permissions are an ordered
+    // ruleset; the shell surface must be exactly one catch-all deny.
+    const agents = cfg.agents ?? cfg.agent ?? {};
+    const entry = agents["analyzer"] || {};
+    const perms = entry.permissions ?? entry.permission ?? {};
+    if (!Array.isArray(perms)) {
+      problems.push("analyzer: permissions are not the V2 ruleset array: " + JSON.stringify(perms));
+    } else {
+      const shell = perms.filter((r) => r && (r.action === "shell" || r.action === "bash"));
+      if (shell.length !== 1 || shell[0].resource !== "*" || shell[0].effect !== "deny") {
+        problems.push("analyzer: shell rules are " + JSON.stringify(shell) + ", expected exactly one {resource:\"*\", effect:\"deny\"}");
+      }
+      for (const r of shell) {
+        for (const g of GONE) if (String(r.resource).includes(g)) problems.push("analyzer: shell still lists the abandoned " + g + " form: " + r.resource);
+      }
+      for (const r of perms) {
+        if (r && (r.action === "shell" || r.action === "bash") && r.effect === "allow") {
+          problems.push("analyzer: shell still carries an allow rule: " + r.resource);
+        }
       }
     }
     if (problems.length > 0) { console.error(problems.join("\n")); process.exit(1); }
-    console.log("ok: analyzer map pins bash as the flat string deny with no allow rules");
+    console.log("ok: analyzer map pins shell as a single catch-all deny with no allow rules");
   ' "$LIB" "$REPO_ROOT/.opencode/opencode.jsonc"
   assert_status 0
-  assert_output_contains "ok: analyzer map pins bash as the flat string deny with no allow rules"
+  assert_output_contains "ok: analyzer map pins shell as a single catch-all deny with no allow rules"
+}
+
+@test "validator: V2 permissions ruleset with a flat-allow doc claim fails doc-drift (DIA-261119-yuv6)" {
+  [ -n "$NODE_BIN" ] || skip "node is required to run jsonc-parse.js"
+  local tree="$BATS_TEST_TMPDIR/v2-doc-drift"
+  mkdir -p "$tree/.opencode/agents"
+  require_analyzer_docs "$tree"
+  # V2-native fixture: the deny-scoped shell ruleset must be resolved from the
+  # `permissions` array (a V1-only reader would see no agent rules at all, put
+  # nothing in scope and pass vacuously).
+  cat > "$tree/.opencode/opencode.jsonc" <<'JSONC'
+{
+  "permissions": [
+    { "action": "edit", "resource": "*", "effect": "allow" }
+  ],
+  "agents": {
+    "analyzer": {
+      "permissions": [
+        { "action": "shell", "resource": "*", "effect": "deny" },
+        { "action": "subagent", "resource": "*", "effect": "deny" }
+      ]
+    }
+  }
+}
+JSONC
+  cat > "$tree/.opencode/agents/analyzer.md" <<'MD'
+# analyzer
+deny-first bash contract, but this lane claims bash: allow anyway.
+MD
+  run "$NODE_BIN" "$LIB" --doc-drift "$tree/.opencode/opencode.jsonc"
+  assert_status 1
+  # A vacuous V1-only read would report nothing and exit 0; the attributed hit
+  # proves the V2 ruleset put analyzer in scope.
+  assert_output_contains 'forbidden phrase "bash: allow"'
+  assert_output_contains "analyzer:"
+}
+
+@test "validator: V2 permissions ruleset keeps a later agent allow after a global deny (DIA-261119-yuv6)" {
+  [ -n "$NODE_BIN" ] || skip "node is required to run jsonc-parse.js"
+  local tree="$BATS_TEST_TMPDIR/v2-append-order"
+  mkdir -p "$tree/.opencode/agents"
+  require_analyzer_docs "$tree"
+  # Global shell deny, then an agent catch-all allow: agent rules append AFTER
+  # the global array, so the lane is NOT deny-scoped and stays out of scope.
+  cat > "$tree/.opencode/opencode.jsonc" <<'JSONC'
+{
+  "permissions": [
+    { "action": "shell", "resource": "*", "effect": "deny" }
+  ],
+  "agents": {
+    "analyzer": {
+      "permissions": [
+        { "action": "shell", "resource": "*", "effect": "allow" }
+      ]
+    }
+  }
+}
+JSONC
+  cat > "$tree/.opencode/agents/analyzer.md" <<'MD'
+# analyzer
+deny-first bash contract. This lane claims bash: allow and that is TRUE here.
+MD
+  run "$NODE_BIN" "$LIB" --doc-drift "$tree/.opencode/opencode.jsonc"
+  assert_status 0
+  assert_output_contains "0 in-scope agents"
+}
+
+@test "validator: a config with neither agents form fails closed (DIA-261119-yuv6)" {
+  [ -n "$NODE_BIN" ] || skip "node is required to run jsonc-parse.js"
+  local tree="$BATS_TEST_TMPDIR/no-agents-block"
+  mkdir -p "$tree/.opencode"
+  cat > "$tree/.opencode/opencode.jsonc" <<'JSONC'
+{ "permissions": [ { "action": "edit", "resource": "*", "effect": "allow" } ] }
+JSONC
+  run "$NODE_BIN" "$LIB" --doc-drift "$tree/.opencode/opencode.jsonc"
+  assert_status 1
+  assert_output_contains "refusing to pass vacuously"
 }
 
 # ---------------------------------------------------------------------------
@@ -956,10 +1045,14 @@ JSONC
     const cut = src.indexOf(marker);
     if (cut < 0) { console.error("jsonc-parse.js layout changed: marker not found"); process.exit(2); }
     const mod = { exports: {} };
-    new Function("require", "module", "exports", src.slice(0, cut) + "\nmodule.exports = { parseJsonc, resolveRule, effectivePermission };")(require, mod, mod.exports);
+    new Function("require", "module", "exports", src.slice(0, cut) + "\nmodule.exports = { parseJsonc, resolveEffect, effectiveSource };")(require, mod, mod.exports);
     const cfg = mod.exports.parseJsonc(file);
-    const researcherPerm = ((cfg.agent || {}).researcher || {}).permission || {};
-    const bash = mod.exports.effectivePermission(researcherPerm, cfg.permission, "bash");
+    // Generation-agnostic read (DIA-261119-yuv6): the V2 `permissions` array is
+    // appended to the global array, so effectiveSource returns the ordered
+    // global-then-agent rule list; resolveEffect applies last-match to it.
+    const researcherPerm = ((cfg.agents || cfg.agent || {}).researcher || {}).permissions
+      || ((cfg.agents || cfg.agent || {}).researcher || {}).permission || {};
+    const shell = mod.exports.effectiveSource(researcherPerm, cfg.permissions ?? cfg.permission, "bash", "shell");
     // The four literal commands the researcher allow-list used to grant,
     // exactly as filed in tasks.md 1.3.
     const FORMER = [
@@ -970,9 +1063,9 @@ JSONC
     ];
     const problems = [];
     for (const cmd of FORMER) {
-      // A flat string permission is the verdict for every command; an object
-      // map resolves by findLast over its rules, same as the gate does.
-      const verdict = typeof bash === "string" ? bash : mod.exports.resolveRule(bash, cmd);
+      // A flat string permission is the verdict for every command; a rule
+      // list resolves by findLast over its rules, same as the gate does.
+      const verdict = mod.exports.resolveEffect(shell, "shell", cmd);
       if (verdict !== "deny") problems.push(cmd + " resolves to " + JSON.stringify(verdict) + "; expected deny");
     }
     if (problems.length > 0) { console.error(problems.join("\n")); process.exit(1); }

@@ -8,8 +8,8 @@
 # Exit-code contract under test (design.md Decision 2):
 #   0  run completed, no HARD (write-capable) gaps found (WARNs do not fail)
 #   1  HARD (write-capable) gap found OR malformed JSONC (config defect)
-#   2  INFRA error (no opencode / no python3 / no default model / v2 schema
-#      detected / missing config file)
+#   2  INFRA error (no opencode / no python3 / no census data / missing config
+#      file / no permission structure in either schema generation)
 #
 # Severity tiering (Decision 6 resolved ruling):
 #   HARD  unlisted write-capable tool missing from EVERY agent's effective
@@ -157,22 +157,18 @@ JSONC
   assert_output_contains "2 agents audited, 0 gaps"
 }
 
-@test "audit-tool-coverage: v2 schema (permissions array) exits 2" {
+@test "audit-tool-coverage: config with no permission structure in either generation exits 2" {
   local tree
-  tree="$(setup_tree v2-schema)"
+  tree="$(setup_tree no-permission-structure)"
   write_census "$tree" read write
-  cat > "$tree/config.jsonc" <<'JSONC'
-{
-  "permissions": [
-    { "tool": "write", "allow": true }
-  ]
-}
-JSONC
+  # Fail closed (DIA-261119-yuv6): after a schema rename an empty read would
+  # audit as "0 agents, 0 gaps" - the silent pass this gate exists to prevent.
+  printf '{ "presets": {} }\n' > "$tree/config.jsonc"
 
   run_audit "$tree" config.jsonc
 
   assert_status 2
-  assert_output_contains "v2 permission schema detected"
+  assert_output_contains "no permission structure found"
 }
 
 @test "audit-tool-coverage: blanket-form config WARNs and skips enumeration" {
@@ -510,21 +506,58 @@ JSONC
   assert_output_contains "0 agents audited, 0 gaps, 1 warnings"
 }
 
-@test "audit-tool-coverage: v2 schema config exits 2 with clear message" {
+@test "audit-tool-coverage: v2 permissions ruleset is audited (no INFRA refusal)" {
   local tree
-  tree="$(setup_tree v2-exit2)"
-  write_census "$tree" read write
+  tree="$(setup_tree v2-ruleset)"
+  write_census "$tree" read write edit
+  # V2 native shape (DIA-261119-yuv6): ordered `permissions` arrays. The audit
+  # must read them instead of refusing with an INFRA exit 2 - otherwise the
+  # real config would be unauditable the day it flipped to V2.
   cat > "$tree/config.jsonc" <<'JSONC'
 {
-  "permissions": []
+  "permissions": [
+    { "action": "edit", "resource": "*", "effect": "deny" }
+  ],
+  "agents": {
+    "lane-a": {
+      "permissions": [
+        { "action": "read", "resource": "*", "effect": "allow" }
+      ]
+    }
+  }
 }
 JSONC
 
   run_audit "$tree" config.jsonc
 
-  assert_status 2
-  assert_output_contains "v2 permission schema detected"
-  assert_output_contains "last-match-wins"
+  assert_status 1
+  # `write` is write-capable and named by nobody -> HARD gap; `edit` is named
+  # globally, so it is covered.
+  assert_output_contains "agent=lane-a tool=write default=allow severity=HARD"
+  assert_output_not_contains "tool=edit default=allow"
+  assert_output_contains "1 agents audited, 1 gaps"
+}
+
+@test "audit-tool-coverage: v2 catch-all allow keeps the blanket WARN path" {
+  local tree
+  tree="$(setup_tree v2-blanket)"
+  write_census "$tree" read write edit
+  # The V2 spelling of the V1 flat blanket: a configured `* * allow` rule makes
+  # per-tool coverage meaningless, so it must WARN instead of claiming every
+  # tool is covered.
+  cat > "$tree/config.jsonc" <<'JSONC'
+{
+  "permissions": [
+    { "action": "*", "resource": "*", "effect": "allow" }
+  ]
+}
+JSONC
+
+  run_audit "$tree" config.jsonc
+
+  assert_status 0
+  assert_output_contains "blanket permission=allow"
+  assert_output_contains "0 agents audited, 0 gaps, 1 warnings"
 }
 
 # ---------------------------------------------------------------------------
@@ -535,16 +568,16 @@ JSONC
   # The Makefile wires the auditor into test-config for
   # .opencode/opencode.jsonc (legacy tools/opencode-docker/config/opencode.json
   # retired DIA-260824-8k62).
-  # Hermeticity: the census mirrors the REAL runtime tool universe. Note the
-  # real config comment: "edit is path-scoped ... (covers write+apply_patch per
-  # OpenCode docs -- flat `write` key removed)" -- so the runtime census has NO
-  # separate `write` tool; write-capable coverage is via edit/bash/webfetch/
-  # task/envsitter_* which the fleet covers globally + per-agent. Including a
-  # phantom `write` tool here would fabricate HARD gaps the runtime cannot have.
+  # Hermeticity: the census mirrors the REAL runtime tool universe. The config
+  # is V2-native since DIA-261119-yuv6, so the universe is the V2 action-name
+  # set (edit/shell/subagent - NOT the retired write/bash/task spellings: a
+  # phantom `write` entry would fabricate HARD gaps the runtime cannot have).
+  # Write-capable coverage runs through edit/shell/subagent/webfetch/
+  # ast_grep_replace/envsitter_*, which the fleet covers globally or per-agent.
   local tree
   tree="$(setup_tree make-integration)"
   write_census "$tree" \
-    read glob grep edit ast_grep_replace bash webfetch task \
+    read glob grep edit ast_grep_replace shell webfetch subagent \
     envsitter_set envsitter_delete envsitter_format envsitter_reorder \
     envsitter_unset envsitter_add envsitter_copy list lsp skill
 

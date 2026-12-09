@@ -77,11 +77,33 @@ def strip_jsonc(src):
     return "".join(out)
 
 cfg = json.loads(strip_jsonc(open(sys.argv[1]).read()))
-agents = cfg.get("agent", {})
+# V2 `agents` first, then the deprecated V1 `agent` (DIA-261119-yuv6).
+agents = cfg.get("agents")
+if not isinstance(agents, dict):
+    agents = cfg.get("agent")
+if not isinstance(agents, dict) or not agents:
+    print("FAIL: no agents block (neither 'agents' nor 'agent') in %s" % sys.argv[1], file=sys.stderr)
+    sys.exit(1)
 for name in ("build", "plan", "scout", "explore", "general"):
     print("disabled:%s:%s" % (name, (agents.get(name) or {}).get("disabled") is True))
-task = ((agents.get("orchestrator") or {}).get("permission") or {}).get("task") or {}
-admits = [k for k, v in task.items() if k in ("build", "plan", "scout") and v == "allow"]
+# Orchestrator subagent allow-list: V2 `permissions` ruleset (action subagent)
+# resolved by last-match; the singular V1 `permission.task` map is the fallback.
+orchestrator = agents.get("orchestrator") or {}
+ruleset = orchestrator.get("permissions")
+admits = []
+if isinstance(ruleset, list):
+    def resolve(target):
+        effect = None
+        for rule in ruleset:
+            if not isinstance(rule, dict) or rule.get("action") not in ("subagent", "*"):
+                continue
+            if rule.get("resource") in (target, "*"):
+                effect = rule.get("effect")
+        return effect
+    admits = [t for t in ("build", "plan", "scout") if resolve(t) == "allow"]
+else:
+    task = (orchestrator.get("permission") or {}).get("task") or {}
+    admits = [k for k, v in task.items() if k in ("build", "plan", "scout") and v == "allow"]
 print("admits-native:%s" % (",".join(admits) if admits else "none"))
 cmds = cfg.get("command") or {}
 print("has-tdd-cycle:%s" % ("tdd-cycle" in cmds))

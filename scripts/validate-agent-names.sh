@@ -260,6 +260,18 @@ else
   exit 1
 fi
 
+# Fail closed (DIA-261119-yuv6): the S2 source must yield AT LEAST ONE name. A
+# config whose `agents` block was renamed again (or emptied) would otherwise
+# contribute nothing and invariant 2 would have nothing to check - a green
+# 0/0/0 line is exactly the vacuous pass this gate exists to prevent. The
+# extractor reads V2 `agents` first, then the deprecated V1 `agent`, so this
+# fires only when BOTH forms are absent/empty.
+if [ ! -s "$s2_file" ]; then
+  echo "FAIL: no agent names extracted from $OPENCODE_JSONC - the S2 source is empty (neither 'agents' nor 'agent'), refusing to pass vacuously" >&2
+  echo "0 passed, 1 failed, 0 warnings"
+  exit 1
+fi
+
 # ---------------------------------------------------------------------------
 # S3 — oh-my-opencode-slim.jsonc `agents` keys + preset routing values +
 # disabled_agents (JSONC parse → HARD on failure).

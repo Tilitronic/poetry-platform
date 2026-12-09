@@ -64,6 +64,9 @@ write_agents_md() {
 }
 
 # write_opencode_jsonc <root> <agent...>: writes .opencode/opencode.jsonc with
+# V2-native shape (`agents` plural, DIA-261119-yuv6) - the validator dual-reads
+# `agents` then `agent`, and these fixtures pin the generation the live tree
+# uses so a V2-only regression is caught.
 # an `agent` block keyed by the given names (matches the real file's key name;
 # the validator also accepts `agents` for the design's wording).
 write_opencode_jsonc() {
@@ -72,7 +75,7 @@ write_opencode_jsonc() {
   {
     echo "{"
     echo "  // fixture JSONC (comment allowed)"
-    echo "  \"agent\": {"
+    echo "  \"agents\": {"
     local first=1
     for name in "$@"; do
       if [ "$first" -eq 1 ]; then first=0; else echo ","; fi
@@ -224,6 +227,24 @@ valid_tree() {
   assert_status 1
   assert_output_contains "FAIL:"
   assert_output_contains "opencode.jsonc"
+  assert_output_contains "0 passed, 1 failed, 0 warnings"
+}
+
+@test "validate-agent-names: missing agents block fails closed with exit 1 (DIA-261119-yuv6)" {
+  local tree
+  tree="$(setup_tree empty-s2)"
+  write_agents_md "$tree" alpha beta
+  # No `agents` and no `agent` key: the S2 source would contribute nothing and
+  # invariant 2 would have nothing to check - a green 0/0/0 line would be the
+  # vacuous pass this guard exists to prevent.
+  printf '{ "permissions": [] }\n' > "$tree/.opencode/opencode.jsonc"
+  write_slim_jsonc "$tree" alpha beta -- gamma
+  write_agent_files "$tree" alpha beta
+
+  AGENTS_ROOT="$tree" run bash "$AGENTS_SCRIPT"
+
+  assert_status 1
+  assert_output_contains "the S2 source is empty"
   assert_output_contains "0 passed, 1 failed, 0 warnings"
 }
 

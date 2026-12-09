@@ -86,8 +86,12 @@ trap 'rm -rf "$workdir"' EXIT
 # Python exit codes:
 #   0  parse ok, output JSON on stdout
 #   1  malformed JSONC (HARD — config defect)
-#   2  v2 permission schema detected (INFRA)
-#   3  missing permission structure (treat as no rules; e.g. docker profile)
+#   2  no permission structure found in either generation (INFRA: cannot audit)
+# Both schema generations are read (DIA-261119-yuv6): V2 `agents` + ordered
+# `permissions` rulesets first, the deprecated V1 `agent` + `permission` maps as
+# the fallback. Coverage is the set of ACTION/tool names the ruleset mentions;
+# a configured catch-all allow rule keeps the legacy blanket-WARN path so a
+# "everything is allowed anyway" config cannot masquerade as full coverage.
 # ---------------------------------------------------------------------------
 cat > "$workdir/parse.py" <<'PYEOF'
 import json
@@ -153,6 +157,40 @@ def find_line(src, target, start=0):
     return src.count("\n", 0, idx) + 1
 
 
+def coverage(perm):
+    """Normalise a V1 permission value or a V2 ruleset to (tools, blanket, value).
+
+    tools   - the action/tool names this source mentions. Presence is what the
+              cross-reference counts as "covered", regardless of the verdict
+              (a deliberate deny is coverage: somebody addressed the tool).
+    blanket - a catch-all grant that makes per-tool coverage meaningless: the
+              V1 flat string form (container profile) or the V2 spelling
+              {action: "*", resource: "*", effect: "allow"}. Reported as its
+              own WARN path instead of pretending every tool is covered.
+    value   - the blanket verdict, for the WARN line.
+    """
+    if isinstance(perm, str):
+        return [], True, perm
+    if isinstance(perm, dict):
+        return sorted(perm.keys()), False, None
+    if isinstance(perm, list):
+        tools = set()
+        blanket = False
+        value = None
+        for rule in perm:
+            if not isinstance(rule, dict):
+                continue
+            action = rule.get("action")
+            if not action:
+                continue
+            tools.add(str(action))
+            if action == "*" and rule.get("resource") == "*":
+                blanket = True
+                value = rule.get("effect")
+        return sorted(tools), blanket, value
+    return [], False, None
+
+
 def main():
     path = sys.argv[1]
     with open(path) as f:
@@ -160,20 +198,28 @@ def main():
     stripped = strip_jsonc(src)
     data = json.loads(stripped)  # raises -> malformed JSONC (exit 1)
 
-    # v2 schema detection (Decision 5): ordered `permissions` array form with
-    # last-match-wins semantics. We refuse to run on v2.
-    if "permissions" in data and isinstance(data.get("permissions"), list):
-        print("error: v2 permission schema detected — audit script not yet adapted for last-match-wins semantics", file=sys.stderr)
-        sys.exit(2)
-
-    # Agents block: the real .opencode/opencode.jsonc uses `agent` (singular).
+    # Agents block: V2 `agents` first, then the deprecated V1 `agent`.
     agents_block = data.get("agents")
     if not isinstance(agents_block, dict):
         agents_block = data.get("agent")
     if not isinstance(agents_block, dict):
         agents_block = {}
 
-    global_perm = data.get("permission")
+    # Global permission source: V2 `permissions` ruleset first, then the
+    # deprecated V1 `permission` map/scalar.
+    global_perm = data.get("permissions")
+    global_key = '"permissions"'
+    if not isinstance(global_perm, (dict, list, str)):
+        global_perm = data.get("permission")
+        global_key = '"permission"'
+
+    # Fail closed: a config naming NEITHER schema form (a renamed key, an empty
+    # read) would audit as "0 agents, 0 gaps" - the silent pass this gate
+    # exists to prevent. A PRESENT but empty agents block is a deliberate
+    # statement, not drift, so presence (not truthiness) is what is checked.
+    if "agents" not in data and "agent" not in data and not isinstance(global_perm, (dict, list, str)):
+        print("error: no permission structure found (neither permissions/permission nor agents/agent)", file=sys.stderr)
+        sys.exit(2)
 
     out = {
         "global": None,
@@ -181,45 +227,49 @@ def main():
         "first_alphabetical": None,
     }
 
-    if isinstance(global_perm, dict):
-        out["global"] = {
-            "tools": sorted(global_perm.keys()),
-            "line": find_line(stripped, '"permission"'),
-            "blanket": False,
-        }
-    elif isinstance(global_perm, str):
-        # Scalar blanket form (container profile): separate exposure mode.
+    tools, blanket, value = coverage(global_perm)
+    if blanket:
+        # Scalar / catch-all grant (container profile): separate exposure mode.
         out["global"] = {
             "blanket": True,
-            "value": global_perm,
-            "line": find_line(stripped, '"permission"'),
+            "value": value,
+            "line": find_line(stripped, global_key),
+        }
+    elif tools:
+        out["global"] = {
+            "tools": tools,
+            "line": find_line(stripped, global_key),
+            "blanket": False,
         }
     # missing global permission -> no global rules (treated as empty dict)
 
     agent_names = sorted(agents_block.keys())
     for name in agent_names:
         entry = agents_block[name]
-        perm = entry.get("permission") if isinstance(entry, dict) else None
+        if not isinstance(entry, dict):
+            entry = {}
+        perm = entry.get("permissions")
+        perm_key = '"permissions"'
+        if not isinstance(perm, (dict, list, str)):
+            perm = entry.get("permission")
+            perm_key = '"permission"'
         block = {"name": name}
         # locate this agent's permission key line: search for the agent key
-        # first, then the first "permission" after it. All lookups use the
+        # first, then the first permission key after it. All lookups use the
         # comment-stripped `stripped` so indices stay in one coordinate space
         # (raw `src` includes comment lines that would skew the start index).
         agent_idx = stripped.find('"%s"' % name)
         agent_key_line = find_line(stripped, '"%s"' % name)
-        perm_line = find_line(stripped, '"permission"', agent_idx)
-        if isinstance(perm, dict):
-            block["tools"] = sorted(perm.keys())
-            block["line"] = perm_line if perm_line > 0 else agent_key_line
-            block["blanket"] = False
-        elif isinstance(perm, str):
+        perm_line = find_line(stripped, perm_key, agent_idx)
+        tools, blanket, value = coverage(perm)
+        if blanket:
             block["blanket"] = True
-            block["value"] = perm
+            block["value"] = value
             block["line"] = perm_line if perm_line > 0 else agent_key_line
         else:
             # no permission block -> no agent rules (effective = global only)
-            block["tools"] = []
-            block["line"] = agent_key_line
+            block["tools"] = tools
+            block["line"] = perm_line if perm_line > 0 else agent_key_line
             block["blanket"] = False
         out["agents"].append(block)
 
@@ -356,7 +406,11 @@ except json.JSONDecodeError:
         sys.exit(2)
 WRITE_CAPABLE = set(
     os.environ.get("AUDIT_WRITE_CAPABLE_TOOLS",
-                   "write edit ast_grep_replace bash webfetch task "
+                   # Both schema generations: V1 names (write/bash/task) plus the
+                   # V2 renames documented in the migration guide (write+patch ->
+                   # edit, bash -> shell, task -> subagent), so a config on
+                   # either generation is audited against the same intent.
+                   "write edit ast_grep_replace bash shell webfetch task subagent "
                    "envsitter_set envsitter_delete envsitter_format "
                    "envsitter_reorder envsitter_unset envsitter_add "
                    "envsitter_copy").split()

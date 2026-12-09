@@ -441,9 +441,12 @@ seen = set()
 for name in commands:
     seen.add(name)
     print(f"COMMAND|{name}")
-agents = config.get("agent")
+# V2 `agents` first, then the deprecated V1 `agent` (DIA-261119-yuv6).
+agents = config.get("agents")
 if not isinstance(agents, dict):
-    raise ValueError('missing top-level "agent" object in ' + config_path)
+    agents = config.get("agent")
+if not isinstance(agents, dict):
+    raise ValueError('missing top-level "agents" object in ' + config_path)
 for name in agents:
     print(f"AGENT|{name}")
 

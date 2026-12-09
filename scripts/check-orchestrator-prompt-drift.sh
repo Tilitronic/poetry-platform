@@ -108,10 +108,12 @@ ORCH_PROMPT_MD="${ORCH_PROMPT_MD:-$ROOT/.opencode/oh-my-opencode-slim/orchestrat
 ORCH_APPEND_MD="${ORCH_APPEND_MD:-$ROOT/.opencode/oh-my-opencode-slim/orchestrator_append.md}"
 OMO_PROMPTS_DIR="${OMO_PROMPTS_DIR:-$ROOT/.opencode/oh-my-opencode-slim}"
 AGENTS_DIR="${AGENTS_DIR:-$ROOT/.opencode/agents}"
-# The 2 presets that used to carry inline orchestrator prompts (DIA-097).
-# Inventory truth (DIA-260929-5c6m, 2026-09-29): the config carries exactly
-# these 2 presets. They must still exist AND must not carry an inline prompt.
-PRESETS="${PRESETS:-mimo-balanced openai-first-cost-balanced}"
+# The presets that used to carry inline orchestrator prompts (DIA-097).
+# Inventory truth (DIA-260929-5c6m, then DIA-261119-yuv6): the config carries
+# exactly ONE preset, mimo-balanced - the openai-only preset was retired with
+# the opencode-go-only provider invariant. The preset must still exist AND must
+# not carry an inline prompt.
+PRESETS="${PRESETS:-mimo-balanced}"
 
 # Fixed required-marker contract (see header). Matched as fixed strings;
 # pure-dispatch additionally case-insensitive (PURE-DISPATCH in the prompts).
