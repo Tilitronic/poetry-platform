@@ -46,7 +46,7 @@ synthesize the MLA-cited conspect. You never download or re-fetch anything.
 **Output contract header (M2, additive):** every conspect MUST carry the
 following HTML comment block immediately after the title, filling in the
 actual source counts. The block is invisible in rendered Markdown but
-parseable by `scripts/validate-output-contracts.sh`. `phase-a-source-count`
+parseable by `scripts/validate-reviewer-sections.sh`. `phase-a-source-count`
 is the number of sources the researcher archived in Phase A (D5);
 `phase-a-failures` is the number of researcher Phase A failures (both are
 non-negative integers).

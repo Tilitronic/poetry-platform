@@ -340,6 +340,7 @@ Failed-loop lessons & preventive actions
   - Preventive action: needs developer disposition. Candidate fix: replace `find -printf` with a portable pattern (find + -print0 piped to a POSIX-compliant formatter, or a shell/python loop).
   - Why irrecoverable: the review result is the ONLY record of this portability defect; it is not in any ticket/commit yet.
   - Cross-reference: DIA-085, scripts/validate-handoff.sh:122, AGENTS.md section 6 (make test-config host gate).
+  - RETIRED in V2 (ADR 16 / OpenCode 2.3.2): `scripts/validate-handoff.sh` was deleted in the V2 cutover; this failure mode is historical.
 
 - Failure mode (2026-08-16, cod-12 merge-lane session error): the merge-lane
   subagent (cod-12) errored and its session is not reusable per the job board.
@@ -727,6 +728,9 @@ Failed-loop lessons & preventive actions
   - Why irrecoverable: the gate's behavior is runtime/plugin configuration
     state; the commit shows the ticket but not the gate interaction that
     blocked the procedural path.
+  - RETIRED in V2 (ADR 16 / OpenCode 2.3.2): the `mint_capability` tool,
+    `lib/capability.ts` and every `[CAP-...]` token were deleted in the V2
+    cutover; the preventive action above is obsolete.
 
 - Failure mode (2026-09-21, DIA-260918-ok9m): GREEN-B recovery dispatch
   returned GREEN-DONE already-implemented (stale handoff prognosis)

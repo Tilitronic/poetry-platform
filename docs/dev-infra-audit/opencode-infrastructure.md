@@ -199,7 +199,6 @@ flowchart TB
   subgraph ConfigChecks["test-config checks"]
     Jsonc["validate-opencode-config.sh\nJSONC and config"]
     Names["validate-agent-names.sh\n4-source name lockstep"]
-    Output["validate-output-contracts.sh"]
     Review["validate-reviewer-sections.sh"]
     Shelf["validate-memory-shelf.sh"]
     Changelog["validate-changelog.sh"]
@@ -229,7 +228,6 @@ flowchart TB
 
   TC --> Jsonc
   TC --> Names
-  TC --> Output
   TC --> Review
   TC --> Shelf
   TC --> Changelog

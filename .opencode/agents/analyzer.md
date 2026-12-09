@@ -49,7 +49,7 @@ memory-manager for shelf registration.
 - **Output contract header (M1, additive):** every report MUST carry the
   following HTML comment block immediately after the title, filling in the
   concrete values. The block is invisible in rendered Markdown but parseable
-  by `scripts/validate-output-contracts.sh`. Allowed `confidence` values:
+  by `scripts/validate-reviewer-sections.sh`. Allowed `confidence` values:
   High | Medium | Low. `claim-type` is one of: finding | recommendation |
   risk. `evidence-source` is a file path or session-id string.
 

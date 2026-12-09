@@ -10,7 +10,10 @@ shelf:
   - name: Silent Session Logging
     description: 'Conspect gathering canonical sources and operational guidance to
       make orchestrator session logging silent: plugin-driven NDJSON canonical store,
-      derived Markdown views, and compact semantic tool calls.'
+      derived Markdown views, and compact semantic tool calls.
+      RETIRED in V2 (ADR 16 / OpenCode 2.3.2): the V1 session-journal surfaces this
+      conspect documents (registry.jsonl / messages.jsonl) were deleted in the V2
+      cutover; entry kept as history.'
     path: knowledge/res002-silent-session-logging/res002-silent-session-logging-conspect.md
     created: 2026-08-06
   - name: Telemetry re-entrancy guards
@@ -222,7 +225,10 @@ shelf:
       FLAGGED researcher-supplied-not-archived per DIA-072). Design-gate: Choices
       A+B(+C) -> @architector; Choice D one-line literal allow entry if future
       location change (DIA-126a wildcard lesson). Cross-refs res013/014/015/016/017,
-      ana014, res022 EBDV, res020 DIA-132, ana007, DIA-135.'
+      ana014, res022 EBDV, res020 DIA-132, ana007, DIA-135.
+      RETIRED in V2 (ADR 16 / OpenCode 2.3.2): the registry.jsonl-based quota-guard
+      counting this conspect designs was retired with the V1 journal; entry kept as
+      history.'
     path: knowledge/res023-dispatch-routing-registry/res023-dispatch-routing-registry-conspect.md
     created: 2026-08-13
   - name: 'Research-Pipeline Optimization: Model/Variant + Fetch Tools (DIA-135)'
@@ -256,7 +262,7 @@ shelf:
     path: knowledge/res025-openwebui-rag-infra/res025-openwebui-rag-infra-conspect.md
     created: 2026-08-13
   - name: JSON-DB + API Layer for Orchestrator Session Records (DIA-136)
-    description: 'Conspect for DIA-136 (Medium, OPEN, opencode-config): evaluate a JSON-DB + API layer (lowdb/json-server/nedb/@seald-io/nedb/nedb2/tinydb + alternatives) for orchestrator session records. 24 archived sources + 1 documented partial-failure (duckdb-stable redirect). Per-library findings: lowdb 7.0.1 whole-file rewrite O(N)+no cluster+no HTTP; json-server 1.0.0-beta.15 full HTTP server+beta; nedb 1.8.0 unmaintained; @seald-io/nedb 4.1.2 active fork but file/append-only+full-memory copy; nedb2 2018.12.30 abandoned; tinydb 4.9.0 Python-only (language mismatch); better-sqlite3 13.0.3 native binary dep; node:sqlite Node built-in zero-dep in-memory (preferred); DuckDB 1.5 current read_json over NDJSON (second). EBDV variants: V1 status-quo jq / V2 read-only query layer over JSONL (RECOMMENDED, node:sqlite preferred engine) / V3 embedded binary source of truth (REJECTED). Developer constraint 2026-08-14 binding: committable plain-text source of truth; sqlite binary NOT acceptable as source of truth; in-memory query-only acceptable; simplest committable path. JSONL stays canonical; V2 read-only layer only. D9 ticket-ledger analog (res018/res021).'
+    description: 'Conspect for DIA-136 (Medium, OPEN, opencode-config): evaluate a JSON-DB + API layer (lowdb/json-server/nedb/@seald-io/nedb/nedb2/tinydb + alternatives) for orchestrator session records. 24 archived sources + 1 documented partial-failure (duckdb-stable redirect). Per-library findings: lowdb 7.0.1 whole-file rewrite O(N)+no cluster+no HTTP; json-server 1.0.0-beta.15 full HTTP server+beta; nedb 1.8.0 unmaintained; @seald-io/nedb 4.1.2 active fork but file/append-only+full-memory copy; nedb2 2018.12.30 abandoned; tinydb 4.9.0 Python-only (language mismatch); better-sqlite3 13.0.3 native binary dep; node:sqlite Node built-in zero-dep in-memory (preferred); DuckDB 1.5 current read_json over NDJSON (second). EBDV variants: V1 status-quo jq / V2 read-only query layer over JSONL (RECOMMENDED, node:sqlite preferred engine) / V3 embedded binary source of truth (REJECTED). Developer constraint 2026-08-14 binding: committable plain-text source of truth; sqlite binary NOT acceptable as source of truth; in-memory query-only acceptable; simplest committable path. JSONL stays canonical; V2 read-only layer only. D9 ticket-ledger analog (res018/res021). RETIRED in V2 (ADR 16 / OpenCode 2.3.2): the V1 JSONL session-records journal was deleted in the V2 cutover; entry kept as history.'
     path: knowledge/res026-orchestrator-session-records-json-db/res026-orchestrator-session-records-json-db-conspect.md
     created: 2026-08-14
   - name: Orchestrator Routine-Work + Artifact-System Tools (DIA-137)
@@ -275,7 +281,10 @@ shelf:
       status-quo (RECOMMENDED), B chokidar-in-plugin (conditional, section-10), C entr/watchexec
       background (rejected - background processes forbidden). DIA-086 SCOPE GUARD applies: no
       demonstrated stale-view consumption problem; on-demand render is deterministic and testable.
-      Cross-refs res026 (DIA-136 sibling, no re-litigation), res018/res021 (DIA-125 ticket ledger).'
+      Cross-refs res026 (DIA-136 sibling, no re-litigation), res018/res021 (DIA-125
+      ticket ledger). RETIRED in V2 (ADR 16 / OpenCode 2.3.2): the derived views it
+      discusses (messages.jsonl -> messages.md, ticker.json -> ticker.md) were deleted
+      in the V2 cutover; entry kept as history.'
     path: knowledge/res027-orchestrator-routine-work-tools/res027-orchestrator-routine-work-tools-conspect.md
     created: 2026-08-14
   - name: OpenCode Version Pin + OMO 2.2.14 Compatibility Floor (DIA-188)
@@ -328,7 +337,10 @@ shelf:
       coder RED/GREEN instance separation DIA-175 -> reviewer two-axis -> fix loop max
       2 cycles -> memory-manager), practice-protected zones, ticket ledger. 4 mermaid
       diagrams (architecture layers, ticket-gate decision tree, dispatch sequence,
-      workflow chain). Worked example: DIA-194 hard-block case + counterexample.'
+      workflow chain). Worked example: DIA-194 hard-block case + counterexample.
+      RETIRED in V2 (ADR 16 / OpenCode 2.3.2): the observability surfaces this
+      teaching conspect walks through (registry.jsonl, messages.jsonl, context_usage,
+      plugin handoff slots) were deleted in the V2 cutover; entry kept as history.'
     path: knowledge/tch001-agent-harness/tch001-agent-harness-conspect.md
     created: 2026-08-17
   - name: Intercellular Communication (biological signal taxonomy + event-driven orchestration patterns)
@@ -374,7 +386,9 @@ shelf:
       (Pattern 8) -- pragmatic formalization of existing log_decision + session handoff
       system. ~200 lines TypeScript, zero new dependencies. Skip UCAN/ASP (over-engineered
       for single-system deployment). Implementation sketch maps to existing delegation-observer
-      infrastructure.'
+      infrastructure. RETIRED in V2 (ADR 16 / OpenCode 2.3.2): HMAC capability
+      tokens (CAP-<id>) and lib/capability.ts were deleted in the V2 cutover; entry
+      kept as history.'
     path: knowledge/res035-capability-authorization/res035-capability-authorization-conspect.md
     created: '2026-08-20'
   - name: res036 - DCP vs Headroom comparison
@@ -415,7 +429,7 @@ shelf:
     path: knowledge/res040-docker-rootless-uid-compatibility/res040-docker-rootless-uid-compatibility-conspect.md
     created: 2026-08-22
   - name: OpenCode Go Promo Benchmarks (res041)
-    description: 'Conspect on the OpenCode Go promo structure (the 6x multiplier) and usage caps, a cheapest-model comparison across the promo trio, and the Muse Spark privacy tradeoff (meta-training on prompts/completions, region-limited). Informs the promo preset routing in DIA-260828-qtsi; Muse Spark is excluded from the promo preset pending privacy review.'
+    description: 'Conspect on the OpenCode Go promo structure (the 6x multiplier) and usage caps, a cheapest-model comparison across the promo trio, and the Muse Spark privacy tradeoff (meta-training on prompts/completions, region-limited). Informs the promo preset routing in DIA-260828-qtsi; Muse Spark is excluded from the promo preset pending privacy review. RETIRED in V2 (ADR 16 / OpenCode 2.3.2): V1-era preset-routing input, kept as history.'
     path: knowledge/res041-opencode-go-promo-benchmarks/res041-opencode-go-promo-benchmarks-conspect.md
     created: 2026-08-28
   - name: Skill Validator Compatibility Design (ses_f6f0c2b15ffe)
@@ -616,7 +630,7 @@ shelf:
       \ canonical NDJSON, messages.md derived on-demand view, plugin sole writer,\
       \ log_decision tool for semantic events, SQLite unchanged. 5-phase migration\
       \ 44-68h; pollution reduction 100% \u2192 1%; Phases 1/3/4 require \xA710 routing.\
-      \ Option D (SQLite-only) rejected 3/10."
+      \ Option D (SQLite-only) rejected 3/10. RETIRED in V2 (ADR 16 / OpenCode 2.3.2): the registry.jsonl / messages.jsonl logging surfaces this analysis targeted were deleted in the V2 cutover; entry kept as history."
     path: knowledge/ana007-session-log-silencing/ana007-session-log-silencing-report.md
     created: 2026-08-06
   - name: P5 jsonl-Cross-Check Readiness
@@ -674,7 +688,7 @@ shelf:
     path: "knowledge/archive/ana010-artifacts-folder-audit/ana010-artifacts-folder-audit-report.md"
     created: 2026-08-11
   - name: "Parallel Orchestrator Sessions Coordination (DIA-085)"
-    description: "Coordination model for 2+ parallel orchestrator sessions on top of DIA-073 worktree isolation. File-based claim + heartbeat protocol: claims live in .opencode/session/claims/<ticket>.claim.json (atomic write via rename), heartbeat every 5 min, stale threshold 15 min, dead threshold 60 min. Conflict detection via pre-claim scan of active claims (same ticket, overlapping files_touched, branch collision). Resume-after-stop procedure: liveness verify via registry.jsonl -> inspect dead worktree -> rescue uncommitted changes via git stash -> supersede stale claim in claims/history/ -> write new claim. Worked example walks two sessions (A alive, B stops at T+11 via DIA-098 class C3, A reclaims at T+66). Do-now: ~14h of shell helpers (claim-ticket.sh, heartbeat.sh, list-claims.sh, reclaim-ticket.sh), zero new dependencies. Rejected: lock server, shared SQLite DB, supervisor process, distributed consensus (overhead-disproportionate per DIA-086 SCOPE GUARD). Cross-references DIA-073/098/100/061/086."
+    description: "Coordination model for 2+ parallel orchestrator sessions on top of DIA-073 worktree isolation. File-based claim + heartbeat protocol: claims live in .opencode/session/claims/<ticket>.claim.json (atomic write via rename), heartbeat every 5 min, stale threshold 15 min, dead threshold 60 min. Conflict detection via pre-claim scan of active claims (same ticket, overlapping files_touched, branch collision). Resume-after-stop procedure: liveness verify via registry.jsonl -> inspect dead worktree -> rescue uncommitted changes via git stash -> supersede stale claim in claims/history/ -> write new claim. Worked example walks two sessions (A alive, B stops at T+11 via DIA-098 class C3, A reclaims at T+66). Do-now: ~14h of shell helpers (claim-ticket.sh, heartbeat.sh, list-claims.sh, reclaim-ticket.sh), zero new dependencies. Rejected: lock server, shared SQLite DB, supervisor process, distributed consensus (overhead-disproportionate per DIA-086 SCOPE GUARD). Cross-references DIA-073/098/100/061/086. RETIRED in V2 (ADR 16 / OpenCode 2.3.2): the registry.jsonl resume/liveness path it relies on was deleted in the V2 cutover; entry kept as history."
     path: "knowledge/ana011-parallel-sessions-coordination/ana011-parallel-sessions-coordination-report.md"
     created: 2026-08-11
   - name: "Scientific-Workflow Proposal (DIA-086)"
@@ -694,7 +708,7 @@ shelf:
     path: "knowledge/ana015-workflow-adherence-audit/ana015-workflow-adherence-audit-report.md"
     created: 2026-08-13
   - name: "DIA-098 Session Stop-Point Correlation and Stall-Detection Design"
-    description: "Read-only session-evidence analysis (3324 registry rows, 2867 message rows, 1108 unique sessions, 2026-08-04..13). 8 stop-point classes enumerated (SP1-SP8): normal completion (996), crash/cancellation (17), false-positive failed from multi-idle (3), silent failure alert (30), gate-blocked (30), true orphan (2), recovered fail (12), auxiliary-only (69). 7 failure-class taxonomy (F1-F7): permission-ask stall, silent-empty result, tool-error loop, gate-blocked, crash/cancellation, orphaned/dangling, normal completion. Key findings: F1 error field is [object Object] for all 51 session_failed (uninformative, plugin bug); F2 48.8% of failed sessions are false positives from multi-idle anomaly; F3 permission stalls are invisible in registry (tracked only in ticker.json). Stall-detection signal design: primary signal (b) in-flight dangling row with periodic sweep every 60s, threshold 10min subagent / 20min orchestrator; fallback signal (c) permission-ask timeout 5min via needs-input-observer ENTER/CLEAR + POST /session/:id/permissions/:id auto-reject. Complete-vs-interrupted classifier pseudocode with validation (1003/1108 sessions classified, 90.5% coverage). Auto-resume design: NO automatic resume recommended (fail-fast + re-route instead), exception is permission-stall auto-reject. 6 prioritized recommendations (R1-R6), 5 of 6 require section-10 routing (plugin edits). Integration points: needs-input-observer (permission hooks), delegation-observer (registry writer + checkSilentFailures). Cross-references DIA-099, DIA-126(b), ana011, ana015, DIA-130, dia-redispatch-cycle."
+    description: "Read-only session-evidence analysis (3324 registry rows, 2867 message rows, 1108 unique sessions, 2026-08-04..13). 8 stop-point classes enumerated (SP1-SP8): normal completion (996), crash/cancellation (17), false-positive failed from multi-idle (3), silent failure alert (30), gate-blocked (30), true orphan (2), recovered fail (12), auxiliary-only (69). 7 failure-class taxonomy (F1-F7): permission-ask stall, silent-empty result, tool-error loop, gate-blocked, crash/cancellation, orphaned/dangling, normal completion. Key findings: F1 error field is [object Object] for all 51 session_failed (uninformative, plugin bug); F2 48.8% of failed sessions are false positives from multi-idle anomaly; F3 permission stalls are invisible in registry (tracked only in ticker.json). Stall-detection signal design: primary signal (b) in-flight dangling row with periodic sweep every 60s, threshold 10min subagent / 20min orchestrator; fallback signal (c) permission-ask timeout 5min via needs-input-observer ENTER/CLEAR + POST /session/:id/permissions/:id auto-reject. Complete-vs-interrupted classifier pseudocode with validation (1003/1108 sessions classified, 90.5% coverage). Auto-resume design: NO automatic resume recommended (fail-fast + re-route instead), exception is permission-stall auto-reject. 6 prioritized recommendations (R1-R6), 5 of 6 require section-10 routing (plugin edits). Integration points: needs-input-observer (permission hooks), delegation-observer (registry writer + checkSilentFailures). Cross-references DIA-099, DIA-126(b), ana011, ana015, DIA-130, dia-redispatch-cycle. RETIRED in V2 (ADR 16 / OpenCode 2.3.2): the registry/ticker.json surfaces it analyses were deleted in the V2 cutover; entry kept as history."
     path: "knowledge/ana016-stop-point-stall-analysis/ana016-stop-point-stall-analysis-report.md"
     created: 2026-08-13
   - name: "DIA-102 Specification Workflow Reference Synthesis"
@@ -727,7 +741,7 @@ shelf:
     created: 2026-08-13
     status: archived
   - name: "Agent Instruction Files Audit (DIA-157)"
-    description: "Cross-reference audit of 50 instruction-bearing files (AGENTS.md, .opencode/agents/*.md, .opencode/skills/*/SKILL.md, practice-protected.md, opencode.jsonc, oh-my-opencode-slim.jsonc, OMO *.md appendices, 11 TS agent factories, NEXT-RUN.md, HANDOFF.md template). 2 Critical findings: (F1) orchestrator preset prompt references non-existent HANDOFF.md in all 3 presets -- runtime file is .opencode/session/current-handoff.json; (F2) phantom AGENTS.md §10 referenced from orchestrator_append.md + NEXT-RUN.md + all 3 preset prompts but missing from actual AGENTS.md. 4 High: (F3) dead boss_append.md (80% duplicate of orchestrator_append.md); (F4) reviewer.ts factory prompt != reviewer.md two-axis intent; (F5) researcher.ts factory prompt lacks PERSISTENCE_RECOMMENDED flag the orchestrator depends on; (F6) byte-identical orchestrator/coder/researcher prompts duplicated across 3 presets (drift-guaranteed). 6 Medium: (F7) AGENTS.md §9 table readability for 6 disabled aliases; (F8) memory-manager.md emoji violates DIA-079; (F9) analyzer has 3 overlapping prompt sources; (F10) stale .tss/ placeholder in AGENTS.md; (F11) boss.ts AGENT_DESCRIPTIONS missing 14 agents undocumented; (F12) NEXT-RUN.md HANDOFF.md vs current-handoff.json name ambiguity; (F13) orchestrator_append.md ~80% overlaps AGENTS.md §2. 6 Low. Cross-reference matrix of 18 agents across 5 source categories. Remediation ~14h."
+    description: "Cross-reference audit of 50 instruction-bearing files (AGENTS.md, .opencode/agents/*.md, .opencode/skills/*/SKILL.md, practice-protected.md, opencode.jsonc, oh-my-opencode-slim.jsonc, OMO *.md appendices, 11 TS agent factories, NEXT-RUN.md, HANDOFF.md template). 2 Critical findings: (F1) orchestrator preset prompt references non-existent HANDOFF.md in all 3 presets -- runtime file is .opencode/session/current-handoff.json; (F2) phantom AGENTS.md §10 referenced from orchestrator_append.md + NEXT-RUN.md + all 3 preset prompts but missing from actual AGENTS.md. 4 High: (F3) dead boss_append.md (80% duplicate of orchestrator_append.md); (F4) reviewer.ts factory prompt != reviewer.md two-axis intent; (F5) researcher.ts factory prompt lacks PERSISTENCE_RECOMMENDED flag the orchestrator depends on; (F6) byte-identical orchestrator/coder/researcher prompts duplicated across 3 presets (drift-guaranteed). 6 Medium: (F7) AGENTS.md §9 table readability for 6 disabled aliases; (F8) memory-manager.md emoji violates DIA-079; (F9) analyzer has 3 overlapping prompt sources; (F10) stale .tss/ placeholder in AGENTS.md; (F11) boss.ts AGENT_DESCRIPTIONS missing 14 agents undocumented; (F12) NEXT-RUN.md HANDOFF.md vs current-handoff.json name ambiguity; (F13) orchestrator_append.md ~80% overlaps AGENTS.md §2. 6 Low. Cross-reference matrix of 18 agents across 5 source categories. Remediation ~14h. RETIRED in V2 (ADR 16 / OpenCode 2.3.2): the V1 runtime files it audits (current-handoff.json, HANDOFF.md preset references) are retired; entry kept as history."
     path: "knowledge/ana016-agent-instruction-audit/ana016-agent-instruction-audit-report.md"
     created: 2026-08-12
   - name: "Hook Test Coverage Audit (DIA-158)"
@@ -987,7 +1001,7 @@ shelf:
     created: 2026-09-21
     task_ref: DIA-260921-6o4i
   - name: Terminal Session Identity, Notification Attribution, Cyrillic Visibility (DIA-189)
-    description: "Analysis of three DIA-085 worktree usability defects, code-verified in needs-input-observer.ts (1552 lines) plus the 32-block DIA-189 harness suite. Findings: identical terminal names (visible strip is Pty.title not Session.title, first fix hit the wrong surface), notification attribution, Cyrillic visibility. Ticket OPEN at analysis time, implementation merged, pending human restart-verify."
+    description: "Analysis of three DIA-085 worktree usability defects, code-verified in needs-input-observer.ts (1552 lines) plus the 32-block DIA-189 harness suite. Findings: identical terminal names (visible strip is Pty.title not Session.title, first fix hit the wrong surface), notification attribution, Cyrillic visibility. Ticket OPEN at analysis time, implementation merged, pending human restart-verify. RETIRED in V2 (ADR 16 / OpenCode 2.3.2): needs-input-observer.ts was deleted in the V2 cutover; entry kept as history."
     path: "knowledge/ana-260921-yl7m-terminal-session-identity/ana-260921-yl7m-terminal-session-identity-report.md"
     created: 2026-09-21
     task_ref: DIA-189
@@ -1106,7 +1120,10 @@ shelf:
       multi-session state machine (ENTER/CLEAR events, separate silent error bucket,
       ENTER-only debounced notifications) and the corrected notification channel
       (in-TUI toast + powershell.exe WinRT; freedesktop dbus requires a daemon absent
-      on WSL2 - full lesson in external-patterns 2026-08-12).'
+      on WSL2 - full lesson in external-patterns 2026-08-12).
+      Superseded / Retired by ADR 16 & V2 cutover: needs-input-observer.ts,
+      ticker.json and ticker-render.sh were deleted in the V2 cutover; entry kept
+      as history.'
     path: .opencode/memory/adr.md
     created: 2026-08-13
   - name: resource-manager lane retired, ai-assist-sources curation merged into @researcher (DIA-260929-3ydp)
@@ -1145,7 +1162,9 @@ shelf:
       \ batch-approval boot protocol, clean-termination via fresh-session independent\
       \ verification (no self-certification). Seeds .sdd/dia-redispatch-cycle/ with\
       \ 5 ADRs. 6 vertical slices: spec-infra scaffold, messages schema fixture, crisis\
-      \ drills, budget edge cases, independence verification, integration end-to-end."
+      \ drills, budget edge cases, independence verification, integration end-to-end.
+      RETIRED in V2 (ADR 16 / OpenCode 2.3.2): V1-era session-log/handoff protocol;
+      entry kept as history."
     path: openspec/changes/dia-redispatch-cycle/
     created: 2026-08-03
     status: implemented
@@ -1155,20 +1174,20 @@ shelf:
       \ DIA-030 (CLOSED 2026-08-03 with owner migration directive \u2014 Volta is\
       \ officially unmaintained per issue #2080, v2.0.2 2024-12-05 stale, upstream\
       \ recommends mise, no checksums ever coming). Dual-path contract: mise tarball\
-      \ installs (SHA256-verified in Dockerfile.dev + tools/opencode-docker/Dockerfile)\
+      \ installs (SHA256-verified in Dockerfile.dev)\
       \ + .mise.toml declares (repo root, [tools] only, no env/plugins/settings \u2014\
       \ interview Q8). MISE_VERSION ARG + SHA256 resolved at implementation time via\
       \ flag (b) fetch command (TODO \u2014 spec does not invent hashes). MISE_TRUSTED_CONFIG_PATHS=/workspace\
       \ ENV so non-root dev user reads mounted .mise.toml. Seams S1 Dockerfile install\
       \ block, S2 make check-tools + bats, S3 smoke-test runtime probes, S4 .mise.toml\
-      \ integrity. Removes both volta blocks (Dockerfile.dev lines 108-118 + tools/opencode-docker/Dockerfile\
-      \ lines 48-54) + both package.json volta blocks (root + apps/author-studio).\
+      \ integrity. Removes both volta blocks (Dockerfile.dev lines 108-118 + the since-retired\
+      \ opencode-docker Dockerfile lines 48-54) + both package.json volta blocks (root + apps/author-studio).\
       \ Renames volta* \u2192 mise in collect-runtime-deps.sh whitelist. Adds make\
       \ check-tools (host-runnable, NOT wired into test-shell/test-infra \u2014 requires\
       \ mise on PATH). Adds 3 smoke probes (mise --version, mise install+mise which\
       \ node, MISE_TRUSTED_CONFIG_PATHS set). 5 vertical slices: T1 .mise.toml+volta-removals+check-tools+bats\
-      \ (foundation), T2 Dockerfile.dev+S2 ENV+smoke probes (depends T1), T3 tools/opencode-docker\
-      \ Dockerfile swap+whitelist rename (depends T2 \u2014 copies FLAG_B pattern),\
+      \ (foundation), T2 Dockerfile.dev+S2 ENV+smoke probes (depends T1), T3 the since-retired\
+      \ opencode-docker Dockerfile swap+whitelist rename (depends T2 \u2014 copies FLAG_B pattern),\
       \ T4 docs updates (depends T1, parallel with T2/T3), T5 full validation gate\
       \ (depends T2/T3/T4). Rollback: git revert + make build && make test-infra.\
       \ AC1-AC14 testable at seams. No .sdd/ module doc created (dev-infra within\
@@ -1199,7 +1218,7 @@ shelf:
   - name: dev-infra-pin-sync
     description: "OpenSpec change: enforces the volta-to-mise \xA72.1 contract \u2014\
       \ .mise.toml \u2194 Dockerfile pin parity for node/pnpm across BOTH Dockerfiles\
-      \ (Dockerfile.dev + tools/opencode-docker/Dockerfile; 4 comparisons total: 2\
+      \ (Dockerfile.dev; 4 comparisons total: 2\
       \ pins \xD7 2 Dockerfiles). New standalone scripts/check-pin-sync.sh (~70-90L,\
       \ bash-3 compatible, 4 functions: parse_reference/parse_dockerfile(file,label)/compare/aggregate;\
       \ grep/awk-based parsing, no TOML library; parse_dockerfile invoked per source\
@@ -1210,12 +1229,12 @@ shelf:
       \ summary on both; ok/fail lines carry the source label; MISE_VERSION parity\
       \ out of scope \u2014 OC Dockerfile is read-only). 13-scenario bats suite T1-T13\
       \ (match across both Dockerfiles / single-mismatch in either Dockerfile / multi-mismatch\
-      \ report-ALL / missing source \xD73: .mise.toml + Dockerfile.dev + tools/opencode-docker/Dockerfile\
+      \ report-ALL / missing source \xD73: .mise.toml + Dockerfile.dev\
       \ / duplicate key \xD73: [tools] + Dockerfile.dev ARG + OC Dockerfile ARG /\
       \ quote-variations / CRLF / whitespace-variations) + S4 real-.mise.toml structural\
       \ assertion. Shared fixture helpers (install_fakes/setup_tree pattern from check-tools.bats)\
       \ promoted to test-helper.bash; setup_pin_sync_tree extended to 9-param signature\
-      \ (3 flags + 6 pins) planting all three source fixtures incl. tools/opencode-docker/Dockerfile.\
+      \ (3 flags + 6 pins) planting all three source fixtures.\
       \ Makefile wiring: new check-pin-sync target + test-shell prereq chain (validator\
       \ runs before any bats, fails fast on pin drift) + bats-wrapper.sh bash -n allowlist.\
       \ Closes DIA-050 (OPEN since 2026-08-05, tracked the .mise.toml \u2194 Dockerfile\
@@ -1243,8 +1262,8 @@ shelf:
       \ v1 schema assertion; snip v2 rejection (exit 2). Default-ask/deny tools as\
       \ SOFT findings (hint column, no exit-code flip). Hermetic bats tests via AUDIT_TOOL_CENSUS_FILE\
       \ env override (pre-recorded JSON file \u2014 tests do NOT require live opencode\
-      \ install). Makefile wiring: test-config invokes auditor for both .opencode/opencode.jsonc\
-      \ and tools/opencode-docker/config/opencode.json (separate passes). Script path:\
+      \ install). Makefile wiring: test-config invokes auditor for\
+      \ .opencode/opencode.jsonc (separate passes). Script path:\
       \ scripts/audit-agent-tool-coverage.sh. Test path: scripts/__tests__/audit-agent-tool-coverage.bats.\
       \ skip_specs: true (dev-infra within existing boundaries, no spec-level behavior\
       \ changes). Source ticket: DIA-066 (tool-coverage audit script \u2014 surface\
@@ -1295,12 +1314,12 @@ shelf:
     created: 2026-08-03
     status: implemented
   - name: dev-infra-copilot-fixes
-    description: "OpenSpec change: 8 Copilot review fixes on PR #2 in two commits along the AGENTS.md routing boundary. Commit A (dev-infra, section 2.4): dev-stack.sh misleading output, 4 TARGETARCH fail-fast branches in tools/opencode-docker/Dockerfile, zero-byte secret skip in dev-entrypoint.sh + dev-secrets-profile.sh, secrets/README.md sync note, arch fail-fast bats test. Commit B (AI-tooling, section 10): $HOME:? guards in telemetry commands, committed book-rag knowledge-bases.yaml cache deleted + gitignored, failures.md duplicate bullet collapsed. Implemented commit 719db4e (2026-08-05)."
+    description: "OpenSpec change: 8 Copilot review fixes on PR #2 in two commits along the AGENTS.md routing boundary. Commit A (dev-infra, section 2.4): dev-stack.sh misleading output, 4 TARGETARCH fail-fast branches in the since-retired opencode-docker Dockerfile, zero-byte secret skip in dev-entrypoint.sh + dev-secrets-profile.sh, secrets/README.md sync note, arch fail-fast bats test. Commit B (AI-tooling, section 10): $HOME:? guards in telemetry commands, committed book-rag knowledge-bases.yaml cache deleted + gitignored, failures.md duplicate bullet collapsed. Implemented commit 719db4e (2026-08-05)."
     path: openspec/changes/dev-infra-copilot-fixes/
     created: 2026-08-04
     status: implemented
   - name: dev-infra-config-validators
-    description: "OpenSpec change: deterministic hermetic validators closing DIA-045 audit gaps 1-3. scripts/validate-agent-names.sh enforces the 4-source agent-name containment contract (AGENTS.md section 9 / opencode.jsonc / oh-my-opencode-slim.jsonc / .opencode/agents/*.md); scripts/validate-handoff.sh asserts the HANDOFF.md Prognosis schema (5 required subsections); both wired into make test-config + DIA-050 tracking note. Implemented commit 1c88fd0 (2026-08-05, DIA-045)."
+    description: "OpenSpec change: deterministic hermetic validators closing DIA-045 audit gaps 1-3. scripts/validate-agent-names.sh enforces the 4-source agent-name containment contract (AGENTS.md section 9 / opencode.jsonc / oh-my-opencode-slim.jsonc / .opencode/agents/*.md); scripts/validate-handoff.sh asserts the HANDOFF.md Prognosis schema (5 required subsections); both wired into make test-config + DIA-050 tracking note. Implemented commit 1c88fd0 (2026-08-05, DIA-045). RETIRED in V2 (ADR 16 / OpenCode 2.3.2): scripts/validate-handoff.sh (and its test-config step) was deleted in the V2 cutover; entry kept as history."
     path: openspec/changes/dev-infra-config-validators/
     created: 2026-08-05
     status: implemented
@@ -1415,7 +1434,7 @@ shelf:
       .opencode/tui.json (panel registration via createLegacyTuiPluginHost; file
       deleted in bec4e9e8 -- V2 client configuration is global rather than
       project-local), and
-      tools/opencode-docker/config/opencode.json. Upgrades Dockerfile.dev OPENCODE_VERSION
+      the since-retired opencode-docker config/opencode.json. Upgrades Dockerfile.dev OPENCODE_VERSION
       1.18.4 -> 1.18.18 (newest stable per res028; repo relocation sst/opencode ->
       anomalyco/opencode). Direct binary download + SHA256 (linux-x64 0cddc22...fdb2aaf;
       arm64 at implementation time). Pre-populates ~/.cache/opencode/node_modules/ at

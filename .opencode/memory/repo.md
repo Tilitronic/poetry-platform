@@ -48,7 +48,7 @@ Note: These are navigational facts to help future humans find the infra/test art
   - The top-level `council` block in oh-my-opencode-slim.jsonc contains model-seat identifiers (example: deepseek, gemini-3.1-pro, gpt-5.3-codex, claude-sonnet-4.5, qwen3.7-plus) and is not a source of canonical agent names. Treat council entries as model/preset seats, not agent name declarations.
   - Store: AGENTS.md §9 remains the human-canonical list (S1). The enforced contract chosen for this campaign is containment (each canonical name must resolve in at least one of the runtime sources) rather than strict 4-way equality. Record this runtime semantic because it is not obvious from diffs alone and will prevent future re-discovery.
 
-- Delegation-observer sidecar location (2026-08-10): the delegation-observer plugin writes runtime sidecars to `.opencode/session/` including `registry.jsonl` (append-only dispatch/start/finish rows) and `messages.jsonl` (session message sidecar). These files are gitignored and therefore invisible to default ripgrep/glob queries that respect .gitignore. Operational tip: if a search reports "not found", check the session directory directly (`ls -la .opencode/session/`) or use the read tool to inspect these files; do not assume absence from a glob search implies files are missing. Record this here because the earlier campaign confusion (session-level "not found" glob result) was caused by this visibility property and is not reconstructible from repo diffs.
+- Delegation-observer sidecar location (2026-08-10): the delegation-observer plugin writes runtime sidecars to `.opencode/session/` including `registry.jsonl` (append-only dispatch/start/finish rows) and `messages.jsonl` (session message sidecar). These files are gitignored and therefore invisible to default ripgrep/glob queries that respect .gitignore. Operational tip: if a search reports "not found", check the session directory directly (`ls -la .opencode/session/`) or use the read tool to inspect these files; do not assume absence from a glob search implies files are missing. Record this here because the earlier campaign confusion (session-level "not found" glob result) was caused by this visibility property and is not reconstructible from repo diffs. RETIRED in V2 (ADR 16 / OpenCode 2.3.2): the registry.jsonl / messages.jsonl session journal was deleted in the V2 cutover; the sidecar-writer behavior described above no longer exists.
 
 - pnpm named-volume staleness (2026-08-04): observed staleness in a named pnpm store Docker volume produced MODULE_NOT_FOUND errors after dependency changes (example: author-studio @quasar/app-vite). Root cause: lockfile/host working-tree `pnpm install` updates were not reflected inside the long-lived pnpm_store Docker volume. Remediation used during the campaign: `docker compose run --rm dev pnpm install` (refreshes the store inside the container). Notes:
   - The test-docker-smoke.sh smoke skip-guard checks binary presence but does not guard for volume freshness; consider enhancing smoke checks to validate pnpm store freshness or run `pnpm install` in CI when lockfile changed.
@@ -117,6 +117,9 @@ Note: These are navigational facts to help future humans find the infra/test art
   frontmatter workaround that bit this ticket's fix twice.
 
 - Needs-input ticker runtime artifacts (DIA-122, 2026-08-13):
+  RETIRED in V2 (ADR 16 / OpenCode 2.3.2): ticker.json, ticker.md,
+  needs-input-observer.ts and ticker-render.sh were all deleted in the V2
+  cutover; the detail below is historical only.
   - `.opencode/session/ticker.json` is the plugin-written state (JSON schema:
     `version` number, `updated_at` timestamp, `waiting` list, `errors` list;
     entries carry session_id/title/agent/reason/detail/since). It is GITIGNORED
@@ -174,6 +177,9 @@ Note: These are navigational facts to help future humans find the infra/test art
   written via log_decision(handoff) BEFORE the final session summary. The legacy
   current-handoff.json survives only as a boot-gate fallback. The DIA-085 review
   falsifications F-1/F-3 are FIXED (see failures.md RESOLUTION NOTEs, 2026-08-26).
+  RETIRED in V2 (ADR 16 / OpenCode 2.3.2): the log_decision(handoff) flow, the
+  per-session handoff slot files and current-handoff.json are gone - handoffs are
+  strictly manual (slash commands) on V2.
 
 - origin/omo-slim-changes HEAD (2026-08-15): origin/omo-slim-changes advanced from
   3364518 (at session start) to 80a148b. Local omo-slim-changes is in sync with
@@ -220,6 +226,8 @@ Note: These are navigational facts to help future humans find the infra/test art
   pointer records the tool's semantics and the proxy-fallback split so future
   context-usage work starts from the runtime surface. Restart-verify (F8)
   pending - requires an OpenCode restart to activate.
+  RETIRED in V2 (ADR 16 / OpenCode 2.3.2): the context_usage tool was deleted
+  in the V2 cutover (a retirement-guard test asserts it is not registered).
 
 - delegation-observer.ts hook consolidation headers (DIA-211, 2026-08-17):
   The plugin now has self-descriptive namespace section headers (JUXTACRINE,
@@ -246,6 +254,8 @@ Note: These are navigational facts to help future humans find the infra/test art
     authoritative; active.json is derived. Must be written INSIDE the handoff
     success path (L20260817-010) to prevent split-brain state.
   - File is gitignored (session-scoped ephemeral state).
+  - RETIRED in V2 (ADR 16 / OpenCode 2.3.2): active.json and its writer are
+    gone; the V2 plugin keeps no on-disk state.
 
 - delegation-observer.ts ADAPTIVE ROUTING MODULE (DIA-211 Phase 3b, 2026-08-17):
   - Adaptive performance routing: epsilon-greedy selection over agent alternatives
@@ -258,6 +268,9 @@ Note: These are navigational facts to help future humans find the infra/test art
   - State files: `.opencode/session/adaptive-routing-state.json` (circuit breaker
     + routing state) and `.opencode/session/adaptive-performance.json` (EMA
     duration data). Backup: `.bak` files. All gitignored.
+  RETIRED in V2 (ADR 16 / OpenCode 2.3.2): the ADAPTIVE ROUTING module and its
+  state files (adaptive-routing-state.json, adaptive-performance.json) were
+  deleted in the V2 cutover.
 
 - delegation-observer.ts RESOURCE PRESSURE ADAPTATION (DIA-211 Phase 3c, 2026-08-17):
   - Three context_usage thresholds: 50% (append YAGNI constraint to dispatch
@@ -287,8 +300,9 @@ Note: These are navigational facts to help future humans find the infra/test art
 
 - OMO slim upgraded to 2.2.15 (DIA-187, 2026-08-17): oh-my-opencode-slim
   upgraded from 2.2.14 to 2.2.15 in global config. Two files changed:
-  ~/.config/opencode/tui.json [retired: .opencode/tui.json deleted in bec4e9e8;
-  V2 client configuration is global rather than project-local] (pin updated)
+  ~/.config/opencode/tui.json [global user file: LIVE; PROJECT file
+  .opencode/tui.json RETIRED in V2 (ADR 16 / OpenCode 2.3.2) - deleted in
+  bec4e9e8; V2 client configuration is global rather than project-local] (pin updated)
   and opencode.jsonc (pin updated).
   No breaking changes; release includes task lifecycle hardening and new
   task_status/task_nudge tools.
@@ -348,6 +362,9 @@ Note: These are navigational facts to help future humans find the infra/test art
   gotcha (L20260820-001), test-first bug discovery (L20260820-002),
   chicken-and-egg solution (L20260820-003), HMAC over UCAN/JWT rationale
   (L20260820-004).
+  RETIRED in V2 (ADR 16 / OpenCode 2.3.2): HMAC stateless capability tokens
+  (CAP-<id>) and lib/capability.ts were deleted in the V2 cutover; the
+  meta-task escape is now the procedural carve-out only.
 
 - ai-auditor model retarget (DIA-260909-uv53, 2026-09-09): the ai-auditor
   agent in oh-my-opencode-slim.jsonc (ai-auditor block ~L840-846) now uses
@@ -412,6 +429,9 @@ Note: These are navigational facts to help future humans find the infra/test art
   `OPENCODE_WORKSPACE_PRESET` because the container does not mount the host
   user config. The effective preset registry remains
   `.opencode/oh-my-opencode-slim.jsonc`.
+  RETIRED in V2 (ADR 16 / OpenCode 2.3.2): the selector
+  `.opencode/oh-my-opencode-slim/src/config/workspace-preset.ts` and the
+  `OPENCODE_WORKSPACE_PRESET` bridge are gone from the V2 tree.
 
 - Union Alpha preview window (DIA-260917-s95f, 2026-09-17): union-alpha
   resolved to a SINGLE live variant at research time
@@ -432,6 +452,9 @@ Note: These are navigational facts to help future humans find the infra/test art
   `src/cli/doctor.ts`). Amends the gv9i entry; rationale in the adr.md yug6
   ADR. Shipped 2026-09-18 as bcb6f26 plus 9cd078f plus e50c1de (narrow
   diff: single changelog entry scope oh-my-opencode-slim, rendered MD).
+  RETIRED in V2 (ADR 16 / OpenCode 2.3.2): the selector
+  `.opencode/oh-my-opencode-slim/src/config/workspace-preset.ts` no longer
+  exists on the V2 tree (superseded by the single-path entry below).
 
 - Single-path preset launch (DIA-260918-vsq8, 2026-09-18; SUPERSEDES both
   preset-store entries above): no store file exists and nothing writes one.

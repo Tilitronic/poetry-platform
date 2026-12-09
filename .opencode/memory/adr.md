@@ -235,6 +235,8 @@ Treat OpenCode plugins as the canonical lightweight hook mechanism for lifecycle
 
 Plugins remain the canonical OBSERVER hook mechanism — but enforcement gates are an accepted extension for workflow invariants (precedent: §10 edit-gate + DIA-063 ticket-creation gate in `.opencode/plugins/delegation-observer.ts`). An enforcement gate may intentionally block dispatches/edits where the workflow contract requires it. Any enforcement gate must:
 
+> Superseded / Retired by ADR 16 & V2 cutover: the registry.jsonl journal rows referenced in points 1 and 3 below no longer exist (V2 plugin keeps no on-disk state).
+
 1. be additive — never alter the observed lifecycle rows or the registry schema;
 2. fail-soft on scan errors — a broken gate is worse than no gate (warn + allow + `ticket_gate_scan_failed` row);
 3. log every blocked attempt to registry.jsonl (e.g. `ticket_gate_blocked`, `a1_violation`, §10 gate) for observability;
@@ -315,6 +317,7 @@ Adopt the following pattern when a vendored plugin clobbers tracked files on loa
 
 - Created: 2026-08-08
 - Related: DIA-069, .opencode/learnings/external-patterns/2026-08-08-dia069-telemetry-plugin.md, scripts/restore-telemetry-commands.sh, Makefile targets: make restore-telemetry-commands, make test-telemetry-guard
+- Superseded / Retired by ADR 16 & V2 cutover: `scripts/restore-telemetry-commands.sh` and the `make test-telemetry-guard` target no longer exist.
 
 ## ADR: Gate scripts that invoke the full test suite must carry a re-entrancy guard
 
@@ -551,6 +554,8 @@ plugin or add a sibling.
 
 ### Decision
 
+> Superseded / Retired by ADR 16 & V2 cutover: needs-input-observer.ts, ticker.json/ticker.md, scripts/ticker-render.sh and the `wait_for_user` tool-hook described below were deleted in the V2 cutover.
+
 1. Build the needs-input ticker + notifications in-house as a NEW SIBLING
    observer module (`.opencode/plugins/needs-input-observer.ts`) rather than
    extending `delegation-observer.ts`. No new npm dependencies are introduced.
@@ -611,6 +616,7 @@ plugin or add a sibling.
 
 - Created: 2026-08-13
 - Related: DIA-122, .opencode/plugins/needs-input-observer.ts, scripts/ticker-render.sh, scripts/__tests__/ticker-render.bats, .opencode/learnings/external-patterns/2026-08-12-wsl2-notifications-daemon-required.md
+- Superseded / Retired by ADR 16 & V2 cutover: the needs-input-observer.ts plugin and ticker-render.sh referenced above were deleted in the V2 cutover.
 
 ## ADR: Escalated-lane steps-cap execution limit (DIA-132)
 
@@ -1722,6 +1728,8 @@ an OPEN ticket. Meta-tasks have no pre-existing ticket to correlate
 against.
 
 ### Decision
+
+> Superseded / Retired by ADR 16 & V2 cutover: HMAC capability tokens (`CAP-<id>`) and `lib/capability.ts` were deleted in the V2 cutover; no capability token is accepted anywhere.
 
 Adopt HMAC stateless capability tokens as the authorization mechanism for
 meta-tasks. Tokens are signed by a server secret using HMAC-SHA256,
