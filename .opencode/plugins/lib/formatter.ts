@@ -192,15 +192,17 @@ export function runEditTimeFormatter(
           }
         )
       } catch (err) {
-        const note = `prettier spawn failed: ${errorMessage(err) ?? String(err)}`
+        const note = `prettier spawn failed: ${errorMessage(err)}`
         warnNotes.push(note)
         results.push({ file: relPath, ok: false, warnNote: note })
         continue
       }
 
       if ((result as { error?: unknown }).error || result.status !== 0) {
+        // errorMessage is total for a non-nullish value, so there is no
+        // fallback text to add here; String() only feeds the string[] sink.
         const why = (result as { error?: unknown }).error
-          ? (errorMessage((result as { error: unknown }).error) ?? "spawn error")
+          ? String(errorMessage((result as { error: unknown }).error))
           : `prettier exit ${result.status}${result.signal ? ` (${result.signal})` : ""}`
         warnNotes.push(why)
         results.push({ file: relPath, ok: false, warnNote: why })
@@ -212,7 +214,7 @@ export function runEditTimeFormatter(
     }
   } catch (err) {
     // Absolute never-throw guarantee — surface as collective warnNote
-    const note = errorMessage(err) ?? "formatter unexpected error"
+    const note = String(errorMessage(err))
     warnNotes.push(note)
   }
 

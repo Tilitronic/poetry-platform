@@ -23,17 +23,18 @@ import { join } from "node:path"
 // ticket a dispatch is about.
 import { resolveGoverningTicketId } from "./ticket-gate.ts"
 
-// Config-work path pattern (narrowed by DIA-261112-exon B2 to the exact
-// three kinds AGENTS.md section 2.5 gates: runtime configs and plugin code):
-//   1. .opencode/*.jsonc        -> opencode.jsonc, oh-my-opencode-slim.jsonc,
-//                                  opencode-overnight.jsonc (single path segment)
-//   2. .opencode/plugins/**     -> every file under the plugin surface
-//   3. .opencode/package.json   -> the plugin surface's dependency manifest
+// Config-work path pattern (narrowed by DIA-261112-exon B2 to exactly what
+// AGENTS.md section 2.5 gates - the two kinds that still exist):
+//   1. .opencode/*.jsonc        -> the runtime configs: opencode.jsonc,
+//                                  oh-my-opencode-slim.jsonc (single path
+//                                  segment; the overnight profile is retired)
+//   2. the plugin surface       -> .opencode/plugins/** (every file) plus
+//                                  .opencode/package.json (its manifest)
 // Markdown prompts and docs (.opencode/agents/*.md, skills/**, commands/**,
 // AGENTS.md, practice-protected.md, orchestrator_append.md) are NOT
 // matched: they follow the standard coder -> reviewer route. A bare
 // "opencode.jsonc" without the .opencode/ prefix is likewise not matched -
-// the gate keys on paths, and the three kinds are paths.
+// the gate keys on paths, and the two kinds are paths.
 // Deliberately excludes .opencode/session/* and .opencode/learnings/*
 // (runtime artifacts, not config).
 export const CONFIG_WORK_PATTERN =
