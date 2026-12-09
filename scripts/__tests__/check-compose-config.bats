@@ -324,18 +324,23 @@ FAKEHOST
   grep -qE '^[[:space:]]*hostname:[[:space:]]+poetry-dev[[:space:]]*$' <<<"$block" || {
     echo "dev lost its hostname poetry-dev:" >&2; echo "$block" >&2; return 1; }
   # State continuity by volume reuse (ADR 17 decision 3): the V2 keys are
-  # mounted as-is and the V1 keys are NOT mounted.
+  # mounted as-is, plus the NEW client-config volume (P-03), and the V1 keys
+  # are NOT mounted.
   dev_srcs="$(compose_volume_sources dev)"
   [ -n "$dev_srcs" ] || { echo "dev: parsed ZERO volume sources (vacuity guard)" >&2; return 1; }
-  [ "$(printf '%s\n' "$dev_srcs" | sort -u | paste -sd' ' -)" = "dev_v2_cache dev_v2_state pnpm_store_v2" ] || {
-    echo "dev must mount exactly {pnpm_store_v2,dev_v2_state,dev_v2_cache}; parsed: $(printf '%s ' $(printf '%s\n' "$dev_srcs" | sort -u))" >&2
+  [ "$(printf '%s\n' "$dev_srcs" | sort -u | paste -sd' ' -)" = "dev_v2_cache dev_v2_config dev_v2_state pnpm_store_v2" ] || {
+    echo "dev must mount exactly {pnpm_store_v2,dev_v2_state,dev_v2_cache,dev_v2_config}; parsed: $(printf '%s ' $(printf '%s\n' "$dev_srcs" | sort -u))" >&2
     return 1; }
   grep -qF 'pnpm_store_v2:/workspace/node_modules' <<<"$block" || {
     echo "dev must mount pnpm_store_v2 at the repo-root node_modules path:" >&2; echo "$block" >&2; return 1; }
-  # Top-level volumes: all six keys stay declared - the three V1 keys as the
+  # P-03: the client config/credential must live in a volume, not the container
+  # layer (the runtime mints service.json there and a recreate would lose it).
+  grep -qF 'dev_v2_config:/home/dev/.config/opencode' <<<"$block" || {
+    echo "dev must mount dev_v2_config over /home/dev/.config/opencode:" >&2; echo "$block" >&2; return 1; }
+  # Top-level volumes: all keys stay declared - the three V1 keys as the
   # unmounted rollback snapshot (ADR 17 decision 4).
   top_volumes="$(awk '/^volumes:/{f=1;next} /^[A-Za-z]/{f=0} f' "$compose")"
-  for src in pgdata pnpm_store dev_state dev_cache pnpm_store_v2 dev_v2_cache dev_v2_state; do
+  for src in pgdata pnpm_store dev_state dev_cache pnpm_store_v2 dev_v2_cache dev_v2_state dev_v2_config; do
     grep -qE "^  ${src}:" <<<"$top_volumes" || {
       echo "top-level volumes: missing named volume '$src'" >&2; return 1; }
   done
@@ -400,6 +405,10 @@ FAKEHOST
   }
 }
 
+# TODO(DIA-261119-cbjr): the poetry-dev-v2 case below pins the SINGLE
+# transitional allowance - the hostname survives exactly one commit because the
+# pre-commit detector reads the working tree. Remove this case together with
+# the allowlist entry after the host switchover.
 @test "task 1.8: detector allowlist accepts poetry-dev-v2 and poetry-dev, rejects lookalikes" {
   local hdir="$BATS_TEST_TMPDIR/allowlist-host"
   # Guards (run first): an arbitrary hostname and a poetry-dev prefix

@@ -12,8 +12,9 @@
 #   make db-psql      psql into postgres
 #   make logs         follow compose logs
 #   make down         stop containers (keep data)
-#   make clean        stop containers + wipe volumes (refuses while the V1
-#                     rollback volumes are declared; CLEAN_CONFIRM=1 overrides)
+#   make clean        stop containers + wipe volumes (ALWAYS requires
+#                     CLEAN_CONFIRM=1: down -v destroys postgres data, the V2
+#                     state/cache and the V1 rollback snapshot)
 #
 #   make test-shell   unit-test dev-infra shell scripts (bats; Docker mocked)
 #   make check-tools  host-runnable tool integrity check (mise vs node/pnpm/opencode/bun pins)
@@ -104,18 +105,19 @@ logs:
 down:
 	$(COMPOSE) down
 
-# Destructive clean. `down -v` removes EVERY named volume the project declares,
-# which now includes the V1 rollback snapshot (pnpm_store/dev_state/dev_cache,
-# declared-but-unmounted since the ADR 17 cutover) and the postgres data. The
-# compose service is the only volume-enumeration source available to make (the
-# engine adapter routes compose/select/reachable, not volume ls), so the guard
-# reads docker-compose.yml: while the V1 keys are still declared, refuse unless
-# CLEAN_CONFIRM=1. Remove the guard together with the keys after merge.
+# Destructive clean. `down -v` always removes every named volume the project
+# declares, so it is ALWAYS destructive: it takes the postgres data, the V2
+# state/cache volumes (session DB, auth, caches) and the V1 rollback snapshot
+# with it. It therefore requires an explicit CLEAN_CONFIRM=1 before compose is
+# invoked at all (P-01, DIA-261119-cbjr); there is no state in which an
+# unconfirmed `make clean` proceeds.
 clean:
-	@if grep -qE '^  (pnpm_store|dev_state|dev_cache):' docker-compose.yml && [ "$${CLEAN_CONFIRM:-}" != "1" ]; then \
-	  echo "refusing 'make clean': docker-compose.yml still declares the V1 rollback volumes (pnpm_store, dev_state, dev_cache)."; \
-	  echo "They are the rollback snapshot until this branch merges (ADR 17 decision 4)."; \
-	  echo "Re-run with CLEAN_CONFIRM=1 to wipe them anyway (also destroys postgres data)."; \
+	@if [ "$${CLEAN_CONFIRM:-}" != "1" ]; then \
+	  echo "'make clean' runs 'compose down -v' and destroys:"; \
+	  echo "  - the postgres data volume (pgdata)"; \
+	  echo "  - the V2 state and cache volumes (dev_v2_state, dev_v2_cache, pnpm_store_v2) - session DB, auth, caches, node_modules"; \
+	  echo "  - the V1 rollback snapshot volumes (pnpm_store, dev_state, dev_cache)"; \
+	  echo "Re-run as 'CLEAN_CONFIRM=1 make clean' to proceed."; \
 	  exit 1; \
 	fi
 	$(COMPOSE) down -v

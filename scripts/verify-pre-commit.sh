@@ -8,10 +8,11 @@
 #   - on the host              -> prove readiness through the engine adapter,
 #     then delegate via the selected native compose command
 #
-# Unlike pre-push (which warns and passes when the container is down), this
-# hook FAILS by default (D1): a commit-time autofix gate that silently skips
-# would let unformatted code into the staging area. The developer can start the
-# stack (`make up`) or bypass explicitly with `git commit --no-verify`.
+# Unlike pre-push, this hook never degrades to a pass on a broken context
+# (D1): pre-push blocks the push when the stack is down, and this autofix gate
+# fails closed for the same reason - a commit-time formatter that silently
+# skipped would let unformatted code into the staging area. The developer can
+# start the stack (`make up`) or bypass explicitly with `git commit --no-verify`.
 #
 # DIA-094 strict gate (DIA-260912-y2uo): the host path requires ALL THREE
 # adapter stages — selected-engine reachability, selected-stack dev running

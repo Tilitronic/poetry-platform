@@ -14,11 +14,20 @@
 # tui.json can never reach the runtime and its presence FAILS the gate
 # (DIA-261112-exon Wave 1 review) instead of being silently ignored. The old
 # optional pin-comparison leg was deleted with the file it read.
+# Loaded-cache context split (P-04, DIA-261119-cbjr): the image bakes the pin
+# into ~/.cache/opencode/node_modules, so inside the container a missing cache
+# root FAILS closed; outside the container it is a counted skip. Unparseable or
+# mismatched cache metadata fails in both contexts.
 # The vendored source snapshot was removed 2026-10-22 (DIA-261022-5n2v); the
 # npm package is the only runtime copy.
 set -euo pipefail
 
 root="${OMO_SYNC_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
+# Shared in-container detector for the loaded-cache context split (P-04,
+# DIA-261119-cbjr). Sourced from the SCRIPT's directory, not $root: $root is
+# the audited tree (overridable in tests) and need not carry the helper.
+# shellcheck source=scripts/in-container.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/in-container.sh"
 compose="$root/docker-compose.yml"
 
 # ---- pin extraction (one implementation, reused per service) ---------------
@@ -230,7 +239,18 @@ process.exit(1);
 
 if [ ! -d "$cache_root" ]; then
   # S1: name the path that was probed -- a silent skip hid that nothing ran.
-  echo "skip: OMO cache root absent: ${cache_root} (loaded-cache pin check skipped)"
+  # Two contexts (P-04, DIA-261119-cbjr): the image PRE-POPULATES this cache
+  # (Dockerfile.dev bakes oh-my-opencode-slim@${OMO_VERSION} into
+  # ~/.cache/opencode/node_modules), and ~/.cache is a named volume seeded from
+  # that image layer. Inside the container the path must therefore exist; its
+  # absence means a broken image/volume, so fail closed rather than pass.
+  # Outside the container the cache may legitimately be absent -- skip, never
+  # count as ok. An unparseable or mismatched cache fails in BOTH contexts.
+  if is_in_dev_container; then
+    echo "fail: OMO cache root absent inside the dev container: ${cache_root} (the image bakes the pinned package here; a missing cache means a broken image or volume)" >&2
+    exit 1
+  fi
+  echo "skip: OMO cache root absent: ${cache_root} (loaded-cache pin check skipped outside the dev container)"
 elif [ -d "$cache_root/oh-my-opencode-slim@$config_pin" ]; then
   : # pnpm-style store entry: the directory name already carries the pin.
 else

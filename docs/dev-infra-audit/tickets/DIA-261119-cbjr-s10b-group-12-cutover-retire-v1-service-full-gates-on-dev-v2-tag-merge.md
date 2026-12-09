@@ -28,9 +28,39 @@ model: ""
 parent_session_id: ""
 attempts: 0
 lease_expires_at: "" # ISO-8601; set on DISPATCHED, cleared on COMPLETE
-files_touched: []
-artifacts: []
-evidence: []
+files_touched:
+
+- docker-compose.yml
+- Dockerfile.dev
+- dev-entrypoint.sh
+- Makefile
+- .env.example
+- .sdd/dev-infra/architecture.md
+- docs/docker-dev.md
+- docs/dev-infra-audit/inventory.md
+- docs/dev-infra-audit/opencode-infrastructure.md
+- scripts/check-pin-sync.sh
+- scripts/check-omo-version-sync.sh
+- scripts/verify-pre-push.sh
+- scripts/verify-pre-commit.sh
+- scripts/in-container.sh
+- scripts/check-stack-ready.sh
+- scripts/check-compose-config.sh
+- scripts/author-studio-probe-guard.sh
+- scripts/**tests**/test-helper.bash
+- scripts/**tests**/check-pin-sync.bats
+- scripts/**tests**/check-omo-version-sync.bats
+- scripts/**tests**/check-compose-config.bats
+- scripts/**tests**/check-stack-ready.bats
+- scripts/**tests**/verify-pre-push.bats
+- scripts/**tests**/author-studio-probe-guard.bats
+- scripts/**tests**/make-clean-guard.bats
+  artifacts:
+- "commit 248c0876 feat(infra): canonical dev service and fail-closed hooks (W4-A)"
+- "W4-A2 commit: fix(infra): fail-closed clean guard and state-continuity accuracy"
+- "scripts/**tests**/make-clean-guard.bats (3 cases, fake engine only)"
+- "gate logs: make test-config exit 0; make test-shell 1..715 exit 0; bun 255 pass; tsc exit 0; tickets rollup --check exit 0"
+  evidence: []
 
 ---
 
@@ -49,16 +79,32 @@ host and are not reproducible from inside a container.
       before V1 retirement, with pins, image ids, snapshot path, volume state
       and rollback window recorded in its annotation. (NOT DONE: belongs to the
       tag step after live proof; this ticket stays OPEN.)
-- [x] 12.2 The V1 `dev` service is retired and the only workstation service is
+- [ ] 12.2 The V1 `dev` service is retired and the only workstation service is
       the promoted `dev` (image `poetry-platform-dev:2.3.2`, container/hostname
       `poetry-dev`, V2 build pins and V2 volume keys); `dev_cache`, `dev_state`
       and `pnpm_store` still exist as declared, unmounted volumes; the
-      workspace is untouched; `postgres` stays shared.
+      workspace is untouched; `postgres` stays shared. PENDING the Phase 4B
+      host switchover proof: the compose tree is prepared and gate-proven, but
+      "retired" is only true of the files until the old containers are removed
+      on the host.
 - [ ] 12.3 Full gate set on the promoted service: `make test-config`,
       `make test-shell`, `make test-harness`, `make test-typecheck`,
-      `make test-infra`, `scripts/test-docker-smoke.sh`. (PARTIAL: the
-      host-runnable subset is captured in the Phase 4A update below;
-      `test-infra` and the docker smoke need the live host stack.)
+      `make test-infra`, `scripts/test-docker-smoke.sh`. (PARTIAL - captured
+      verbatim, in-container subset:)
+      `     make test-config   -> exit 0
+      ok: OMO pins aligned at 3.0.7 (service dev at /workspace)
+      ok: active OMO pins aligned at 3.0.7
+      validate-plugin-structure.sh: all structural gates PASS
+    make test-shell    -> exit 0
+      1..715 (715 ok, 0 not ok)
+    bun test (.opencode/plugins) -> exit 0
+      255 pass / 0 fail / 470 expect() calls / Ran 255 tests across 18 files
+    npx --no-install tsc --noEmit -p tsconfig.json -> exit 0 (no output)
+    scripts/tickets rollup --check -> exit 0
+      rollup: counts already match - README unchanged
+    `
+      Still missing: `make test-infra` and `scripts/test-docker-smoke.sh`, which
+      need the live host stack (Phase 4B).
 - [ ] 12.4 Migration branch merged; then the `dev_v2` worktree, the V2 image
       leftovers and - after the retention window - `dev_cache` / `dev_state` /
       `pnpm_store` and the V1 image are retired. (NOT DONE: merge is a
@@ -72,13 +118,22 @@ host and are not reproducible from inside a container.
       Pinned by `scripts/__tests__/check-compose-config.bats` (W4-A cases).
 - [x] Gates can no longer go vacuously green: `verify-pre-push.sh` blocks a host
       push while the stack is down; `check-pin-sync.sh` has one unconditional
-      declared-vs-runtime OpenCode check; `check-omo-version-sync.sh` fails
-      closed when the `dev` service or the compose file is absent.
-- [x] `make clean` refuses to wipe volumes while the V1 rollback keys are still
-      declared (`CLEAN_CONFIRM=1` overrides), documented in
-      `docs/docker-dev.md`.
-- [ ] Live host proof: switchover performed on the host (old container stopped
-      first because the canonical ports are shared), state/session carry-over
+      declared-vs-runtime OpenCode check and fails closed when the runtime is
+      missing INSIDE the container while keeping the host-outside skip;
+      `check-omo-version-sync.sh` fails closed when the `dev` service, the
+      compose file, or (in-container) the loaded pin cache is absent.
+- [x] `make clean` ALWAYS requires `CLEAN_CONFIRM=1` and names the postgres
+      data, the V2 state/cache volumes and the V1 rollback snapshot before any
+      compose call (P-01, W4-A2). Proven against the fake engine in
+      `scripts/__tests__/make-clean-guard.bats` (refusal without a recorded
+      compose invocation; `compose down -v` recorded under confirmation).
+- [x] Client config is volume-backed (P-03, W4-A2): `dev_v2_config` mounts
+      `/home/dev/.config/opencode`, because the image ships that directory
+      EMPTY and the runtime mints `service.json` on first use (evidence in the
+      Phase 4A2 update).
+- [ ] Live host proof (Phase 4B): switchover performed on the host - both old
+      containers removed explicitly (a removed parallel service becomes an
+      orphan, `compose down` does not stop it), state/session carry-over
       confirmed, `make test-infra` + docker smoke captured. Blocks closing.
 
 ## Fix
@@ -133,3 +188,78 @@ switchover (follow-up to this ticket).
    the unmounted keys go together).
 
 Ticket stays OPEN pending live host proof.
+
+## UPDATE (2026-12-09 Phase 4A2)
+
+Review-disposition fix loop on W4-A. One commit
+(`fix(infra): fail-closed clean guard and state-continuity accuracy (W4-A2)`);
+248c0876 is not amended or rebased. This update supersedes the 4A wording for
+`make clean` (it is no longer conditionally guarded) and the 4A claim that the
+"global TUI config" carries over untouched (only `/home/dev/.config/opencode`
+is volume-backed; `/home/dev/.local/state` is container-local).
+
+Findings, one line each:
+
+- P-01 CLOSED: `make clean` is unconditionally fail-closed - it requires
+  `CLEAN_CONFIRM=1`, names the postgres data volume, the V2 state/cache volumes
+  and the V1 rollback snapshot, and exits before compose. Proven by
+  `make-clean-guard.bats` against the fake engine (no real `down -v`).
+- P-02 CLOSED: `docs/docker-dev.md` now states that a removed parallel service
+  becomes an ORPHAN - `compose down` does not stop it - and that the operator
+  must remove both containers explicitly (`podman rm -f --ignore poetry-dev
+poetry-dev-v2`; docker equivalent noted) before `make up`, so two containers
+  can never mount the V2 state/cache volumes concurrently.
+- P-03 CLOSED - path chosen: ADD A NAMED VOLUME (`dev_v2_config` over
+  `/home/dev/.config/opencode`). Evidence: the live directory holds only
+  `service.json` (mode 0600, a random 43-char password, mtime 2026-11-26 -
+  days after the 2026-11-20 image build); the Dockerfile only `mkdir -p`s the
+  directory and never writes it; `dev-entrypoint.sh` only chowns paths and
+  writes nothing there; the installed OpenCode bundle writes
+  `configFile = <XDG_CONFIG_HOME>/opencode/service.json` and mirrors the same
+  password into `<XDG_STATE_HOME>/opencode/service.json`, so the credential is
+  runtime-minted, not image-materialized, and a recreate would mint a new one.
+  The entrypoint chowns the new volume and seeds nothing (image default is an
+  empty directory; the runtime writes its own credential) - the never-clobber
+  rule is recorded in the code comment. Volume copy-up claim: a fresh named
+  volume inherits the image directory content on first use, observed on this
+  host for `dev_v2_cache` (files inside the mounted volume carry the image
+  build timestamp 2026-11-20 15:47); for `dev_v2_config` the image directory is
+  empty, so the volume starts empty. NOT claimed as executed proof - no engine
+  command can run from inside a container.
+- P-04 CLOSED: `check-pin-sync.sh` fails closed when the runtime is
+  missing/unparseable INSIDE the container and keeps the skip only for the
+  host-outside case (both pinned in bats, host case via a bare-host stub);
+  `check-omo-version-sync.sh` fails closed on any unparseable/mismatched cache
+  in both contexts and on a missing cache root in-container, because the image
+  pre-populates `~/.cache/opencode/node_modules` (Dockerfile bake) - a host
+  run keeps the skip.
+- P-05 REJECTED (developer ruling): the pre-push recursion guard is unchanged.
+- P-06 CLOSED: 12.2 unchecked and marked pending Phase 4B; gate exit codes and
+  summary lines inlined under 12.3; `files_touched`/`artifacts` populated;
+  status stays OPEN.
+- P-07 CLOSED: the stale-tree hint now prefers `make install` /
+  `pnpm install --force` and names the live `poetry-platform_pnpm_store_v2`
+  volume; the coupled bats assertion checks the V2 name and the absence of the
+  V1 `rm pnpm_store` advice.
+- P-08 CLOSED: `.env.example` UID recipe uses `CLEAN_CONFIRM=1 make clean`;
+  `opencode-infrastructure.md` active pre-conditions name the canonical
+  `poetry-dev` container (dated historical results untouched).
+- P-09 CLOSED (ruling honoured): the migration design/tasks documents are NOT
+  edited; ADR 17 carries one sentence stating it supersedes their draft `-v2`
+  naming assumption, corrected at the archive step.
+- P-10 CLOSED: TODO comments naming this ticket and the removal point sit above
+  the hostname allowance and above the two bats cases that accept the old
+  hostname.
+- P-11 CLOSED: the pre-commit header and the pre-push bats header now describe
+  the blocking behaviour instead of warn-and-pass.
+- P-12 CLOSED: the superseded traceability row's evidence cell carries
+  "(superseded by ADR 17 -> canonical dev)".
+
+Host context supplied by the developer (not re-verified from inside the
+container): the old V1 container has already been deleted on the host, another
+stale container was removed, and `.env` now carries a single canonical
+publishing port (3000) with the duplicate removed.
+
+Still deferred: the practice-protected design line, the Phase 4B host
+switchover proof (including `make test-infra` + docker smoke), and the V1
+volume retirement after merge. Ticket stays OPEN.

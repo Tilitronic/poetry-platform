@@ -46,8 +46,15 @@ build_tree() {
 
   assert_status 1
   assert_output_contains "not resolvable"
-  assert_output_contains "pnpm_store"
-  assert_output_contains "docker volume rm pnpm_store"
+  # P-07 (DIA-261119-cbjr): the hint must target the LIVE V2 store volume and
+  # prefer a non-destructive reinstall over deleting anything.
+  assert_output_contains "make install"
+  assert_output_contains "poetry-platform_pnpm_store_v2"
+  [[ "$output" != *"rm pnpm_store"* ]] || {
+    echo "hint still points at the retired V1 pnpm_store volume:" >&2
+    echo "$output" >&2
+    return 1
+  }
 }
 
 @test "guard: absent tree (no turbo) -> exit 2, skip with make install pointer" {

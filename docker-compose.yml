@@ -64,11 +64,17 @@ services:
       # The promoted service keeps the V2 volume KEYS (ADR 17 decision 3):
       # state continuity is by volume reuse, not migration. The compose project
       # name is unchanged, so these resolve to the same host volumes the V2
-      # service used - authenticated state, session DB and global TUI config
-      # carry over untouched. Do not rename them.
+      # service used - authenticated state, session DB and caches carry over
+      # untouched. Do not rename them.
       - pnpm_store_v2:/workspace/node_modules
       - dev_v2_state:/home/dev/.local/share
       - dev_v2_cache:/home/dev/.cache
+      # Client credential/config (P-03, DIA-261119-cbjr): ~/.config/opencode
+      # held the runtime-generated service.json credential in the container's
+      # writable layer, so every recreate minted a new one. NEW volume (no V2
+      # host data to inherit); it is seeded from the image directory, which
+      # ships empty, and the runtime writes its own credential on first use.
+      - dev_v2_config:/home/dev/.config/opencode
     # DEV-ONLY credentials (SEC-DOCKER-003): the `poetry` user/password
     # fallback is for local development only. Outside dev (CI, staging, prod)
     # POSTGRES_USER/POSTGRES_PASSWORD/POSTGRES_DB MUST be set explicitly —
@@ -148,6 +154,10 @@ volumes:
   pnpm_store_v2:
   dev_v2_state:
   dev_v2_cache:
+  # Client config/credential volume (P-03, DIA-261119-cbjr). Created fresh at
+  # the switchover: the image's ~/.config/opencode is empty, so an empty volume
+  # is the correct starting state.
+  dev_v2_config:
 
 networks:
   poetry-net:

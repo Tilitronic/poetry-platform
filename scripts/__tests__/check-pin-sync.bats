@@ -3,7 +3,7 @@
 #
 # 20-case FAKE-mock matrix (T1-T18, T11a-c) covering every branch of the
 # validator against Dockerfile.dev (4 comparisons: 4 pins x 1 Dockerfile):
-#   T1  static pairs match, runtime unavailable  -> exit 0 + 3 ok + skip (S2)
+#   T1  static pairs match, HOST runtime absent  -> exit 0 + 3 ok + skip (S2)
 #   T2  single pin mismatch (node, Dockerfile.dev) -> exit 1 + fail line
 #   T3  multiple pin mismatches (report-ALL)     -> exit 1 + all fail lines
 #   T4  .mise.toml missing                      -> exit 2 (INFRA)
@@ -24,6 +24,7 @@
 #   T17 missing BUN_VERSION ARG                  -> exit 2 (INFRA)
 #   T18 static pins drift (report-ALL)           -> exit 1 + three fail lines
 #   T19 2.x ARG with a 1.x runtime (old skip shape) -> exit 1, never a skip
+#   P-04 in-container runtime absent               -> exit 1, never a skip
 #
 # Legacy T11-T13 (tools/opencode-docker/Dockerfile tests) removed:
 # DIA-260824-8k62 PHASE 3 retired the legacy runtime; check-pin-sync.sh
@@ -75,7 +76,8 @@ assert_stderr_contains() {
 # plant_opencode_stub <dir>: fake `opencode` on PATH printing
 # $STUB_OPENCODE_VERSION (set by setup, overridable per test). The version is
 # read at invocation time, so a test sets the variable rather than re-planting
-# a binary -- an empty value keeps the "runtime unavailable" (skip) branch.
+# a binary -- an empty value models an unavailable runtime (skip on the host,
+# failure inside the container; P-04).
 plant_opencode_stub() {
   local dir="$1"
   mkdir -p "$dir"
@@ -88,13 +90,26 @@ STUB
   export PATH
 }
 
-# ---- T1: static pairs match; unavailable runtime is a skip, not an ok ------
-# S2: with no usable `opencode --version`, the fourth verdict must be a skip:
-# line and must NOT be counted, so the summary reads 3 ok (not 4). The stub
-# answers nothing, which is the same empty-runtime branch as a missing binary.
-@test "check-pin-sync: T1 three static pairs match -> exit 0 + skip line (runtime unavailable) + summary: 3 ok, 0 fail, 1 skip" {
+# plant_hostname <dir> <name>: fake `hostname` prepended to PATH so the
+# two-context contract (P-04) is deterministic regardless of where the suite
+# runs. "bare-host" is outside the detector allowlist -> host context.
+plant_hostname() {
+  local dir="$1" name="$2"
+  mkdir -p "$dir"
+  printf '#!/usr/bin/env bash\necho "%s"\n' "$name" > "$dir/hostname"
+  chmod +x "$dir/hostname"
+  PATH="$dir:$PATH"
+  export PATH
+}
+
+# ---- T1: static pairs match; unavailable runtime is a HOST skip ------------
+# S2: with no usable `opencode --version` OUTSIDE the container, the fourth
+# verdict must be a skip: line and must NOT be counted (summary 3 ok). Inside
+# the container the same condition FAILS closed - see the dedicated case below.
+@test "check-pin-sync: T1 three static pairs match -> exit 0 + host skip line + summary: 3 ok, 0 fail, 1 skip" {
   tree="$(setup_pin_sync_tree 1 1 "24.18.0" "10.33.0" "24.18.0" "10.33.0" "" "1.18.32" "1.4.2" "1.18.32" "1.4.2")"
   export STUB_OPENCODE_VERSION=""
+  plant_hostname "$BATS_TEST_TMPDIR/hostctx" "bare-host"
 
   run bash "$tree/scripts/check-pin-sync.sh"
 
@@ -102,10 +117,30 @@ STUB
   assert_output_contains "ok: node 24.18.0 (parity @ Dockerfile.dev)"
   assert_output_contains "ok: pnpm 10.33.0 (parity @ Dockerfile.dev)"
   assert_output_contains "ok: bun 1.4.2 (parity @ Dockerfile.dev)"
-  # S2: skip line, never a counted ok: line. Names the canonical service and
-  # the ARG it resolved.
-  assert_output_contains "skip: opencode dev declared from Dockerfile.dev ARG=1.18.32 (declared-vs-runtime assertion skipped: opencode --version unavailable)"
+  # S2: skip line, never a counted ok: line. Names the canonical service, the
+  # ARG it resolved, and that this is the host context.
+  assert_output_contains "skip: opencode dev declared from Dockerfile.dev ARG=1.18.32 (declared-vs-runtime assertion skipped: opencode --version unavailable on the host)"
   assert_output_contains "summary: 3 ok, 0 fail, 1 skip"
+}
+
+# ---- P-04: in-container runtime unavailable -> FAIL CLOSED ----------------
+# The image ships the pinned CLI, so inside the container a missing/unparseable
+# binary is a broken image: the gate must fail, never skip.
+@test "check-pin-sync: P-04 in-container unavailable runtime fails closed (no skip)" {
+  tree="$(setup_pin_sync_tree 1 1 "24.18.0" "10.33.0" "24.18.0" "10.33.0" "" "1.18.32" "1.4.2" "1.18.32" "1.4.2")"
+  export STUB_OPENCODE_VERSION=""
+  plant_hostname "$BATS_TEST_TMPDIR/containerctx" "poetry-dev"
+
+  run --separate-stderr bash "$tree/scripts/check-pin-sync.sh"
+
+  assert_status 1
+  assert_stderr_contains "fail: opencode binary unavailable inside the dev container (declared Dockerfile.dev ARG=1.18.32)"
+  assert_output_contains "summary: 3 ok, 1 fail, 0 skip"
+  [[ "$output" != *"skip: opencode"* ]] || {
+    echo "P-04: in-container runtime absence still reported a skip:" >&2
+    echo "$output" >&2
+    return 1
+  }
 }
 
 # ---- T2: single node mismatch ---------------------------------------------
@@ -315,6 +350,9 @@ STUB
   local tree="$BATS_TEST_TMPDIR/pin-sync"
   mkdir -p "$tree/scripts"
   cp "$REPO_ROOT/scripts/check-pin-sync.sh" "$tree/scripts/check-pin-sync.sh"
+  # P-04: the validator sources the shared in-container detector from its
+  # own directory, so the copied fixture needs the helper too.
+  cp "$REPO_ROOT/scripts/in-container.sh" "$tree/scripts/in-container.sh"
   cat > "$tree/.mise.toml" <<'EOF'
 [tools]
 node = "24.18.0"
@@ -358,6 +396,9 @@ EOF
   local tree="$BATS_TEST_TMPDIR/pin-sync"
   mkdir -p "$tree/scripts"
   cp "$REPO_ROOT/scripts/check-pin-sync.sh" "$tree/scripts/check-pin-sync.sh"
+  # P-04: the validator sources the shared in-container detector from its
+  # own directory, so the copied fixture needs the helper too.
+  cp "$REPO_ROOT/scripts/in-container.sh" "$tree/scripts/in-container.sh"
   cat > "$tree/.mise.toml" <<'EOF'
 [tools]
 node = "24.18.0"
@@ -384,6 +425,9 @@ EOF
   local tree="$BATS_TEST_TMPDIR/pin-sync"
   mkdir -p "$tree/scripts"
   cp "$REPO_ROOT/scripts/check-pin-sync.sh" "$tree/scripts/check-pin-sync.sh"
+  # P-04: the validator sources the shared in-container detector from its
+  # own directory, so the copied fixture needs the helper too.
+  cp "$REPO_ROOT/scripts/in-container.sh" "$tree/scripts/in-container.sh"
   cat > "$tree/.mise.toml" <<'EOF'
 [tools]
 node = "24.18.0"
@@ -408,6 +452,8 @@ EOF
 @test "check-pin-sync: T18 static pins drift (report-ALL) + differing opencode pair is not a fail -> exit 1 + three fail lines + summary: 0 ok, 3 fail, 1 skip" {
   tree="$(setup_pin_sync_tree 1 1 "24.18.0" "10.33.0" "24.19.0" "10.34.0" "" "1.18.32" "1.4.2" "1.18.99" "1.99.0")"
   export STUB_OPENCODE_VERSION=""
+  # Host context: an absent runtime is a counted skip here (P-04).
+  plant_hostname "$BATS_TEST_TMPDIR/hostctx" "bare-host"
 
   run --separate-stderr bash "$tree/scripts/check-pin-sync.sh"
 
@@ -418,7 +464,7 @@ EOF
   # The .mise.toml opencode key (1.18.32) is NOT a source any more: the ARG
   # (1.18.99) owns the pin, and with the runtime stub answering nothing the
   # fourth verdict is a skip (S2), never a counted ok.
-  assert_output_contains "skip: opencode dev declared from Dockerfile.dev ARG=1.18.99 (declared-vs-runtime assertion skipped: opencode --version unavailable)"
+  assert_output_contains "skip: opencode dev declared from Dockerfile.dev ARG=1.18.99 (declared-vs-runtime assertion skipped: opencode --version unavailable on the host)"
   [[ "$stderr" != *"opencode —"* ]] || {
     echo "T18: cross-declaration opencode fail line still emitted:" >&2
     echo "$stderr" >&2
@@ -450,6 +496,9 @@ EOF
   local tree="$BATS_TEST_TMPDIR/pin-sync-s4"
   mkdir -p "$tree/scripts"
   cp "$REPO_ROOT/scripts/check-pin-sync.sh" "$tree/scripts/check-pin-sync.sh"
+  # P-04: the validator sources the shared in-container detector from its
+  # own directory, so the copied fixture needs the helper too.
+  cp "$REPO_ROOT/scripts/in-container.sh" "$tree/scripts/in-container.sh"
   cat > "$tree/.mise.toml" <<'EOF'
 [tools]
 node = "24.18.0"
@@ -528,6 +577,9 @@ EOF
   local tree="$BATS_TEST_TMPDIR/pin-sync-v2-only"
   mkdir -p "$tree/scripts"
   cp "$REPO_ROOT/scripts/check-pin-sync.sh" "$tree/scripts/check-pin-sync.sh"
+  # P-04: the validator sources the shared in-container detector from its
+  # own directory, so the copied fixture needs the helper too.
+  cp "$REPO_ROOT/scripts/in-container.sh" "$tree/scripts/in-container.sh"
   cat > "$tree/.mise.toml" <<'EOF'
 [tools]
 node = "24.18.0"

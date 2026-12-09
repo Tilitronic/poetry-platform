@@ -2,8 +2,24 @@
 
 load test-helper
 
+# plant_hostname <dir> <name>: fake `hostname` prepended to PATH so the
+# two-context loaded-cache contract (P-04) is deterministic wherever the suite
+# runs.
+plant_hostname() {
+  local dir="$1" name="$2"
+  mkdir -p "$dir"
+  printf '#!/usr/bin/env bash\necho "%s"\n' "$name" > "$dir/hostname"
+  chmod +x "$dir/hostname"
+  PATH="$dir:$PATH"
+  export PATH
+}
+
 setup() {
   export OMO_SYNC_ROOT="$BATS_TEST_TMPDIR/tree"
+  # Default context: HOST, outside the dev container. The pin/override cases
+  # below never plant a cache root, and an absent cache is a legitimate host
+  # skip; the in-container fail-closed path has its own case.
+  plant_hostname "$BATS_TEST_TMPDIR/hostctx" "bare-host"
   # Hermetic cache seam: point the loaded-cache probe at a fixture path that
   # does not exist yet, so the suite never reads the host ~/.cache/opencode.
   # Tests that exercise a layout plant their own tree under this root.
@@ -245,6 +261,20 @@ setup() {
   assert_status 0
   assert_output_contains "ok: active OMO pins aligned at 2.2.19"
   assert_output_not_contains "fail:"
+}
+
+@test "OMO sync fails closed when the in-container cache root is absent (P-04)" {
+  # The image bakes oh-my-opencode-slim into ~/.cache/opencode/node_modules, so
+  # inside the container a missing cache root is a broken image/volume, not a
+  # reason to pass. Outside the container it stays a counted skip.
+  plant_hostname "$BATS_TEST_TMPDIR/containerctx" "poetry-dev"
+  assert_file_not_exists "$OMO_CACHE_ROOT"
+
+  run bash "$REPO_ROOT/scripts/check-omo-version-sync.sh"
+
+  assert_status 1
+  assert_output_contains "fail: OMO cache root absent inside the dev container"
+  assert_output_not_contains "skip:"
 }
 
 @test "OMO sync fails loud when the npm-style cache has no readable package.json metadata" {

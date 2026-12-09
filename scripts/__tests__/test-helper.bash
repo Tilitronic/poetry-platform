@@ -338,6 +338,9 @@ setup_pin_sync_tree() {
   local tree="$BATS_TEST_TMPDIR/pin-sync"
   mkdir -p "$tree/scripts"
   cp "$REPO_ROOT/scripts/check-pin-sync.sh" "$tree/scripts/check-pin-sync.sh"
+  # P-04 (DIA-261119-cbjr): the validator sources the shared in-container
+  # detector from its own directory, so every fixture tree carries it.
+  cp "$REPO_ROOT/scripts/in-container.sh" "$tree/scripts/in-container.sh"
   if [ "$with_mise" = "1" ]; then
     case "$variant" in
       dup-mise)

@@ -148,6 +148,9 @@ t.join(timeout=5)
 # covers poetry-dev. Inside dev-v2 the detector must ALSO accept
 # poetry-dev-v2, otherwise this script hard-fails with the not-in-container
 # diagnostic before it ever probes. RED today: that diagnostic fires.
+# TODO(DIA-261119-cbjr): pins the SINGLE transitional allowance - the old
+# hostname survives one commit and is removed (with this case) after the host
+# switchover.
 @test "check-stack-ready: hostname poetry-dev-v2 passes in-container detection (V2 allowlist)" {
   cat > "$MOCK_DIR/hostname" <<'SH'
 #!/bin/sh

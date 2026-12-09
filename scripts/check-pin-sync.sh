@@ -12,14 +12,23 @@
 # 3 static pairs + 1 declared-vs-runtime OpenCode verdict
 # OpenCode family (ADR 11 decision 4, retained by ADR 17): the declared ARG is
 # asserted against the LIVE `opencode --version` on this service's PATH -- one
-# counted verdict; an unavailable runtime reports skip: and is never counted as
-# ok, so the gate is neither shrunk to three pins nor doubled into five.
+# counted verdict, never counted as ok when unavailable. Two contexts (P-04,
+# DIA-261119-cbjr): inside the dev container an unavailable/unparseable binary
+# FAILS closed (the image ships it); on the host outside the container an
+# absent binary is a counted skip.
 # Exit precedence 2>1>0: 0 match; 1 parity violated; 2 INFRA (missing/dup). Bash-3.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MISE_TOML="${ROOT_DIR}/.mise.toml"
 DOCKERFILE_DEV="${ROOT_DIR}/Dockerfile.dev"
+
+# Two-context runtime contract (P-04, DIA-261119-cbjr): the shared detector
+# decides whether an absent `opencode` binary is a legitimate host skip or a
+# broken image. Inside the container the binary is part of the image, so its
+# absence must fail closed.
+# shellcheck source=scripts/in-container.sh
+source "${ROOT_DIR}/scripts/in-container.sh"
 
 ok=0 fail=0 skip=0
 strip_value() { # remove quotes, CR, surrounding whitespace
@@ -107,8 +116,16 @@ compare_opencode() {
     runtime="$(opencode_runtime_version)"
   fi
   if [ -z "${runtime}" ]; then
-    # S2: an unavailable runtime is a skip, never a counted ok.
-    echo "skip: opencode dev declared from Dockerfile.dev ARG=${declared} (declared-vs-runtime assertion skipped: opencode --version unavailable)"
+    if is_in_dev_container; then
+      # In-container: the image ships the pinned CLI, so an unavailable binary
+      # is a broken image, not a reason to pass the gate silently (P-04).
+      echo "fail: opencode binary unavailable inside the dev container (declared Dockerfile.dev ARG=${declared}); the image must ship a working CLI" >&2
+      fail=$((fail + 1))
+      return 1
+    fi
+    # Host outside the container: the binary is genuinely absent, so the
+    # declared-vs-runtime leg is not applicable. Counted as a skip, never as ok.
+    echo "skip: opencode dev declared from Dockerfile.dev ARG=${declared} (declared-vs-runtime assertion skipped: opencode --version unavailable on the host)"
     skip=$((skip + 1))
     return 0
   fi

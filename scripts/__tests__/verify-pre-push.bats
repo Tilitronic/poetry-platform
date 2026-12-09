@@ -4,8 +4,11 @@
 # Three execution contexts are exercised without ever touching a real
 # container, a real pnpm run, or a real push:
 #   1. host + container running -> delegates each step via `docker compose exec`
-#   2. host + container down    -> warns and exits 0 (never blocks a push)
+#   2. host + container down    -> BLOCKS the push (exit 1, actionable hint)
 #   3. inside the container     -> runs pnpm directly (fake hostname + fake pnpm)
+# The two-context contract applies to the pin gates too (P-04): a missing
+# runtime inside the container fails closed, and only the host-outside case may
+# skip.
 #
 # The verification chain is: the four pnpm verify steps + make test-config in
 # fast-to-fail order, with the slow bats suite (make test-shell) LAST (F-1,

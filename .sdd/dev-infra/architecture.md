@@ -189,10 +189,10 @@ This document defines the architectural boundaries and operational mechanics of 
 - **Decision:**
   1. One workstation service `dev` with `container_name: poetry-dev` and `hostname: poetry-dev`; the parallel service and its profile are removed. Sequencing: the hostname allowlist entry for the old container survives exactly one commit, because the pre-commit detector reads the working tree and would otherwise block the cutover commit itself; it is removed after the host switchover.
   2. Image pins come from the V2 tree (OpenCode 2.3.2, OMO-Slim 3.0.7). The retired V1 pin path is not restored.
-  3. State continuity is by volume reuse, not migration: the promoted service keeps the existing V2 volume keys, so host volumes, authenticated state, session database and global TUI config carry over untouched.
+  3. State continuity is by volume reuse, not migration: the promoted service keeps the existing V2 volume keys, so host volumes, authenticated state, session database and global TUI config carry over untouched. Implementation note (W4-A2, DIA-261119-cbjr): the client config needed its own volume (`dev_v2_config` over `~/.config/opencode`) because the image ships that directory empty and the runtime mints `service.json` on first use - it persists from the first boot onward, while `~/.local/state` stays container-local.
   4. The V1 volumes remain declared and unmounted as a rollback snapshot until the branch merges, per the Group 12 retention rule; the destructive clean target is guarded so it cannot silently destroy them.
   5. Canonical host ports 9000/8000/3000 are kept; the disjoint-port rationale existed only while two containers ran; the switchover stops the old container first.
-- **Known divergence:** the practice-protected migration design document still carries one line claiming the V1 volumes are not a rollback path. The retention rule wins; that line is corrected at the archive step.
+- **Known divergence:** the practice-protected migration design document still carries one line claiming the V1 volumes are not a rollback path. The retention rule wins; that line is corrected at the archive step. This ADR also explicitly supersedes the draft `-v2` service-naming assumption in `openspec/changes/opencode-v2-migration/design.md` and `tasks.md`, which are corrected at the same archive step.
 - **Consequences:** one workstation service, one set of host ports, one rollback snapshot with a bounded lifetime.
 - **Alternatives Considered:** keep the split behind the profile (rejected: developer ruling).
 
@@ -200,24 +200,24 @@ This document defines the architectural boundaries and operational mechanics of 
 
 ## Traceability Table
 
-| ADR | Topic                                                    | Origin Ticket                    | Implementation Evidence                                                                             |
-| --- | -------------------------------------------------------- | -------------------------------- | --------------------------------------------------------------------------------------------------- |
-| 1   | Worktrees-Only Model                                     | DIA-073, DIA-100                 | `scripts/worktrees.sh`                                                                              |
-| 2   | Branch Naming                                            | DIA-074, DIA-100                 | `validate_branch` in `scripts/worktrees.sh`                                                         |
-| 3   | Squash-Merge Strategy                                    | DIA-100                          | `docs/dev-infra-audit/worktree-conventions.md`                                                      |
-| 4   | Session Isolation                                        | DIA-100                          | `cmd_create` isolation check in `worktrees.sh`                                                      |
-| 5   | DIA-096 Boundary                                         | DIA-096, DIA-100                 | `cmd_remove` force guard in `worktrees.sh`                                                          |
-| 6   | Conflict Escalation                                      | DIA-100                          | `worktree-conventions.md`                                                                           |
-| 7   | Worktree Location                                        | DIA-100                          | `WORKTREES_DIR` default in `worktrees.sh`                                                           |
-| 8   | Bash-3 / Remote Bounds                                   | DIA-100                          | `timeout 5 git ls-remote` in `worktrees.sh`                                                         |
-| 9   | Worktree Husky Shim                                      | DIA-174                          | `cmd_create` husky shim copy in `worktrees.sh`                                                      |
-| 10  | Batch-D Suite Persistence                                | DIA-174 DD2, DIA-176             | `scripts/__tests__/batch-d-infra.test.mjs` (tracked) + `make test-config`                           |
-| 11  | Container Topology & Pins (superseded in part by ADR 17) | DIA-260922-cp0m, DIA-261112-exon | `Dockerfile.dev` + `docker-compose.yml` (`dev`, `dev-v2`, `postgres`) + `scripts/check-pin-sync.sh` |
-| 12  | Merge-Gate Evidence                                      | DIA-260922-cp0m                  | `scripts/check-stack-ready.sh` + `scripts/__tests__/check-stack-ready.bats`                         |
-| 13  | In-Container Detection                                   | DIA-260922-cp0m                  | `scripts/in-container.sh` (sourced by check-stack-ready, verify-pre-\*)                             |
-| 14  | Execution-Context Contract                               | DIA-260922-cp0m                  | Script headers + runtime checks in check-stack-ready.sh, check-compose-config.sh                    |
-| 15  | OpenCode V2 Governance                                   | DIA-261112-exon                  | `.opencode/plugins/delegation-observer*` + `.opencode/opencode.jsonc`                               |
-| 17  | Single Canonical dev Service                             | DIA-261119-cbjr                  | docker-compose.yml (dev, postgres) + scripts/in-container.sh allowlist                              |
+| ADR | Topic                                                    | Origin Ticket                    | Implementation Evidence                                                                                                                     |
+| --- | -------------------------------------------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Worktrees-Only Model                                     | DIA-073, DIA-100                 | `scripts/worktrees.sh`                                                                                                                      |
+| 2   | Branch Naming                                            | DIA-074, DIA-100                 | `validate_branch` in `scripts/worktrees.sh`                                                                                                 |
+| 3   | Squash-Merge Strategy                                    | DIA-100                          | `docs/dev-infra-audit/worktree-conventions.md`                                                                                              |
+| 4   | Session Isolation                                        | DIA-100                          | `cmd_create` isolation check in `worktrees.sh`                                                                                              |
+| 5   | DIA-096 Boundary                                         | DIA-096, DIA-100                 | `cmd_remove` force guard in `worktrees.sh`                                                                                                  |
+| 6   | Conflict Escalation                                      | DIA-100                          | `worktree-conventions.md`                                                                                                                   |
+| 7   | Worktree Location                                        | DIA-100                          | `WORKTREES_DIR` default in `worktrees.sh`                                                                                                   |
+| 8   | Bash-3 / Remote Bounds                                   | DIA-100                          | `timeout 5 git ls-remote` in `worktrees.sh`                                                                                                 |
+| 9   | Worktree Husky Shim                                      | DIA-174                          | `cmd_create` husky shim copy in `worktrees.sh`                                                                                              |
+| 10  | Batch-D Suite Persistence                                | DIA-174 DD2, DIA-176             | `scripts/__tests__/batch-d-infra.test.mjs` (tracked) + `make test-config`                                                                   |
+| 11  | Container Topology & Pins (superseded in part by ADR 17) | DIA-260922-cp0m, DIA-261112-exon | `Dockerfile.dev` + `docker-compose.yml` (`dev`, `dev-v2`, `postgres`) + `scripts/check-pin-sync.sh` (superseded by ADR 17 -> canonical dev) |
+| 12  | Merge-Gate Evidence                                      | DIA-260922-cp0m                  | `scripts/check-stack-ready.sh` + `scripts/__tests__/check-stack-ready.bats`                                                                 |
+| 13  | In-Container Detection                                   | DIA-260922-cp0m                  | `scripts/in-container.sh` (sourced by check-stack-ready, verify-pre-\*)                                                                     |
+| 14  | Execution-Context Contract                               | DIA-260922-cp0m                  | Script headers + runtime checks in check-stack-ready.sh, check-compose-config.sh                                                            |
+| 15  | OpenCode V2 Governance                                   | DIA-261112-exon                  | `.opencode/plugins/delegation-observer*` + `.opencode/opencode.jsonc`                                                                       |
+| 17  | Single Canonical dev Service                             | DIA-261119-cbjr                  | docker-compose.yml (dev, postgres) + scripts/in-container.sh allowlist                                                                      |
 
 ## Module Boundaries
 

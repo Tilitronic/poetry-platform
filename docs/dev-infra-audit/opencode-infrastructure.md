@@ -325,8 +325,8 @@ otherwise.
 
 ## Policies smoke test (ADR 16 :177)
 
-PRE-CONDITIONS: inside the poetry-dev-v2 container; `hostname` prints
-`poetry-dev-v2`; `opencode --version` prints 2.3.2. Run every step with the
+PRE-CONDITIONS: inside the dev container (`poetry-dev`); `hostname` prints
+`poetry-dev`; `opencode --version` prints 2.3.2. Run every step with the
 DEFAULT agent (orchestrator) - its own agent rules deny bash and allow edit only
 under .opencode/session/\*, so the policies layer is the only possible blocker.
 Probe files live under the gitignored `.opencode/session/smoke/`. Cleanup:
@@ -404,12 +404,12 @@ PASS: DONE and the file content is `PROBE` - the leading `*` lift overrides the 
 deny that also matches this path. FAIL: `Blocked by configuration policy` (allow
 dropped); a prompt is INCONCLUSIVE. Meaningful only after step 1 passes.
 
-ALL FOUR steps require the real V2 host (OpenCode 2.3.2 in poetry-dev-v2). None
-can pass on V1 1.18.32, where the top-level `policies` key is inert and every step
-shows the fail signal. A V1 run is a useful negative control, never a gate leg. No
-TUI interaction is required: `opencode run --auto` auto-approves everything not
-explicitly denied, and a policy deny still blocks under `--auto` because policies
-apply after approvals.
+ALL FOUR steps require the real V2 host (OpenCode 2.3.2 in the canonical `dev`
+container). None can pass on V1 1.18.32, where the top-level `policies` key is
+inert and every step shows the fail signal. A V1 run is a useful negative
+control, never a gate leg. No TUI interaction is required: `opencode run --auto`
+auto-approves everything not explicitly denied, and a policy deny still blocks
+under `--auto` because policies apply after approvals.
 
 RESULT (2026-12-03, OpenCode 2.3.2, poetry-dev-v2): all four steps PASSED. Steps 1
 and 2 were blocked with the literal `Blocked by configuration policy` and the file
