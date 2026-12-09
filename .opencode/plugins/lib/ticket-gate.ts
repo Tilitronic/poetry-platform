@@ -11,7 +11,9 @@
  * production caller left once DIA-217 became the single ticket gate.
  *
  * Design: lib is pure/DI'd (inject readdirSync/readFileSync fakes), no ctx capture, no shell import.
- * Wy loader contract (A2/A3): .server guards on TICKET_ID_* regexes; ONE shared TICKET_ID_FIND_RE instance, match/matchAll-only.
+ * DIA-261112-exon W3-C: the V1 Wy `.server` guards are removed - the V2 loader
+ * validates only the default export. ONE shared TICKET_ID_FIND_RE instance
+ * remains, match/matchAll-only (A3).
  */
 
 import {
@@ -80,14 +82,11 @@ export interface ScannedTicket {
 
 
 // ---------------------------------------------------------------------------
-// 4. TICKET_ID_* regexes (verbatim, datetime-first, no /i, .server guard)
+// 4. TICKET_ID_* regexes (datetime-first, no /i)
 // ---------------------------------------------------------------------------
 export const TICKET_ID_RE = /^DIA-(\d{6}-[a-z0-9]+|\d+)$/
 export const TICKET_ID_FIND_RE = /\bDIA-(\d{6}-[a-z0-9]+|\d+)\b/g
 export const TICKET_ID_FILENAME_RE = /^DIA-(\d{6}-[a-z0-9]+|\d+)/
-;(TICKET_ID_RE as unknown as Record<string, unknown>).server = async () => ({})
-;(TICKET_ID_FIND_RE as unknown as Record<string, unknown>).server = async () => ({})
-;(TICKET_ID_FILENAME_RE as unknown as Record<string, unknown>).server = async () => ({})
 // F4: TICKET_ID_FIND_RE carries /g — consume ONLY via String.prototype.match/matchAll
 
 // ---------------------------------------------------------------------------

@@ -12,6 +12,10 @@
 
 import { existsSync as realExistsSync, statSync as realStatSync } from "node:fs"
 import { extname, isAbsolute, relative, resolve } from "node:path"
+// Type-only: erased at load, so this lib stays child_process-free at runtime
+// while FormatterDeps.spawnSync keeps node's own signature (no caller cast).
+import type { spawnSync as nodeSpawnSync } from "node:child_process"
+import { errorMessage } from "./errors.ts"
 
 // ── D2 constants — verbatim values ──────────────────────────────────────────
 
@@ -27,24 +31,6 @@ export const FORMATTER_IGNORE_PREFIXES = [
   "docs/dev-infra-audit/tickets/",
   "openspec/changes/archive/",
 ]
-
-// ── helpers ─────────────────────────────────────────────────────────────────
-
-function errMsg(err: unknown): string {
-  if (typeof err === "string") return err
-  if (err !== null && typeof err === "object" && "message" in err && typeof (err as { message: unknown }).message === "string") {
-    return (err as { message: string }).message
-  }
-  const data = (err as { data?: unknown }).data
-  if (data !== null && typeof data === "object" && data !== null && "message" in data && typeof (data as { message: unknown }).message === "string") {
-    return (data as { message: string }).message
-  }
-  try {
-    return String(err)
-  } catch {
-    return "[unserializable error]"
-  }
-}
 
 // ── isFormatterIgnoredPath — verbatim ───────────────────────────────────────
 
@@ -69,7 +55,7 @@ export function isFormatterIgnoredPath(
 // ── extractPatchPaths — verbatim ────────────────────────────────────────────
 
 /**
- * Extract EVERY touched path from an apply_patch payload.
+ * Extract EVERY touched path from a `patch` payload.
  * Verbatim from delegation-observer.ts (7 markers, deduped via !includes).
  */
 export function extractPatchPaths(patchText: string): string[] {
@@ -98,7 +84,8 @@ export function extractPatchPaths(patchText: string): string[] {
 // ── runEditTimeFormatter — verbatim logic, DI'd ─────────────────────────────
 
 export interface FormatterDeps {
-  spawnSync: (cmd: string, args: string[], opts: unknown) => { status: number | null; signal?: string | null; error?: Error; stderr?: string; stdout?: string }
+  /** Injected child_process.spawnSync (type-only import keeps the lib runtime-pure). */
+  spawnSync: typeof nodeSpawnSync
   existsSync?: (p: string) => boolean
   statSync?: (p: string) => { size: number }
   workspaceRoot: string
@@ -107,7 +94,6 @@ export interface FormatterDeps {
 
 export interface FormatterInput {
   tool: string
-  sessionID: string
   args?: unknown
 }
 
@@ -146,20 +132,14 @@ export function runEditTimeFormatter(
 
     const args = (input.args ?? {}) as Record<string, unknown>
 
-    // Step 1 - resolve touched paths. Both the live 2.3.2 ids and arg keys
-    // (edit/write -> path, patch -> patchText) and the legacy V1 forms
-    // (edit/write -> filePath, apply_patch -> patchText) are accepted: the live
-    // host emits the former, the pure-sieve tests pin the latter.
+    // Step 1 - resolve touched paths from the live 2.3.2 ids and arg keys
+    // (edit/write -> path, patch -> patchText).
     let touchedPaths: string[] = []
     if (input.tool === "edit" || input.tool === "write") {
       const editedPath =
-        typeof args.path === "string" && args.path
-          ? args.path
-          : typeof args.filePath === "string" && args.filePath
-            ? args.filePath
-            : undefined
+        typeof args.path === "string" && args.path ? args.path : undefined
       if (editedPath) touchedPaths = [editedPath]
-    } else if (input.tool === "patch" || input.tool === "apply_patch") {
+    } else if (input.tool === "patch") {
       touchedPaths = extractPatchPaths(
         typeof args.patchText === "string" ? args.patchText : ""
       )
@@ -200,7 +180,7 @@ export function runEditTimeFormatter(
       }
 
       // Step 5-6 — deterministic formatter invocation
-      let result: { status: number | null; signal?: string | null; error?: Error; stderr?: string; stdout?: string }
+      let result: ReturnType<typeof nodeSpawnSync>
       try {
         result = spawnSyncFn(
           "npx",
@@ -212,7 +192,7 @@ export function runEditTimeFormatter(
           }
         )
       } catch (err) {
-        const note = `prettier spawn failed: ${errMsg(err)}`
+        const note = `prettier spawn failed: ${errorMessage(err) ?? String(err)}`
         warnNotes.push(note)
         results.push({ file: relPath, ok: false, warnNote: note })
         continue
@@ -220,7 +200,7 @@ export function runEditTimeFormatter(
 
       if ((result as { error?: unknown }).error || result.status !== 0) {
         const why = (result as { error?: unknown }).error
-          ? (errMsg((result as { error: unknown }).error) ?? "spawn error")
+          ? (errorMessage((result as { error: unknown }).error) ?? "spawn error")
           : `prettier exit ${result.status}${result.signal ? ` (${result.signal})` : ""}`
         warnNotes.push(why)
         results.push({ file: relPath, ok: false, warnNote: why })
@@ -232,7 +212,7 @@ export function runEditTimeFormatter(
     }
   } catch (err) {
     // Absolute never-throw guarantee — surface as collective warnNote
-    const note = errMsg(err) ?? "formatter unexpected error"
+    const note = errorMessage(err) ?? "formatter unexpected error"
     warnNotes.push(note)
   }
 

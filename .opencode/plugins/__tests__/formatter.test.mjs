@@ -331,7 +331,7 @@ describe("lib/formatter — FORMATTER_MAX_BYTES 1 MiB skip", () => {
     const fakeSpawnSync = () => { spawnCalls++; return { status: 0 } }
     const fakeStatSync = () => ({ size: 2 * 1024 * 1024 }) // 2 MiB > 1 MiB
     const fakeExistsSync = () => true
-    const input = { tool: "write", sessionID: "ses_test", args: { filePath: "src/big.ts" } }
+    const input = { tool: "write", args: { path: "src/big.ts" } }
     const fakes = { spawnSync: fakeSpawnSync, statSync: fakeStatSync, existsSync: fakeExistsSync, workspaceRoot: root }
     const result = callRunEditTimeFormatter(input, fakes)
     assert.equal(spawnCalls, 0, "spawnSync must NOT be called for file > 1 MiB")
@@ -347,7 +347,7 @@ describe("lib/formatter — FORMATTER_MAX_BYTES 1 MiB skip", () => {
     let spawnCalls = 0
     const fakeSpawnSync = () => { spawnCalls++; return { status: 0 } }
     const fakeStatSync = () => ({ size: 1024 * 1024 }) // exactly 1 MiB
-    const input = { tool: "write", sessionID: "ses_test", args: { filePath: "src/exact.ts" } }
+    const input = { tool: "write", args: { path: "src/exact.ts" } }
     const fakes = { spawnSync: fakeSpawnSync, statSync: fakeStatSync, existsSync: () => true, workspaceRoot: root }
     const result = callRunEditTimeFormatter(input, fakes)
     assert.equal(spawnCalls, 1, "spawnSync MUST be called for file at exactly 1 MiB")
@@ -360,7 +360,7 @@ describe("lib/formatter — FORMATTER_MAX_BYTES 1 MiB skip", () => {
     const root = freshTmpWorkspace()
     let spawnCalls = 0
     const fakeSpawnSync = () => { spawnCalls++; return { status: 0 } }
-    const input = { tool: "write", sessionID: "ses_test", args: { filePath: "src/missing.ts" } }
+    const input = { tool: "write", args: { path: "src/missing.ts" } }
     const fakes = { spawnSync: fakeSpawnSync, existsSync: () => false, statSync: () => ({ size: 100 }), workspaceRoot: root }
     const result = callRunEditTimeFormatter(input, fakes)
     assert.equal(spawnCalls, 0, "spawnSync must not be called for missing file")
@@ -382,7 +382,7 @@ describe("lib/formatter — allow-list ext gate", () => {
       let calls = 0
       const fakeSpawn = () => { calls++; return { status: 0 } }
       const fakes = { spawnSync: fakeSpawn, existsSync: () => true, statSync: () => ({ size: 100 }), workspaceRoot: root }
-      callRunEditTimeFormatter({ tool: "write", sessionID: "ses_test", args: { filePath: file } }, fakes)
+      callRunEditTimeFormatter({ tool: "write", args: { path: file } }, fakes)
       assert.equal(calls, 1, `${ext} must trigger spawnSync`)
     })
   }
@@ -397,7 +397,7 @@ describe("lib/formatter — allow-list ext gate", () => {
       const file = `src/app${ext}`
       writeFileSync(join(root, file), "x")
       const fakes = { spawnSync: fakeSpawn, existsSync: () => true, statSync: () => ({ size: 100 }), workspaceRoot: root }
-      callRunEditTimeFormatter({ tool: "write", sessionID: "ses_test", args: { filePath: file } }, fakes)
+      callRunEditTimeFormatter({ tool: "write", args: { path: file } }, fakes)
       assert.equal(calls, 0, `${ext} must NOT trigger spawnSync (prettier cannot parse)`)
     }
   })
@@ -409,7 +409,7 @@ describe("lib/formatter — allow-list ext gate", () => {
     let calls = 0
     const fakeSpawn = () => { calls++; return { status: 0 } }
     const fakes = { spawnSync: fakeSpawn, existsSync: () => true, statSync: () => ({ size: 100 }), workspaceRoot: root }
-    callRunEditTimeFormatter({ tool: "write", sessionID: "ses_test", args: { filePath: "src/app.TS" } }, fakes)
+    callRunEditTimeFormatter({ tool: "write", args: { path: "src/app.TS" } }, fakes)
     assert.equal(calls, 1, ".TS (uppercase) must still be formatted")
   })
 })
@@ -429,7 +429,7 @@ describe("lib/formatter — spawnSync npx --no-install prettier --write with 30s
       return { status: 0 }
     }
     const fakes = { spawnSync: fakeSpawn, existsSync: () => true, statSync: () => ({ size: 100 }), workspaceRoot: root }
-    callRunEditTimeFormatter({ tool: "edit", sessionID: "ses_test", args: { filePath: file } }, fakes)
+    callRunEditTimeFormatter({ tool: "edit", args: { path: file } }, fakes)
     assert.ok(captured, "spawnSync must have been called")
     assert.equal(captured.cmd, "npx", `cmd must be 'npx', got '${captured.cmd}'`)
     assert.deepEqual(captured.args.slice(0, 3), ["--no-install", "prettier", "--write"], `first 3 args must be --no-install prettier --write, got ${captured.args.slice(0,3)}`)
@@ -440,7 +440,7 @@ describe("lib/formatter — spawnSync npx --no-install prettier --write with 30s
     assert.equal(captured.opts.timeout, 30_000, `timeout must be 30_000, got ${captured.opts.timeout}`)
   })
 
-  it("apply_patch: spawnSync called once per extracted patch path that passes gates", () => {
+  it("patch: spawnSync called once per extracted patch path that passes gates", () => {
     const root = freshTmpWorkspace()
     mkdirSync(join(root, "src"), { recursive: true })
     writeFileSync(join(root, "src/a.ts"), "x")
@@ -449,8 +449,8 @@ describe("lib/formatter — spawnSync npx --no-install prettier --write with 30s
     const fakeSpawn = (cmd, args) => { calls.push(args[args.length - 1]); return { status: 0 } }
     const patch = "*** Add File: src/a.ts\n*** Update File: src/b.js\n"
     const fakes = { spawnSync: fakeSpawn, existsSync: () => true, statSync: () => ({ size: 100 }), workspaceRoot: root }
-    callRunEditTimeFormatter({ tool: "apply_patch", sessionID: "ses_test", args: { patchText: patch } }, fakes)
-    assert.equal(calls.length, 2, `apply_patch with 2 valid files must spawn twice, got ${calls.length}: ${calls}`)
+    callRunEditTimeFormatter({ tool: "patch", args: { patchText: patch } }, fakes)
+    assert.equal(calls.length, 2, `patch with 2 valid files must spawn twice, got ${calls.length}: ${calls}`)
     assert.ok(calls.some(p => p.includes("a.ts")))
     assert.ok(calls.some(p => p.includes("b.js")))
   })
@@ -462,7 +462,7 @@ describe("lib/formatter — spawnSync npx --no-install prettier --write with 30s
     let wasSync = false
     const fakeSpawn = () => { wasSync = true; return { status: 0 } }
     const fakes = { spawnSync: fakeSpawn, existsSync: () => true, statSync: () => ({ size: 100 }), workspaceRoot: root }
-    const result = callRunEditTimeFormatter({ tool: "edit", sessionID: "ses_test", args: { filePath: "src/app.ts" } }, fakes)
+    const result = callRunEditTimeFormatter({ tool: "edit", args: { path: "src/app.ts" } }, fakes)
     assert.equal(wasSync, true, "must have called the injected sync spawnSync")
     // Result must be synchronous value, not Promise
     assert.ok(!(result && typeof result.then === "function"), "runEditTimeFormatter must be sync (return value, not Promise)")
@@ -480,7 +480,7 @@ describe("lib/formatter — fail-soft returns {warnNote} never throws (shell sin
     const fakeSpawn = () => { throw new Error("spawn ENOENT") }
     const fakes = { spawnSync: fakeSpawn, existsSync: () => true, statSync: () => ({ size: 100 }), workspaceRoot: root }
     let result
-    assert.doesNotThrow(() => { result = callRunEditTimeFormatter({ tool: "edit", sessionID: "ses_test", args: { filePath: "src/app.ts" } }, fakes) }, "must not throw when spawnSync throws")
+    assert.doesNotThrow(() => { result = callRunEditTimeFormatter({ tool: "edit", args: { path: "src/app.ts" } }, fakes) }, "must not throw when spawnSync throws")
     // Settled warning shape: collective warnNote plus one per-file entry.
     assert.ok(typeof result.warnNote === "string" && result.warnNote.length > 0, `must carry collective warnNote, got ${JSON.stringify(result)}`)
     assert.match(result.warnNote, /spawn ENOENT/, "warnNote must contain the spawn error")
@@ -496,7 +496,7 @@ describe("lib/formatter — fail-soft returns {warnNote} never throws (shell sin
     const fakeSpawn = () => ({ status: 1, signal: null, stderr: "prettier error", error: undefined })
     const fakes = { spawnSync: fakeSpawn, existsSync: () => true, statSync: () => ({ size: 100 }), workspaceRoot: root }
     let result
-    assert.doesNotThrow(() => { result = callRunEditTimeFormatter({ tool: "edit", sessionID: "ses_test", args: { filePath: "src/app.ts" } }, fakes) })
+    assert.doesNotThrow(() => { result = callRunEditTimeFormatter({ tool: "edit", args: { path: "src/app.ts" } }, fakes) })
     // Settled warning shape: collective warnNote plus one per-file entry.
     assert.ok(typeof result.warnNote === "string" && result.warnNote.length > 0, `must carry collective warnNote, got ${JSON.stringify(result)}`)
     assert.match(result.warnNote, /prettier exit 1/, "warnNote must carry the exit status")
@@ -512,7 +512,7 @@ describe("lib/formatter — fail-soft returns {warnNote} never throws (shell sin
     const fakeSpawn = () => ({ status: null, error: new Error("prettier timeout"), signal: "SIGTERM" })
     const fakes = { spawnSync: fakeSpawn, existsSync: () => true, statSync: () => ({ size: 100 }), workspaceRoot: root }
     let result
-    assert.doesNotThrow(() => { result = callRunEditTimeFormatter({ tool: "edit", sessionID: "ses_test", args: { filePath: "src/app.ts" } }, fakes) })
+    assert.doesNotThrow(() => { result = callRunEditTimeFormatter({ tool: "edit", args: { path: "src/app.ts" } }, fakes) })
     // Settled warning shape: collective warnNote plus one per-file entry.
     assert.ok(typeof result.warnNote === "string" && result.warnNote.length > 0, `must carry collective warnNote, got ${JSON.stringify(result)}`)
     assert.match(result.warnNote, /prettier timeout/, "warnNote must carry the spawn error text")
@@ -533,7 +533,7 @@ describe("lib/formatter — fail-soft returns {warnNote} never throws (shell sin
     ]
     for (const fakeSpawn of cases) {
       const fakes = { spawnSync: fakeSpawn, existsSync: () => true, statSync: () => ({ size: 100 }), workspaceRoot: root }
-      assert.doesNotThrow(() => callRunEditTimeFormatter({ tool: "edit", sessionID: "ses_test", args: { filePath: "src/app.ts" } }, fakes), `must not throw for fake ${fakeSpawn.toString().slice(0, 40)}`)
+      assert.doesNotThrow(() => callRunEditTimeFormatter({ tool: "edit", args: { path: "src/app.ts" } }, fakes), `must not throw for fake ${fakeSpawn.toString().slice(0, 40)}`)
     }
   })
 
@@ -545,7 +545,7 @@ describe("lib/formatter — fail-soft returns {warnNote} never throws (shell sin
     const fakeSpawn = () => ({ status: 1, stderr: "err" })
     const patch = "*** Add File: src/a.ts\n*** Add File: src/b.ts\n"
     const fakes = { spawnSync: fakeSpawn, existsSync: () => true, statSync: () => ({ size: 100 }), workspaceRoot: root }
-    const result = callRunEditTimeFormatter({ tool: "apply_patch", sessionID: "ses_test", args: { patchText: patch } }, fakes)
+    const result = callRunEditTimeFormatter({ tool: "patch", args: { patchText: patch } }, fakes)
     // Settled warning shape: collective warnNote plus one per-file entry each
     // carrying its own warnNote (format_warn row cardinality 1:1).
     assert.ok(typeof result.warnNote === "string" && result.warnNote.length > 0, "collective warnNote must be present")
@@ -562,7 +562,7 @@ describe("lib/formatter — fail-soft returns {warnNote} never throws (shell sin
     writeFileSync(join(root, "src/app.ts"), "x")
     const fakeSpawn = () => ({ status: 0 })
     const fakes = { spawnSync: fakeSpawn, existsSync: () => true, statSync: () => ({ size: 100 }), workspaceRoot: root }
-    const result = callRunEditTimeFormatter({ tool: "edit", sessionID: "ses_test", args: { filePath: "src/app.ts" } }, fakes)
+    const result = callRunEditTimeFormatter({ tool: "edit", args: { path: "src/app.ts" } }, fakes)
     assert.ok(result, "success must return result")
     // On success, no collective warnNote and per-file ok:true
     const r = result.results[0]
@@ -594,7 +594,7 @@ describe("lib/formatter — uses isolated tmp fixture not tracked source (Q7 §3
     let spawnedPaths = []
     const fakeSpawn = (cmd, args) => { spawnedPaths.push(args[args.length - 1]); return { status: 0 } }
     const fakes = { spawnSync: fakeSpawn, existsSync: () => true, statSync: () => ({ size: 100 }), workspaceRoot: tmpRoot }
-    callRunEditTimeFormatter({ tool: "write", sessionID: "ses_test", args: { filePath: tmpFile } }, fakes)
+    callRunEditTimeFormatter({ tool: "write", args: { path: tmpFile } }, fakes)
     assert.equal(spawnedPaths.length, 1)
     assert.ok(spawnedPaths[0].startsWith(tmpRoot), `spawned path must be under isolated tmp root, got ${spawnedPaths[0]} vs ${tmpRoot}`)
     assert.ok(!spawnedPaths[0].includes(".opencode/plugins/lib/formatter.ts"), "must not touch real tracked source")
@@ -610,7 +610,7 @@ describe("lib/formatter — uses isolated tmp fixture not tracked source (Q7 §3
     const fakeSpawn = () => ({ status: 1, stderr: "prettier: unexpected token" })
     const fakes = { spawnSync: fakeSpawn, existsSync: () => true, statSync: () => ({ size: 100 }), workspaceRoot: tmpRoot }
     let result
-    assert.doesNotThrow(() => { result = callRunEditTimeFormatter({ tool: "edit", sessionID: "ses_test", args: { filePath: file } }, fakes) })
+    assert.doesNotThrow(() => { result = callRunEditTimeFormatter({ tool: "edit", args: { path: file } }, fakes) })
     // After error, the tmp file must still exist (formatter never deletes)
     assert.equal(existsSync(absPath), true, "tmp file must still exist after formatter failure")
     // Result must carry warnNote so smoke can verify shell would have preserved format_warn path
@@ -631,7 +631,7 @@ describe("lib/formatter — inject spawnSync fakes (DI seam)", () => {
     const fakeSpawn = () => { fakeCalls++; return { status: 0 } }
     // Also verify lib does NOT import real spawnSync by checking that fakeCalls goes from 0->1
     const fakes = { spawnSync: fakeSpawn, existsSync: () => true, statSync: () => ({ size: 100 }), workspaceRoot: root }
-    callRunEditTimeFormatter({ tool: "edit", sessionID: "ses_test", args: { filePath: "src/app.ts" } }, fakes)
+    callRunEditTimeFormatter({ tool: "edit", args: { path: "src/app.ts" } }, fakes)
     assert.equal(fakeCalls, 1, "injected fake spawnSync must be called exactly once")
   })
 
@@ -643,8 +643,8 @@ describe("lib/formatter — inject spawnSync fakes (DI seam)", () => {
     let callsA = 0, callsB = 0
     const fakeA = () => { callsA++; return { status: 0 } }
     const fakeB = () => { callsB++; return { status: 1, stderr: "err" } }
-    const inputA = { tool: "edit", sessionID: "ses_test", args: { filePath: "src/app.ts" } }
-    const inputB = { tool: "edit", sessionID: "ses_test", args: { filePath: "src/b.ts" } }
+    const inputA = { tool: "edit", args: { path: "src/app.ts" } }
+    const inputB = { tool: "edit", args: { path: "src/b.ts" } }
     callRunEditTimeFormatter(inputA, { spawnSync: fakeA, existsSync: () => true, statSync: () => ({ size: 100 }), workspaceRoot: root })
     assert.equal(callsA, 1)
     assert.equal(callsB, 0)
@@ -663,7 +663,7 @@ describe("lib/formatter — inject spawnSync fakes (DI seam)", () => {
     const fakeStat = () => { statCalls++; return { size: 999 } }
     const fakeSpawn = () => { spawnCalls++; return { status: 0 } }
     const fakes = { spawnSync: fakeSpawn, statSync: fakeStat, existsSync: () => true, workspaceRoot: root }
-    callRunEditTimeFormatter({ tool: "write", sessionID: "ses_test", args: { filePath: file } }, fakes)
+    callRunEditTimeFormatter({ tool: "write", args: { path: file } }, fakes)
     assert.equal(statCalls, 1, "injected statSync must be called for size guard")
     assert.equal(spawnCalls, 1, "spawnSync must still be called when size under limit")
     // Now with oversize via statSync
@@ -671,7 +671,7 @@ describe("lib/formatter — inject spawnSync fakes (DI seam)", () => {
     const fakeStatBig = () => ({ size: 10 * 1024 * 1024 })
     const fakeSpawn2 = () => { spawnCalls2++; return { status: 0 } }
     const fakes2 = { spawnSync: fakeSpawn2, statSync: fakeStatBig, existsSync: () => true, workspaceRoot: root }
-    callRunEditTimeFormatter({ tool: "write", sessionID: "ses_test", args: { filePath: file } }, fakes2)
+    callRunEditTimeFormatter({ tool: "write", args: { path: file } }, fakes2)
     assert.equal(spawnCalls2, 0, "spawnSync must NOT be called when injected statSync reports oversize")
   })
 
@@ -683,7 +683,7 @@ describe("lib/formatter — inject spawnSync fakes (DI seam)", () => {
     const fakeSpawn = () => ({ status: 0 })
     const fakes = { spawnSync: fakeSpawn, existsSync: () => true, statSync: () => ({ size: 100 }), workspaceRoot: root }
     // Should succeed without ctx, without shell import
-    assert.doesNotThrow(() => callRunEditTimeFormatter({ tool: "edit", sessionID: "ses_test", args: { filePath: "src/app.ts" } }, fakes))
+    assert.doesNotThrow(() => callRunEditTimeFormatter({ tool: "edit", args: { path: "src/app.ts" } }, fakes))
   })
 
   it("factory seam is injectable per-test — different factories yield isolated instances", () => {
@@ -694,27 +694,27 @@ describe("lib/formatter — inject spawnSync fakes (DI seam)", () => {
     let callsA = 0, callsB = 0
     const instA = apiCtor({ spawnSync: () => { callsA++; return { status: 0 } }, existsSync: () => true, statSync: () => ({ size: 100 }), workspaceRoot: root })
     const instB = apiCtor({ spawnSync: () => { callsB++; return { status: 1, stderr: "err" } }, existsSync: () => true, statSync: () => ({ size: 100 }), workspaceRoot: root })
-    instA.runEditTimeFormatter({ tool: "edit", sessionID: "ses_test", args: { filePath: "src/app.ts" } })
+    instA.runEditTimeFormatter({ tool: "edit", args: { path: "src/app.ts" } })
     assert.equal(callsA, 1)
     assert.equal(callsB, 0)
-    instB.runEditTimeFormatter({ tool: "edit", sessionID: "ses_test", args: { filePath: "src/app.ts" } })
+    instB.runEditTimeFormatter({ tool: "edit", args: { path: "src/app.ts" } })
     assert.equal(callsB, 1)
   })
 })
 
 // ---------------------------------------------------------------------------
-// 10. Guard: non-edit/write/apply_patch tools produce no spawnSync (shell will still gate)
+// 10. Guard: non-edit/write/patch tools produce no spawnSync (shell will still gate)
 // ---------------------------------------------------------------------------
 describe("lib/formatter — guard: non-edit tools produce no spawn", () => {
-  it("input.tool not in {edit,write,apply_patch} yields no spawnSync and empty result", () => {
+  it("input.tool not in {edit,write,patch} yields no spawnSync and empty result", () => {
     const root = freshTmpWorkspace()
     let calls = 0
     const fakeSpawn = () => { calls++; return { status: 0 } }
     const fakes = { spawnSync: fakeSpawn, existsSync: () => true, statSync: () => ({ size: 100 }), workspaceRoot: root }
     const inputs = [
-      { tool: "bash", sessionID: "ses_test", args: { filePath: "src/app.ts" } },
-      { tool: "task", sessionID: "ses_test", args: { description: "hi" } },
-      { tool: "read", sessionID: "ses_test", args: { filePath: "src/app.ts" } },
+      { tool: "bash", args: { path: "src/app.ts" } },
+      { tool: "task", args: { description: "hi" } },
+      { tool: "read", args: { path: "src/app.ts" } },
     ]
     for (const inp of inputs) {
       const prev = calls
@@ -728,7 +728,8 @@ describe("lib/formatter — guard: non-edit tools produce no spawn", () => {
 // ---------------------------------------------------------------------------
 // DIA-261119-ui01: live tool ids and arg keys
 //   shell -> command, edit -> path, write -> path + content, patch -> patchText
-// V1 names (`apply_patch`, `args.filePath`) must not be required.
+// W3-C removed the V1 aliases: the live ids and arg keys are the only ones
+// accepted, so these fixtures pin exactly what the host emits.
 // ---------------------------------------------------------------------------
 describe("lib/formatter - DIA-261119-ui01 live tool ids and arg keys", () => {
   it("D1: patch tool with args.patchText is recognised and formatted", () => {
@@ -748,7 +749,7 @@ describe("lib/formatter - DIA-261119-ui01 live tool ids and arg keys", () => {
     }
     const patch = "*** Add File: src/a.ts\n"
     const result = callRunEditTimeFormatter(
-      { tool: "patch", sessionID: "ses_test", args: { patchText: patch } },
+      { tool: "patch", args: { patchText: patch } },
       fakes
     )
     assert.equal(
@@ -778,7 +779,6 @@ describe("lib/formatter - DIA-261119-ui01 live tool ids and arg keys", () => {
       const result = callRunEditTimeFormatter(
         {
           tool,
-          sessionID: "ses_test",
           args: { path: "src/app.ts", oldString: "a", newString: "b" },
         },
         fakes

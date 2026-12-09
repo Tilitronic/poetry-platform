@@ -140,9 +140,9 @@ function createEventStream() {
 /**
  * Live 2.3.2 `ctx.worktree` surface: a SERVICE object, not a path string
  * (`worktreeKeys: ["list","create","remove","refresh","reload","transform"]`).
- * The workspace path lives on `ctx.location.directory`. Existing tests may
- * still pass a bare string through `{ worktree: "<path>" }`; both shapes are
- * accepted so the harness can model the live host without breaking the V1 seam.
+ * The workspace path lives on `ctx.location.directory`, so the harness only
+ * accepts the live shape - the V1 string seam it used to model was removed
+ * with the string-worktree branch it fed (DIA-261112-exon W3-C).
  */
 export function liveWorktreeService() {
   return {
@@ -243,10 +243,10 @@ export async function createHarness(directory, options = {}) {
     },
   }
 
-  // `options.worktree` accepts either shape: a path string (V1 seam, kept for
-  // existing cases) or the live V2 SERVICE object from liveWorktreeService().
-  // The real workspace path always comes from `location.directory` (the
-  // createHarness directory argument), never from ctx.worktree.
+  // `options.worktree` carries the live V2 SERVICE object from
+  // liveWorktreeService(). The real workspace path always comes from
+  // `location.directory` (the createHarness directory argument), never from
+  // ctx.worktree.
   if (options.worktree !== undefined) {
     ctx.worktree = options.worktree
   }

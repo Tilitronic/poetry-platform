@@ -43,12 +43,11 @@ import type { Plugin } from "@opencode/plugin"
 // needs-input plugin (DIA-260825-oyh). Explicit .ts extension: plugins load via
 // node --experimental-strip-types as individual files (no bundler).
 import { errorMessage } from "./lib/errors.ts"
-// A1 verbatim re-exports — same object identity as lib (reference-identity dedup)
-// .server guards travel via lib (no local re-attach); single shared TICKET_ID_FIND_RE per A3
+// DIA-261112-exon W3-C: the V1 shell re-exports (A1 reference-identity dedup)
+// and the Wy `.server` guards are gone - the V2 loader validates only the
+// default export and never invokes a helper export.
 import {
   TICKET_ID_RE,
-  TICKET_ID_FIND_RE,
-  TICKET_ID_FILENAME_RE,
   scanTickets,
   isMetaTaskBypass,
   resolveGoverningTicketId,
@@ -64,7 +63,6 @@ import { evaluateEnvelopeDuplication } from "./lib/envelope-gate.ts"
 // this file only resolves the lane and throws). Explicit .ts extension, same
 // loading contract as the other lib imports above.
 import { classifyBashWrite } from "./lib/bash-write-gate.ts"
-export { TICKET_ID_RE, TICKET_ID_FIND_RE, TICKET_ID_FILENAME_RE }
 
 /** Relative path to the tickets directory (workspace-root-relative). */
 const TICKETS_DIR_REL = "docs/dev-infra-audit/tickets"
@@ -144,7 +142,7 @@ const TRIPWIRE_FAILCLOSED_LANE = "coder"
 //  - Scope: only files the agent ACTUALLY touched (edit/write path, patch
 //    paths extracted from the patch). No whole-tree passes.
 
-// TICKET_ID_* regexes now live in lib/ticket-gate.ts — shell re-exports above (A1, A3 one shared instance)
+// TICKET_ID_* regexes live in lib/ticket-gate.ts (A3 one shared instance)
 
 /**
  * Assemble the dispatch text (description + "\n" + prompt) used by the DIA-217
@@ -287,9 +285,8 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
   }
 
   // === tool.execute.before registration (gates) ===
-  // V2 carries the tool args on `event.input` and the call id on `event.id`
-  // (V1 read `output.args` / `input.callID`). The output alias below keeps every
-  // gate body in this block byte-identical to its V1 form.
+  // V2 carries the tool args on `event.input` (typed unknown) and the call id
+  // on `event.id`; each gate below narrows that one value once.
   await ctx.tool.hook("execute.before", async (event) => {
     // DIA-261112-exon B3: duplicate-call loop stop, first so it covers every
     // tool (see callStreak above). Deliberately before the policy gates: a
@@ -306,14 +303,12 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
         sessionID: event.sessionID,
         tool: event.tool,
       }
-      const output = { args: event.input }
       // Capture the dispatch lane alongside the tool name - the live host
-      // carries it in input.agent (V1: input.subagent_type).
-      const taskArgs =
+      // carries it in args.agent (V1: args.subagent_type).
+      const taskArgRecord: Record<string, unknown> =
         input.tool === TOOL_SUBAGENT
-          ? ((output as unknown as { args?: unknown }).args ?? {})
+          ? ((event.input ?? {}) as Record<string, unknown>)
           : {}
-      const taskArgRecord = taskArgs as Record<string, unknown>
       const taskSubagent =
         typeof taskArgRecord.agent === "string" ? taskArgRecord.agent : undefined
 
@@ -337,16 +332,12 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
       // unchanged. Reviewer-only: every other lane skips this block (inert).
       // Rollback = delete this block (reviewer falls back to file inspection).
       if (input.tool === TOOL_SUBAGENT && taskSubagent === "reviewer") {
-        const reviewDescription =
-          typeof taskArgRecord.description === "string"
-            ? taskArgRecord.description
-            : ""
         const reviewPrompt =
           typeof taskArgRecord.prompt === "string" ? taskArgRecord.prompt : ""
         // Single pre-injection source for BOTH the marker scan and the
         // authored-envelope gate below: the description+prompt text the
         // dispatch author actually wrote (DIA-261023-d6b9 hoist).
-        const authoredDispatchText = `${reviewDescription}\n${reviewPrompt}`
+        const authoredDispatchText = buildDispatchText(taskArgRecord)
         const fixedPoints = [
           ...authoredDispatchText.matchAll(/FIXED_POINT:\s*(\S+)/gi),
         ]
@@ -379,13 +370,10 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
         }
         const baseRef = fixedPoints[0][1]
         // Live 2.3.2: ctx.worktree is a SERVICE OBJECT ({list, create, ...}),
-        // not a path. Only an explicit string wins (the /workspace layout
-        // tests and the worktree dispatch path pass one); anything else falls
-        // back to location.directory. Feeding the object to spawnSync would
-        // make every reviewer dispatch unresolvable ("[object Object]").
-        const wt = (ctx as { worktree?: unknown }).worktree
-        const gitCwd =
-          typeof wt === "string" && wt.length > 0 ? wt : ctx.location.directory
+        // not a path - the workspace path is ctx.location.directory. Feeding
+        // the object to spawnSync would make every reviewer dispatch
+        // unresolvable ("[object Object]").
+        const gitCwd = ctx.location.directory
         const runGit = (args: string[]): string | null => {
           try {
             const res = spawnSync("git", args, {
@@ -632,10 +620,9 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
       // agent. Nobody may read this tripwire as policing pre-restart or revived
       // sessions -- it denies their protected writes and attributes nothing.
       if (input.tool === TOOL_SHELL) {
-        // Same runtime args contract as the gates above: tool args live in
-        // output.args, read through unknown.
-        const bashArgs =
-          ((output as unknown as { args?: unknown }).args ?? {}) as Record<string, unknown>
+        // Same runtime args contract as the gates above: tool args live on
+        // event.input.
+        const bashArgs = (event.input ?? {}) as Record<string, unknown>
         const command = typeof bashArgs.command === "string" ? bashArgs.command : undefined
         if (command !== undefined) {
           const lane =
@@ -676,16 +663,12 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
       // a DIFFERENT gate and is preserved.
       if (input.tool === TOOL_SUBAGENT) {
         try {
-          // Same runtime args contract as the gates above:
-          // tool args live in output.args, accessed through unknown.
-          const args =
-            ((output as unknown as { args?: unknown }).args ??
-              {}) as Record<string, unknown>
+          // Same runtime args contract as the gates above: tool args live on
+          // event.input.
+          const args = (event.input ?? {}) as Record<string, unknown>
           const subagentType =
             typeof args.agent === "string" ? args.agent : ""
-          const dispatchText = `${
-          typeof args.description === "string" ? args.description : ""
-        }\n${typeof args.prompt === "string" ? args.prompt : ""}`
+          const dispatchText = buildDispatchText(args)
 
           // === DIA-230: Routing-order gate (blocking) ===
           // Decision logic lives in ./lib/routing-gate.ts (DIA-260827-uv:
@@ -742,31 +725,20 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
   })
 
   // === tool.execute.after registration (A2 + DIA-105 formatter) ===
-  // Same alias trick: the call args are event.input, and the tool result (or
-  // the failure, on status "error") rides on the event itself.
+  // V2 carries the call args on event.input, and the tool result (or the
+  // failure, on status "error") rides on the event itself.
   await ctx.tool.hook("execute.after", async (event) => {
-    const input = {
-      sessionID: event.sessionID,
-      tool: event.tool,
-      args: event.input,
-    }
-    // Live 2.3.2 result: output is the tool's own output and metadata.sessionID
-    // is the child session id for a subagent dispatch. A completed dispatch
-    // carries NO state="completed" / <task id= / task_id: / <task_result>
-    // marker, and metadata.status stays "running" forever - success is ONLY
-    // event.status. `result` is absent on the error arm of the union.
-    const output = (
-      event as {
-        result?: {
-          output?: unknown
-          metadata?: { sessionID?: unknown }
-        }
-      }
-    ).result
+    // Live 2.3.2 result: the tool's own output is event.result and
+    // metadata.sessionID is the child session id for a subagent dispatch. A
+    // completed dispatch carries NO state="completed" / <task id= / task_id: /
+    // <task_result> marker, and metadata.status stays "running" forever -
+    // success is ONLY event.status. `result` is absent on the error arm, so
+    // the status discriminant narrows it.
     const succeeded = event.status !== "error"
     const metaSessionID =
-      typeof output?.metadata?.sessionID === "string"
-        ? output.metadata.sessionID
+      event.status === "completed" &&
+      typeof event.result.metadata?.sessionID === "string"
+        ? event.result.metadata.sessionID
         : undefined
 
     // === PARACRINE MODULE -- Local non-lethal signals ===
@@ -776,12 +748,15 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
     // DIA-105: format the file(s) the agent just touched, before the edit
     // result returns. Non-fatal by contract (see the design rules at the top).
     if (
-      input.tool === "edit" ||
-      input.tool === "write" ||
-      input.tool === TOOL_PATCH
+      event.tool === "edit" ||
+      event.tool === "write" ||
+      event.tool === TOOL_PATCH
     ) {
       try {
-        runEditTimeFormatter(input, { spawnSync, workspaceRoot: ctx.location.directory } as any)
+        runEditTimeFormatter(
+          { tool: event.tool, args: event.input },
+          { spawnSync, workspaceRoot: ctx.location.directory }
+        )
       } catch (err) {
         // Absolute last resort — never let a formatter defect reach the
         // tool result / session. warn + continue is the DIA-105 contract.
@@ -792,7 +767,7 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
       return
     }
 
-    if (input.tool !== TOOL_SUBAGENT) return
+    if (event.tool !== TOOL_SUBAGENT) return
 
     // A2 (B3): child identity is result.metadata.sessionID on 2.3.2 - the
     // only source; a completed result carries no id marker in its text.
@@ -806,7 +781,7 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
       )
     }
 
-    const taskArgs = (input.args ?? {}) as Record<string, unknown>
+    const taskArgs = (event.input ?? {}) as Record<string, unknown>
     const agentName =
       typeof taskArgs.agent === "string" && taskArgs.agent
         ? taskArgs.agent

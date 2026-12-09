@@ -11,9 +11,11 @@
  * retired here rather than left covering dead code.
  *
  * Learnings: .opencode/learnings/external-patterns/2026-09-02-opencode-plugin-loader-contract.md
- *   A2 keep Symbol.for strings identical; A3 ONE shared TICKET_ID_FIND_RE instance,
- *   match/matchAll-only (never .test()/.exec() — lastIndex drift); .server guards on
- *   TICKET_ID_* regexes (Wy loader); lib is pure/DI'd (inject readdirSync/readFileSync fakes),
+ *   A3 ONE shared TICKET_ID_FIND_RE instance, match/matchAll-only (never
+ *   .test()/.exec() — lastIndex drift). DIA-261112-exon W3-C retired the Wy
+ *   `.server` guard tests with the V1 loader contract they pinned: the V2
+ *   loader validates only the default export (see plugin-load-smoke.test.mjs).
+ *   lib is pure/DI'd (inject readdirSync/readFileSync fakes),
  *   no ctx capture, no shell import.
  *
  * Settled seam: createTicketGate({readdirSync, readFileSync, existsSync, statSync})
@@ -236,36 +238,6 @@ describe("lib/ticket-gate — TICKET_ID_* regexes", () => {
     // Also verify matchAll
     const all = [...text.matchAll(re)].map(m => m[0])
     assert.deepEqual(all, ["DIA-260902-eqgg", "DIA-123"])
-  })
-
-  it("Wy .server guard present on each TICKET_ID_* export", async () => {
-    for (const name of ["TICKET_ID_RE", "TICKET_ID_FIND_RE", "TICKET_ID_FILENAME_RE"]) {
-      const v = requireExport(name)
-      assert.ok(v && typeof v === "object", `${name} must be object (RegExp)`)
-      assert.equal(typeof v.server, "function", `${name}.server must be function (Wy guard)`)
-      const ret = v.server({})
-      // allow async
-      if (ret && typeof ret.then === "function") await ret
-    }
-  })
-
-  it("every non-function export in ticket-gate lib is Wy-compatible (mirrors plugin-load smoke)", () => {
-    function isFn(v) { return typeof v === "function" }
-    function gy(v) {
-      if (isFn(v)) return v
-      if (!v || typeof v !== "object" || !("server" in v)) return undefined
-      if (!isFn(v.server)) return undefined
-      return v.server
-    }
-    const missing = []
-    const bad = []
-    for (const name of ["TICKET_ID_RE", "TICKET_ID_FIND_RE", "TICKET_ID_FILENAME_RE"]) {
-      const v = mod[name]
-      if (v === undefined) missing.push(name)
-      else if (!gy(v)) bad.push(name)
-    }
-    assert.equal(missing.length, 0, `missing regex exports: ${missing.join(", ")}`)
-    assert.equal(bad.length, 0, `Wy-incompatible regex exports: ${bad.join(", ")}`)
   })
 })
 

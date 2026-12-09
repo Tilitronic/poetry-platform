@@ -1,10 +1,11 @@
 /**
  * DIA-260826-pjm test harness (test-author lane, DIA-175 instance separation).
  *
- * Seam under test: three named regex exports from delegation-observer.ts
- * that centralize DIA ticket-ID parsing (currently duplicated inline in 4+
- * places, one of them with a digit-first alternation that TRUNCATES
- * datetime IDs):
+ * Seam under test: three named regex exports from lib/ticket-gate.ts
+ * (W3-C: the V1 shell re-exports in delegation-observer.ts are gone; the
+ * definition site is the seam) that centralize DIA ticket-ID parsing
+ * (currently duplicated inline in 4+ places, one of them with a digit-first
+ * alternation that TRUNCATES datetime IDs):
  *
  *   TICKET_ID_RE          /^DIA-(\d{6}-[a-z0-9]+|\d+)$/          validation
  *   TICKET_ID_FIND_RE     /\bDIA-(\d{6}-[a-z0-9]+|\d+)\b/g       free-text scan
@@ -34,7 +35,7 @@ import { test, expect } from "bun:test"
 let observerModule = null
 let moduleImportError = null
 try {
-  observerModule = await import("../delegation-observer.ts")
+  observerModule = await import("../lib/ticket-gate.ts")
 } catch (err) {
   moduleImportError = err instanceof Error ? err : new Error(String(err))
 }
@@ -47,13 +48,13 @@ try {
 function requireExport(name) {
   if (moduleImportError) {
     throw new Error(
-      `RED scaffold: cannot import ../delegation-observer.ts (${moduleImportError.message}) - fix the import before judging parser behavior`
+      `RED scaffold: cannot import ../lib/ticket-gate.ts (${moduleImportError.message}) - fix the import before judging parser behavior`
     )
   }
   const value = observerModule[name]
   if (value === undefined) {
     throw new Error(
-      `RED scaffold: delegation-observer.ts does not export '${name}' yet - GREEN implementer must add 'export const ${name}' (see DIA-260826-pjm)`
+      `RED scaffold: lib/ticket-gate.ts does not export '${name}' yet - GREEN implementer must add 'export const ${name}' (see DIA-260826-pjm)`
     )
   }
   return value

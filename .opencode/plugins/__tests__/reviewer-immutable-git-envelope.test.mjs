@@ -21,9 +21,9 @@
  *      merge-base fails -> hard-block, prompt unchanged.
  *  10. Refs resolve but diff/log capture fails (selective child_process
  *      failure) -> hard-block, prompt unchanged.
- *  11. ctx.worktree precedence: envelope captured from ctx.worktree even
- *      when ctx.directory is not a git checkout (negative control without
- *      worktree hard-blocks).
+ *  11. Live ctx.worktree (V2 SERVICE object): envelope cwd comes from
+ *      ctx.location.directory, never the object (which would spawn
+ *      "[object Object]" and refuse every reviewer dispatch).
  *  12. DIA-261023-d6b9 authored fence: a hand-written column-0
  *      IMMUTABLE_GIT_ENVELOPE opener in the authored prompt hard-blocks
  *      (count in the message, prompt unchanged).
@@ -463,65 +463,11 @@ test("4q3h capture-fail: refs resolve but diff/log capture fails -> hard-block, 
   }
 })
 
-test("4q3h worktree: ctx.worktree takes precedence over a non-git ctx.directory", async () => {
-  const { directory: repoDir, baseOid, headOid } = initTwoCommitRepo()
-  const { directory: plainDir, cleanup } = createTempWorkspace("4q3h-plain-")
-  workspaceCleanups.push(cleanup)
-  // Ticket gate resolves against ctx.directory, so the OPEN ticket lives in
-  // the plain (non-git) directory.
-  writeOpenTicket(plainDir, TICKET_ID)
-  const originalPrompt = `Review the delta. FIXED_POINT: ${baseOid}`
-
-  // Negative control: directory alone (non-git, no worktree) hard-blocks.
-  {
-    const harness = await createHarness(plainDir)
-    const { sessionID, callID } = freshSession()
-    const taskArgs = {
-      agent: "reviewer",
-      description: "reviewer delta check",
-      prompt: originalPrompt,
-      ticket_id: TICKET_ID,
-    }
-    const { error } = await runTaskDispatch(
-      harness,
-      taskArgs,
-      sessionID,
-      callID
-    )
-    expect(error).not.toBeNull()
-    expect(error.message).toContain("REVIEWER ENVELOPE:")
-    expect(taskArgs.prompt).toBe(originalPrompt)
-  }
-
-  // With worktree set, the envelope is captured from the repo even though
-  // ctx.directory is not a git checkout.
-  {
-    const harness = await createHarness(plainDir, { worktree: repoDir })
-    const { sessionID, callID } = freshSession()
-    const taskArgs = {
-      agent: "reviewer",
-      description: "reviewer delta check",
-      prompt: originalPrompt,
-      ticket_id: TICKET_ID,
-    }
-    const { error } = await runTaskDispatch(
-      harness,
-      taskArgs,
-      sessionID,
-      callID
-    )
-    expect(error).toBeNull()
-    expect(taskArgs.prompt).toContain("```IMMUTABLE_GIT_ENVELOPE")
-    expect(taskArgs.prompt).toContain(`worktree: ${repoDir}`)
-    expect(taskArgs.prompt).toContain(`base_oid: ${baseOid}`)
-    expect(taskArgs.prompt).toContain(`head_oid: ${headOid}`)
-    expect(taskArgs.prompt).toContain("hello world")
-  }
-})
-
 // DIA-261119-ui01: on 2.3.2 `ctx.worktree` is a SERVICE object, not a path.
 // The envelope cwd must come from `ctx.location.directory`; passing the object
 // to spawnSync fails and refuses every reviewer dispatch with `[object Object]`.
+// W3-C removed the V1 string-worktree precedence branch, so this live shape is
+// the only ctx.worktree the hook can see.
 test("4q3h live ctx.worktree object: envelope resolves cwd from location.directory", async () => {
   const { directory, baseOid, headOid } = initTwoCommitRepo()
   writeOpenTicket(directory, TICKET_ID)
