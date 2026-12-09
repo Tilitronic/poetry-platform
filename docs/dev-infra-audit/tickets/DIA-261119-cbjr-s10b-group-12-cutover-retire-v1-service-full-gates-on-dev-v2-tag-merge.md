@@ -28,39 +28,9 @@ model: ""
 parent_session_id: ""
 attempts: 0
 lease_expires_at: "" # ISO-8601; set on DISPATCHED, cleared on COMPLETE
-files_touched:
-
-- docker-compose.yml
-- Dockerfile.dev
-- dev-entrypoint.sh
-- Makefile
-- .env.example
-- .sdd/dev-infra/architecture.md
-- docs/docker-dev.md
-- docs/dev-infra-audit/inventory.md
-- docs/dev-infra-audit/opencode-infrastructure.md
-- scripts/check-pin-sync.sh
-- scripts/check-omo-version-sync.sh
-- scripts/verify-pre-push.sh
-- scripts/verify-pre-commit.sh
-- scripts/in-container.sh
-- scripts/check-stack-ready.sh
-- scripts/check-compose-config.sh
-- scripts/author-studio-probe-guard.sh
-- scripts/**tests**/test-helper.bash
-- scripts/**tests**/check-pin-sync.bats
-- scripts/**tests**/check-omo-version-sync.bats
-- scripts/**tests**/check-compose-config.bats
-- scripts/**tests**/check-stack-ready.bats
-- scripts/**tests**/verify-pre-push.bats
-- scripts/**tests**/author-studio-probe-guard.bats
-- scripts/**tests**/make-clean-guard.bats
-  artifacts:
-- "commit 248c0876 feat(infra): canonical dev service and fail-closed hooks (W4-A)"
-- "W4-A2 commit: fix(infra): fail-closed clean guard and state-continuity accuracy"
-- "scripts/**tests**/make-clean-guard.bats (3 cases, fake engine only)"
-- "gate logs: make test-config exit 0; make test-shell 1..715 exit 0; bun 255 pass; tsc exit 0; tickets rollup --check exit 0"
-  evidence: []
+files_touched: ["docker-compose.yml", "Dockerfile.dev", "dev-entrypoint.sh", "Makefile", ".env.example", ".sdd/dev-infra/architecture.md", "docs/docker-dev.md", "docs/dev-infra-audit/inventory.md", "docs/dev-infra-audit/opencode-infrastructure.md", "scripts/check-pin-sync.sh", "scripts/check-omo-version-sync.sh", "scripts/verify-pre-push.sh", "scripts/verify-pre-commit.sh", "scripts/in-container.sh", "scripts/check-stack-ready.sh", "scripts/check-compose-config.sh", "scripts/author-studio-probe-guard.sh", "scripts/test-docker-smoke.sh", "scripts/__tests__/test-helper.bash", "scripts/__tests__/check-pin-sync.bats", "scripts/__tests__/check-omo-version-sync.bats", "scripts/__tests__/check-compose-config.bats", "scripts/__tests__/check-stack-ready.bats", "scripts/__tests__/verify-pre-push.bats", "scripts/__tests__/author-studio-probe-guard.bats", "scripts/__tests__/make-clean-guard.bats"]
+artifacts: ["commit 248c0876 feat(infra): canonical dev service and fail-closed hooks (W4-A)", "commit 9fee3bb1 fix(infra): fail-closed clean guard and state-continuity accuracy (W4-A2)", "W4-A3 closure commit: test(infra): prove cutover runtime and state in smoke (one after 9fee3bb1)", "scripts/__tests__/make-clean-guard.bats (3 cases, fake engine only)", "scripts/test-docker-smoke.sh step 11 (cutover runtime + pin gates + plugin-load validator + persisted-path writability)"]
+evidence: ["W4-A 248c0876 - make test-config exit 0 (ok: OMO pins aligned at 3.0.7; validate-plugin-structure.sh: all structural gates PASS); make test-shell 1..710 exit 0 (710 ok, 0 not ok); bun test 255 pass / 0 fail / 470 expect(); tsc exit 0; tickets rollup --check exit 0", "W4-A2 9fee3bb1 - make test-config exit 0 (ok: OMO pins aligned at 3.0.7; all structural gates PASS); make test-shell 1..715 exit 0 (715 ok, 0 not ok); bun test 255 pass / 0 fail / 470 expect(); tsc exit 0; tickets rollup --check exit 0", "W4-A3 closure (one commit after 9fee3bb1) - tickets rollup --check exit 0 (rollup: counts already match - README unchanged); make test-config exit 0 (ok: OMO pins aligned at 3.0.7; all structural gates PASS); make test-shell 1..715 exit 0 (715 ok, 0 not ok); bun test 255 pass / 0 fail / 470 expect(); tsc exit 0", "SMOKE STEP 11 NOT EXECUTED IN-CONTAINER: stage 11 runs inside the running dev container via the host engine (compose exec). Only its inner commands were run standalone: opencode 2.3.2 == Dockerfile ARG; check-pin-sync exit 0; check-omo-version-sync exit 0; validate-plugin-loads exit 0 (3 plugins); the three persisted runtime dirs writable by dev."]
 
 ---
 
@@ -91,25 +61,29 @@ host and are not reproducible from inside a container.
       `make test-shell`, `make test-harness`, `make test-typecheck`,
       `make test-infra`, `scripts/test-docker-smoke.sh`. (PARTIAL - captured
       verbatim, in-container subset:)
-      `     make test-config   -> exit 0
-      ok: OMO pins aligned at 3.0.7 (service dev at /workspace)
-      ok: active OMO pins aligned at 3.0.7
-      validate-plugin-structure.sh: all structural gates PASS
-    make test-shell    -> exit 0
-      1..715 (715 ok, 0 not ok)
-    bun test (.opencode/plugins) -> exit 0
-      255 pass / 0 fail / 470 expect() calls / Ran 255 tests across 18 files
-    npx --no-install tsc --noEmit -p tsconfig.json -> exit 0 (no output)
-    scripts/tickets rollup --check -> exit 0
-      rollup: counts already match - README unchanged
-    `
+      `    make test-config   -> exit 0
+  ok: OMO pins aligned at 3.0.7 (service dev at /workspace)
+  ok: active OMO pins aligned at 3.0.7
+  validate-plugin-structure.sh: all structural gates PASS
+make test-shell    -> exit 0
+  1..715 (715 ok, 0 not ok)
+bun test (.opencode/plugins) -> exit 0
+  255 pass / 0 fail / 470 expect() calls / Ran 255 tests across 18 files
+npx --no-install tsc --noEmit -p tsconfig.json -> exit 0 (no output)
+scripts/tickets rollup --check -> exit 0
+  rollup: counts already match - README unchanged`
       Still missing: `make test-infra` and `scripts/test-docker-smoke.sh`, which
       need the live host stack (Phase 4B).
 - [ ] 12.4 Migration branch merged; then the `dev_v2` worktree, the V2 image
       leftovers and - after the retention window - `dev_cache` / `dev_state` /
-      `pnpm_store` and the V1 image are retired. (NOT DONE: merge is a
-      developer action; `make clean` refuses to wipe the snapshot until the
-      keys are removed.)
+      `pnpm_store` and the V1 image are retired. Volume-destruction contract:
+      `make clean` REFUSES to run without the confirmation variable
+      (`CLEAN_CONFIRM=1`); the confirmed form runs `down -v` and destroys ALL
+      project volumes, including the V1 rollback snapshot and the postgres data
+      volume. Stopping containers safely is the plain `down` path (`make down`,
+      or `compose down` without the volume flag) - it removes no volume.
+      (NOT DONE: merge is a developer action, and the V1 keys are removed only
+      after it.)
 - [ ] 12.5 Post-merge verification and handoff: re-run the docker smoke and the
       four gates on the merged tree; record tag, snapshot, rollback
       instructions and the V1 retirement evidence. (NOT DONE.)
@@ -263,3 +237,46 @@ publishing port (3000) with the duplicate removed.
 Still deferred: the practice-protected design line, the Phase 4B host
 switchover proof (including `make test-infra` + docker smoke), and the V1
 volume retirement after merge. Ticket stays OPEN.
+
+## UPDATE (2026-12-09 Phase 4A3)
+
+Closure pass for the six residual items. Commit chain (no amend, no rebase):
+`248c0876` (W4-A, canonical dev service) -> `9fee3bb1` (W4-A2, fail-closed clean
+guard and state-continuity accuracy) -> **this commit** (`test(infra): prove
+cutover runtime and state in smoke`, W4-A3). Earlier-commit identification:
+`248c0876` is referenced as W4-A in the 4A2 section above; `9fee3bb1` is W4-A2;
+W4-A3 is the commit that carries this update, one commit after `9fee3bb1`.
+
+- Q-1 CLOSED: `scripts/test-docker-smoke.sh` gains step 11 inside the running
+  dev container - (a) `opencode --version` equals the `Dockerfile.dev`
+  `OPENCODE_VERSION` ARG and both gates exit 0 (`check-pin-sync.sh`,
+  `check-omo-version-sync.sh`); (b) `validate-plugin-loads.sh` exits 0 for all
+  handwritten V2 plugins; (c) a probe marker is created and removed in the
+  runtime directory of each persisted path (`~/.config/opencode`,
+  `~/.local/share/opencode`, `~/.cache/opencode`). No session count is
+  asserted and no credential/auth file is touched. The volume MOUNT ROOTS are
+  deliberately not probed: their ownership is an engine copy-up artefact
+  (observed 999-owned on this host) while every runtime write lands below them;
+  the probe targets what the runtime must actually be able to write.
+- Q-2 CLOSED: the compose rollback-volume comment and item 12.4 now state the
+  destruction contract truthfully - `make clean` refuses without
+  `CLEAN_CONFIRM=1`; the confirmed form runs `down -v` and destroys ALL project
+  volumes including the V1 snapshot and the postgres data; plain `down`
+  (`make down`) removes no volume.
+- Q-3 CLOSED: the UID/GID recipe in `docs/docker-dev.md` and `.env.example` is
+  now the non-destructive `make down && make build && make up`, with an
+  explicit warning that `make clean` is only for a full database-and-state
+  wipe.
+- Q-4/Q-6 CLOSED: `artifacts`/`evidence` frontmatter populated with the W4-A,
+  W4-A2 and W4-A3 commits and their gate exit codes/summary lines; the
+  frontmatter is flow-style so Prettier cannot reflow it into invalid YAML
+  (a W4-A2 formatting casualty fixed here).
+- Q-5 CLOSED: ADR 17 decision 3 is one harmonized statement - state and cache
+  volumes carry over intact, client config persists from now on through its own
+  volume, the container-local state directory stays ephemeral.
+- Smoke step 11 is HOST-ONLY in execution: it drives `compose exec` through the
+  engine adapter, so it cannot run from inside a container. Its inner commands
+  were run standalone and all pass; the compose-wrapped stage is proven only on
+  the host at Phase 4B.
+
+Status stays OPEN; the host-switchover item stays unchecked.

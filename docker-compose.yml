@@ -144,8 +144,12 @@ secrets:
 volumes:
   pgdata:
   # Rollback snapshot (ADR 17 decision 4, Group 12 retention rule): declared
-  # but UNMOUNTED since the cutover. Removed only after the migration branch
-  # merges - `make clean` refuses to wipe them until then.
+  # but UNMOUNTED since the cutover; removed only after the migration branch
+  # merges. `make clean` refuses to run without CLEAN_CONFIRM=1; the confirmed
+  # form runs `down -v` and destroys ALL project volumes - these keys, the V2
+  # state/cache/config volumes and the postgres data. To stop containers
+  # without destroying anything, use `make down` (plain `compose down`, no
+  # volume flag).
   pnpm_store:
   dev_state:
   dev_cache:

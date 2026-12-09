@@ -126,8 +126,10 @@ browser automation under a virtual X display (Xvfb).
      (see `.env.example`).
   3. Rebuild the image so the `dev` user is created with your UID/GID, and the
      entrypoint migrates ownership of `.git/` + the named volumes at boot:
-     `CLEAN_CONFIRM=1 make clean && make up` (the confirmation is always
-     required: `clean` runs `down -v`).
+     `make down && make build && make up`. This is a recreate, not a wipe: it
+     keeps the database and every named volume.
+     **Warning:** `make clean` is NOT part of this recipe - it is only for a
+     full database-and-state wipe (`down -v` with `CLEAN_CONFIRM=1`).
 - **Warning:** `make clean` wipes the named volumes — including PostgreSQL data
   (`pgdata`) and the pnpm store. Back up first if you need to keep them. This
   is the only supported rollback if the permission migration goes wrong.

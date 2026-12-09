@@ -20,6 +20,13 @@
 #      Xvfb runs with the hardened -ac -noreset flags (M9)
 #   9. tini is PID 1 (zombie reaping) (M9)
 #  10. author-studio answers HTTP 200 on :9000 (see probe below)
+#  11. cutover runtime + gates + state (W4-A3, DIA-261119-cbjr): the live
+#      opencode version matches the Dockerfile.dev ARG, check-pin-sync.sh,
+#      check-omo-version-sync.sh and validate-plugin-loads.sh exit 0 inside the
+#      container, and the runtime directory under each persisted path (client
+#      config, state, cache) is writable by the dev user (probe marker created
+#      + removed; no pre-existing session count, no credential/auth file
+#      touched)
 #
 # The stack is torn down on exit (trap). Note this STOPS any stack you had
 # running — run it when you do not need the dev environment up.
@@ -210,6 +217,47 @@ if grep -qiE 'volta-cli|VOLTA_VERSION|volta-shim|volta-migrate|volta\.tar|volta 
   exit 1
 fi
 echo "ok: no volta install remnants in Dockerfile.dev"
+
+echo "-> verifying cutover runtime, pin gates and persisted state (W4-A3)..."
+# W4-A3 (DIA-261119-cbjr): deterministic proof that the promoted single-service
+# cutover carries the pinned runtime, that both pin gates pass IN the container
+# (the context where an absent binary or cache fails closed), and that every
+# persisted path is writable by the dev user. Assertions are stateless: a marker
+# is created and removed, never a pre-existing session count, so a clean clone
+# and CI stay green. The runtime credential / auth files are never touched.
+# Every probe runs as the WORKLOAD user (`--user dev`): `compose exec` defaults
+# to root, whose HOME is /root, so the OMO loaded-cache probe (HOME-relative)
+# and the writability probe would test the wrong identity.
+declared_opencode="$(bash "$ENGINE_ADAPTER" compose exec -T --user dev dev bash -c "sed -nE 's/^[[:space:]]*ARG[[:space:]]+OPENCODE_VERSION=//p' /workspace/Dockerfile.dev" | tr -d '\r')"
+runtime_opencode="$(bash "$ENGINE_ADAPTER" compose exec -T --user dev dev opencode --version | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n 1)"
+if [ -z "$declared_opencode" ] || [ "$runtime_opencode" != "$declared_opencode" ]; then
+  echo "error: opencode runtime '$runtime_opencode' does not match Dockerfile.dev ARG '$declared_opencode'" >&2
+  exit 1
+fi
+echo "ok: opencode runtime ${runtime_opencode} matches the declared pin"
+bash "$ENGINE_ADAPTER" compose exec -T --user dev dev bash /workspace/scripts/check-pin-sync.sh
+echo "ok: check-pin-sync.sh passed in the dev container"
+bash "$ENGINE_ADAPTER" compose exec -T --user dev dev bash /workspace/scripts/check-omo-version-sync.sh
+echo "ok: check-omo-version-sync.sh passed in the dev container"
+bash "$ENGINE_ADAPTER" compose exec -T --user dev dev bash /workspace/scripts/validate-plugin-loads.sh
+echo "ok: plugin-load validator passed for all handwritten V2 plugins"
+if ! bash "$ENGINE_ADAPTER" compose exec -T --user dev dev bash -c '
+  set -euo pipefail
+  # The RUNTIME-writable directory inside each persisted path, not the volume
+  # mount root: the root of a named volume is materialised by the engine
+  # copy-up (its ownership is an engine artefact), while every write the
+  # runtime performs lands in these subdirectories. A marker here proves the
+  # dev user can persist client config, state and cache.
+  for dir in /home/dev/.config/opencode /home/dev/.local/share/opencode /home/dev/.cache/opencode; do
+    marker="$dir/.smoke-write-probe.$$"
+    : > "$marker"
+    rm -f "$marker"
+    echo "ok: $dir writable by dev"
+  done
+'; then
+  echo "error: a persisted runtime path (client config, state or cache) is not writable by the dev user" >&2
+  exit 1
+fi
 
 echo "-> verifying secrets passthrough (M2/H5)..."
 # H5: compose exec shells do not inherit the entrypoint's exported vars; the
