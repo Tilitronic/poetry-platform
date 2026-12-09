@@ -47,10 +47,18 @@ fi
 # `.opencode/tui.json` is deliberately absent: task 8.5 deleted it (V2 client
 # config is global-only). The project-level layer it represented no longer
 # exists, so listing it would fail closed on a file that cannot come back.
-CONFIGS=(
-  "$ROOT/.opencode/opencode.jsonc"
-  "$ROOT/.opencode/oh-my-opencode-slim.jsonc"
-)
+# OBSERVER_DEDUPE_CONFIGS is the hermetic-test seam (F-06): a space-separated
+# list of config layers to inspect. The live gate always inspects the two
+# project layers.
+if [ -n "${OBSERVER_DEDUPE_CONFIGS:-}" ]; then
+  # shellcheck disable=SC2206  # deliberate word-splitting of the seam list
+  CONFIGS=(${OBSERVER_DEDUPE_CONFIGS})
+else
+  CONFIGS=(
+    "$ROOT/.opencode/opencode.jsonc"
+    "$ROOT/.opencode/oh-my-opencode-slim.jsonc"
+  )
+fi
 
 # Emit the plugin array (array of strings) as JSON. JSONC comment-stripping via
 # node (jq cannot parse JSONC). Reads the V2 canonical `plugins` key first and

@@ -109,14 +109,60 @@ setup_tree() {
   local tree
   tree="$(setup_tree census-skips-opencode)"
   write_census "$tree" read
-  printf '{ "agent": {} }\n' > "$tree/config.jsonc"
+  # One real agent so the audit is not the vacuous zero-agent case (that has
+  # its own test below): the point here is that the census seam removes the
+  # live `opencode` requirement.
+  cat > "$tree/config.jsonc" <<'JSONC'
+{
+  "agents": {
+    "lane-a": { "permissions": [ { "action": "read", "resource": "*", "effect": "allow" } ] }
+  }
+}
+JSONC
 
   # PATH with no opencode binary at all; AUDIT_TOOL_CENSUS_FILE is set so the
   # INFRA gate is skipped and the audit runs to completion.
   run env PATH="/bin:/usr/bin" AUDIT_TOOL_CENSUS_FILE="$tree/census.json" bash "$AUDIT_SCRIPT" "$tree/config.jsonc"
 
   assert_status 0
-  assert_output_contains "0 agents audited, 0 gaps, 0 warnings"
+  assert_output_contains "1 agents audited, 0 gaps, 0 warnings"
+}
+
+@test "audit-tool-coverage: F-03 empty agents set exits 1 instead of a vacuous pass" {
+  local tree
+  tree="$(setup_tree empty-agents)"
+  write_census "$tree" read
+  # A global ruleset with NO agent block: nothing was audited per agent, so a
+  # green "0 agents audited, 0 gaps" line would be the silent pass F-03 closes.
+  printf '{ "permissions": [ { "action": "shell", "resource": "*", "effect": "allow" } ] }\n' > "$tree/config.jsonc"
+
+  run env PATH="/bin:/usr/bin" AUDIT_TOOL_CENSUS_FILE="$tree/census.json" bash "$AUDIT_SCRIPT" "$tree/config.jsonc"
+
+  assert_status 1
+  assert_output_contains "0 agents audited"
+  assert_output_contains "refusing to pass vacuously"
+}
+
+@test "audit-tool-coverage: F-05 a V1 action name is not write-capable in the V2 audit" {
+  local tree
+  tree="$(setup_tree v1-action-name)"
+  # WRITE_CAPABLE is V2-only now: a stray `bash` action in a V2 ruleset is a
+  # leftover V1 key (the --v1-keys gate fails it), not a write-capable tool the
+  # audit should tier as HARD.
+  write_census "$tree" bash read
+  cat > "$tree/config.jsonc" <<'JSONC'
+{
+  "agents": {
+    "lane-a": { "permissions": [ { "action": "read", "resource": "*", "effect": "allow" } ] }
+  }
+}
+JSONC
+
+  run_audit "$tree" config.jsonc
+
+  assert_status 0
+  assert_output_contains "agent=lane-a tool=bash default=allow severity=WARN"
+  assert_output_not_contains "severity=HARD"
 }
 
 # ---------------------------------------------------------------------------
@@ -399,12 +445,13 @@ JSONC
   assert_output_contains "cannot parse tool census"
 }
 
-@test "audit-tool-coverage: write-capable gap (write unlisted everywhere) exits 1 + FAIL severity=HARD" {
+@test "audit-tool-coverage: write-capable gap (subagent unlisted everywhere) exits 1 + FAIL severity=HARD" {
   local tree
   tree="$(setup_tree hard-gap)"
-  write_census "$tree" read write edit
-  # No global rules; alpha denies edit/bash but leaves `write` unlisted. write
-  # is write-capable AND missing from every agent's effective coverage -> HARD.
+  write_census "$tree" read subagent edit
+  # No global rules; alpha denies edit but leaves `subagent` unlisted. subagent
+  # is write-capable (V2 name of the retired `task`) AND missing from every
+  # agent's effective coverage -> HARD.
   cat > "$tree/config.jsonc" <<'JSONC'
 {
   "agent": {
@@ -422,7 +469,7 @@ JSONC
   assert_status 1
   assert_output_contains "FAIL:"
   assert_output_contains "agent=alpha"
-  assert_output_contains "tool=write"
+  assert_output_contains "tool=subagent"
   assert_output_contains "severity=HARD"
 }
 
@@ -509,7 +556,7 @@ JSONC
 @test "audit-tool-coverage: v2 permissions ruleset is audited (no INFRA refusal)" {
   local tree
   tree="$(setup_tree v2-ruleset)"
-  write_census "$tree" read write edit
+  write_census "$tree" read subagent edit
   # V2 native shape (DIA-261119-yuv6): ordered `permissions` arrays. The audit
   # must read them instead of refusing with an INFRA exit 2 - otherwise the
   # real config would be unauditable the day it flipped to V2.
@@ -531,9 +578,9 @@ JSONC
   run_audit "$tree" config.jsonc
 
   assert_status 1
-  # `write` is write-capable and named by nobody -> HARD gap; `edit` is named
+  # `subagent` is write-capable and named by nobody -> HARD gap; `edit` is named
   # globally, so it is covered.
-  assert_output_contains "agent=lane-a tool=write default=allow severity=HARD"
+  assert_output_contains "agent=lane-a tool=subagent default=allow severity=HARD"
   assert_output_not_contains "tool=edit default=allow"
   assert_output_contains "1 agents audited, 1 gaps"
 }

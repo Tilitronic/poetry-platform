@@ -1145,3 +1145,157 @@ JSONC
     return 1
   }
 }
+
+# ---------------------------------------------------------------------------
+# DIA-261119-yuv6 F-05/F-06/F-07: leftover-V1-key guard, native `commands` key,
+# and the fail-closed branches of the two config gates (negative tests).
+# ---------------------------------------------------------------------------
+
+@test "validator: a leftover V1 root key fails the --v1-keys guard (DIA-261119-yuv6 F-05)" {
+  [ -n "$NODE_BIN" ] || skip "node is required to run jsonc-parse.js"
+  local tree="$BATS_TEST_TMPDIR/v1-root-key"
+  mkdir -p "$tree"
+  # `command` is the V1 spelling; the native key is `commands`. The guard must
+  # fail on ANY of agent/permission/command at the root.
+  for v1key in agent permission command; do
+    cat > "$tree/config.jsonc" <<JSONC
+{ "$v1key": { "x": {} } }
+JSONC
+    run "$NODE_BIN" "$LIB" --v1-keys "$tree/config.jsonc"
+    assert_status 1
+    assert_output_contains "root \"$v1key\" is a V1 key"
+  done
+}
+
+@test "validator: a per-agent permission map or a V1 action name fails --v1-keys (F-05)" {
+  [ -n "$NODE_BIN" ] || skip "node is required to run jsonc-parse.js"
+  local tree="$BATS_TEST_TMPDIR/v1-agent-shape"
+  mkdir -p "$tree"
+  cat > "$tree/perm.jsonc" <<'JSONC'
+{ "agents": { "lane-a": { "permission": { "bash": "deny" } } } }
+JSONC
+  run "$NODE_BIN" "$LIB" --v1-keys "$tree/perm.jsonc"
+  assert_status 1
+  assert_output_contains 'agents.lane-a.permission is a V1 key'
+
+  # A V1 ACTION name inside a native V2 ruleset is the other half of the same
+  # defect: `action: "bash"` silently stops matching the `shell` action.
+  cat > "$tree/action.jsonc" <<'JSONC'
+{ "permissions": [ { "action": "bash", "resource": "*", "effect": "deny" } ] }
+JSONC
+  run "$NODE_BIN" "$LIB" --v1-keys "$tree/action.jsonc"
+  assert_status 1
+  assert_output_contains 'V1 action "bash"'
+}
+
+@test "validator: the live config passes --v1-keys and --deny-baseline (F-01/F-05)" {
+  [ -n "$NODE_BIN" ] || skip "node is required to run jsonc-parse.js"
+  run "$NODE_BIN" "$LIB" --v1-keys "$REPO_ROOT/.opencode/opencode.jsonc"
+  assert_status 0
+  assert_output_contains "no leftover V1 keys"
+  run "$NODE_BIN" "$LIB" --deny-baseline "$REPO_ROOT/.opencode/opencode.jsonc" \
+    'rm *' 'rm -rf *' 'rmdir *' 'chmod *' 'chown *' \
+    'docker volume rm *' 'docker system prune *' 'docker system prune -af*' \
+    'podman volume rm *' 'podman system prune *' 'podman system prune -af*' \
+    'podman compose down -v' 'git reset --hard *' 'git clean -fd*' 'git push --force*'
+  assert_status 0
+  assert_output_contains "15/15 destructive baseline patterns resolve to deny"
+}
+
+@test "validator: the native root key is commands, not command (F-07)" {
+  run python3 - "$REPO_ROOT/.opencode/opencode.jsonc" <<'PY'
+import json, sys
+
+def strip(src):
+    out, i, n, s = [], 0, len(src), None
+    while i < n:
+        c, nxt = src[i], src[i+1] if i+1 < n else ""
+        if s:
+            out.append(c)
+            if c == "\\":
+                i += 1
+                if i < n: out.append(src[i])
+            elif c == s: s = None
+            i += 1
+            continue
+        if c in "\"'":
+            s, i = c, i+1
+            out.append(c)
+            continue
+        if c == "/" and nxt == "/":
+            while i < n and src[i] != "\n": i += 1
+            continue
+        if c == "/" and nxt == "*":
+            i += 2
+            while i+1 < n and not (src[i] == "*" and src[i+1] == "/"): i += 1
+            i += 2
+            continue
+        out.append(c)
+        i += 1
+    return "".join(out)
+
+cfg = json.loads(strip(open(sys.argv[1]).read()))
+assert "commands" in cfg, "native V2 root key 'commands' is missing"
+assert "command" not in cfg, "V1 root key 'command' is still present"
+assert set(cfg["commands"]) == {"arch-check", "code-ownership"}, sorted(cfg["commands"])
+print("ok: native commands key with both command blocks")
+PY
+  assert_status 0
+  assert_output_contains "ok: native commands key with both command blocks"
+}
+
+@test "F-06: validate-observer-dedupe exits non-zero on an unrecognized plugin key" {
+  local tree="$BATS_TEST_TMPDIR/dedupe-bad-key"
+  mkdir -p "$tree"
+  printf '{ "plugin_array": [] }\n' > "$tree/opencode.jsonc"
+
+  run env OBSERVER_DEDUPE_CONFIGS="$tree/opencode.jsonc" bash "$REPO_ROOT/scripts/validate-observer-dedupe.sh"
+
+  assert_status 1
+  assert_output_contains "unrecognized plugin key"
+  assert_output_contains "FAIL"
+}
+
+@test "F-06: validate-observer-dedupe exits non-zero when no config declares a plugin array" {
+  local tree="$BATS_TEST_TMPDIR/dedupe-no-array"
+  mkdir -p "$tree"
+  printf '{ "presets": {} }\n' > "$tree/one.jsonc"
+  printf '{ "presets": {} }\n' > "$tree/two.jsonc"
+
+  run env OBSERVER_DEDUPE_CONFIGS="$tree/one.jsonc $tree/two.jsonc" bash "$REPO_ROOT/scripts/validate-observer-dedupe.sh"
+
+  assert_status 1
+  assert_output_contains "no listed config declares a plugin array"
+}
+
+@test "F-06/F-08: builtin containment exits non-zero without a native V2 agents block" {
+  local tree="$BATS_TEST_TMPDIR/containment-shapes"
+  mkdir -p "$tree"
+
+  # V1 `agent` block only: rejected outright (no dual-read fallback).
+  cat > "$tree/v1.jsonc" <<'JSONC'
+{ "agent": { "build": { "disabled": true }, "orchestrator": { "permission": { "task": "deny" } } } }
+JSONC
+  run env BUILTIN_CONTAINMENT_CONFIG="$tree/v1.jsonc" bash "$REPO_ROOT/scripts/test-builtin-containment.sh"
+  assert_status 1
+  assert_output_contains "V1 root key 'agent'"
+
+  # No agents block at all.
+  printf '{ "commands": {} }\n' > "$tree/none.jsonc"
+  run env BUILTIN_CONTAINMENT_CONFIG="$tree/none.jsonc" bash "$REPO_ROOT/scripts/test-builtin-containment.sh"
+  assert_status 1
+  assert_output_contains "no native V2 'agents' block"
+
+  # Native agents block but a V1 per-agent permission map for the orchestrator.
+  cat > "$tree/v1-agent.jsonc" <<'JSONC'
+{ "agents": { "build": { "disabled": true }, "orchestrator": { "permission": { "task": "deny" } } } }
+JSONC
+  run env BUILTIN_CONTAINMENT_CONFIG="$tree/v1-agent.jsonc" bash "$REPO_ROOT/scripts/test-builtin-containment.sh"
+  assert_status 1
+  assert_output_contains "agents.orchestrator.permissions is not the native V2 ruleset"
+
+  # Malformed JSONC.
+  printf '{ "agents": { "build": }\n' > "$tree/broken.jsonc"
+  run env BUILTIN_CONTAINMENT_CONFIG="$tree/broken.jsonc" bash "$REPO_ROOT/scripts/test-builtin-containment.sh"
+  [ "$status" -ne 0 ]
+}

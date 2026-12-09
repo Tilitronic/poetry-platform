@@ -361,8 +361,11 @@ else
     if python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); g=d.get("global") or {}; sys.exit(0 if g.get("blanket") else 1)' "$workdir/coverage.json"; then
       printf '{"tools": {}}\n' > "$workdir/census.json"
     else
-      echo "0 agents audited, 0 gaps, 0 warnings"
-      exit 0
+      # F-03 (DIA-261119-yuv6): no agents AND no global ruleset is the vacuous
+      # pass this gate exists to prevent (a renamed/emptied agent block would
+      # otherwise report "0 agents audited, 0 gaps" and exit 0).
+      echo "FAIL: $CONFIG_FILE: 0 agents audited - no agent block was read (neither native 'agents' nor 'agent'), refusing to pass vacuously" >&2
+      exit 1
     fi
   else
     census_ready=0
@@ -406,11 +409,12 @@ except json.JSONDecodeError:
         sys.exit(2)
 WRITE_CAPABLE = set(
     os.environ.get("AUDIT_WRITE_CAPABLE_TOOLS",
-                   # Both schema generations: V1 names (write/bash/task) plus the
-                   # V2 renames documented in the migration guide (write+patch ->
-                   # edit, bash -> shell, task -> subagent), so a config on
-                   # either generation is audited against the same intent.
-                   "write edit ast_grep_replace bash shell webfetch task subagent "
+                   # V2 action names only (DIA-261119-yuv6 F-05): the V1
+                   # spellings write/bash/task are no longer tool names - they
+                   # are leftover V1 keys, and the --v1-keys config gate rejects
+                   # them. Listing them here would tier a dead spelling as a
+                   # live write-capable tool.
+                   "edit ast_grep_replace shell webfetch subagent "
                    "envsitter_set envsitter_delete envsitter_format "
                    "envsitter_reorder envsitter_unset envsitter_add "
                    "envsitter_copy").split()
@@ -481,6 +485,19 @@ if global_blanket:
     print(f"WARN: {CONFIG_FILE}:{global_line} blanket permission={COVERAGE['global'].get('value', '?')} — {len(universe)} tools unlisted-by-name", file=sys.stderr)
 
 print(f"{agents_audited} agents audited, {hard_gaps} gaps, {warnings} warnings")
+
+# F-03 (DIA-261119-yuv6): zero agents audited is a FAIL, not a silent pass - a
+# config whose agent block was renamed/emptied would otherwise report
+# "0 agents audited, 0 gaps" and look green. The one deliberate exception is the
+# global blanket form (container profile): it reports its own exposure WARN, so
+# the run is not vacuous even with no per-agent rows.
+if agents_audited == 0 and not global_blanket:
+    print(
+        f"FAIL: {CONFIG_FILE}: 0 agents audited - no agent block was read (neither native 'agents' nor 'agent'), "
+        "refusing to pass vacuously",
+        file=sys.stderr,
+    )
+    sys.exit(1)
 sys.exit(1 if hard_gaps > 0 else 0)
 PYEOF
 

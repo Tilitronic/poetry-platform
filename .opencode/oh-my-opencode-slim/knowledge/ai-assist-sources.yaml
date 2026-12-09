@@ -222,19 +222,24 @@ model_benchmark_reference:
 
 # Model selection rules of thumb (pricing always fetched fresh from web)
 model_selection_guidelines:
+  # Live routing truth is the active `mimo-balanced` preset in
+  # .opencode/oh-my-opencode-slim.jsonc; these rows mirror it (refreshed
+  # 2026-12-09, DIA-261119-yuv6 F-10) and are guidance only, never config.
   role_mapping:
-    orchestrator: "DS V4 Flash (Go) — fast routing, 1M ctx, cheap"
-    architector: "Gemini 3.1 Pro (Copilot) — highest GPQA for architecture depth"
-    coder: "DS V4 Flash (Go) — speed + value for implementation"
-    reviewer: "Qwen3.7 Plus (Go) — review diversity vs coder (DeepSeek), 77.7% SWE"
-    openspec-plan: "Qwen3.7 Plus (Go) — volume for spec writing"
-    designer: "Kimi K2.7 Code (Go) or Claude Sonnet 4.5 (Copilot) — fast, multimodal"
-    code-navigator: "DS V4 Flash (Go) — fast code search, cheap"
-    researcher: "DS V4 Flash (Go) — volume research"
-    conspecter: "DS V4 Flash (Go) — volume synthesis"
-    analyzer: "Qwen3.7 Plus (Go) — 90.3% GPQA for analysis"
-    observer: "Qwen3.8 Flash (Go) - vision-capable (image; live PNG exact-match probe 6/6); fallback: Kimi K2.7 Code (Go) - vision-capable"
-    ai-specialist: "Qwen3.7 Plus (Go) — research agent"
+    orchestrator: "DS V4.1 Flash (Go) — fast routing, 1M ctx, cheap; fallback GLM-5.3-Flash"
+    architector: "GLM-5.4 (Go) — strongest cross-family architecture depth; fallback DS V4.1 Flash"
+    coder: "DS V4.1 Flash (Go) — speed + value for implementation; fallback GLM-5.3-Flash"
+    reviewer: "Hy4 (Go) — review diversity vs coder (DeepSeek); fallback Qwen4 Max"
+    openspec-plan: "DS V4.1 Flash (Go) — volume for spec writing; fallback GLM-5.3-Flash"
+    designer: "DS V4.1 Flash (Go) — fast, multimodal; fallback GLM-5.3-Flash"
+    code-navigator: "Hy4 Flash (Go) — fast code search, cheap"
+    researcher: "Hy4 Flash (Go) — volume research"
+    conspecter: "DS V4.1 Flash (Go) — volume synthesis"
+    analyzer: "DS V4.1 Flash (Go) — analysis; fallback GLM-5.3-Flash"
+    observer: "Qwen3.8 Flash (Go) — vision-capable (image; live PNG exact-match probe 6/6); no fallback (DIA-261119-yuv6 F-10)"
+    ai-specialist: "GLM-5.3 (Go) — research agent; fallback DS V4.1 Flash"
+    ai-auditor: "Step-5 (Go) — independent audit; fallback MiniMax-M3.1-Flash"
+    memory-manager: "DS V4.1 Flash (Go) — volume persistence"
 
   rules:
     - "Always check current pricing from web before recommending — Go and Copilot rates change"

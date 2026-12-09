@@ -32,11 +32,9 @@
     //   ai-auditor on opencode-go/step-5 (NO variant: step-5 declares no variants; fallback
     //   minimax-m3.1-flash) - different family from ai-specialist
     //   per knowledge/model-registry.yaml independence invariant.
-    // - Vision lane: observer moved from opencode-go/qwen3.8-flash (+ kimi-k2.7-code fallback,
-    //   DIA-260929-nc6w) to opencode-go/hy4-flash in the wave-3 routing pass. KEPT there
-    //   (DIA-261119-yuv6) because hy4-flash accepts image input in the live catalog:
-    //   `curl -s https://models.dev/api.json` -> providers["opencode-go"].models["hy4-flash"]
-    //   .modalities.input = ["text","image"]. No revert to qwen3.8-flash is needed.
+    // - Vision lane: observer is opencode-go/qwen3.8-flash, the proven vision
+    //   route (DIA-260929-nc6w: live PNG exact-match probe 6/6). Developer
+    //   ruling DIA-261119-yuv6 F-10 keeps this seat here; no fallback.
     // - DIA-261119-yuv6: the openai-only preset (`openai-first-cost-balanced`) was RETIRED.
     //   The provider invariant is opencode-go-only, so the preset was dead config and its
     //   removal keeps the registry at exactly one preset (mimo-balanced).
@@ -152,7 +150,7 @@
       },
       "observer": {
         "model": [
-          "opencode-go/hy4-flash"
+          "opencode-go/qwen3.8-flash"
         ],
         "skills": [],
         "mcps": []

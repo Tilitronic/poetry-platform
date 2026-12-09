@@ -26,7 +26,9 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-OPENCODE="$ROOT/.opencode/opencode.jsonc"
+# BUILTIN_CONTAINMENT_CONFIG is the hermetic-test seam (F-06); the live gate
+# always reads the project config.
+OPENCODE="${BUILTIN_CONTAINMENT_CONFIG:-$ROOT/.opencode/opencode.jsonc}"
 GATE="$ROOT/.opencode/plugins/lib/ticket-gate.ts"
 
 fail=0
@@ -77,35 +79,45 @@ def strip_jsonc(src):
     return "".join(out)
 
 cfg = json.loads(strip_jsonc(open(sys.argv[1]).read()))
-# V2 `agents` first, then the deprecated V1 `agent` (DIA-261119-yuv6).
+# Native V2 `agents` ONLY (DIA-261119-yuv6 F-08): the V1 `agent` spelling is
+# rejected, never dual-read. Containment must be proven on the shape the runtime
+# actually honours - a V1 block is dead config that only LOOKS like a disable
+# (the V1 key was `disable`, so `disabled: true` was silently ignored).
+if "agent" in cfg:
+    print("FAIL: V1 root key 'agent' in %s - native V2 key is 'agents'" % sys.argv[1], file=sys.stderr)
+    sys.exit(1)
 agents = cfg.get("agents")
-if not isinstance(agents, dict):
-    agents = cfg.get("agent")
 if not isinstance(agents, dict) or not agents:
-    print("FAIL: no agents block (neither 'agents' nor 'agent') in %s" % sys.argv[1], file=sys.stderr)
+    print("FAIL: no native V2 'agents' block in %s" % sys.argv[1], file=sys.stderr)
     sys.exit(1)
 for name in ("build", "plan", "scout", "explore", "general"):
     print("disabled:%s:%s" % (name, (agents.get(name) or {}).get("disabled") is True))
-# Orchestrator subagent allow-list: V2 `permissions` ruleset (action subagent)
-# resolved by last-match; the singular V1 `permission.task` map is the fallback.
+# Orchestrator subagent allow-list: the V2 `permissions` ruleset (action
+# subagent) resolved by last-match. No V1 `permission.task` fallback (F-08): a
+# V1 map would not be honoured by the runtime and must not satisfy containment.
 orchestrator = agents.get("orchestrator") or {}
 ruleset = orchestrator.get("permissions")
-admits = []
-if isinstance(ruleset, list):
-    def resolve(target):
-        effect = None
-        for rule in ruleset:
-            if not isinstance(rule, dict) or rule.get("action") not in ("subagent", "*"):
-                continue
-            if rule.get("resource") in (target, "*"):
-                effect = rule.get("effect")
-        return effect
-    admits = [t for t in ("build", "plan", "scout") if resolve(t) == "allow"]
-else:
-    task = (orchestrator.get("permission") or {}).get("task") or {}
-    admits = [k for k, v in task.items() if k in ("build", "plan", "scout") and v == "allow"]
+if not isinstance(ruleset, list):
+    print("FAIL: agents.orchestrator.permissions is not the native V2 ruleset in %s" % sys.argv[1], file=sys.stderr)
+    sys.exit(1)
+
+
+def resolve(target):
+    effect = None
+    for rule in ruleset:
+        if not isinstance(rule, dict) or rule.get("action") not in ("subagent", "*"):
+            continue
+        if rule.get("resource") in (target, "*"):
+            effect = rule.get("effect")
+    return effect
+
+
+admits = [t for t in ("build", "plan", "scout") if resolve(t) == "allow"]
 print("admits-native:%s" % (",".join(admits) if admits else "none"))
-cmds = cfg.get("command") or {}
+# Native V2 root key is `commands` (DIA-261119-yuv6 F-07); the V1 spelling is
+# reported so the shell check below fails instead of silently reading {}.
+cmds = cfg.get("commands") or {}
+print("v1-root-command:%s" % ("command" in cfg))
 print("has-tdd-cycle:%s" % ("tdd-cycle" in cmds))
 print("has-test-package:%s" % ("test-package" in cmds))
 print("has-arch-check:%s" % ("arch-check" in cmds))
@@ -126,6 +138,12 @@ if echo "$PY_OUT" | grep -Fq "admits-native:none"; then
   pass "N2 orchestrator task allow-list admits no build/plan/scout"
 else
   fail_check "N2 orchestrator task allow-list admits a native lane"
+fi
+
+if echo "$PY_OUT" | grep -Fq "v1-root-command:False"; then
+  pass "P2 root command key is the native V2 'commands'"
+else
+  fail_check "P2 root key is the V1 'command' (native V2 key is 'commands')"
 fi
 
 if echo "$PY_OUT" | grep -Fq "has-tdd-cycle:False"; then

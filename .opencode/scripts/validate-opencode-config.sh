@@ -57,6 +57,16 @@ if ! node "$LIB" --doc-drift "$ROOT/.opencode/opencode.jsonc"; then
   failures=$((failures + 1))
 fi
 
+# --- zero leftover V1 keys (DIA-261119-yuv6 F-05) -----------------------------
+# The V2 conversion is only complete when the V1 spellings are GONE: a root
+# `agent` / `permission` / `command` block, a per-agent `permission` map, or a
+# V1 action name (bash / task / write / patch / apply_patch) inside a ruleset.
+# A shadowed V1 block is dead config that still looks live, and a V1 action name
+# silently stops matching the V2 action it was renamed to.
+if ! node "$LIB" --v1-keys "$ROOT/.opencode/opencode.jsonc"; then
+  failures=$((failures + 1))
+fi
+
 if [ "$failures" -gt 0 ]; then
   echo "error: $failures config file(s) failed validation." >&2
   exit 1

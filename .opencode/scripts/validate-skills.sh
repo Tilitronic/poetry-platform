@@ -434,9 +434,14 @@ for name in presets:
     print(f"PRESET|{name}")
 
 config = load_jsonc(config_path)
-commands = config.get("command")
+# Native V2 root key is `commands` (DIA-261119-yuv6 F-07). The V1 spelling is
+# rejected outright instead of dual-read: a config carrying both would resolve
+# the wrong registry and hide the migration gap.
+if "command" in config:
+    raise ValueError('V1 root key "command" is not allowed in ' + config_path + ' (native V2 key is "commands")')
+commands = config.get("commands")
 if not isinstance(commands, dict):
-    raise ValueError('missing top-level "command" object in ' + config_path)
+    raise ValueError('missing top-level "commands" object in ' + config_path)
 seen = set()
 for name in commands:
     seen.add(name)

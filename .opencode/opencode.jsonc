@@ -249,11 +249,12 @@
         { "action": "shell", "resource": "*", "effect": "deny" },
         { "action": "ast_grep_replace", "resource": "*", "effect": "deny" },
         { "action": "webfetch", "resource": "*", "effect": "deny" },
-        // envsitter-guard 0.1.1 still registers these 16 tools in this runtime
-        // (`opencode plugin list`), and envsitter_set/add/delete/unset/format/
-        // reorder/copy are write-capable. The V2 action name is the bare tool
-        // id: dropping them would fall through to the base `* allow` policy and
-        // hand this lane direct .env writes.
+        // envsitter-guard plugin tool actions (15 registered tools; the bare
+        // tool id is the V2 action name). Denied on this non-env lane on
+        // purpose: set/add/delete/unset/format/reorder/copy are write-capable,
+        // and dropping them would fall through to the base `* allow` policy.
+        // The GLOBAL ruleset deliberately does not deny them - env curation is a
+        // legitimate lane capability, so the restriction belongs per-lane.
         { "action": "envsitter_set", "resource": "*", "effect": "deny" },
         { "action": "envsitter_add", "resource": "*", "effect": "deny" },
         { "action": "envsitter_delete", "resource": "*", "effect": "deny" },
@@ -658,6 +659,11 @@
         { "action": "ast_grep_replace", "resource": "*", "effect": "deny" },
         { "action": "webfetch", "resource": "*", "effect": "deny" },
         { "action": "subagent", "resource": "*", "effect": "deny" },
+        // envsitter-guard plugin tool actions (15 registered tools). Denied on
+        // this read-only lane on purpose - including the read-ish helpers, so
+        // the auditor cannot touch dotenv files at all. The GLOBAL ruleset
+        // deliberately does not deny them (env curation is a legitimate lane
+        // capability); the restriction is per-lane.
         { "action": "envsitter_set", "resource": "*", "effect": "deny" },
         { "action": "envsitter_add", "resource": "*", "effect": "deny" },
         { "action": "envsitter_delete", "resource": "*", "effect": "deny" },
@@ -733,8 +739,10 @@
 
   // ---------------------------------------------------------------------------
   // Custom Commands — reusable multi-step workflows via Ctrl+K
+  // Native V2 key is `commands` (DIA-261119-yuv6 F-07); the V1 spelling is
+  // `command` and is rejected by the --v1-keys gate.
   // ---------------------------------------------------------------------------
-  "command": {
+  "commands": {
     // DIA-260831-h3i4 F2: tdd-cycle + test-package REMOVED. Direct
     // agent:coder bindings execute as coder with no task() dispatch, so the
     // DIA-217 ticket gate never fires - implementation work with no

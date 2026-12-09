@@ -40,7 +40,7 @@ Legs, in log order:
 3. `scripts/check-host-lsp.sh` — 4 ok / 0 fail (typescript-language-server 5.3.0, yaml-language-server 1.24.0, pyright 1.1.411, rust-analyzer 1.97.1).
 4. `scripts/__tests__/bats-wrapper.sh` — `bash -n` over the auto-discovered shell set (41 `scripts/*.sh`, `.opencode/scripts/*.sh`, `dev-entrypoint.sh`, `test-helper.bash`, `scripts/tickets`), `node --check` over `scripts/context7-docs.mjs`, then the bats suites.
 
-Measured TAP: plan `1..688`, 688 `ok`, 0 `not ok`, 16 skipped by design (W2-A2 measurement; the retired `validate-output-contracts.sh` leaves the suite count untouched). 48 suite files live under `scripts/__tests__/`. Wrapper warning (non-fatal): vendored bats-core is v1.11.0 while the wrapper pins v1.14.0.
+Measured TAP: plan `1..708`, 708 `ok`, 0 `not ok`, 16 skipped by design (W3-D1 measurement; the F-01 preflight, the F-06/F-07 negative tests and the extra F-03 audit cases added 12 cases). 48 suite files live under `scripts/__tests__/`. Wrapper warning (non-fatal): vendored bats-core is v1.11.0 while the wrapper pins v1.14.0.
 
 ### 4.2 `make test-config` — exit 0
 
@@ -52,7 +52,7 @@ Prerequisites (`test-config: test-interview test-skills test-typecheck`):
 
 Recipe legs, in log order: `validate-opencode-config.sh` (2 JSONC configs valid - the overnight profile was retired in DIA-261119-yuv6 - and the deny-first contract over 13 in-scope agents), `check-omo-version-sync.sh` (pins aligned at 3.0.7), `validate-agent-names.sh`, `validate-reviewer-sections.sh` (M1/M2 output-contract blocks + the M3 Falsification section: 3 passed — the separate `validate-output-contracts.sh` leg was folded into it in DIA-261112-exon W2-A2), `check-orchestrator-prompt-drift.sh`, `validate-plugin-loads.sh`, `test-builtin-containment.sh` (its N3 §9-row check was dropped in W2-A2: `validate-agent-names.sh` invariant 2 owns that lockstep on the parsed §9 column), `validate-memory-shelf.sh`, `validate-changelog.sh`, `validate-dia-mentions.sh`, `validate-model-ids.sh`, `audit-agent-tool-coverage.sh .opencode/opencode.jsonc` (19 agents audited, 0 gaps, 340 warnings - the audit now reads the native V2 `permissions` ruleset), then five node suites — `batch-d-infra.test.mjs` (56 pass), `routing-order-gate.test.mjs` (40), `envelope-gate.test.mjs` (5), `destination-policy.test.mjs` (7), `tripwire-classifier.test.mjs` (6) — then `validate-observer-dedupe.sh` and `validate-plugin-structure.sh`.
 
-Aggregate measured: 50 `PASS:` lines, 0 `FAIL:`, 114 node subtests passing, 0 failing. Compose validation is deliberately NOT part of this gate; the recipe prints that it is host-scoped.
+Aggregate measured: 51 `PASS:` lines, 0 `FAIL:`, 114 node subtests passing, 0 failing. Compose validation is deliberately NOT part of this gate; the recipe prints that it is host-scoped.
 
 ### 4.3 Other declared gate targets
 
@@ -62,11 +62,11 @@ Present in the Makefile (`grep -oE '^[a-zA-Z][a-zA-Z0-9_-]*:'`): stack, build, u
 
 - Runtime: `opencode --version` → `opencode v2.3.2`; Dockerfile.dev `ARG OPENCODE_VERSION=2.3.2`; the compose `dev-v2` service defaults `OPENCODE_VERSION_V2` to 2.3.2.
 - Active plugin pins in `.opencode/opencode.jsonc` (`plugins` array): `oh-my-opencode-slim@3.0.7`, `@dietrichgebert/ponytail@5.3.3`, `envsitter-guard@0.1.1`. `scripts/check-omo-version-sync.sh` reports all OMO pins aligned at 3.0.7 for the V2 service.
-- Local dependency manifest `.opencode/package.json` (untracked) declares `@opencode/plugin` 2.3.2; `.opencode/node_modules/@opencode/plugin` resolves to 2.3.2. `@opencode-ai/plugin` 1.19.6 is still installed but no non-test module imports it (the V1 imports are gone; the remaining references are test mocks and comments).
+- Local dependency manifest `.opencode/package.json` is TRACKED (W3-A, DIA-261204-l2kw) and declares `@opencode/plugin` 2.3.2; `.opencode/node_modules/@opencode/plugin` resolves to 2.3.2. `@opencode-ai/plugin` 1.19.6 is still installed but no non-test module imports it (the V1 imports are gone; the remaining references are test mocks and comments).
 - Config files present and JSONC-valid: `.opencode/opencode.jsonc` (100% native OpenCode 2.3.2 V2 schema since DIA-261119-yuv6: `agents`, ordered `permissions`, `mcp.servers`), `.opencode/oh-my-opencode-slim.jsonc`. The overnight profile `.opencode/opencode-overnight.jsonc` was retired in the same change (its rules were merged into `opencode.jsonc`; `scripts/overnight.sh` now launches the unified config with `--auto`).
 - Agents: the tool-coverage audit resolves 19 agents from config (V2 `agents` block); `.opencode/agents/` holds 6 markdown files (ai-auditor, ai-specialist, analyzer, conspecter, memory-manager, researcher) — the other lanes are config-only entries.
 - Skills: `.opencode/skills/` holds 20 directory entries plus README.md. Commands: 11 files in `.opencode/commands/`.
-- MCP servers: `context7` (remote, Bearer via env, oauth false, timeout 15000) and `gh_grep`.
+- MCP servers (native V2 `mcp.servers`, DIA-261119-yuv6): `context7` (remote, Bearer via env, oauth false, `timeout {catalog: 15000, execution: 15000}`) and `gh_grep` (remote). Both active; the V1 flat map, the `description` keys and the `enabled` toggle are gone.
 - Plugin tool code: `.opencode/plugins/` contains delegation-observer.ts, fetch-source-tool.ts, permission-ask-watchdog.ts and lib/. There is no `.opencode/tools/` directory any more.
 
 ### 5.1 Retired surface, verified absent

@@ -1463,3 +1463,21 @@
 - **Change:** Wave 2 sanitation: V1 residue removed across skills, prompts, validators, memory and the ticket ledger
 - **Files:** .opencode/oh-my-opencode-slim/orchestrator_append.md - .opencode/oh-my-opencode-slim/orchestrator.md - AGENTS.md - openspec/schemas/spec-driven/templates/proposal.md - docs/dev-infra-audit/tickets/DIA-186-overnight-permission-prompt-gaps.md - docs/dev-infra-audit/inventory.md - .opencode/skills/README.md - scripts/validate-dia-mentions.sh - scripts/__tests__/validate-dia-mentions.bats - scripts/validate-agent-names.sh - scripts/__tests__/validate-agent-names.bats - scripts/check-orchestrator-prompt-drift.sh - scripts/__tests__/test-config-wiring.bats - .opencode/learnings/external-patterns/2026-12-07-dia-261112-exon-cleanup-cycle-section-25-gate-findings.md - .opencode/learnings/index.md - .opencode/memory-shelf.yaml - .opencode/memory/lessons.md
 - **Verification:** manual
+
+## 2026-12-09 - DIA-261204-l2kw: deps
+
+- **Change:** W3-A: track .opencode/package.json and wire npm --prefix .opencode install into make install and the devcontainer postCreateCommand
+- **Files:** .opencode/package.json - Makefile - .devcontainer/devcontainer.json
+- **Verification:** manual
+
+## 2026-12-09 - DIA-261119-yuv6: config
+
+- **Change:** W3-B: convert the runtime config to native V2 (agents/permissions/mcp.servers, commands), retire the overnight profile and its OPENCODE_PERMISSION channel, drop the openai-only preset, and update every coupled validator/test
+- **Files:** .opencode/opencode.jsonc - .opencode/oh-my-opencode-slim.jsonc - .opencode/opencode-overnight.jsonc - scripts/overnight.sh - scripts/audit-agent-tool-coverage.sh - scripts/test-builtin-containment.sh - .opencode/scripts/lib/jsonc-parse.js - .opencode/scripts/validate-opencode-config.sh - .opencode/scripts/validate-skills.sh - scripts/validate-agent-names.sh - scripts/validate-observer-dedupe.sh - knowledge/model-registry.yaml
+- **Verification:** manual
+
+## 2026-12-09 - DIA-261112-exon: config
+
+- **Change:** W3-C plus W3-D1: drop the V1 transitional plugin shims and close the wave-3 review findings (overnight fail-closed preflight, zero-V1-key gate, native commands key, non-vacuous zero-agent audit, fail-closed config gates, observer vision route restored)
+- **Files:** .opencode/plugins - scripts/overnight.sh - .opencode/opencode.jsonc - .opencode/scripts/lib/jsonc-parse.js - .opencode/scripts/validate-opencode-config.sh - scripts/test-builtin-containment.sh - scripts/validate-observer-dedupe.sh - scripts/audit-agent-tool-coverage.sh - docs/opencode-v2-migration-audit-register.md
+- **Verification:** manual

@@ -506,7 +506,8 @@ Use when running the validation suite.
 # patch-version floor, the inline-`[]` form, and malformed-manifest failure.
 #
 # Hermetic seams: COMPAT_PRESETS_FILE ({"presets": {name: ...}}),
-# COMPAT_CONFIG_FILE ({"command": {name: ...}, "agent": {name: ...}}), and
+# COMPAT_CONFIG_FILE ({"commands": {name: ...}, "agent": {name: ...}} - the
+# native V2 root key; the V1 `command` spelling is rejected, DIA-261119-yuv6 F-07), and
 # COMPAT_COMMANDS_DIR (a dir of <name>.md files completing the command
 # registry). Defaults are the real configs; fixtures below always override
 # all three so the real tree is never read.
@@ -518,7 +519,7 @@ write_compat_manifests() {
 {"presets": {"fixture-preset-a": {}, "fixture-preset-b": {}}}
 EOF
   cat > "$BATS_TEST_TMPDIR/compat-config.json" <<'EOF'
-{"command": {"fixture-cmd-a": {}}, "agent": {"fixture-agent-a": {}}}
+{"commands": {"fixture-cmd-a": {}}, "agent": {"fixture-agent-a": {}}}
 EOF
   mkdir -p "$BATS_TEST_TMPDIR/compat-commands"
   printf '# fixture file command\n' > "$BATS_TEST_TMPDIR/compat-commands/fixture-file-cmd.md"

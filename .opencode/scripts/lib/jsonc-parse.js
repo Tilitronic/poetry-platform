@@ -14,6 +14,15 @@
 //                                           whose edit is deny-scoped must not
 //                                           carry an unrestricted bash map;
 //                                           exit 1 + diff on drift
+//   node jsonc-parse.js --deny-baseline <file> <pattern...>
+//                                           every pattern must resolve to
+//                                           "deny" under V2 last-match (the
+//                                           overnight launcher preflight);
+//                                           exit 1 naming the offending ones
+//   node jsonc-parse.js --v1-keys <file>    exit 1 when the config still carries
+//                                           a V1 root key (agent/permission/
+//                                           command), a per-agent `permission`
+//                                           map, or a V1 action name
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -555,6 +564,101 @@ if (args[0] === '--doc-drift') {
   console.log(
     `ok: deny-first doc contract (${inScope.length} in-scope agents: ${inScope.join(', ')}, no flat-allow claims)`
   );
+  process.exit(0);
+}
+
+// --- Overnight launcher preflight (DIA-261119-yuv6 F-01) ---------------------
+// An unattended `opencode --auto` run auto-approves everything that is NOT
+// explicitly denied, so the destructive baseline must resolve to `deny` under
+// V2 last-match evaluation - key presence is not enough (a later allow rule
+// out-ranks an earlier deny). The launcher passes the patterns it owns; the
+// resolution reuses this library's parser and resolver, so no second JSONC
+// tokenizer exists in the tree.
+if (args[0] === '--deny-baseline') {
+  const file = args[1];
+  const baseline = args.slice(2);
+  if (!file || baseline.length === 0) {
+    console.error('usage: jsonc-parse.js --deny-baseline <file> <pattern...>');
+    process.exit(2);
+  }
+  let cfg;
+  try {
+    cfg = parseJsonc(file);
+  } catch (e) {
+    console.error(`FAIL  cannot parse ${file}: ${e.message}`);
+    process.exit(1);
+  }
+  if (!Array.isArray(cfg.permissions) || cfg.permissions.length === 0) {
+    console.error(`FAIL  ${file}: no native V2 "permissions" ruleset (got ${JSON.stringify(cfg.permissions)})`);
+    process.exit(1);
+  }
+  const problems = [];
+  for (const pattern of baseline) {
+    const effect = resolveEffect(cfg.permissions, 'shell', pattern);
+    if (effect !== 'deny') {
+      problems.push(`${pattern} -> ${effect === undefined ? 'no matching rule' : `"${effect}"`}`);
+    }
+  }
+  if (problems.length > 0) {
+    console.error(`FAIL  ${file}: destructive baseline is not fully denied (${problems.length}/${baseline.length}):`);
+    for (const p of problems) console.error(`  - ${p}`);
+    console.error('fix: every baseline pattern must resolve to "deny" (a later allow rule overrides an earlier deny)');
+    process.exit(1);
+  }
+  console.log(`ok: ${baseline.length}/${baseline.length} destructive baseline patterns resolve to deny`);
+  process.exit(0);
+}
+
+// --- Zero leftover V1 keys (DIA-261119-yuv6 F-05) ----------------------------
+// The V2 conversion is only complete when the V1 spellings are GONE, not merely
+// shadowed: a root `agent`/`permission`/`command` block, a per-agent
+// `permission` map, or a V1 action name inside a ruleset means some reader or
+// the runtime is still on the old shape (and a shadowed V1 block is dead config
+// that looks live). V1 action names are the migration renames: bash -> shell,
+// task -> subagent, write/patch -> edit; apply_patch is a retired V1 tool id.
+if (args[0] === '--v1-keys') {
+  const file = args[1];
+  if (!file) {
+    console.error('usage: jsonc-parse.js --v1-keys <file>');
+    process.exit(2);
+  }
+  let cfg;
+  try {
+    cfg = parseJsonc(file);
+  } catch (e) {
+    console.error(`FAIL  cannot parse ${file}: ${e.message}`);
+    process.exit(1);
+  }
+  const V1_ROOT_KEYS = ['agent', 'permission', 'command'];
+  const V1_ACTIONS = ['bash', 'task', 'write', 'patch', 'apply_patch'];
+  const problems = [];
+  for (const key of V1_ROOT_KEYS) {
+    if (Object.prototype.hasOwnProperty.call(cfg, key)) {
+      problems.push(`root "${key}" is a V1 key (V2: "${key === 'agent' ? 'agents' : key === 'permission' ? 'permissions' : 'commands'}")`);
+    }
+  }
+  const checkRuleset = (label, ruleset) => {
+    if (!Array.isArray(ruleset)) return;
+    for (const rule of ruleset) {
+      if (rule && typeof rule === 'object' && V1_ACTIONS.includes(rule.action)) {
+        problems.push(`${label}: V1 action "${rule.action}" (V2 renames: bash -> shell, task -> subagent, write/patch -> edit)`);
+      }
+    }
+  };
+  checkRuleset('permissions', cfg.permissions);
+  for (const [name, agent] of Object.entries(cfg.agents || {})) {
+    if (!agent || typeof agent !== 'object') continue;
+    if (Object.prototype.hasOwnProperty.call(agent, 'permission')) {
+      problems.push(`agents.${name}.permission is a V1 key (V2: "permissions")`);
+    }
+    checkRuleset(`agents.${name}.permissions`, agent.permissions);
+  }
+  if (problems.length > 0) {
+    console.error(`FAIL  ${file}: ${problems.length} leftover V1 config key(s):`);
+    for (const p of problems) console.error(`  - ${p}`);
+    process.exit(1);
+  }
+  console.log(`ok: ${file}: no leftover V1 keys (root agent/permission/command, per-agent permission, V1 action names)`);
   process.exit(0);
 }
 
