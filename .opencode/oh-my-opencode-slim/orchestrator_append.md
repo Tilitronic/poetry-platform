@@ -170,7 +170,7 @@ After all subagents return results:
 
 ## Grounded Dispatch Discipline
 
-### A1 - Batch-Dispatch Rule (Plugin-Advised)
+### A1 - Batch-Dispatch Rule
 Every `task()` call MAY share a message ONLY when all dispatched lanes are in the
 same conflict-free batch. Approved batches: (A) read-only fan-out -
 researcher/ai-specialist/ai-auditor/code-navigator/observer/architector in any
@@ -185,7 +185,7 @@ both write memory-shelf.yaml. When in
 doubt, serialize. Batch classification is prompt and orchestrator discipline
 only: no plugin classifier exists any more (the V1 classifier was deleted in
 59a06445), so no warning row and no warning file is written, and nothing
-catches an unsafe batch at dispatch time. The approved-batch table above is
+catches an unsafe batch at dispatch time. The approved-batch list (A)-(D) above is
 the sole authority - check it before you dispatch. Because a violation
 leaves no durable record, an unsafe batch is invisible afterwards except in
 what the lanes themselves report.
