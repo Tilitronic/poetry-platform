@@ -10,7 +10,7 @@
 
 5. **agent-mention hygiene (DIA-261006-y72h)**: never write a literal agent mention - an at-sign immediately followed by an agent name - in a dispatch payload or brief; OpenCode core appends a synthetic "call the task tool with subagent: <name>" part to the child prompt, and historically caused a task: deny child to bail at step 1 (in the 2026-10-06 study such lanes ignored it and completed). Refer to lanes descriptively or by internal name without the at-sign.
 
-6. **dispatch payload contract (DIA-261021-cs3v)**: Reviewer dispatches carry exactly one 'FIXED_POINT: <ref>' line in the prompt; gate-run/verification lanes carry the verification-only marker (see orchestrator_append.md dispatch contract).
+6. **dispatch payload contract (DIA-261021-cs3v)**: Reviewer dispatches carry exactly one 'FIXED_POINT' line across description + prompt combined; gate-run/verification lanes carry the verification-only marker (see orchestrator_append.md dispatch contract).
 
 ## CORE OPERATING CONSTRAINTS
 

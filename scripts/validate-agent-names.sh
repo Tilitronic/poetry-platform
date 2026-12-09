@@ -39,16 +39,18 @@
 #   - Containment contract, NOT set-equality: a name may legitimately exist in
 #     S1+S2 but not S4 (a config-defined agent with no definition file) — that
 #     is PASS, not drift.
-#   - Empty agents/ directory → exit 0 with a `0 passed, 0 failed, 0 warnings`
-#     line (Q5 ruling — empty agents dir is OK).
+#   - Empty or missing agents/ directory → exit 1 with a `0 passed, 1 failed`
+#     line: with no S4 source the cross-reference is vacuous, so a green
+#     short-circuit would hide a wiped agents/ tree (DIA-261112-exon W2-D C-05;
+#     it replaces the earlier Q5 "empty dir is OK" pass).
 #   - JSONC parse failure → exit 1 (HARD per Q2 ruling — parse failure is a
 #     config defect, not an INFRA error).
 #   - Stream contract: `FAIL:`/`warn:` to stderr, `ok:` to stdout, final
 #     `N passed, M failed, K warnings` to stdout.
 #
 # Exit codes: 0 no HARD failures, 1 HARD failure (containment violation per
-# either invariant / JSONC parse error), 2 INFRA error (missing source file /
-# python3 unavailable).
+# either invariant / JSONC parse error / empty-or-missing agents/ dir), 2 INFRA
+# error (missing source file / python3 unavailable).
 #
 # AGENTS_ROOT env override points the walk elsewhere (defaults to the repo
 # root) — bats meta-tests use it to validate hermetic temp fixture trees.
@@ -79,13 +81,14 @@ for src in "$AGENTS_MD" "$OPENCODE_JSONC" "$SLIM_JSONC"; do
 done
 
 # ---------------------------------------------------------------------------
-# Q5 ruling: empty agents/ directory → 0/0/0, exit 0. Nothing declared as an
-# agent definition file means there is nothing to cross-reference, so the
-# validator short-circuits before any parsing or set comparison.
+# Fail closed (DIA-261112-exon W2-D C-05): a missing or empty agents/ directory
+# means the S4 source is gone, so nothing was cross-referenced and a 0/0/0
+# green line would be vacuous - exactly the failure this gate exists to catch.
 # ---------------------------------------------------------------------------
 if [ ! -d "$AGENTS_DIR" ] || ! compgen -G "$AGENTS_DIR"/*.md >/dev/null 2>&1; then
-  echo "0 passed, 0 failed, 0 warnings"
-  exit 0
+  echo "FAIL: no agent definition files (*.md) in $AGENTS_DIR - the S4 source is empty, refusing to pass vacuously" >&2
+  echo "0 passed, 1 failed, 0 warnings"
+  exit 1
 fi
 
 workdir="$(mktemp -d)"

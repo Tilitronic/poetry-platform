@@ -9,7 +9,7 @@
 # overrides the md file and the marker check above would guard the wrong text.
 # Runs from `make test-config`; SLIM_JSONC / ORCH_PROMPT_MD env overrides keep it
 # hermetically testable against fixture trees (same pattern as
-# validate-decision-variants.sh).
+# validate-agent-names.sh's AGENTS_ROOT).
 #
 # ROUTING-LAYER AUDIT (DIA-261203-j8zz). The marker check above guards the
 # delegation RULES; it cannot see the routing layer, where a lane body can sit
@@ -88,7 +88,7 @@
 # here (and to the prompt file) so the gate catches it. PRESETS override exists
 # only so the preset-lockstep check can be scoped by bats fixtures.
 #
-# Stream contract (mirrors validate-decision-variants.sh): `FAIL:`/`warn:` to
+# Stream contract (mirrors validate-agent-names.sh): `FAIL:`/`warn:` to
 # stderr, `ok:` to stdout, final summary line to stdout.
 #
 # Exit codes: 0 prompt carries every marker and no preset carries an inline

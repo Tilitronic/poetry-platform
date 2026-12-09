@@ -47,7 +47,7 @@ Measured TAP: plan `1..688`, 688 `ok`, 0 `not ok`, 16 skipped by design (W2-A2 m
 Prerequisites (`test-config: test-interview test-skills test-typecheck`):
 
 - `scripts/test-interview-enforcement.sh` — 4 checks PASS (the former Check 4 moved into `test-builtin-containment.sh` P2; DIA-261112-exon W2-A2).
-- `.opencode/scripts/validate-skills.sh` — 23 passed / 0 failed / 36 warnings.
+- `.opencode/scripts/validate-skills.sh` — 22 passed / 0 failed / 34 warnings.
 - `npx --no-install tsc --noEmit -p .opencode/plugins/tsconfig.json` — 0 diagnostics.
 
 Recipe legs, in log order: `validate-opencode-config.sh` (3 JSONC configs valid, deny-first contract over 13 in-scope agents), `check-omo-version-sync.sh` (pins aligned at 3.0.7), `validate-agent-names.sh`, `validate-reviewer-sections.sh` (M1/M2 output-contract blocks + the M3 Falsification section: 3 passed — the separate `validate-output-contracts.sh` leg was folded into it in DIA-261112-exon W2-A2), `check-orchestrator-prompt-drift.sh`, `validate-plugin-loads.sh`, `test-builtin-containment.sh` (its N3 §9-row check was dropped in W2-A2: `validate-agent-names.sh` invariant 2 owns that lockstep on the parsed §9 column), `validate-memory-shelf.sh`, `validate-changelog.sh`, `validate-dia-mentions.sh`, `validate-model-ids.sh`, `audit-agent-tool-coverage.sh .opencode/opencode.jsonc` (19 agents audited, 0 gaps, 390 warnings), then five node suites — `batch-d-infra.test.mjs` (55 pass), `routing-order-gate.test.mjs` (40), `envelope-gate.test.mjs` (5), `destination-policy.test.mjs` (7), `tripwire-classifier.test.mjs` (6) — then `validate-observer-dedupe.sh` and `validate-plugin-structure.sh`.
@@ -65,7 +65,7 @@ Present in the Makefile (`grep -oE '^[a-zA-Z][a-zA-Z0-9_-]*:'`): stack, build, u
 - Local dependency manifest `.opencode/package.json` (untracked) declares `@opencode/plugin` 2.3.2; `.opencode/node_modules/@opencode/plugin` resolves to 2.3.2. `@opencode-ai/plugin` 1.19.6 is still installed but no non-test module imports it (the V1 imports are gone; the remaining references are test mocks and comments).
 - Config files present and JSONC-valid: `.opencode/opencode.jsonc`, `.opencode/oh-my-opencode-slim.jsonc`, `.opencode/opencode-overnight.jsonc`.
 - Agents: the tool-coverage audit resolves 19 agents from config; `.opencode/agents/` holds 6 markdown files (ai-auditor, ai-specialist, analyzer, conspecter, memory-manager, researcher) — the other lanes are config-only entries.
-- Skills: `.opencode/skills/` holds 22 directory entries plus README.md. Commands: 11 files in `.opencode/commands/`.
+- Skills: `.opencode/skills/` holds 20 directory entries plus README.md. Commands: 11 files in `.opencode/commands/`.
 - MCP servers: `context7` (remote, Bearer via env, oauth false, timeout 15000) and `gh_grep`.
 - Plugin tool code: `.opencode/plugins/` contains delegation-observer.ts, fetch-source-tool.ts, permission-ask-watchdog.ts and lib/. There is no `.opencode/tools/` directory any more.
 

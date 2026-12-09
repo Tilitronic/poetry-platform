@@ -66,7 +66,7 @@ likely ask-triggering calls, from the overnight worktree pattern:
 - `docker compose build` / `docker compose up` (dev-service bring-up)
 - `make test-shell` / `make test-config` / `make test-*` (verification gates)
 - `git worktree add` / `git worktree remove` / `git commit` / `git push`
-- file writes under `.slim/worktrees/*` (the worktree base the batch-D
+- file writes under `.worktrees/*` (the worktree base the batch-D
   dispatch payloads confine lanes to)
 
 Each of these is a WRITE or EXEC-type permission whose pattern is not on the
@@ -87,7 +87,7 @@ Neither covers this defect class:
 
 1. DIA-126's profile expansion targeted the orchestrator's READ permissions
    and conspecter/tool-gap closures. The CODER lanes' WRITE/EXEC patterns
-   (docker/make/git commands above, writes under .slim/worktrees/\*) were not
+   (docker/make/git commands above, writes under .worktrees/\*) were not
    added to the coder agent's allow-list, so they still `ask`.
 2. DIA-098 R3 is a STALL guarantee (auto-reject after a 5-minute timeout),
    not a NO-STALL guarantee: the prompt still appears in the TUI and the lane
@@ -115,9 +115,9 @@ disposition. DIA-063 section-10 ticket gate satisfied by this ticket.
 How to reproduce / confirm the defect:
 
 1. **Reproduce (live):** run an overnight-style worktree coder lane - e.g.
-   dispatch a coder into a `.slim/worktrees/*` worktree with a payload that
+   dispatch a coder into a `.worktrees/*` worktree with a payload that
    requires `docker compose build`, `make test-shell`/`make test-config`,
-   `git worktree add`, `git commit`, and writes under `.slim/worktrees/*` -
+   `git worktree add`, `git commit`, and writes under `.worktrees/*` -
    and observe the TUI for permission `ask` prompts (docker/make/git/bash
    patterns and write paths not on the coder allow-list). With no human at
    the keyboard, each ask stalls the lane until the DIA-098 R3 watchdog
@@ -143,7 +143,7 @@ How to reproduce / confirm the defect:
    in `.opencode/opencode.jsonc` (and the effective merged config via
    `opencode debug config`) and verify whether `docker compose *`,
    `make test-*`, `git worktree add|remove|commit`, and writes under
-   `.slim/worktrees/*` are `allow`-listed or fall through to `ask`/`deny`.
+   `.worktrees/*` are `allow`-listed or fall through to `ask`/`deny`.
 
 ## Verification status 2026-09-22 (implement lane, DIA-186 F2/F3)
 

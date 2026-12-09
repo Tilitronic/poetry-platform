@@ -38,8 +38,8 @@
      basis). Always include an abort/status-quo / do-nothing variant, and close
      with a 'Chosen option' line whose one-line 'because' justification
      references the evidence. Alternatives are decisions, not non-goals
-     (Prisma create-pr rule). Mechanical validator:
-     scripts/validate-decision-variants.sh (wired into make test-config). -->
+     (Prisma create-pr rule). Prose-only rule: no mechanical validator
+     enforces it. -->
 
 - <alternative 1>: <what it is> - <why rejected / why not chosen, with evidence tier (Tier-1 pointer or Tier-2 dated URL)>
 - <alternative 2>: ...

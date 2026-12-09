@@ -5823,3 +5823,28 @@
     exit 0, 0 diagnostics; bash scripts/validate-dia-mentions.sh exit 0 (35 bare refs,
     grandfathered in AGENTS.md); scripts/tickets rollup --check exit 0 (counts match).'
   area: opencode-config
+- date: '2026-12-09'
+  ticket: DIA-261112-exon
+  scope: docs
+  files:
+  - .opencode/oh-my-opencode-slim/orchestrator_append.md
+  - .opencode/oh-my-opencode-slim/orchestrator.md
+  - AGENTS.md
+  - openspec/schemas/spec-driven/templates/proposal.md
+  - docs/dev-infra-audit/tickets/DIA-186-overnight-permission-prompt-gaps.md
+  - docs/dev-infra-audit/inventory.md
+  - .opencode/skills/README.md
+  - scripts/validate-dia-mentions.sh
+  - scripts/__tests__/validate-dia-mentions.bats
+  - scripts/validate-agent-names.sh
+  - scripts/__tests__/validate-agent-names.bats
+  - scripts/check-orchestrator-prompt-drift.sh
+  - scripts/__tests__/test-config-wiring.bats
+  - .opencode/learnings/external-patterns/2026-12-07-dia-261112-exon-cleanup-cycle-section-25-gate-findings.md
+  - .opencode/learnings/index.md
+  - .opencode/memory-shelf.yaml
+  - .opencode/memory/lessons.md
+  summary: 'Wave 2 sanitation: V1 residue removed across skills, prompts, validators,
+    memory and the ticket ledger'
+  verification: manual
+  area: opencode

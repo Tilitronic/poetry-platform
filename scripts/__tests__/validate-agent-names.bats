@@ -25,9 +25,8 @@
 #
 # Exit-code contract under test (design.md §3):
 #   0  no HARD failures (all §9 names resolve + all S2∪S3 names canonical);
-#      OR empty agents dir -> 0/0/0 (Q5)
 #   1  HARD: invariant-1 / invariant-2 containment violation; JSONC parse
-#      error (Q2)
+#      error (Q2); empty-or-missing agents/ dir (fail closed, W2-D C-05)
 #   2  INFRA: missing source file (AGENTS.md / opencode.jsonc /
 #      oh-my-opencode-slim.jsonc) or python3 unavailable
 #
@@ -228,7 +227,7 @@ valid_tree() {
   assert_output_contains "0 passed, 1 failed, 0 warnings"
 }
 
-@test "validate-agent-names: empty agents/ directory exits 0 with 0/0/0 line" {
+@test "validate-agent-names: empty agents/ directory fails closed with exit 1" {
   local tree
   tree="$(setup_tree empty-agents)"
   write_agents_md "$tree" alpha beta
@@ -237,8 +236,12 @@ valid_tree() {
 
   AGENTS_ROOT="$tree" run bash "$AGENTS_SCRIPT"
 
-  assert_status 0
-  assert_output_contains "0 passed, 0 failed, 0 warnings"
+  # DIA-261112-exon W2-D C-05: this case used to pin the Q5 vacuous-green
+  # short-circuit (0/0/0, exit 0). With no S4 source the cross-reference proves
+  # nothing, so the validator now refuses to pass: HARD failure, exit 1.
+  assert_status 1
+  assert_output_contains "FAIL:"
+  assert_output_contains "0 passed, 1 failed, 0 warnings"
 }
 
 @test "validate-agent-names: missing AGENTS.md exits 2 (INFRA)" {

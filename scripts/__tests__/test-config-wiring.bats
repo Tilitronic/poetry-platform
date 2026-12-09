@@ -27,6 +27,16 @@ NODE_BIN="$(command -v node || true)"
 LIB="$REPO_ROOT/.opencode/scripts/lib/jsonc-parse.js"
 VALIDATOR="$REPO_ROOT/.opencode/scripts/validate-opencode-config.sh"
 
+# test_config_recipe: the test-config target's own recipe block - the target
+# line plus every following line up to the next column-0 target definition,
+# with comment lines dropped. Assertions scoped to this body cannot be
+# satisfied by a commented-out invocation, inside the recipe or elsewhere in
+# the Makefile (C-22).
+test_config_recipe() {
+  awk '/^[a-zA-Z0-9_.-]+:/ { if (found) exit; if ($0 ~ /^test-config:/) found = 1 } found' \
+    "$REPO_ROOT/Makefile" | sed '/^[[:space:]]*#/d'
+}
+
 # M3 (DIA-260827-ft3z): the analyzer markdown is a REQUIRED surface of
 # every --doc-drift run (a missing file is a failure, not a skip), so each
 # fixture tree carries the document or the positive-marker failure drowns the
@@ -55,8 +65,11 @@ require_analyzer_docs() {
       || { echo "Makefile still wires deleted $retired.sh" >&2; return 1; }
   done
   # The merge survivor must stay wired: its M1/M2 checks are the only place the
-  # analyzer/conspecter output-contract blocks are validated.
-  assert_file_contains "$REPO_ROOT/Makefile" "bash scripts/validate-reviewer-sections.sh"
+  # analyzer/conspecter output-contract blocks are validated. C-22
+  # (DIA-261112-exon W2-D): scoped to the RECIPE BODY - a whole-file grep was
+  # satisfied by a commented-out invocation anywhere in the Makefile.
+  run grep -qF -- "bash scripts/validate-reviewer-sections.sh" <<<"$(test_config_recipe)"
+  [ "$status" -eq 0 ]
   # Pre-existing baseline preserved: validate-opencode-config.sh still wired.
   assert_file_contains "$REPO_ROOT/Makefile" "bash .opencode/scripts/validate-opencode-config.sh"
 }

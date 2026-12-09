@@ -182,13 +182,13 @@ separate git worktree and the dispatch payload asserts WORKTREE: <path> per
 coder, with disjoint file sets (plus any read-only lanes). NEVER batch: two
 analyzers, coder+reviewer (reviewer needs fixed point), or any pair that
 both write memory-shelf.yaml. When in
-doubt, serialize. The `delegation-observer` plugin still classifies each
-parallel `task()` batch in `tool.execute.before` and warns in the app log when
-the batch is unsafe (advisory, not blocking - it never stops a dispatch). ADR 16
-retired the session journal, so that warning is written nowhere: no row, no
-file, no audit trail. Because a violation leaves no durable record, check this
-table before you dispatch - the plugin catches the batch at dispatch time but
-leaves nothing to review afterwards.
+doubt, serialize. Batch classification is prompt and orchestrator discipline
+only: no plugin classifier exists any more (the V1 classifier was deleted in
+59a06445), so no warning row and no warning file is written, and nothing
+catches an unsafe batch at dispatch time. The approved-batch table above is
+the sole authority - check it before you dispatch. Because a violation
+leaves no durable record, an unsafe batch is invisible afterwards except in
+what the lanes themselves report.
 
 ### A2 - Task-ID Capture & Session Recall
 - **Success path**: `task()` returns `task_id` on success. The `delegation-observer`
@@ -349,8 +349,8 @@ gates hard-throw on, and the orchestrator discipline that avoids the throws.
   the plugin injects the immutable git envelope into the child prompt; the
   reviewer never runs git - the envelope is its only evidence.
 - Config-work routing gate: a coder dispatch naming one of the three gated
-  path classes - `.opencode/*.jsonc` (opencode.jsonc,
-  oh-my-opencode-slim.jsonc), `.opencode/plugins/**`, or
+  path classes - any `.jsonc` file directly under `.opencode/` (the glob is
+  the contract, not a filename list), `.opencode/plugins/**`, or
   `.opencode/package.json` - throws UNLESS a verification-only marker
   ("verification-only", "read-only verification", "verify-only") is present in
   the dispatch text, OR an ai-specialist gate RECORD for the dispatch's

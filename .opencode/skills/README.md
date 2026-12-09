@@ -101,7 +101,7 @@ container without the home mount, another developer's machine) will NOT
 resolve them. Mitigation per DIA-084 disposition:
 
 - All skills the repo actually needs for builds / tests / agent contracts are
-  now **project-pinned** (22 above) and resolve anywhere.
+  now **project-pinned** (20 above) and resolve anywhere.
 - The 9 global-only skills are deliberately non-load-bearing: if a future
   workflow makes one of them load-bearing, pin it at project level (copy in +
   delete the global copy) in the same change that adds the dependency.
