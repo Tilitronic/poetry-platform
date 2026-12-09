@@ -9,11 +9,15 @@
 # persistent documentation that agents and humans reference, so it must be
 # correct. CHANGELOG.md is excluded -- historical bare refs are grandfathered.
 # Exclusions: README index table rows, ticket filenames, frontmatter, code.
-# Grandfathering: existing bare references in AGENTS.md are allowed (DIA-234).
-# Exit codes: 0 clean (warn-only), 1 violations found.
+# Grandfathering: the 35 bare references already in AGENTS.md when this gate
+# became enforcing are allowed (DIA-234). A NEW bare reference pushes the count
+# above the baseline and fails the gate; fixing an old one lowers the count, so
+# the baseline never needs to grow.
+# Exit codes: 0 clean or only grandfathered bare references, 1 new bare reference.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+GRANDFATHERED=35
 warned=0
 
 check_file() {
@@ -54,11 +58,13 @@ check_file() {
 # Scan AGENTS.md only (CHANGELOG.md excluded -- historical bare refs are grandfathered)
 [ -f "$ROOT/AGENTS.md" ] && check_file "$ROOT/AGENTS.md" "AGENTS.md"
 
+if [ "$warned" -gt "$GRANDFATHERED" ]; then
+  echo "DIA mention check: $warned bare reference(s) found, $GRANDFATHERED grandfathered - $((warned - GRANDFATHERED)) new (add a slug)" >&2
+  exit 1
+fi
 if [ "$warned" -gt 0 ]; then
-  echo "DIA mention check: $warned bare reference(s) found (grandfathered in AGENTS.md)"
+  echo "DIA mention check: $warned bare reference(s) found (all grandfathered in AGENTS.md)"
 else
   echo "ok: all DIA references in AGENTS.md include slugs"
 fi
-# Warn-only for now: grandfathered bare references are allowed. When the
-# allowlist is pruned, convert specific patterns to hard failures (exit 1).
 exit 0

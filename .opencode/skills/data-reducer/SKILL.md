@@ -9,7 +9,7 @@ license: AGPL-3.0
 ---
 
 Use when a worker lane must analyze a large data blob (multi-thousand-line
-logs, the full `registry.jsonl` / `messages.jsonl`, big generated files):
+logs, the full session transcript, big generated files):
 reduce the raw input in a worker process FIRST, and only the compact result
 enters the model context. Never paste the whole blob.
 
@@ -59,9 +59,6 @@ these do not apply there):
   `python3 -c '...'` reading `sys.stdin`, or a reducer script file
   (`.scratch/reducer.py` per DIA-175) that reads `sys.stdin` — do NOT use
   `python3 - <<PY` heredocs, because stdin carries the data, not the script.
-- Project scripts (coder-only) — `.opencode/scripts/jsonl-stats.sh` for the
-  orchestrator session logs, `scripts/session-log` for message-log views —
-  use the purpose-built tool when one already matches the data shape.
 
 > Note (deviation from the DIA-181 ticket): the ticket listed a `python3
 > heredoc` worker option. This skill narrows it to `python3 -c` / a script

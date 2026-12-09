@@ -98,14 +98,14 @@ updated: YYYY-MM-DD
 # --- Session Attribution (v2 schema, optional) ---
 session_id: ""           # OpenCode session ID that owned this ticket
 lane_id: ""              # e.g. cod-1, ai--3
-agent: ""                # agent name (coder, reviewer, etc.)
+agent: ""                # agent name from context.agent (coder, reviewer, etc.)
 model: ""                # model ID used
-parent_session_id: ""    # orchestrator's session ID (populated via get-my-session-id tool)
+parent_session_id: ""    # orchestrator's session ID (context.sessionID from the tool context)
 attempts: 0              # how many delegations attempted
 lease_expires_at: ""     # ISO-8601; set on DISPATCHED, cleared on COMPLETE
 files_touched: []        # list of file paths modified
 artifacts: []            # list of artifact references (commits, test outputs)
-evidence: []             # list of evidence URIs (messages.md#row, registry.jsonl#seq)
+evidence: []             # durable refs: git commit, file path, test output
 ---
 
 ## Description

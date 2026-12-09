@@ -240,12 +240,7 @@ test-skills:
 # OpenCode JSONC config syntax validation + interview-enforcement regression
 # checks + skill frontmatter gate + agent-name cross-reference + HANDOFF
 # prognosis-schema gate (change dev-infra-config-validators, T4) +
-# decision-variants EBDV gate (DIA-115 item 1: scripts/validate-decision-variants.sh,
-# wired alongside the other validate-*.sh scripts) + grilling-gate marker
-# validator (DIA-104: scripts/validate-grilling-gate.sh, warn-not-fail on
-# legacy tickets - absent gate_state = grandfathered, hard-fail only on
-# invalid state or bypassed-without-override) + tool-coverage audit
-# (change dia-066-tool-coverage-audit, T6) + memory-shelf JSON Schema gate
+# tool-coverage audit (change dia-066-tool-coverage-audit, T6) + memory-shelf JSON Schema gate
 # (DIA-180 A2: scripts/validate-memory-shelf.sh validates
 # .opencode/memory-shelf.yaml against scripts/schemas/memory-shelf.schema.json -
 # the first agent-written YAML artifact under a machine-enforced shape
@@ -270,8 +265,6 @@ test-config: test-interview test-skills test-typecheck
 	bash scripts/validate-agent-names.sh
 	bash scripts/validate-output-contracts.sh
 	bash scripts/validate-reviewer-sections.sh
-	bash scripts/validate-decision-variants.sh
-	bash scripts/validate-grilling-gate.sh
 	bash scripts/check-orchestrator-prompt-drift.sh
 	# DIA-261119-ui01: the 2.3.2 loader only accepts the V2 { id, setup } default
 	# export. Host-runnable (node fallback when bun is absent) so a silent

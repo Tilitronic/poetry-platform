@@ -15,8 +15,8 @@
 # openai-first-cost-balanced) carries an inline orchestrator.prompt - an inline
 # copy silently overrides the md at runtime (OMO 3.0.7 precedence).
 #
-# Isolation strategy (validate-decision-variants.bats / validate-agent-names
-# .bats conventions): every test builds a throwaway fixture tree under
+# Isolation strategy (validate-agent-names.bats convention): every test builds
+# a throwaway fixture tree under
 # $BATS_TEST_TMPDIR and runs the checker against it via the SLIM_JSONC /
 # ORCH_PROMPT_MD env overrides. The REAL config and prompt file are NEVER
 # touched. Fixtures are fake prompts - with/without the required markers -
@@ -408,7 +408,7 @@ JSONC
 }
 
 @test "check-orchestrator-prompt-drift: Makefile wiring - test-config references the checker" {
-  # Same seam-guard shape as validate-decision-variants.bats: a future edit
+  # Same seam-guard shape as the other wiring assertions: a future edit
   # cannot silently drop the checker from the config gate. Recipe line form is
   # `bash scripts/check-orchestrator-prompt-drift.sh`.
   assert_file_contains "$REPO_ROOT/Makefile" "bash scripts/check-orchestrator-prompt-drift.sh"

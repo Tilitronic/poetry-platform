@@ -55,7 +55,7 @@ Architecture → Specification → Implementation:
 
 After the developer disposes review findings (accept/reject per practice-protected §4) and `coder` applies accepted fixes:
 
-1. **Coder handoff** must include verification evidence: test/lint/typecheck exit codes + summary lines for each fix applied (`pnpm typecheck` for packages and apps, `make test-typecheck` for the plugin surface, or `make test-config` which now includes it).
+1. **Coder handoff** must include verification evidence: test/lint/typecheck exit codes + summary lines for each fix applied (`pnpm typecheck` for packages and apps, `make test-typecheck` for the plugin surface, plus `make test-config` which now includes it).
 2. **Orchestrator re-dispatches `reviewer`** with:
    - Same fixed point (commit/branch/tag): the re-review dispatch carries exactly one `FIXED_POINT: <ref>` line, reusing cycle 1's base ref (the envelope gate fires on every reviewer dispatch, cycle N/2 included)
    - Prior findings list (only the developer-accepted ones)
@@ -87,7 +87,7 @@ After the developer disposes review findings (accept/reject per practice-protect
 
 ### 2.5 OpenCode Configuration Changes
 
-- **Scope**: the mandatory `ai-specialist` gate covers runtime configs and plugin code only — `.opencode/*.jsonc` (opencode.jsonc, oh-my-opencode-slim.jsonc), `.opencode/plugins/**`, and `.opencode/package.json`. Markdown prompts and docs (`.opencode/agents/*.md`, `skills/**`, `commands/**`, `rules/**`, `orchestrator_append.md`), AGENTS.md itself, and practice-protected.md follow the standard coder -> reviewer route and do NOT require a step-1 `ai-specialist` gate.
+- **Scope**: the mandatory `ai-specialist` gate covers runtime configs and plugin code only — `.opencode/*.jsonc` (opencode.jsonc, oh-my-opencode-slim.jsonc), `.opencode/plugins/**`, and `.opencode/package.json`. Markdown prompts and docs (`.opencode/agents/*.md`, `skills/**`, `commands/**`, `orchestrator_append.md`), AGENTS.md itself, and practice-protected.md follow the standard coder -> reviewer route and do NOT require a step-1 `ai-specialist` gate.
 - **Workflow**: routed through the AI Devtools Modernization Workflow (AGENTS.md section 2.5):
   1. **Gate** — for the gated scope above, dispatch `ai-specialist` (read-only research); the orchestrator registers its findings in `.opencode/learnings/external-patterns/`. The mechanical routing gate (`.opencode/plugins/lib/routing-gate.ts`) keys on exactly the same three path classes, so directive and gate agree.
   2. **User reviews & decides** (practice-protected — orchestrator does not silently apply).
@@ -112,7 +112,7 @@ After the developer disposes review findings (accept/reject per practice-protect
 
 ### Evidence-Backed Decision Variants (EBDV, DIA-115)
 
-When presenting decision variants for POLICY-CLASS decisions (section-10 AI-devtools changes, AGENTS.md/prompt changes, agent-policy changes, model/tool selection with >=2 candidates), present >=2 genuine options, each carrying evidence (Tier-1 committed/conspec pointer or Tier-2 dated URL; Tier-3 must be labeled [INFERENCE] and never the sole basis), pros/cons, effort, and a section-10 routing flag. Always include an abort/status-quo variant. Give an explicit recommendation with a 'because' justification. Record the chosen variant in the ticket UPDATE block (or '## Alternatives considered' in specs). Mechanical validator: scripts/validate-decision-variants.sh (wired into make test-config).
+When presenting decision variants for POLICY-CLASS decisions (section 2.5 AI-devtools changes, AGENTS.md/prompt changes, agent-policy changes, model/tool selection with >=2 candidates), present >=2 genuine options, each carrying evidence (Tier-1 committed/conspec pointer or Tier-2 dated URL; Tier-3 must be labeled [INFERENCE] and never the sole basis), pros/cons, effort, and a section 2.5 routing flag. Always include an abort/status-quo variant. Give an explicit recommendation with a 'because' justification. Record the chosen variant in the ticket UPDATE block (or '## Alternatives considered' in specs).
 
 ## 3. Design Authority
 
@@ -204,7 +204,8 @@ Full setup docs: `docs/docker-dev.md`.
    run host-side commands and paste output. Commits still route through
    the husky pre-commit autofix gate, never `--no-verify`.
 2. **Ticket gate (DIA-063):** no engineering work starts without a DIA
-   ticket.
+   ticket. The requirement binds the coder lane; every other registered
+   lane is exempt from any ticket requirement (section 2.3).
 3. **ASCII-only protocol (DIA-079):** all lane dispatch payloads and
    reports use ASCII-only text (no em-dashes, no smart quotes, no
    non-ASCII punctuation) to prevent JSON serialization failures.
@@ -217,9 +218,9 @@ Full setup docs: `docs/docker-dev.md`.
    completed). Refer to lanes descriptively or by internal name
    without the at-sign.
 5. **Dispatch payload contract (DIA-261021-cs3v):** a reviewer dispatch
-   carries exactly one `FIXED_POINT: <ref>` line; a coder verification
-   lane carries the verification-only marker (canonical contract:
-   orchestrator_append.md dispatch payload contract).
+   carries exactly one `FIXED_POINT: <ref>` line across description + prompt
+   combined; a coder verification lane carries the verification-only marker
+   (canonical contract: orchestrator_append.md dispatch payload contract).
 
 ### Session handoff (manual)
 

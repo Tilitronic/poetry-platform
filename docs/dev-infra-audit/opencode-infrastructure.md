@@ -201,7 +201,6 @@ flowchart TB
     Names["validate-agent-names.sh\n4-source name lockstep"]
     Output["validate-output-contracts.sh"]
     Review["validate-reviewer-sections.sh"]
-    EBDV["validate-decision-variants.sh"]
     Shelf["validate-memory-shelf.sh"]
     Changelog["validate-changelog.sh"]
     Dia["validate-dia-mentions.sh"]
@@ -232,7 +231,6 @@ flowchart TB
   TC --> Names
   TC --> Output
   TC --> Review
-  TC --> EBDV
   TC --> Shelf
   TC --> Changelog
   TC --> Dia

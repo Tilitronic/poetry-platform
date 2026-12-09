@@ -18,8 +18,9 @@ below as destructive.
 
 ## The Split
 
-The permission config uses longest-pattern-wins matching. `"*": "allow"` is
-the fallback, so anything not explicitly listed is allowed. Every command in
+The permission config resolves in rule order: the LAST matching rule wins
+(`findLast` in the permission resolver), not the longest pattern. `"*": "allow"`
+is the fallback, so anything not explicitly listed is allowed. Every command in
 the deny lists below is blocked for agent tool calls; every command in the
 safe list is allowed because it falls through to the allow rule.
 
@@ -27,7 +28,7 @@ safe list is allowed because it falls through to the allow rule.
 
 This project INTENTIONALLY overrides the global OpenCode config
 (`~/.config/opencode/opencode.jsonc`), which denies `"git push *"`, with a
-project-scoped `"git push *": "allow"` in `.opencode/opencode.jsonc` (line 29).
+project-scoped `"git push *": "allow"` in `.opencode/opencode.jsonc` (line 48).
 OpenCode merges project config over global config (project-overrides-global
 merge semantics), so within this repo agent tool calls may push feature
 branches without asking. This is NOT a misconfiguration: safe pushes were

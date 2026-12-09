@@ -22,6 +22,7 @@ cd "$(dirname "$0")/.."
 PLUGIN_FILES=(
   ".opencode/plugins/delegation-observer.ts"
   ".opencode/plugins/fetch-source-tool.ts"
+  ".opencode/plugins/permission-ask-watchdog.ts"
 )
 if command -v bun >/dev/null 2>&1; then
   BUN_BIN="$(command -v bun)"

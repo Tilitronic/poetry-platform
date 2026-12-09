@@ -23,10 +23,10 @@ repo.
 
 ## Which skills live where (post-DIA-084)
 
-### Project-pinned skills (21)
+### Project-pinned skills (20)
 
-These resolve in this repo regardless of where the repo is cloned or run. Three
-skills (`tdd-craftsman`, `mermaid-diagramming`, `console-charting`)
+These resolve in this repo regardless of where the repo is cloned or run. Two
+skills (`tdd-craftsman`, `mermaid-diagramming`)
 were **pinned at project level** from the global tree on 2026-08-11
 so they load in CI / containers / other machines without this user's home
 directory. Three overlapping skills (`debugging-workflow`,
@@ -36,7 +36,7 @@ copies were deleted so the project versions load (the global copy of
 version — DIA-084 URGENT fix).
 
 ```
-code-review-fowler, console-charting, data-reducer,
+code-review-fowler, data-reducer,
 debugging-workflow, domain-grilling, git-diff, git-permissions,
 mermaid-diagramming, openspec-apply-change, openspec-archive-change,
 openspec-explore, openspec-propose, openspec-sync-specs,

@@ -10,7 +10,7 @@
 # (3) pytest api-server + analytics-pipeline, (4) escalated/crisis session-log patterns.
 # Expected exit code 0 = command must pass on a healthy tree (host or container context per field 6).
 DIA-096	make test-config	0	DIA ledger	DIA-096	no
-DIA-063	bash scripts/test-ticket-gate.sh	0	DIA ledger	DIA-063	no
+DIA-063	make test-harness	0	DIA ledger	DIA-217 ticket gate (dia217-ticket-gate.test.mjs)	yes
 DIA-052	bash .opencode/scripts/validate-skills.sh	0	DIA ledger	DIA-052	no
 DIA-066	bash scripts/audit-agent-tool-coverage.sh .opencode/opencode.jsonc	0	DIA ledger	DIA-066	no
 vitest-editor-engine	pnpm --filter @poetry/editor-engine test	0	vitest editor-engine	editor-engine vitest suite (91 tests)	no
@@ -23,4 +23,4 @@ pytest-analytics-pipeline	docker compose exec -T dev bash -c 'cd /workspace/pack
 make-test-python	make test-python	0	pytest api-server + analytics-pipeline	Makefile test-python target (both pytest suites)	yes
 ruff-api-server	docker compose exec -T dev bash -c 'cd /workspace/apps/api-server && .venv/bin/ruff check .'	0	pytest api-server	api-server ruff lint	yes
 ruff-analytics-pipeline	docker compose exec -T dev bash -c 'cd /workspace/packages/analytics-pipeline && .venv/bin/ruff check .'	0	pytest analytics-pipeline	analytics-pipeline ruff lint	yes
-DIA-076	bash scripts/test-ticket-gate.sh	0	session-log	DIA-076 (ticket-gate fix regression)	no
+DIA-076	make test-harness	0	session-log	DIA-076 ticket-gate regression (dia217-ticket-gate.test.mjs)	yes

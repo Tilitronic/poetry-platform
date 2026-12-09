@@ -46,6 +46,13 @@ require_analyzer_docs() {
   # plugin handoff contract - the target must no longer wire it.
   ! grep -qF -- "bash scripts/validate-handoff.sh" "$REPO_ROOT/Makefile" \
     || { echo "Makefile still wires deleted validate-handoff.sh" >&2; return 1; }
+  # DIA-261112-exon (W2-A): validate-decision-variants.sh and
+  # validate-grilling-gate.sh are retired (YAGNI) - the target must no longer
+  # wire either.
+  for retired in validate-decision-variants validate-grilling-gate; do
+    ! grep -qF -- "bash scripts/$retired.sh" "$REPO_ROOT/Makefile" \
+      || { echo "Makefile still wires deleted $retired.sh" >&2; return 1; }
+  done
   # Pre-existing baseline preserved: validate-opencode-config.sh still wired.
   assert_file_contains "$REPO_ROOT/Makefile" "bash .opencode/scripts/validate-opencode-config.sh"
 }

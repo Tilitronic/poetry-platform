@@ -210,8 +210,8 @@ leaves nothing to review afterwards.
   `POST /session/:id/message` (HTTP) - NOT re-invoke `task()`. Native session APIs
   handle lifecycle (recall/status/resume/abort/export). Session IDs persist across
   orchestrator sessions (OpenCode DB at `~/.local/share/opencode`).
-- **Version note**: as of OpenCode v1.18.12 (2026-08-04); PR #13958 is the tracking
-  PR for task_id on error paths. Re-check on upgrade.
+- **Version note**: PR #13958 is the tracking PR for task_id on error paths.
+  Re-check on upgrade.
 
 ### A3 - Retroactive Consistency Check (Manual)
 Nothing reconciles in-flight dispatches against session outcomes any more: the
@@ -339,8 +339,8 @@ gates hard-throw on, and the orchestrator discipline that avoids the throws.
 
 ### GATE-ENFORCED (hard throw, no child spawned)
 
-- Reviewer envelope: exactly one `FIXED_POINT: <ref>` match across
-  description + prompt COMBINED (zero or two-or-more matches throw - so a
+- Reviewer envelope: exactly one `FIXED_POINT: <ref>` line across
+  description + prompt combined (zero or two-or-more matches throw - so a
   marker written in both fields throws); the base ref must resolve in the
   lane worktree; HEAD must resolve; a merge-base must exist; the diff/log
   capture must succeed and the resolved range must be non-empty; zero
@@ -359,7 +359,7 @@ gates hard-throw on, and the orchestrator discipline that avoids the throws.
   lib/routing-gate.ts). A tickets-directory file, a body-only mention, or a
   same-session dispatch without a record does not count - the record is
   ticket-scoped on disk, not session-scoped. Markdown prompts and docs
-  (agents/, skills/, commands/, rules/, AGENTS.md, practice-protected.md,
+  (agents/, skills/, commands/, AGENTS.md, practice-protected.md,
   orchestrator_append.md) are NOT gated: they follow the standard
   coder -> reviewer route (AGENTS.md section 2.5).
 

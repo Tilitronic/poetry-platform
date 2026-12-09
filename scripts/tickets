@@ -57,8 +57,7 @@
 #   - DIA-104 grilling-gate markers (gate_state / gate_triggers /
 #     gate_waivers / gate_override) are always emitted with defaults (empty
 #     state/arrays/override) so the frontmatter schema is stable across new
-#     tickets; absent = legacy/skipped, grandfather precedent (ai--7 design;
-#     validated by scripts/validate-grilling-gate.sh, warn-not-fail).
+#     tickets; absent = legacy/skipped, grandfather precedent (ai--7 design).
 #
 # Bash-3 compatible (worktrees.sh/session-log contract): no [[ ]], no
 # associative arrays, no mapfile/namerefs/compgen. The bats SUITE requires

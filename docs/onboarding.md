@@ -145,7 +145,6 @@ Skills are like **cookbook recipes** the AI follows to the letter.
 | `openspec-explore`        | Project (`.opencode/skills/`) | Thinking-partner mode for exploring ideas/requirements            |
 | `openspec-archive-change` | Project (`.opencode/skills/`) | Archive a completed change                                        |
 | `openspec-sync-specs`     | Project (`.opencode/skills/`) | Sync delta specs to main specs                                    |
-| `console-charting`        | Project (`.opencode/skills/`) | Terminal charts/tables for data-driven reports                    |
 | `debugging-workflow`      | Project (`.opencode/skills/`) | Language-specific debugging tools and techniques                  |
 | `git-diff`                | Project (`.opencode/skills/`) | Inject current git status + diff context                          |
 | `mermaid-diagramming`     | Project (`.opencode/skills/`) | Mermaid diagram best practices                                    |
