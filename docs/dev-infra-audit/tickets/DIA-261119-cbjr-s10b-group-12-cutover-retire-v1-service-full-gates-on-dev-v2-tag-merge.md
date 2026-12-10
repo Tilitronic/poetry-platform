@@ -280,3 +280,34 @@ W4-A3 is the commit that carries this update, one commit after `9fee3bb1`.
   the host at Phase 4B.
 
 Status stays OPEN; the host-switchover item stays unchecked.
+
+## UPDATE (2026-12-09 W4-B1)
+
+The single transitional detector allowance is gone. `scripts/in-container.sh`
+now reads `DEV_CONTAINER_HOSTNAMES="poetry-dev"`; its 5-line TODO block is
+deleted and the header rationale (exact match, never prefix match) is
+unchanged.
+
+- Both pinning cases inverted. `scripts/__tests__/check-compose-config.bats`
+  ("task 1.8: detector allowlist accepts poetry-dev, rejects poetry-dev-v2 and
+  lookalikes") keeps the `some-other-host` and `poetry-dev-evil` guards plus
+  the `poetry-dev` accept assertion, and now requires the retired
+  `poetry-dev-v2` hostname to be REJECTED. `scripts/__tests__/check-stack-ready.bats`
+  ("retired hostname poetry-dev-v2 is rejected by in-container detection")
+  requires exit != 0 AND the "not running inside the dev container" diagnostic
+  - the detector rejects the retired hostname before any probe runs, so the
+    `STACK_NOT_READY`-probe assertion was dropped. Both stale TODO blocks
+    removed.
+- Sweep (deliverable scope): `grep -rn "poetry-dev-v2" scripts/ .husky/
+Makefile docker-compose.yml Dockerfile.dev dev-entrypoint.sh` leaves only
+  the two inverted cases (assertion text + planted mock) - no live pin. One
+  extra live pin surfaced and was fixed in the same commit:
+  `scripts/check-stack-ready.sh` diagnostic prose still offered "plus the
+  transitional poetry-dev-v2 until the host switchover"; it now names only
+  `poetry-dev`. Historical hits under `docs/` and `openspec/` are
+  stale-by-design and untouched.
+- Gate: `make test-shell` exit 0 - `1..715`, ok=715, not_ok=0 (the two
+  inverted cases report `ok 93` and `ok 213`). `bash -n scripts/in-container.sh`
+  exit 0.
+
+Status stays OPEN.

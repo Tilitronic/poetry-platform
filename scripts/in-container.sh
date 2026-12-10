@@ -12,12 +12,7 @@
 # Usage: source "$(dirname "${BASH_SOURCE[0]}")/in-container.sh"
 
 # Accepted in-container hostnames (exact match, space-separated).
-# TODO(DIA-261119-cbjr): poetry-dev-v2 is the single transitional allowance -
-# it survives exactly ONE commit because the pre-commit hook reads this script
-# from the working tree, so removing the entry in the cutover commit would
-# hard-block that commit on the host it runs on. Remove it right after the host
-# switchover to the canonical poetry-dev container.
-DEV_CONTAINER_HOSTNAMES="poetry-dev poetry-dev-v2"
+DEV_CONTAINER_HOSTNAMES="poetry-dev"
 
 is_in_dev_container() {
   local host

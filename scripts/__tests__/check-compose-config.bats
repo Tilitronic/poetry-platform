@@ -405,11 +405,7 @@ FAKEHOST
   }
 }
 
-# TODO(DIA-261119-cbjr): the poetry-dev-v2 case below pins the SINGLE
-# transitional allowance - the hostname survives exactly one commit because the
-# pre-commit detector reads the working tree. Remove this case together with
-# the allowlist entry after the host switchover.
-@test "task 1.8: detector allowlist accepts poetry-dev-v2 and poetry-dev, rejects lookalikes" {
+@test "task 1.8: detector allowlist accepts poetry-dev, rejects poetry-dev-v2 and lookalikes" {
   local hdir="$BATS_TEST_TMPDIR/allowlist-host"
   # Guards (run first): an arbitrary hostname and a poetry-dev prefix
   # lookalike must stay rejected -- the detector is an explicit allowlist,
@@ -426,13 +422,11 @@ FAKEHOST
   run is_in_dev_container
   [ "$status" -eq 0 ] || {
     echo "detector rejected the V1 hostname poetry-dev" >&2; return 1; }
-  # INVARIANT (D1a N3): the detector allowlist must include poetry-dev-v2 -
-  # otherwise that hostname reads as 'not in container' and every
-  # container-gated script hard-fails inside dev-v2.
+  # INVARIANT: the retired hostname poetry-dev-v2 must stay rejected.
   plant_hostname "$hdir" "poetry-dev-v2"
   run is_in_dev_container
-  [ "$status" -eq 0 ] || {
-    echo "RED task 1.8: detector rejects hostname poetry-dev-v2 (allowlist must include it)" >&2
+  [ "$status" -ne 0 ] || {
+    echo "detector accepted the retired hostname poetry-dev-v2 (transitional allowance must be gone)" >&2
     return 1
   }
 }
