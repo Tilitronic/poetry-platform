@@ -608,6 +608,43 @@ JSONC
 }
 
 # ---------------------------------------------------------------------------
+# T5b - disabled agents (W4-B0 Variant A)
+# ---------------------------------------------------------------------------
+
+@test "audit: disabled agents are skipped, enabled agents with the same gap still fail" {
+  local tree
+  tree="$(setup_tree disabled-agents)"
+  write_census "$tree" read subagent
+  # The skip keys on the literal `"disabled": true` VALUE only (fail closed):
+  # `parked` is not a live agent and yields no rows, while `live` (permissions
+  # present) and `bare` (NO permissions key at all) are both still audited -
+  # `read` WARNs, and `subagent` is write-capable and named by nobody, so it
+  # FAILs. A skip keyed on the absence of a permission block would hide `bare`.
+  cat > "$tree/config.jsonc" <<'JSONC'
+{
+  "agents": {
+    "live": {
+      "permissions": [ { "action": "edit", "resource": "*", "effect": "allow" } ]
+    },
+    "parked": {
+      "disabled": true
+    },
+    "bare": {}
+  }
+}
+JSONC
+
+  run_audit "$tree" config.jsonc
+
+  assert_status 1
+  assert_output_contains "agent=live tool=read default=allow severity=WARN"
+  assert_output_contains "agent=live tool=subagent default=allow severity=HARD"
+  assert_output_contains "agent=bare tool=subagent default=allow severity=HARD"
+  assert_output_not_contains "agent=parked"
+  assert_output_contains "2 agents audited, 2 gaps, 2 warnings"
+}
+
+# ---------------------------------------------------------------------------
 # T6 — Makefile wiring + integration (test 14)
 # ---------------------------------------------------------------------------
 

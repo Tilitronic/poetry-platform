@@ -24,6 +24,8 @@
 # Effective coverage semantics (Decision 3): a tool is "covered" for agent X
 # iff it appears in agent X's permission block OR the global permission block.
 # Gaps = census universe - effective coverage.
+# Agents flagged `"disabled": true` are not live agents, so they are skipped
+# entirely: no rows, and not counted in the "N agents audited" summary.
 #
 # Severity tiering (Decision 6 — resolved ruling): gaps split into:
 #   HARD (exit 1): unlisted WRITE-CAPABLE tool (canonical list below) missing
@@ -243,7 +245,16 @@ def main():
         }
     # missing global permission -> no global rules (treated as empty dict)
 
-    agent_names = sorted(agents_block.keys())
+    # Skip agents carrying a literal `"disabled": true`: the runtime drops them
+    # from the live agent list (see .opencode/scripts/lib/jsonc-parse.js), so
+    # their permissions are not an exposure surface. Fail closed - the skip keys
+    # on that VALUE only, never on an absent permission block, so a live agent
+    # that lost its rules is still audited (and still FAILs).
+    agent_names = [
+        name
+        for name in sorted(agents_block.keys())
+        if not (isinstance(agents_block[name], dict) and agents_block[name].get("disabled") is True)
+    ]
     for name in agent_names:
         entry = agents_block[name]
         if not isinstance(entry, dict):

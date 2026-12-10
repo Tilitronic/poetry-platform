@@ -115,3 +115,45 @@ Gate results (inside `poetry-dev`):
 
 The `status:` line and the acceptance checkboxes are deliberately unchanged -
 a separate closure lane owns them.
+
+## UPDATE 2026-12-10 W4-B0
+
+Tool-coverage audit noise on the five disabled built-ins. No config change:
+`.opencode/opencode.jsonc` is untouched.
+
+1. Rejected Variant B (add a wildcard deny to the disabled agents): a
+   `{action:"*", resource:"*"}` rule moves the agent into the audit's separate
+   blanket branch, so its per-tool rows collapse into a single
+   `blanket permission=deny` WARN instead of disappearing. Measured on a scratch
+   copy of the live config with the pre-change audit: 340 -> 322 warnings
+   (scout's 19 per-tool rows become one blanket row). It cannot silence the
+   rows by construction, and it is inert at runtime because a `disabled: true`
+   agent is not dispatchable.
+2. Chosen Variant A: `scripts/audit-agent-tool-coverage.sh` now skips agents
+   whose parsed entry has a literal `"disabled": true` (the same semantic the
+   doc-drift gate already applies in
+   `.opencode/scripts/lib/jsonc-parse.js`), so neither the per-tool WARN nor the
+   per-tool FAIL fires for them and the audited-agent count excludes them.
+3. Fail-closed rule (comment in the script): the skip keys on the VALUE being
+   literally `true`, never on a missing `permissions`/`permission` key and never
+   on a string or non-boolean value, so a live agent that lost its rules is
+   still audited and still FAILs. The anti-vacuity guard ("refusing to pass
+   vacuously") is unchanged; the 14 live agents keep the count non-zero.
+4. Regression case added to `scripts/__tests__/audit-agent-tool-coverage.bats`
+   (`audit: disabled agents are skipped ...`): in one run a disabled agent
+   yields no row while an enabled agent and an agent with no permission block
+   both WARN/FAIL on the same uncovered tools. Verified RED against the
+   pre-change script (3 agents, 3 gaps, 3 warnings, `agent=parked` rows
+   present).
+
+Gate results (inside `poetry-dev`):
+
+- `bash -n scripts/audit-agent-tool-coverage.sh` -> exit 0
+- `bats scripts/__tests__/audit-agent-tool-coverage.bats` -> exit 0 ->
+  `1..23`, 23 ok, 0 not ok
+- `make test-config` -> exit 0 -> 245 `severity=WARN` lines (before: 340), 0
+  HARD, `14 agents audited, 0 gaps, 245 warnings` (before: 19 agents)
+- `make test-shell` -> exit 0 -> `1..716`, 716 ok, 0 not ok
+
+The `status:` line and the acceptance checkboxes are deliberately unchanged -
+a separate closure lane owns them.
