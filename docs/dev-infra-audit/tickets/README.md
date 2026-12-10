@@ -428,7 +428,7 @@
 | DIA-261204-mymx | Drift-gate hardening round 2: shared JSONC stripper, aggregate routing cap, indented-template stripping, and literal double-escape detection | scripts | Major | OPEN | [DIA-261204-mymx-drift-gate-hardening-round-2-shared-jsonc-stripper-aggregate-routing-cap-indented-template-stripping-and-literal-double-escape-detection.md](DIA-261204-mymx-drift-gate-hardening-round-2-shared-jsonc-stripper-aggregate-routing-cap-indented-template-stripping-and-literal-double-escape-detection.md) |
 | DIA-261207-ipx7 | Deferred (S6 group 2): V2 conspect mutating probe matrix - 7 live-mutation probes, re-scope before running | opencode-config | Low | OPEN | [DIA-261207-ipx7-deferred-s6-group-2-v2-conspect-mutating-probe-matrix-7-live-mutation-probes-re-scope-before-running.md](DIA-261207-ipx7-deferred-s6-group-2-v2-conspect-mutating-probe-matrix-7-live-mutation-probes-re-scope-before-running.md) |
 | DIA-261207-s29p | add lib/bash-write-gate.ts to the Gate A retained map in scripts/validate-plugin-structure.sh | scripts | Medium | CLOSED | [DIA-261207-s29p-add-lib-bash-write-gate-ts-to-the-gate-a-retained-map-in-scripts-validate-plugin-structure-sh.md](DIA-261207-s29p-add-lib-bash-write-gate-ts-to-the-gate-a-retained-map-in-scripts-validate-plugin-structure-sh.md) |
-| DIA-261210-8gwv | Phase 4B residual: prettier convergence on the 03hs evidence span, final gate suite and Phase 4B review | docs | Medium | OPEN | [DIA-261210-8gwv-phase-4b-residual-prettier-convergence-on-the-03hs-evidence-span-final-gate-suite-and-phase-4b-review.md](DIA-261210-8gwv-phase-4b-residual-prettier-convergence-on-the-03hs-evidence-span-final-gate-suite-and-phase-4b-review.md) |
+| DIA-261210-8gwv | Phase 4B residual: prettier convergence on the 03hs evidence span, final gate suite and Phase 4B review | docs | Medium | CLOSED | [DIA-261210-8gwv-phase-4b-residual-prettier-convergence-on-the-03hs-evidence-span-final-gate-suite-and-phase-4b-review.md](DIA-261210-8gwv-phase-4b-residual-prettier-convergence-on-the-03hs-evidence-span-final-gate-suite-and-phase-4b-review.md) |
 
 ## Status summary
 
@@ -445,7 +445,7 @@
 
 | Status      | Count |
 | ----------- | ----- |
-| OPEN        | 80    |
+| OPEN        | 79    |
 | DONE        | 15    |
 | VALIDATE    | 0     |
 | E2E         | 0     |
@@ -454,7 +454,7 @@
 | FIXED       | 2     |
 | IMPLEMENTED | 2     |
 | VERIFIED    | 29    |
-| CLOSED      | 296   |
+| CLOSED      | 297   |
 | BLOCKED     | 0     |
 | DISPATCHED  | 0     |
 | RUNNING     | 0     |

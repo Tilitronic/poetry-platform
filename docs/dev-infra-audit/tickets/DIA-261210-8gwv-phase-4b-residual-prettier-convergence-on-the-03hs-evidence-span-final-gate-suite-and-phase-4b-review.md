@@ -6,7 +6,7 @@ id: DIA-261210-8gwv
 title: "Phase 4B residual: prettier convergence on the 03hs evidence span, final gate suite and Phase 4B review"
 area: docs
 severity: Medium
-status: OPEN
+status: CLOSED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: ""
 gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
@@ -29,8 +29,8 @@ parent_session_id: ""
 attempts: 0
 lease_expires_at: "" # ISO-8601; set on DISPATCHED, cleared on COMPLETE
 files_touched: ["docs/dev-infra-audit/tickets/DIA-261110-03hs-update-docker-image-to-opencode-2-x-and-omo-slim-3-x.md", "docs/dev-infra-audit/tickets/DIA-261119-cbjr-s10b-group-12-cutover-retire-v1-service-full-gates-on-dev-v2-tag-merge.md", "docs/dev-infra-audit/tickets/DIA-261112-exon-opencode-version-migration-breaking-change-inventory-blockers-and-remove-or-adapt-rating.md", "openspec/changes/archive/2026-12-10-opencode-v2-migration/design.md", "openspec/changes/archive/2026-12-10-opencode-v2-migration/tasks.md", "scripts/__tests__/test-helper.bash", "scripts/__tests__/test-config-wiring.bats", "docs/dev-infra-audit/tickets/DIA-261210-8gwv-phase-4b-residual-prettier-convergence-on-the-03hs-evidence-span-final-gate-suite-and-phase-4b-review.md"]
-artifacts: ["docs/dev-infra-audit/tickets/DIA-261110-03hs-update-docker-image-to-opencode-2-x-and-omo-slim-3-x.md", "docs/dev-infra-audit/tickets/DIA-261210-8gwv-phase-4b-residual-prettier-convergence-on-the-03hs-evidence-span-final-gate-suite-and-phase-4b-review.md"]
-evidence: ["03hs span: first prettier --write reports '(unchanged)' and --check exits 0; second write also '(unchanged)' with the same sha1 a5c1e4b1adcff3d1272fbf072aafaa2dd882e93a - converged, not a single pass", "grep -n -B1 -A2 PROVEN on 03hs: lines 52-55 keep the span on line 54 and line 54 still carries the list-item continuation indent, so the evidence stays inside the - [x] item", "pnpm verify:format -> exit 0 ('All matched files use Prettier code style!')", "scripts/tickets rollup --check -> exit 0 ('rollup: counts already match - README unchanged'); only the two pre-existing row-order warnings"]
+artifacts: ["commit f6367f9a chore(format): keep the 03hs evidence span prettier-stable (W4-E)", "commit 5b1dda56 docs(tickets): refresh the rollup row for DIA-261210-8gwv (W4-E)", "commit dab03748 test(scripts): resolve the migration tasks.md from its archived location (W4-F)", "commit 35a0458f fix(scripts): scope the disabled-agent skip to the V2 schema (W4-G)", "commit 8e0ff25e docs: close the Phase 4B review findings (W4-H)", "docs/dev-infra-audit/tickets/DIA-261210-8gwv-phase-4b-residual-prettier-convergence-on-the-03hs-evidence-span-final-gate-suite-and-phase-4b-review.md: final gate table + review disposition (W4-I)"]
+evidence: ["03hs span: first prettier --write reports '(unchanged)' and --check exits 0; second write also '(unchanged)' with the same sha1 a5c1e4b1adcff3d1272fbf072aafaa2dd882e93a - converged, not a single pass", "grep -n -B1 -A2 PROVEN on 03hs: lines 52-55 keep the span on line 54 and line 54 still carries the list-item continuation indent, so the evidence stays inside the - [x] item", "make test-config -> exit 0, 52 PASS lines, 14 agents audited, 0 gaps, 245 WARN, 0 HARD", "make test-shell -> exit 0, plan 1..721, 721 ok, 0 not ok", "bun test -> 255 pass, 0 fail, 470 expect calls across 18 files; npx tsc --noEmit -> 0 diagnostics; make test-typecheck -> exit 0; pnpm typecheck -> 6/6 tasks", "pnpm verify:format -> exit 0 ('All matched files use Prettier code style!')", "scripts/tickets rollup --check -> exit 0 ('rollup: counts already match - README unchanged'); only the two pre-existing row-order warnings (DIA-260819-9oxi, DIA-260918-vsq8)", "openspec validate --all --strict -> exit 0, 'Totals: 60 passed, 0 failed (60 items)'", "all of the above measured at commit 8e0ff25eb4bf7d970332b86fb398be406f47a24d on a clean tree, inside poetry-dev", "make test-infra / make test-harness / bash scripts/test-docker-smoke.sh NOT run: host-bound (no container engine in-container; make test-harness exits 2 with 'docker: command not found')"]
 
 ---
 
@@ -54,13 +54,21 @@ full gate suite, and the joint Phase 4B review.
 - [x] The evidence line still renders inside its `- [x]` list item (grep output
       recorded).
 - [x] `scripts/tickets rollup --check` exits 0.
-- [ ] The full gate suite is green: `make test-config`, `make test-shell`,
-      `bun test`, `tsc --noEmit`, `pnpm verify:format`,
-      `scripts/tickets rollup --check`, `openspec validate --strict` (a gate
-      lane fills this).
-- [ ] The joint Phase 4B review (reviewer + ai-auditor at fixed point
-      `03013671`) is dispositioned with no open Blocker/Major/High finding (the
-      review lane fills this).
+- [x] The full gate suite is green. All of it was measured at commit
+      `8e0ff25e` on a clean tree: `make test-config` exit 0 with 52 PASS
+      lines, 14 agents audited, 0 gaps, 245 WARN, 0 HARD; `make test-shell`
+      exit 0 with plan `1..721`, 721 ok, 0 not ok; `bun test` 255 pass / 0
+      fail / 470 expect / 18 files; `npx tsc --noEmit` 0 diagnostics;
+      `make test-typecheck` exit 0; `pnpm typecheck` 6/6 tasks;
+      `pnpm verify:format` exit 0; `scripts/tickets rollup --check` exit 0;
+      `openspec validate --all --strict` exit 0 with 60 passed / 0 failed.
+- [x] The joint Phase 4B review (reviewer + ai-auditor at fixed point
+      `03013671`) is dispositioned with no open Blocker/Major/High finding.
+      Reviewer (two axes) returned 0 Blocker, 2 Major (Spec), 3 Minor + 3 Nit
+      (Standards); ai-auditor returned 0 Blocker, 0 High, 1 Major (M1, the
+      V1-schema leak), 3 Minor, 0 Nit. All accepted findings are fixed: M1 and
+      m1/m2/m3 in `35a0458`, the two Spec Majors plus the Standards nits in
+      `8e0ff25e`.
 
 ## Fix
 
@@ -240,3 +248,42 @@ README unchanged`; only the two pre-existing row-order warnings
 The W4-C2 claim in `DIA-261119-cbjr` that every remaining acceptance box is `[x]`
 is superseded by P1: the acceptance list now carries only what was actually
 verified, and the host-bound remainder sits unchecked in the deferral section.
+
+## UPDATE 2026-12-10 W4-I (closure)
+
+Final gate run at commit `8e0ff25e` on a clean tree, inside `poetry-dev`:
+
+| Gate                               | Exit | Decisive line                                              |
+| ---------------------------------- | ---- | ---------------------------------------------------------- |
+| `make test-config`                 | 0    | 52 PASS lines; 14 agents audited, 0 gaps, 245 WARN, 0 HARD |
+| `make test-shell`                  | 0    | plan `1..721`, 721 ok, 0 not ok                            |
+| `bun test`                         | 0    | 255 pass / 0 fail / 470 expect / 18 files                  |
+| `npx tsc --noEmit`                 | 0    | 0 diagnostics                                              |
+| `make test-typecheck`              | 0    | clean                                                      |
+| `pnpm typecheck`                   | 0    | 6/6 tasks                                                  |
+| `pnpm verify:format`               | 0    | All matched files use Prettier code style!                 |
+| `scripts/tickets rollup --check`   | 0    | counts already match - README unchanged                    |
+| `openspec validate --all --strict` | 0    | Totals: 60 passed, 0 failed (60 items)                     |
+
+The only `rollup --check` diagnostics were the two pre-existing row-order
+warnings (`DIA-260819-9oxi`, `DIA-260918-vsq8`); both predate this ticket.
+
+Review disposition (fixed point `03013671`): reviewer on two axes returned 0
+Blocker, 2 Major (Spec), 3 Minor + 3 Nit (Standards); ai-auditor returned 0
+Blocker, 0 High, 1 Major (M1, the V1-schema leak), 3 Minor, 0 Nit. Every
+accepted finding is fixed - M1 plus m1/m2/m3 in `35a0458`, the two Spec Majors
+plus the Standards Minor and nits in `8e0ff25e`. No Blocker, Major or High
+finding remains open.
+
+Merge readiness: the ticket's own acceptance is satisfied and the branch
+`migration/DIA-261112-exon` is merge-ready as far as the in-container gates
+prove. It is NOT merged, carries no tag, and the host-bound gates below are a
+prerequisite for the merge runbook, not a defect of this ticket:
+
+- `make test-infra`
+- `make test-harness` - exits 2 in-container with
+  `docker: command not found` (engine-bound, not assertion-failing)
+- `bash scripts/test-docker-smoke.sh`
+
+Phase 4B residual scope is closed: the 03hs evidence span converges, the full
+in-container suite is green, and the review findings are dispositioned.
