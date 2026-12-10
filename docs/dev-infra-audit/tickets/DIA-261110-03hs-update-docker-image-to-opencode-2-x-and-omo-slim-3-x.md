@@ -50,8 +50,8 @@ They must be executed from the dev container.
 ## Verification
 
 - [x] OpenCode is installed as the selected stable v2 CLI in the dev image;
-      `opencode --version` reports the pinned version. PROVEN: `opencode
-    --version` -> `opencode v2.3.2`, exit 0 (inside `poetry-dev`,
+      `opencode --version` reports the pinned version. PROVEN:
+      `opencode --version` -> `opencode v2.3.2`, exit 0 (inside `poetry-dev`,
       2026-12-10); the image installs `@opencode/cli@2.3.2` from the vendor npm
       channel (`Dockerfile.dev`, commit `6bbafdf7`).
 - [x] OmO slim is pinned to the selected stable release in the image and both
