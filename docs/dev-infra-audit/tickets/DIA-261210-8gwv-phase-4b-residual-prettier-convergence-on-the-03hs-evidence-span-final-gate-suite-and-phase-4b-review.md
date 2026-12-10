@@ -123,3 +123,57 @@ empty probe root -> `not ok`, `tasks.md not found; probed:` + both paths,
 return 1; two archive matches -> `not ok`, `ambiguous archived tasks.md,
 expected exactly one match:` + both paths, return 1; live copy restored with
 the real Makefile -> `ok`.
+
+## UPDATE 2026-12-10 W4-G
+
+Audit fix-loop round 1 on the W4-B0 change: one Major and three Minor findings,
+all accepted and fixed in the same files.
+
+1. M1 (Major) - the skip leaked into the legacy V1 schema. The parser selected
+   V2 `agents` OR V1 `agent` without retaining which won, so a V1 entry carrying
+   `disabled: true` was silently skipped even though V1 spelled the switch
+   `disable` and that key was inert - i.e. a LIVE agent went unaudited. Fixed:
+   `parse.py` now retains `agents_key` and applies the `disabled is True` skip
+   only when the selected block is the V2 `agents` block; every V1 `agent`
+   entry is audited. New case: a V1 `agent` fixture with `disabled: true` plus
+   an uncovered write-capable tool is audited and emits its HARD row.
+2. m1 (Minor) - the zero-agent diagnostic became untrue. Both zero-agent paths
+   (`scripts/audit-agent-tool-coverage.sh:392` bash, `:521` crossref)
+   used to say no agent block was read; after filtering, a block can be read
+   correctly with zero live entries left. Both now read `0 enabled agents
+audited - no live agent entries remain (no agent block was read, or every
+entry is disabled)`. Exit 1 for the non-blanket case and the global-blanket
+   exception are unchanged. New case: all agents disabled + non-blanket global
+   block -> exit 1 with the corrected message.
+3. m2 (Minor) - the predicate is now pinned by a table-driven case: string
+   `"true"`, `null`, `false`, numeric `1` and the V1 spelling `disable: true`
+   each leave the agent AUDITED (WARN row for the uncovered tool).
+4. m3 (Minor) - gate-record factual errors corrected in
+   `.opencode/learnings/external-patterns/2026-12-10-audit-agent-tool-coverage-disabled-agents.md`:
+   the false `--doc-drift` claim is gone (`--doc-drift` builds `agentNames` from
+   ALL keys, `.opencode/scripts/lib/jsonc-parse.js:267-286,378,441-447`; the
+   disabled skip lives in the `--deny-baseline` loop, `:584-619`), the
+   "Verified findings" section is labelled a pre-`dddd18c6` snapshot, the
+   MEASURED rejected-variant number is recorded (wildcard deny on one agent:
+   340 -> 322 warnings, its 19 rows become one blanket WARN; provenance =
+   the W4-B0 block in the 03hs ticket), and the Outcome line names commit
+   `dddd18c6`.
+
+Gate results (inside `poetry-dev`):
+
+- `bash -n scripts/audit-agent-tool-coverage.sh` -> exit 0
+- `bats scripts/__tests__/audit-agent-tool-coverage.bats` -> exit 0 -> plan
+  `1..26`, 26 ok, 0 not ok
+- `make test-config` -> exit 0 -> `14 agents audited, 0 gaps, 245 warnings`
+  (unchanged V2 count), `severity=WARN` = 245, `severity=HARD` = 0
+- `make test-shell` -> exit 0 -> plan `1..719`, 719 ok, 0 not ok (was `1..716`;
+  the three new cases are the delta)
+- RED proof for M1 (new V1 fixture against `git show HEAD:...`): exit 1 ->
+  `FAIL: ... 0 agents audited - no agent block was read (neither native
+'agents' nor 'agent'), refusing to pass vacuously` + `0 agents audited, 0
+gaps, 0 warnings` (the live V1 agent vanished and the message blamed a missing
+  block); with the fix -> exit 1 -> `FAIL: ... agent=legacy tool=subagent
+default=allow severity=HARD` + `1 agents audited, 1 gaps, 0 warnings`.
+
+No runtime agent config was touched (the rejected Variant B), and no ticket
+other than this one was edited.

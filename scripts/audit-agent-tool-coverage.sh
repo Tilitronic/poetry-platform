@@ -24,8 +24,10 @@
 # Effective coverage semantics (Decision 3): a tool is "covered" for agent X
 # iff it appears in agent X's permission block OR the global permission block.
 # Gaps = census universe - effective coverage.
-# Agents flagged `"disabled": true` are not live agents, so they are skipped
-# entirely: no rows, and not counted in the "N agents audited" summary.
+# Agents flagged `"disabled": true` in the V2 `agents` block are not live
+# agents, so they are skipped entirely: no rows, and not counted in the
+# "N agents audited" summary. V1 `agent` entries ignore `disabled` (V1 spelled
+# the switch `disable`) and are always audited.
 #
 # Severity tiering (Decision 6 — resolved ruling): gaps split into:
 #   HARD (exit 1): unlisted WRITE-CAPABLE tool (canonical list below) missing
@@ -200,9 +202,13 @@ def main():
     stripped = strip_jsonc(src)
     data = json.loads(stripped)  # raises -> malformed JSONC (exit 1)
 
-    # Agents block: V2 `agents` first, then the deprecated V1 `agent`.
+    # Agents block: V2 `agents` first, then the deprecated V1 `agent`. The
+    # winning key is retained (`agents_key`): the disabled-agent skip below is
+    # V2-only, so the filter must know which generation it read.
+    agents_key = "agents"
     agents_block = data.get("agents")
     if not isinstance(agents_block, dict):
+        agents_key = "agent"
         agents_block = data.get("agent")
     if not isinstance(agents_block, dict):
         agents_block = {}
@@ -245,15 +251,21 @@ def main():
         }
     # missing global permission -> no global rules (treated as empty dict)
 
-    # Skip agents carrying a literal `"disabled": true`: the runtime drops them
-    # from the live agent list (see .opencode/scripts/lib/jsonc-parse.js), so
-    # their permissions are not an exposure surface. Fail closed - the skip keys
-    # on that VALUE only, never on an absent permission block, so a live agent
-    # that lost its rules is still audited (and still FAILs).
+    # Skip agents carrying a literal `"disabled": true` (V2 only - V1 spelled
+    # the switch `disable`, so a V1 `disabled` key was inert and that entry was
+    # a LIVE agent): the runtime drops disabled V2 agents from the live list
+    # (see .opencode/scripts/lib/jsonc-parse.js), so their permissions are not an
+    # exposure surface. Fail closed - the skip keys on that VALUE only, never on
+    # an absent permission block, so a live agent that lost its rules is still
+    # audited (and still FAILs).
     agent_names = [
         name
         for name in sorted(agents_block.keys())
-        if not (isinstance(agents_block[name], dict) and agents_block[name].get("disabled") is True)
+        if not (
+            agents_key == "agents"
+            and isinstance(agents_block[name], dict)
+            and agents_block[name].get("disabled") is True
+        )
     ]
     for name in agent_names:
         entry = agents_block[name]
@@ -374,8 +386,10 @@ else
     else
       # F-03 (DIA-261119-yuv6): no agents AND no global ruleset is the vacuous
       # pass this gate exists to prevent (a renamed/emptied agent block would
-      # otherwise report "0 agents audited, 0 gaps" and exit 0).
-      echo "FAIL: $CONFIG_FILE: 0 agents audited - no agent block was read (neither native 'agents' nor 'agent'), refusing to pass vacuously" >&2
+      # otherwise report "0 agents audited, 0 gaps" and exit 0). After the
+      # disabled-agent filter a block can also be read correctly with zero live
+      # entries left, so the message names that case too.
+      echo "FAIL: $CONFIG_FILE: 0 enabled agents audited - no live agent entries remain (no agent block was read, or every entry is disabled), refusing to pass vacuously" >&2
       exit 1
     fi
   else
@@ -504,8 +518,8 @@ print(f"{agents_audited} agents audited, {hard_gaps} gaps, {warnings} warnings")
 # the run is not vacuous even with no per-agent rows.
 if agents_audited == 0 and not global_blanket:
     print(
-        f"FAIL: {CONFIG_FILE}: 0 agents audited - no agent block was read (neither native 'agents' nor 'agent'), "
-        "refusing to pass vacuously",
+        f"FAIL: {CONFIG_FILE}: 0 enabled agents audited - no live agent entries remain "
+        "(no agent block was read, or every entry is disabled), refusing to pass vacuously",
         file=sys.stderr,
     )
     sys.exit(1)

@@ -139,7 +139,7 @@ JSONC
   run env PATH="/bin:/usr/bin" AUDIT_TOOL_CENSUS_FILE="$tree/census.json" bash "$AUDIT_SCRIPT" "$tree/config.jsonc"
 
   assert_status 1
-  assert_output_contains "0 agents audited"
+  assert_output_contains "0 enabled agents audited"
   assert_output_contains "refusing to pass vacuously"
 }
 
@@ -608,7 +608,7 @@ JSONC
 }
 
 # ---------------------------------------------------------------------------
-# T5b - disabled agents (W4-B0 Variant A)
+# T5b - disabled agents (W4-B0 Variant A, tightened by W4-G)
 # ---------------------------------------------------------------------------
 
 @test "audit: disabled agents are skipped, enabled agents with the same gap still fail" {
@@ -642,6 +642,83 @@ JSONC
   assert_output_contains "agent=bare tool=subagent default=allow severity=HARD"
   assert_output_not_contains "agent=parked"
   assert_output_contains "2 agents audited, 2 gaps, 2 warnings"
+}
+
+@test "audit-tool-coverage: only a literal boolean true disables an agent (predicate table)" {
+  local tree entry label
+  tree="$(setup_tree predicate-table)"
+  write_census "$tree" read
+  # Fail-closed predicate table: every spelling below must leave the agent
+  # AUDITED (a WARN row for the uncovered `read`), because none of them is the
+  # literal boolean V2 switch. `disable` is the inert V1 spelling.
+  while IFS=$'\t' read -r label entry; do
+    printf '{\n  "agents": {\n    "lane-a": %s\n  }\n}\n' "$entry" > "$tree/config.jsonc"
+
+    run_audit "$tree" config.jsonc
+
+    [ "$status" -eq 0 ] || {
+      echo "label=$label expected status 0, got $status" >&2
+      echo "$output" >&2
+      return 1
+    }
+    assert_output_contains "agent=lane-a tool=read default=allow severity=WARN"
+    assert_output_contains "1 agents audited, 0 gaps, 1 warnings"
+  done <<'TABLE'
+string-true	{ "disabled": "true" }
+null	{ "disabled": null }
+false	{ "disabled": false }
+numeric-one	{ "disabled": 1 }
+v1-spelling	{ "disable": true }
+TABLE
+}
+
+@test "audit-tool-coverage: V1 'agent' entries ignore disabled:true and stay audited" {
+  local tree
+  tree="$(setup_tree v1-disabled-key)"
+  write_census "$tree" read subagent
+  # V1 spelled the kill switch `disable`, so a `disabled` key inside the V1
+  # `agent` block was inert: that entry was a LIVE agent. Only the V2 `agents`
+  # block honours the flag, so this lane must still be audited and still HARD.
+  cat > "$tree/config.jsonc" <<'JSONC'
+{
+  "agent": {
+    "legacy": {
+      "disabled": true,
+      "permission": { "read": "deny" }
+    }
+  }
+}
+JSONC
+
+  run_audit "$tree" config.jsonc
+
+  assert_status 1
+  assert_output_contains "agent=legacy tool=subagent default=allow severity=HARD"
+  assert_output_contains "1 agents audited, 1 gaps"
+  assert_output_not_contains "tool=read default=allow"
+}
+
+@test "audit-tool-coverage: all agents disabled -> exit 1 with the enabled-agent message" {
+  local tree
+  tree="$(setup_tree all-disabled)"
+  write_census "$tree" read
+  # A correctly read block that filters down to zero live entries is not the
+  # "no agent block was read" case, so the diagnostic must say what happened.
+  cat > "$tree/config.jsonc" <<'JSONC'
+{
+  "permissions": [ { "action": "shell", "resource": "*", "effect": "allow" } ],
+  "agents": {
+    "parked-a": { "disabled": true },
+    "parked-b": { "disabled": true }
+  }
+}
+JSONC
+
+  run_audit "$tree" config.jsonc
+
+  assert_status 1
+  assert_output_contains "0 enabled agents audited"
+  assert_output_contains "refusing to pass vacuously"
 }
 
 # ---------------------------------------------------------------------------
