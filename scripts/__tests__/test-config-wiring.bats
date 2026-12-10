@@ -1130,8 +1130,24 @@ JSONC
   # reported below: declare it or reword the mention, either way every named
   # make gate must exist.
   local group1 targets t missing=""
-  group1="$(awk '/^## 1\./{f=1} /^## 2\./{f=0} f' \
-    "$REPO_ROOT/openspec/changes/opencode-v2-migration/tasks.md")"
+  # Resolve instead of hardcoding: closing the campaign archives the change
+  # directory, which moves tasks.md out of openspec/changes/.
+  local tasks_md="$REPO_ROOT/openspec/changes/opencode-v2-migration/tasks.md"
+  if [ ! -f "$tasks_md" ]; then
+    local archived=("$REPO_ROOT"/openspec/changes/archive/*-opencode-v2-migration/tasks.md)
+    if [ ! -e "${archived[0]}" ]; then
+      echo "tasks.md not found; probed:" >&2
+      echo "  $REPO_ROOT/openspec/changes/opencode-v2-migration/tasks.md" >&2
+      echo "  $REPO_ROOT/openspec/changes/archive/*-opencode-v2-migration/tasks.md" >&2
+      return 1
+    fi
+    if [ "${#archived[@]}" -ne 1 ]; then
+      echo "ambiguous archived tasks.md, expected exactly one match: ${archived[*]}" >&2
+      return 1
+    fi
+    tasks_md="${archived[0]}"
+  fi
+  group1="$(awk '/^## 1\./{f=1} /^## 2\./{f=0} f' "$tasks_md")"
   targets="$(grep -oE '`make [a-z0-9-]+`' <<<"$group1" | tr -d '\`' | sed 's/^make //' | sort -u)"
   [ -n "$targets" ] || {
     echo "extraction found no make targets in tasks.md group 1 (tasks.md layout changed?)" >&2

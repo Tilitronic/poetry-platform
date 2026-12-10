@@ -94,3 +94,32 @@ Gates: `pnpm verify:format` exit 0 (`All matched files use Prettier code
 style!`); `scripts/tickets rollup --check` exit 0 (`counts already match`), with
 only the two pre-existing row-order warnings. The remaining two verification
 boxes need the gate lane and the review lane; this ticket stays OPEN for them.
+
+## UPDATE 2026-12-10 W4-F
+
+`make test-shell` was red (exit 2) on test 444:
+`gate wiring: tasks.md group-1 make targets all exist and no script invokes the
+phantom check-omo-version-sync target (tasks.md 1.6)` in
+`scripts/__tests__/test-config-wiring.bats`, with
+`awk: cannot open "/workspace/openspec/changes/opencode-v2-migration/tasks.md"`.
+Root cause: in-range commit `1e939840` (the close-out/archive commit) moved the
+change directory to `openspec/changes/archive/2026-12-10-opencode-v2-migration/`
+while the test hardcoded the live path.
+
+Fix (test-only, no assertion change): the case now resolves `tasks_md` from the
+live change directory first and falls back to the archive glob
+`openspec/changes/archive/*-opencode-v2-migration/tasks.md`, and the `awk`
+reads that variable. The resolver fails loudly when neither location exists
+(message names both probed paths) and when the archive glob matches more than
+one directory (message lists the matches). The same `awk` expression, the same
+expected make targets and the same phantom-target grep are untouched.
+
+Re-run tallies: `bash scripts/__tests__/bats-wrapper.sh --filter
+test-config-wiring.bats` -> exit 0, 49 ok / 0 not ok (test 444's case is `ok`);
+`make test-shell` -> exit 0, plan `1..716`, 716 ok, 0 not ok.
+
+Negative proof in a `.scratch/` copy of the suite (tracked files never touched):
+empty probe root -> `not ok`, `tasks.md not found; probed:` + both paths,
+return 1; two archive matches -> `not ok`, `ambiguous archived tasks.md,
+expected exactly one match:` + both paths, return 1; live copy restored with
+the real Makefile -> `ok`.
