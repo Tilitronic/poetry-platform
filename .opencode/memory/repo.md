@@ -525,3 +525,31 @@ Note: These are navigational facts to help future humans find the infra/test art
   flagged the .jsonc as the previously MISSED prompt surface - config edits
   that touch orchestrator instructions must sweep both carriers, not just
   orchestrator_append.md.
+
+- `docs/dev-infra-audit/tickets/` is ignored ONLY by the edit-time formatter,
+  NOT by prettier or the format gate (2026-12-10, DIA-261112-exon): the
+  AGENTS.md "Edit-time formatting (DIA-105)" list (.opencode/session/,
+  knowledge/, docs/dev-infra-audit/tickets/, openspec/changes/archive/)
+  scopes the delegation-observer plugin's on-edit prettier pass, not the
+  repo prettier config. Ticket .md edits therefore escape edit-time
+  formatting and are still checked by `pnpm verify:format`, so a docs-only
+  ticket commit can turn the format gate red. Verify the EFFECTIVE ignore
+  list (prettier config plus .prettierignore) before trusting a doc claim
+  about which paths are ignored. Cross-reference: L20261210-exon-003
+  (lessons.md), repo.md `.prettierignore covers .opencode/` entry, DIA-105.
+
+- `scripts/tickets rollup` refreshes only the count tables, never the index
+  row cells (2026-12-10, DIA-261112-exon): a ticket whose status or area
+  changes after creation keeps a stale `OPEN` / `scripts` cell in
+  docs/dev-infra-audit/tickets/README.md, and `rollup --check` does not
+  compare those columns, so the drift is invisible to the gate. Fixing it
+  needs a deliberate one-cell edit; do not assume a rollup run repaired it.
+
+- Three gates are host-bound by design (2026-12-10, DIA-261112-exon): inside
+  the poetry-dev container there is no `docker`/`podman` binary and no
+  /var/run/docker.sock, so `make test-infra`, `make test-harness` and
+  `scripts/test-docker-smoke.sh` cannot run there (`make test-harness` exits 2
+  with `docker: command not found`). In-container green never attests to
+  Docker/compose/harness behaviour; those verdicts must come from the host.
+  Cross-reference: scripts/in-container.sh (host detection), dev-entrypoint.sh,
+  DIA-261119-tnx5, DIA-261119-qdek.

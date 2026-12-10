@@ -429,6 +429,7 @@
 | DIA-261207-ipx7 | Deferred (S6 group 2): V2 conspect mutating probe matrix - 7 live-mutation probes, re-scope before running | opencode-config | Low | OPEN | [DIA-261207-ipx7-deferred-s6-group-2-v2-conspect-mutating-probe-matrix-7-live-mutation-probes-re-scope-before-running.md](DIA-261207-ipx7-deferred-s6-group-2-v2-conspect-mutating-probe-matrix-7-live-mutation-probes-re-scope-before-running.md) |
 | DIA-261207-s29p | add lib/bash-write-gate.ts to the Gate A retained map in scripts/validate-plugin-structure.sh | scripts | Medium | CLOSED | [DIA-261207-s29p-add-lib-bash-write-gate-ts-to-the-gate-a-retained-map-in-scripts-validate-plugin-structure-sh.md](DIA-261207-s29p-add-lib-bash-write-gate-ts-to-the-gate-a-retained-map-in-scripts-validate-plugin-structure-sh.md) |
 | DIA-261210-8gwv | Phase 4B residual: prettier convergence on the 03hs evidence span, final gate suite and Phase 4B review | docs | Medium | CLOSED | [DIA-261210-8gwv-phase-4b-residual-prettier-convergence-on-the-03hs-evidence-span-final-gate-suite-and-phase-4b-review.md](DIA-261210-8gwv-phase-4b-residual-prettier-convergence-on-the-03hs-evidence-span-final-gate-suite-and-phase-4b-review.md) |
+| DIA-261210-t1f1 | Commit the Wave 4 Phase 4B memory persistence and validate the memory shelf | docs | Medium | CLOSED | [DIA-261210-t1f1-commit-the-wave-4-phase-4b-memory-persistence-and-validate-the-memory-shelf.md](DIA-261210-t1f1-commit-the-wave-4-phase-4b-memory-persistence-and-validate-the-memory-shelf.md) |
 
 ## Status summary
 
@@ -437,7 +438,7 @@
 | Blocker  | 9     |
 | Critical | 21    |
 | Major    | 105   |
-| Medium   | 228   |
+| Medium   | 229   |
 | Minor    | 2     |
 | Low      | 40    |
 | Info     | 2     |
@@ -454,7 +455,7 @@
 | FIXED       | 2     |
 | IMPLEMENTED | 2     |
 | VERIFIED    | 29    |
-| CLOSED      | 297   |
+| CLOSED      | 298   |
 | BLOCKED     | 0     |
 | DISPATCHED  | 0     |
 | RUNNING     | 0     |

@@ -3766,3 +3766,44 @@ Two independent lanes of the agent-role consolidation study hit the same methodo
 - Working conclusion: closeout and post-close bookkeeping must be attributed to the still-open campaign/parent ticket (here DIA-261112-exon), not to the ticket being closed. A freshly filed ticket cannot shepherd its own follow-up work either - it must already be OPEN before any dispatch can cite it, so file the follow-up first and cite the parent until it exists.
 - Why irrecoverable: the refusal message and the two wasted dispatches are runtime gate behavior observed at session time; neither the ticket ledger (which shows only the CLOSED status flip) nor the gate code alone states that bookkeeping-about-the-ticket is still subject to the OPEN-status requirement.
 - Cross-reference: lessons.md L20260815-012 (closing a parent before deferred deliverables requires a follow-up ticket - adjacent, distinct: that entry is about deferred DELIVERABLES, this one about bookkeeping about the closed ticket itself), lessons.md LESSON-3 (DIA-063 gate mandatory in dispatch and resume), lessons.md 2026-09-28 workflow lessons (DIA-217 gate applies to RESUME dispatches).
+
+## L20261210-exon-001 - a "disabled" predicate must know which schema generation it reads (DIA-261112-exon, 2026-12-10)
+
+- Symptom: the tool-coverage audit learned to skip agents carrying `disabled: true` (commit dddd18c6), which silently HID live V1 agents: the V1 `agent` block switch key is `disable`, not `disabled`, so a V1 entry with `disabled: true` was a LIVE agent. Only after the skip was scoped to the V2 `agents` block (commit 35a0458) did the audit stop under-reporting coverage gaps.
+- Rule: any filter keyed on a config "disabled" flag must first establish WHICH schema generation it is reading. A flag name that means OFF in one generation can be inert in the other, and an inert key makes the filter hide live objects instead of excluded ones.
+- Why irrecoverable: the diff shows the scoped predicate, not the inert-key reason it had to be scoped; the V1 key name is absent from the V2 tree.
+- Cross-reference: scripts/audit-agent-tool-coverage.sh, .opencode/learnings/external-patterns/2026-12-10-audit-agent-tool-coverage-disabled-agents.md, DIA-261110-03hs.
+
+## L20261210-exon-002 - openspec archive moves paths and breaks hardcoded test fixtures (DIA-261112-exon, 2026-12-10)
+
+- Symptom: scripts/__tests__/test-config-wiring.bats hardcoded `openspec/changes/<name>/tasks.md`; the archive commit (1e939840) moved that tree under `openspec/changes/archive/<date>-<name>/` and `make test-shell` went red on a test the archive diff never touched.
+- Rule: a fixture that points into `openspec/changes/` must resolve the LIVE path first, fall back to a SINGLE archive glob, and fail loudly - printing both probed paths when neither exists, plus the candidate matches when the glob is ambiguous. Never assert against the un-archived path directly.
+- Why irrecoverable: the archive commit message says nothing about the fixture; the breakage only appears as a red gate on an unrelated diff.
+- Cross-reference: scripts/__tests__/test-config-wiring.bats, DIA-261119-cbjr.
+
+## L20261210-exon-003 - prettier is non-convergent on a backticked span split across a lazy continuation line (2026-12-10)
+
+- Symptom: a markdown inline code span broken across two lines inside a `- [x]` list item makes `prettier --write` shift the indent 4 -> 2, `--check` still fail, and the next pass want column 0 - which terminates the list item and turns the evidence into an indented code block.
+- Rule: never split an inline code span across a line break inside a list item; put the whole span on one line. If the sentence then reads long, restructure the sentence rather than wrapping the span.
+- Distinct from L20260815-001 (indented code block inside a lazy continuation): same prettier non-idempotency family, different trigger.
+- Cross-reference: L20260815-001, L20260815-002 (whole-worktree format gate).
+
+## L20261210-exon-004 - the DIA-217 ticket gate blocks any dispatch citing a CLOSED ticket, and the procedural carve-out is shape-strict (2026-12-10)
+
+- Symptom: a "small fix" RESUME whose governing ticket had just been CLOSED was hard-blocked. Residual work after a closure needs a NEW ticket; neither the closed ticket nor a fresh one can be cited before it is OPEN.
+- Carve-out shape (not stated in AGENTS.md, which only names the literal invocation): the prompt AND the description must EACH be a single line with no backticks, no `$`, no newline, and only framing words outside quoted spans, with the literal `scripts/tickets new` at command position. A multi-line brief can NEVER use it, so ticket creation gets its own minimal dispatch, separate from the work brief.
+- Why irrecoverable: the shape constraint is enforced in the gate implementation, not in the written carve-out paragraph.
+- Cross-reference: L20261204-exon-001 (bookkeeping about a closed ticket is still gated), AGENTS.md section 2.3 carve-out paragraph, .opencode/plugins/delegation-observer.ts.
+
+## L20261210-exon-005 - the config-work routing gate fires on the literal config path, including inside the brief that writes the gate record (2026-12-10)
+
+- Symptom: a dispatch payload naming `.opencode/opencode.jsonc` is rejected unless a qualifying gate record already exists on disk for the governing ticket - so the lane that AUTHORS that record must not carry the literal path in its own payload (describe the target instead).
+- Qualifying record shape: within its first 20 lines it must name the ticket in a heading or a `Ticket:` field AND name the lane in a heading or a `Source:` value that OPENS with `ai-specialist`. A mid-sentence mention or a `Gate:` citation does not count.
+- Why irrecoverable: the record is a data artifact and the gate shows no hint of the two acceptance shapes; both had to be discovered by rejection.
+- Cross-reference: .opencode/plugins/lib/routing-gate.ts, L20261203-exon-002 (prose predicates prove existence, not truth).
+
+## L20261210-exon-006 - the tool-coverage audit's WARN mass is mostly information, not noise (2026-12-10)
+
+- Facts at the end of this cutover: after the disabled-agent skip the audit reports 340 -> 245 WARN lines, 14 agents audited, 0 HARD. The remaining 245 are per-tool `default=allow` rows for LIVE agents (tools covered only by the base policy); the five disabled built-ins accounted for exactly 95 rows (19 each).
+- Rule: a future "make the warnings go away" task must not blanket-deny live agents to silence them. A WARN here is a statement about default-allow coverage, not a defect count, and blanket denies would change real runtime behaviour to move a number.
+- Cross-reference: scripts/audit-agent-tool-coverage.sh, L20261210-exon-001.
