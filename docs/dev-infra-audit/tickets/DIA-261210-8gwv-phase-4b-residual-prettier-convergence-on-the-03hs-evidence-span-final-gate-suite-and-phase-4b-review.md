@@ -28,7 +28,7 @@ model: ""
 parent_session_id: ""
 attempts: 0
 lease_expires_at: "" # ISO-8601; set on DISPATCHED, cleared on COMPLETE
-files_touched: ["docs/dev-infra-audit/tickets/DIA-261110-03hs-update-docker-image-to-opencode-2-x-and-omo-slim-3-x.md", "docs/dev-infra-audit/tickets/DIA-261210-8gwv-phase-4b-residual-prettier-convergence-on-the-03hs-evidence-span-final-gate-suite-and-phase-4b-review.md"]
+files_touched: ["docs/dev-infra-audit/tickets/DIA-261110-03hs-update-docker-image-to-opencode-2-x-and-omo-slim-3-x.md", "docs/dev-infra-audit/tickets/DIA-261119-cbjr-s10b-group-12-cutover-retire-v1-service-full-gates-on-dev-v2-tag-merge.md", "docs/dev-infra-audit/tickets/DIA-261112-exon-opencode-version-migration-breaking-change-inventory-blockers-and-remove-or-adapt-rating.md", "openspec/changes/archive/2026-12-10-opencode-v2-migration/design.md", "openspec/changes/archive/2026-12-10-opencode-v2-migration/tasks.md", "scripts/__tests__/test-helper.bash", "scripts/__tests__/test-config-wiring.bats", "docs/dev-infra-audit/tickets/DIA-261210-8gwv-phase-4b-residual-prettier-convergence-on-the-03hs-evidence-span-final-gate-suite-and-phase-4b-review.md"]
 artifacts: ["docs/dev-infra-audit/tickets/DIA-261110-03hs-update-docker-image-to-opencode-2-x-and-omo-slim-3-x.md", "docs/dev-infra-audit/tickets/DIA-261210-8gwv-phase-4b-residual-prettier-convergence-on-the-03hs-evidence-span-final-gate-suite-and-phase-4b-review.md"]
 evidence: ["03hs span: first prettier --write reports '(unchanged)' and --check exits 0; second write also '(unchanged)' with the same sha1 a5c1e4b1adcff3d1272fbf072aafaa2dd882e93a - converged, not a single pass", "grep -n -B1 -A2 PROVEN on 03hs: lines 52-55 keep the span on line 54 and line 54 still carries the list-item continuation indent, so the evidence stays inside the - [x] item", "pnpm verify:format -> exit 0 ('All matched files use Prettier code style!')", "scripts/tickets rollup --check -> exit 0 ('rollup: counts already match - README unchanged'); only the two pre-existing row-order warnings"]
 
@@ -177,3 +177,66 @@ default=allow severity=HARD` + `1 agents audited, 1 gaps, 0 warnings`.
 
 No runtime agent config was touched (the rejected Variant B), and no ticket
 other than this one was edited.
+
+## UPDATE 2026-12-10 W4-H
+
+Phase 4B review findings, six items, one commit
+(`docs: close the Phase 4B review findings (W4-H)`). No runtime agent config, no
+container lifecycle command and no V1 volume was touched; no ticket was
+reopened (the epic and its four children stay `CLOSED`).
+
+- P1 (Major, Spec) - `DIA-261119-cbjr` box 12.3 was ticked for the FULL six-gate
+  set while `make test-harness` exited 2 (no engine) and `make test-infra` never
+  ran. Split: 12.3 ticks only what ran - `make test-config`, `make test-shell`,
+  `make test-typecheck` in-container plus the developer-reported host
+  `scripts/test-docker-smoke.sh` - and the two host-bound targets moved as an
+  UNCHECKED `[ ]` item into "Deferred to the host merge/tag runbook" with their
+  exact commands. One line records the accepted deviation: tasks.md 12.3 "all
+  exit 0; no step is skipped" is NOT satisfied in-container. Status stays
+  `CLOSED`; no other box changed.
+- P2 (Major, Spec) - the three corrections ADR 17 binds to the archive step had
+  never landed (the archive was a pure rename). In
+  `openspec/changes/archive/2026-12-10-opencode-v2-migration/`: `design.md:289`
+  now states the V1 volumes (`dev_state`, `dev_cache`, `pnpm_store`) plus their
+  image are RETAINED, UNMOUNTED, as the rollback snapshot until the branch is
+  merged and retired after the retention window; `design.md:67` (N3) and
+  `tasks.md:99` (task 1.8) now state the single-hostname `poetry-dev` contract
+  and name the landing commit `21c7114f`. Box states unchanged - nothing
+  retro-checked.
+- S2 (Minor, Standards) - `scripts/__tests__/test-helper.bash` hardcoded the two
+  display paths in three places. The namespace bootstrap now defines
+  `STALE_PATHS="/tmp/.X99-lock /tmp/.X11-unix/X99"` ONCE and exports it; both the
+  fake-Xvfb survivor loop and the `: >` seeding consume it, so a display-number
+  change cannot make the `STALE_STILL_PRESENT` assertion vacuous.
+  `dev-entrypoint.sh` untouched.
+- S3 (Minor, Standards) - the resolver's two loud-failure branches had no
+  committed pin. Extracted as `resolve_migration_tasks_md` in the same suite and
+  covered by two new cases over `$BATS_TEST_TMPDIR` trees with `REPO_ROOT`
+  pointed at them: no `tasks.md` anywhere -> exit 1 + `tasks.md not found;
+probed:`; two `*-opencode-v2-migration/tasks.md` matches -> exit 1 +
+  `ambiguous archived tasks.md`.
+- Nit S4 - `DIA-261110-03hs` said "the five unchecked build/smoke checkboxes" in
+  two places while all five are `[x]`; both now point at
+  `## UPDATE 2026-12-10 W4-C3 (closure)`.
+- Nit S5 - the epic evidence line said `CLOSED 291 -> 295`; annotated
+  `CLOSED 291 -> 296 (295 at the first rollup, refreshed to 296 by 5b1dda5)`.
+  Status untouched.
+
+Gate results (inside `poetry-dev`, hostname `poetry-dev`):
+
+- `make test-shell` -> exit 0 -> plan `1..721`, 721 ok, 0 not ok (was `1..719`;
+  the two resolver cases are the delta)
+- `pnpm verify:format` -> exit 0 -> `All matched files use Prettier code style!`
+- `openspec validate --all --strict` -> exit 0 -> `Totals: 60 passed, 0 failed
+(60 items)`
+- `scripts/tickets rollup --check` -> exit 0 -> `rollup: counts already match -
+README unchanged`; only the two pre-existing row-order warnings
+  (`DIA-260819-9oxi`, `DIA-260918-vsq8`)
+- targeted: `bats test-config-wiring.bats` -> plan `1..51`, 51 ok / 0 not ok (the
+  new cases are `ok 43` / `ok 44`); `bats dev-entrypoint.bats` -> 12 ok / 0 not
+  ok / 1 skip; the shared `STALE_PATHS` list was proven non-vacuous by planting
+  both paths inside the namespace and reading them back from a child shell.
+
+The W4-C2 claim in `DIA-261119-cbjr` that every remaining acceptance box is `[x]`
+is superseded by P1: the acceptance list now carries only what was actually
+verified, and the host-bound remainder sits unchecked in the deferral section.

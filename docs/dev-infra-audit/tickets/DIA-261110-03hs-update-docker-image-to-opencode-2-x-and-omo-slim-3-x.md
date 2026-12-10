@@ -44,8 +44,8 @@ tarball URL and no asset SHA256 digests remain. OmO slim is pinned at 3.0.7
 (`ARG OMO_VERSION=3.0.7`), declared at `.opencode/opencode.jsonc:655`, and
 `scripts/check-omo-version-sync.sh` is the pin-sync gate.
 
-Live remainder: the five unchecked build/smoke checkboxes under Verification.
-They must be executed from the dev container.
+Build/smoke checkboxes: all five under Verification are ticked - evidence in
+`## UPDATE 2026-12-10 W4-C3 (closure)` below.
 
 ## Verification
 
@@ -106,9 +106,8 @@ channel, and `.opencode/tui.json` no longer exists (the TUI surface was
 retired), so the pin-sync set is `Dockerfile.dev` + `.opencode/opencode.jsonc`
 checked by `scripts/check-omo-version-sync.sh`.
 
-Live remainder: the five unchecked build/smoke checkboxes above - image build on
-the supported architecture(s), a recreated container start, a bounded runtime
-smoke test, and the config/pin-sync validation.
+Build/smoke checkboxes: all five are ticked - evidence in
+`## UPDATE 2026-12-10 W4-C3 (closure)` below.
 
 ## UPDATE 2026-12-10 W4-B2
 

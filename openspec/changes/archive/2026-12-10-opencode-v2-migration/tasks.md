@@ -96,7 +96,7 @@ Translated to this file's groups:
       **Acceptance:** a mount/volume matrix shows zero overlap except the repo mount and `postgres`; `pwd` is `/workspace` in `dev` and `/workspace/.worktrees/opencode-v2` in `dev-v2`; each service reads its own `.opencode`; `dev` remains on V1 and untouched.
       **Gates:** host `docker compose config`, `docker volume ls` (host), `docker compose exec dev pwd`, `docker compose exec dev-v2 pwd`.
 
-- [ ] 1.8 N3 container detection: update `scripts/in-container.sh:11` to accept both `poetry-dev` and `poetry-dev-v2` via an explicit allowlist, and extend `scripts/__tests__/check-compose-config.bats` (it sources the detector and exercises the in-container path) plus the hostname mocks in `scripts/__tests__/check-stack-ready.bats` and `scripts/__tests__/compose-overrides.bats` where they assert the detector.
+- [ ] 1.8 N3 container detection: update `scripts/in-container.sh:11` to accept the single canonical hostname `poetry-dev` via an explicit allowlist (landed in `21c7114f`; the transitional `poetry-dev-v2` allowance was retired at the host switchover), and extend `scripts/__tests__/check-compose-config.bats` (it sources the detector and exercises the in-container path) plus the hostname mocks in `scripts/__tests__/check-stack-ready.bats` and `scripts/__tests__/compose-overrides.bats` where they assert the detector.
       **Blockers:** 1.1, 1.2.
       **Acceptance:** `docker compose exec dev-v2 bash -lc 'source scripts/in-container.sh && is_in_dev_container && echo ok'` exits 0; the same check inside `dev` still exits 0; the same check on the host returns non-zero; the extended bats suites pass.
       **Gates:** `make test-shell` (check-compose-config.bats, check-stack-ready.bats, compose-overrides.bats).

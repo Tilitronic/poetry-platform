@@ -60,29 +60,28 @@ host and are not reproducible from inside a container.
       `pnpm_store_v2` mounted on `poetry-dev` with ownership normalized to
       `1000:1000`, while the V1 rollback snapshot (`dev_state`, `dev_cache`,
       `pnpm_store`) plus `pgdata` are preserved intact and UNMOUNTED.
-- [x] 12.3 Full gate set on the promoted service: `make test-config`,
-      `make test-shell`, `make test-harness`, `make test-typecheck`,
-      `make test-infra`, `scripts/test-docker-smoke.sh`. DONE for every
-      in-container target and for the host docker smoke; the two host-only
-      engineering targets (`make test-harness`, `make test-infra`) are carried
-      by the runbook below because no container engine is reachable from here.
-      In-container set re-run by this lane at HEAD `71958e11` (2026-12-10),
-      exit codes verbatim:
+- [x] 12.3 In-container gate set on the promoted service: `make test-config`,
+      `make test-shell`, `make test-typecheck` plus the host-run
+      `scripts/test-docker-smoke.sh`. In-container set re-run by this lane at
+      HEAD `71958e11` (2026-12-10), exit codes verbatim:
 
       make test-config     -> exit 0 (52 PASS lines; "ok: OMO pins aligned at
                               3.0.7"; "validate-plugin-structure.sh: all
                               structural gates PASS")
       make test-shell      -> exit 0 (1..716, 716 ok, 0 not ok)
       make test-typecheck  -> exit 0 (no output)
-      make test-harness    -> exit 2 - NOT an assertion failure: no container
-                              engine in this container (docker binary absent, no
-                              /var/run/docker.sock); see the W4-C2 update
 
       Host leg (developer-reported host run, 2026-12-09):
       `bash scripts/test-docker-smoke.sh` -> exit 0, including every W4-A3
       cutover assertion - `opencode` 2.3.2, `check-pin-sync` 4 ok / 0 fail /
       0 skip, `check-omo-version-sync` 3.0.7, the three handwritten V2 plugins
       loaded under Bun, and the three V2 volumes writable by `dev`.
+
+      Accepted deviation (developer-directed 2026-12-10): DIA-261119-cbjr is CLOSED with 12.1/12.4/12.5 and the two host-bound 12.3 targets deferred to the host runbook; tasks.md 12.3 "all exit 0; no step is skipped" is NOT satisfied in-container and is tracked there.
+
+      The two host-bound targets (`make test-harness`, `make test-infra`) stay
+      unchecked and are carried by the runbook below: no container engine is
+      reachable from inside this container.
 
 - [x] Dual-container split retired: no `dev-v2` service, no `v2` profile, no
       `_PORT_V2` / `_V2` interpolation hooks, no 9100/8100/3100 host ports.
@@ -131,6 +130,17 @@ to the closure state) plus the exact commands for the host run.
       `poetry-platform-dev:2.3.2` image id, the snapshot path of the V1
       rollback volumes, their current state (preserved, unmounted), and the
       rollback window after which they are retired.
+
+- [ ] 12.3 (host-bound targets) Full gate set on the promoted service, host
+      leg: `make test-harness`, `make test-infra`. (NOT RUN in-container: the
+      recipe drives `compose exec` through the engine adapter, and
+      `make test-harness` exits 2 here with `docker: command not found` - no
+      engine binary and no socket inside this container; `make test-infra`
+      never ran.)
+      Commands (host, container engine required):
+
+      make test-harness
+      make test-infra
 
 - [ ] 12.4 Migration branch merged; then the `dev_v2` worktree, the V2 image
       leftovers and - after the retention window - `dev_cache` / `dev_state` /

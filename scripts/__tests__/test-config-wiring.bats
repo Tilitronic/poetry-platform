@@ -48,6 +48,30 @@ require_analyzer_docs() {
   printf '# analyzer\ndeny-first bash contract.\n' > "$tree/.opencode/agents/analyzer.md"
 }
 
+# resolve_migration_tasks_md: echoes the migration tasks.md under $REPO_ROOT.
+# Resolve instead of hardcoding: closing the campaign archives the change
+# directory, which moves tasks.md out of openspec/changes/. Both loud-failure
+# branches are pinned by the negative cases below; the function reads the
+# REPO_ROOT global so a fixture tree can stand in for the real repo.
+resolve_migration_tasks_md() {
+  local tasks_md="$REPO_ROOT/openspec/changes/opencode-v2-migration/tasks.md"
+  if [ ! -f "$tasks_md" ]; then
+    local archived=("$REPO_ROOT"/openspec/changes/archive/*-opencode-v2-migration/tasks.md)
+    if [ ! -e "${archived[0]}" ]; then
+      echo "tasks.md not found; probed:" >&2
+      echo "  $REPO_ROOT/openspec/changes/opencode-v2-migration/tasks.md" >&2
+      echo "  $REPO_ROOT/openspec/changes/archive/*-opencode-v2-migration/tasks.md" >&2
+      return 1
+    fi
+    if [ "${#archived[@]}" -ne 1 ]; then
+      echo "ambiguous archived tasks.md, expected exactly one match: ${archived[*]}" >&2
+      return 1
+    fi
+    tasks_md="${archived[0]}"
+  fi
+  printf '%s\n' "$tasks_md"
+}
+
 @test "test-config wiring: Makefile references the new agent-name validator and not the deleted handoff validator" {
   # Each new validator must appear in the test-config target body. The recipe
   # line form is `bash scripts/<name>.sh` (same shape as validate-opencode-config.sh).
@@ -1130,23 +1154,8 @@ JSONC
   # reported below: declare it or reword the mention, either way every named
   # make gate must exist.
   local group1 targets t missing=""
-  # Resolve instead of hardcoding: closing the campaign archives the change
-  # directory, which moves tasks.md out of openspec/changes/.
-  local tasks_md="$REPO_ROOT/openspec/changes/opencode-v2-migration/tasks.md"
-  if [ ! -f "$tasks_md" ]; then
-    local archived=("$REPO_ROOT"/openspec/changes/archive/*-opencode-v2-migration/tasks.md)
-    if [ ! -e "${archived[0]}" ]; then
-      echo "tasks.md not found; probed:" >&2
-      echo "  $REPO_ROOT/openspec/changes/opencode-v2-migration/tasks.md" >&2
-      echo "  $REPO_ROOT/openspec/changes/archive/*-opencode-v2-migration/tasks.md" >&2
-      return 1
-    fi
-    if [ "${#archived[@]}" -ne 1 ]; then
-      echo "ambiguous archived tasks.md, expected exactly one match: ${archived[*]}" >&2
-      return 1
-    fi
-    tasks_md="${archived[0]}"
-  fi
+  local tasks_md
+  tasks_md="$(resolve_migration_tasks_md)" || return 1
   group1="$(awk '/^## 1\./{f=1} /^## 2\./{f=0} f' "$tasks_md")"
   targets="$(grep -oE '`make [a-z0-9-]+`' <<<"$group1" | tr -d '\`' | sed 's/^make //' | sort -u)"
   [ -n "$targets" ] || {
@@ -1160,6 +1169,29 @@ JSONC
     echo "tasks.md group 1 names make target(s) the Makefile does not declare:$missing" >&2
     return 1
   }
+}
+
+@test "gate wiring: no tasks.md anywhere fails loudly with the probed paths (tasks.md 1.6 resolver)" {
+  local tree="$BATS_TEST_TMPDIR/no-tasks-md"
+  mkdir -p "$tree/openspec/changes"
+  REPO_ROOT="$tree"
+  run resolve_migration_tasks_md
+  assert_status 1
+  assert_output_contains "tasks.md not found; probed:"
+  assert_output_contains "$tree/openspec/changes/opencode-v2-migration/tasks.md"
+}
+
+@test "gate wiring: two archived migration tasks.md matches fail loudly as ambiguous (tasks.md 1.6 resolver)" {
+  local tree="$BATS_TEST_TMPDIR/two-archived"
+  local d
+  for d in 2026-12-10-opencode-v2-migration 2026-12-11-opencode-v2-migration; do
+    mkdir -p "$tree/openspec/changes/archive/$d"
+    : > "$tree/openspec/changes/archive/$d/tasks.md"
+  done
+  REPO_ROOT="$tree"
+  run resolve_migration_tasks_md
+  assert_status 1
+  assert_output_contains "ambiguous archived tasks.md"
 }
 
 # ---------------------------------------------------------------------------

@@ -541,22 +541,29 @@ _build_ns_script() {
 set -euo pipefail
 mount -t tmpfs tmpfs /run
 mount -t tmpfs tmpfs /tmp
+# Single source for the two display paths the entrypoint must clear
+# (dev-entrypoint.sh:53). Exported because the fake Xvfb is a CHILD process;
+# both it and the seeding branch below consume the same list, so a display
+# number change cannot leave the STALE_STILL_PRESENT assertion vacuous.
+STALE_PATHS="/tmp/.X99-lock /tmp/.X11-unix/X99"
+export STALE_PATHS
 mkdir -p /run/secrets /tmp/fakebin
 cat > /tmp/fakebin/Xvfb <<'FAKEXVFB'
 #!/usr/bin/env bash
 # Record the invocation, then flag any display file the entrypoint failed to
 # clear - a real Xvfb aborts while /tmp/.X99-lock still exists.
 printf '%s\n' "$*" >> /tmp/fake-xvfb.log
-for f in /tmp/.X99-lock /tmp/.X11-unix/X99; do
+for f in $STALE_PATHS; do
   [ -e "$f" ] && printf 'STALE_STILL_PRESENT=%s\n' "$f" >> /tmp/fake-xvfb.log
 done
 FAKEXVFB
 chmod +x /tmp/fakebin/Xvfb
 if [ -n "${NS_XVFB_LOCK:-}" ]; then
-  mkdir -p /tmp/.X11-unix
-  : > /tmp/.X11-unix/X99
-  # the SIGKILLed-stop leftover: lock without a live display behind it
-  : > /tmp/.X99-lock
+  for f in $STALE_PATHS; do
+    mkdir -p "${f%/*}"
+    # the SIGKILLed-stop leftover: display files with no live Xvfb behind them
+    : > "$f"
+  done
 fi
 export PATH="/tmp/fakebin:$PATH"
 exec "$@"
