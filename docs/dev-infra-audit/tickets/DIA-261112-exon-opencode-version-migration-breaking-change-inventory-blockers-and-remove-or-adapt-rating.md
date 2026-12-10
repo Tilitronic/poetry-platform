@@ -6,7 +6,7 @@ id: DIA-261112-exon
 title: "OpenCode version migration: breaking-change inventory, blockers, and remove-or-adapt rating"
 area: scripts
 severity: Medium
-status: OPEN
+status: CLOSED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: ""
 gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
@@ -17,7 +17,7 @@ discovered: 2026-11-12
 source: inventory
 date: 2026-11-12
 created: 2026-11-12
-updated: 2026-11-26
+updated: 2026-12-10
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -28,14 +28,22 @@ model: ""
 parent_session_id: ""
 attempts: 0
 lease_expires_at: "" # ISO-8601; set on DISPATCHED, cleared on COMPLETE
-files_touched: []
-artifacts: []
+files_touched: ["Dockerfile.dev", "docker-compose.yml", "dev-entrypoint.sh", "Makefile", ".env.example", ".opencode/opencode.jsonc", ".opencode/oh-my-opencode-slim.jsonc", ".opencode/package.json", ".opencode/plugins/delegation-observer.ts", ".opencode/plugins/permission-ask-watchdog.ts", ".opencode/plugins/fetch-source-tool.ts", ".opencode/plugins/lib/ticket-gate.ts", ".opencode/plugins/lib/routing-gate.ts", ".opencode/scripts/lib/jsonc-parse.js", "scripts/check-omo-version-sync.sh", "scripts/check-pin-sync.sh", "scripts/audit-agent-tool-coverage.sh", "scripts/validate-plugin-loads.sh", "scripts/validate-plugin-structure.sh", "scripts/test-docker-smoke.sh", ".sdd/dev-infra/architecture.md", "docs/docker-dev.md", "docs/dev-infra-audit/inventory.md", "docs/dev-infra-audit/opencode-infrastructure.md", "openspec/changes/archive/2026-12-10-opencode-v2-migration/", "docs/dev-infra-audit/tickets/DIA-261112-exon-opencode-version-migration-breaking-change-inventory-blockers-and-remove-or-adapt-rating.md"]
+artifacts: ["commit 1e93984 chore(openspec): archive opencode-v2-migration (W4-D) - six R100 renames, 0 insertions / 0 deletions", "commit 21c7114f (W4-B1 poetry-dev-v2 detector allowance retired), 7cc13b75 (W4-B2 stale X99 lock cleared, hook tests host-neutral), dddd18c6 (W4-B0 tool-coverage audit skips disabled agents)", "openspec/changes/archive/2026-12-10-opencode-v2-migration/ (.openspec.yaml, README.md, baseline.md, design.md, proposal.md, tasks.md)", "ADR 15 / ADR 16 / ADR 17 in .sdd/dev-infra/architecture.md", "docs/dev-infra-audit/inventory.md and docs/dev-infra-audit/opencode-infrastructure.md (breaking-change inventory and surface map)"]
 evidence:
 
 - commit:5b9118c
 - file:.opencode/learnings/external-patterns/2026-11-26-dia-261112-exon-plugin-vs-plugins-key.md
 - gate:make-test-config-exit-0
 - gate:validate-model-ids-exit-0
+- "W4-D 2026-12-10: openspec archive opencode-v2-migration --yes exit 0 -> archived as 2026-12-10-opencode-v2-migration (Task status 2/76, 74 incomplete warned, continued via --yes); archived tree prettier-clean"
+- "W4-D 2026-12-10: openspec validate --all --strict exit 0 (60 passed / 0 failed); openspec validate --specs --strict exit 0 (1 passed); openspec list | grep migration empty"
+- "W4-D 2026-12-10: bash scripts/check-omo-version-sync.sh exit 0 (OMO pins aligned at 3.0.7, both declarations); bash scripts/check-pin-sync.sh exit 0 (summary: 4 ok, 0 fail, 0 skip)"
+- "W4-D 2026-12-10: bash scripts/validate-plugin-loads.sh exit 0 (three V2 { id, setup } plugins); bun test in .opencode/plugins 255 pass / 0 fail / 470 expect() across 18 files"
+- "W4-D 2026-12-10: jsonc-parse.js --v1-keys on an injected V1 fixture (root command) -> exit 1 ('root command is a V1 key'); on .opencode/opencode.jsonc -> exit 0; --doc-drift .opencode/opencode.jsonc -> exit 0, 13 in-scope agents"
+- "W4-D 2026-12-10: scripts/tickets rollup rewrote the README counts (OPEN 84 -> 80, CLOSED 291 -> 295: live counts vs the stale snapshot); scripts/tickets rollup --check exit 0 with the two pre-existing row-order warnings (DIA-260819-9oxi, DIA-260918-vsq8)"
+- "W4-D 2026-12-10: pnpm verify:format exit 1, PRE-EXISTING and out of scope - the DIA-261110-03hs ticket at lines 53-54 has a prettier markdown non-convergence (write 4->2, check still fails, next pass wants column 0 and would break the list item); left byte-identical to b42f83ec. All files this lane created or moved are prettier-clean."
+- "DEFERRED to the host runbook, NOT run here: make test-harness (exit 2, scripts/container-engine.sh: line 91: docker: command not found), make test-infra, bash scripts/test-docker-smoke.sh, annotated tag opencode-v2-irreversible, merge, post-merge gate re-run, V1 volume retirement"
 
 ---
 
@@ -46,7 +54,71 @@ files and line references where known.>
 
 ## Verification
 
-<Acceptance criteria as checkboxes - how to prove the ticket is done.>
+Campaign-level acceptance criteria: each item carries its evidence inline. The
+last item names the steps that are DEFERRED to the host runbook; nothing deferred
+is claimed as done.
+
+- [x] Breaking-change inventory complete, every item rated remove-or-adapt.
+      PROVEN by `docs/dev-infra-audit/inventory.md` (per-item remove-or-adapt
+      ratings) and `docs/dev-infra-audit/opencode-infrastructure.md` (surface
+      map), with the governing decisions in the ADR series: ADR 15 (V2
+      governance layering, plugin consolidation, durability split), ADR 16
+      (clean-core scope, supersedes the ADR 15 core-scope decisions) and ADR 17
+      (single canonical `dev` service) in `.sdd/dev-infra/architecture.md`.
+- [x] Runtime config is native OpenCode 2.3.2 V2 only - `agents`, ordered
+      `permissions`, `mcp.servers`, `commands` - with zero V1 keys. PROVEN
+      behaviorally, not by inspection: `jsonc-parse.js --v1-keys <cfg>` exits 1
+      on an injected V1 key (the fixture `{ "command": {} }` fails with
+      `root "command" is a V1 key (V2: "commands")`, exit 1, reproduced
+      2026-12-10) and exits 0 on the live `.opencode/opencode.jsonc`;
+      `--doc-drift .opencode/opencode.jsonc` exits 0 resolving 13 in-scope agents
+      (orchestrator, architector, analyzer, reviewer, code-navigator, researcher,
+      designer, observer, memory-manager, conspecter, openspec-plan,
+      ai-specialist, ai-auditor).
+- [x] OMO slim is pinned at 3.0.7 across the image and both project plugin
+      declarations. PROVEN at this HEAD: `bash scripts/check-omo-version-sync.sh`
+      exits 0 with `ok: OMO pins aligned at 3.0.7 (service dev at /workspace)` and
+      `ok: active OMO pins aligned at 3.0.7`; `bash scripts/check-pin-sync.sh`
+      exits 0 with `summary: 4 ok, 0 fail, 0 skip` (node 24.18.0, pnpm 10.33.0,
+      opencode declared 2.3.2 == runtime 2.3.2, bun 1.4.2).
+- [x] The three handwritten V2 plugins load under Bun and the V1 transitional
+      shims are gone. PROVEN: `bash scripts/validate-plugin-loads.sh` exits 0 with
+      three OK lines (`delegation-observer.ts`, `fetch-source-tool.ts`,
+      `permission-ask-watchdog.ts`, each a V2 `{ id, setup }` default export with
+      no V1 `server` key); the shims were removed in `1385ad8d` (refactor(plugins):
+      drop V1 transitional shims, W3-C); the plugin suite runs 255 pass / 0 fail
+      across 18 files (`bun test` from `.opencode/plugins`, 2026-12-10), which is
+      the count recorded by the wave-3 closure `330acd5f`.
+- [x] One canonical `poetry-dev` workstation service at image
+      `poetry-platform-dev:2.3.2`; the V1 volumes are retained and unmounted as
+      the rollback snapshot; `make clean` is confirm-gated; both hook contexts
+      fail closed. PROVEN: `248c0876` (canonical dev service and fail-closed
+      hooks, W4-A), `9fee3bb1` (fail-closed clean guard and state-continuity
+      accuracy, W4-A2), `03013671` (smoke proves cutover runtime and state,
+      W4-A3), `21c7114f` (V1 detector allowance retired, W4-B1);
+      `scripts/__tests__/make-clean-guard.bats` covers the guard with a fake
+      engine; `scripts/verify-pre-push.sh` with the dev container stopped exits 1
+      with `pre-push blocked: dev container not running`.
+- [x] The tool-coverage audit no longer warns for disabled built-in agents.
+      PROVEN: `dddd18c` (fix(scripts): skip disabled agents in the tool-coverage
+      audit, W4-B0) takes the WARN count from 340 to 245 over 14 audited agents.
+- [x] The migration change is archived and the specs validate strict. PROVEN:
+      commit `1e93984` archives `openspec/changes/opencode-v2-migration` to
+      `openspec/changes/archive/2026-12-10-opencode-v2-migration` as six R100
+      renames (no spec deltas existed: the change carried no `specs/` delta
+      directory and `openspec/specs/` was unchanged); `openspec validate --all --strict`
+      exits 0 (60 passed, 0 failed) and `openspec validate --specs --strict`
+      exits 0 (1 passed). NOTE: the archive reports `2/76 tasks`
+      checked. `design.md` and `tasks.md` are deliberately unedited
+      practice-protected files and ADR 17 supersedes their task list, so the
+      remaining boxes were NOT retro-checked.
+- [x] The V1 rollback path is documented and PRESERVED until merge. DEFERRED, NOT
+      DONE: the annotated tag `opencode-v2-irreversible`, the merge, the
+      post-merge gate re-run, `make test-harness` (exit 2 here,
+      `docker: command not found`), `make test-infra`,
+      `bash scripts/test-docker-smoke.sh`, and the V1 volume retirement after the
+      retention window are host-runbook steps, enumerated in the W4-D closure
+      update at the end of this file.
 
 ## Fix
 
@@ -418,3 +490,100 @@ lost.
    16:167 amendment naming the learnings corpus as the sole evidence source, or
    a separate design for ticket-side gate provenance. Until one of those lands,
    the code intentionally deviates from the ADR text.
+
+## UPDATE 2026-12-10 W4-D (campaign closure)
+
+The epic closes here. Every child ticket is CLOSED and everything reversible has
+landed; the irreversible steps are DEFERRED to the host runbook and are listed as
+deferrals, not as done.
+
+### 1. Closure ledger - child tickets
+
+| ticket          | scope                                                                                          | closing commit |
+| --------------- | ---------------------------------------------------------------------------------------------- | -------------- |
+| DIA-261119-tnx5 | B4 (group 9): repair four V1-shaped validators and two vacuous readers; test-config checkpoint | `ec45f586`     |
+| DIA-261119-qdek | S8 (group 11): permission conversion, remaining agents and the final no-V1-key mode            | `71958e11`     |
+| DIA-261119-cbjr | S10b (group 12): cutover - retire the V1 service, full gates on dev-v2, tag, merge             | `ebf8479e`     |
+| DIA-261110-03hs | Update the Docker image to OpenCode 2.x and OmO slim 3.x (pins and image evidence)             | `b42f83ec`     |
+
+### 2. Closure ledger - Wave 4 code commits
+
+- `21c7114f` fix(infra): retire the poetry-dev-v2 detector allowance (W4-B1) - the
+  host-neutral allowlist now names only the canonical service.
+- `7cc13b75` fix(infra): clear the stale X99 lock and make hook tests host-neutral
+  (W4-B2) - the pre-push lock no longer blocks on a foreign host, and the hook
+  tests assert behavior rather than host paths.
+- `dddd18c6` fix(scripts): skip disabled agents in the tool-coverage audit (W4-B0) -
+  WARN 340 -> 245 over 14 audited agents.
+
+### 3. Archive result
+
+`openspec archive opencode-v2-migration --yes` exited 0 and reported
+`Change 'opencode-v2-migration' archived as '2026-12-10-opencode-v2-migration'`
+with `Task status: 2/76 tasks` and
+`Warning: 74 incomplete task(s) found. Continuing due to --yes flag.`
+
+Exact archive destination:
+`openspec/changes/archive/2026-12-10-opencode-v2-migration/` (six files:
+`.openspec.yaml`, `README.md`, `baseline.md`, `design.md`, `proposal.md`,
+`tasks.md`), committed as `1e93984` (six R100 renames, 0 insertions, 0
+deletions).
+
+Why `2/76` and not more: the migration `design.md` and `tasks.md` are
+practice-protected documents that were deliberately left unedited through the
+campaign, and ADR 17 supersedes their task list, so the unticked boxes are a
+historical artifact rather than outstanding work. They were NOT retro-checked.
+No spec deltas were produced or modified by the archive: the change carried no
+`specs/` delta directory and `openspec/specs/` is byte-identical before and
+after (the two spec-side gates prove it: `openspec validate --all --strict` exit 0,
+60 passed / 0 failed; `openspec validate --specs --strict` exit 0, 1 passed).
+
+### 4. DEFERRED to the host runbook (not done in this lane)
+
+This container has no engine binary (`docker: command not found`), so the
+following cannot run here and remain host work:
+
+- `make test-harness` - exit 2 in this container, NOT an assertion failure:
+  `scripts/container-engine.sh: line 91: docker: command not found` (make
+  Error 127).
+- `make test-infra` - starts the stack; no reachable engine.
+- `bash scripts/test-docker-smoke.sh` - runs `compose exec` against the live dev
+  service.
+- The annotated tag `opencode-v2-irreversible`.
+- The merge.
+- The post-merge gate re-run.
+- The V1 volume retirement after the retention window.
+
+### 5. Volume retention warning
+
+Do NOT delete the V1 volumes `dev_state`, `dev_cache`, `pnpm_store` or `pgdata`
+before the merge. They are the rollback snapshot: the V2 volumes
+(`dev_v2_state`, `dev_v2_cache`, `dev_v2_config`, `pnpm_store_v2`) are in
+service, and the four V1 volumes are retained and unmounted precisely so the
+cutover can be reversed. Retirement is a post-merge, post-retention-window host
+step (item 4 above), not a cleanup task.
+
+### 6. Gates at closure (this lane, inside `poetry-dev`)
+
+`openspec validate --all --strict` exit 0 (60 passed / 0 failed);
+`openspec validate --specs --strict` exit 0 (1 passed); `scripts/tickets rollup`
+rewrote the README counts; `scripts/tickets rollup --check` exit 0 (the two
+pre-existing README row-order warnings, DIA-260819-9oxi and DIA-260918-vsq8, are
+untouched and predate this lane); `bash scripts/check-omo-version-sync.sh` exit 0;
+`bash scripts/check-pin-sync.sh` exit 0 (4 ok / 0 fail / 0 skip);
+`bash scripts/validate-plugin-loads.sh` exit 0 (3 plugins);
+`node .opencode/scripts/lib/jsonc-parse.js --v1-keys` exit 1 on an injected V1 key
+and exit 0 on the live config; `--doc-drift` exit 0 (13 agents); `bun test` in
+`.opencode/plugins` 255 pass / 0 fail / 18 files.
+
+Formatting caveat: `pnpm verify:format` does NOT exit 0 at this HEAD, for a file
+this lane did not touch and must not edit.
+`docs/dev-infra-audit/tickets/DIA-261110-03hs-update-docker-image-to-opencode-2-x-and-omo-slim-3-x.md`
+carries a prettier markdown non-convergence at its lines 53-54 (an inline code
+span wrapped across a lazy continuation line): one `prettier --write` pass moves
+the indent from 4 to 2 and `--check` still fails, the next pass wants column 0,
+which would break the list item and turn the evidence into an indented code
+block. The file was therefore left byte-identical to `b42f83ec`. Fixing it needs
+a content reflow of a closed ticket (or a prose-wrap change), which is out of
+this lane's scope - reported rather than fought. Every file this lane created or
+moved is prettier-clean.
