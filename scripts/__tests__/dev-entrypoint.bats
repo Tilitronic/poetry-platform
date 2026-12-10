@@ -80,10 +80,12 @@ load test-helper
   run_entrypoint_xvfb_ns bash -c 'sleep 0.2; printf "DISPLAY=[%s]\nXVFB_LOG=[%s]\n" "$DISPLAY" "$(cat /tmp/fake-xvfb.log 2>/dev/null)"'
 
   assert_status 0
-  # the lock check was removed: the entrypoint rm -f's a stale lock (crashed
-  # container) unconditionally, so Xvfb must still start with the lock present
+  # a SIGKILLed `podman stop` + `start` on the same container leaves
+  # /tmp/.X99-lock behind; the entrypoint rm -f's BOTH it and the socket
+  # unconditionally, so neither may exist when Xvfb is launched
   assert_output_contains "DISPLAY=[:99.0]"
   assert_output_contains "XVFB_LOG=[:99 -screen 0 1024x768x24 -ac -noreset]"
+  assert_output_not_contains "STALE_STILL_PRESENT"
 }
 
 @test "dev-entrypoint: does not start Xvfb when Xvfb is not installed" {

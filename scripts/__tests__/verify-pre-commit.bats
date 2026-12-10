@@ -279,7 +279,7 @@ FAKELS
   [ "$output" = "0" ]
 }
 
-@test "verify-pre-commit: keeps lint-staged at /workspace when committing from the main worktree" {
+@test "verify-pre-commit: keeps lint-staged at the repo root when committing from the main worktree" {
   install_container_fakes
 
   # main-worktree context: hook cwd is the repo root (what git hands it)
@@ -288,8 +288,10 @@ FAKELS
   assert_status 0
   assert_output_contains "running inside dev container"
   assert_output_contains "autofix passed"
-  # unchanged behavior: the main worktree still runs lint-staged at /workspace
-  assert_file_contains "$NPX_LOG" "npx cwd=/workspace"
+  # unchanged behavior: the main worktree still runs lint-staged at the repo
+  # root (the hook resolves it, so the assertion holds on a host checkout too,
+  # not only where the repo happens to be mounted at /workspace)
+  assert_file_contains "$NPX_LOG" "npx cwd=$REPO_ROOT"
 }
 
 @test "verify-pre-commit: host dispatch still runs exactly one lint-staged invocation for a linked-worktree commit" {

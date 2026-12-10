@@ -45,10 +45,12 @@ fi
 #   -noreset  keep the display alive across client disconnect/restarts
 # The lock file is cleared unconditionally: in a fresh container it does not
 # exist (rm -f is a no-op), and after a crashed container it would otherwise
-# make the old lock check skip Xvfb entirely. Each container has its own /tmp,
+# make the old lock check skip Xvfb entirely - as when a SIGKILLed `stop` plus
+# a `start` on the same container leaves /tmp/.X99-lock behind with the socket
+# already gone. Each container has its own /tmp,
 # so there is no host Xvfb to conflict with.
 if command -v Xvfb >/dev/null 2>&1; then
-  rm -f /tmp/.X11-unix/X99
+  rm -f /tmp/.X99-lock /tmp/.X11-unix/X99
   Xvfb :99 -screen 0 1024x768x24 -ac -noreset >/dev/null 2>&1 &
   export DISPLAY=:99.0
 fi

@@ -60,7 +60,7 @@ evidence; a box is ticked only where that evidence exists.
       `opencode v2.3.2`.
 - [x] 2.1 OMO 3.0.7 present and loaded from the npm cache:
       `msg="loading plugin" id=oh-my-opencode-slim@3.0.7
-    entrypoint=file:///home/dev/.cache/opencode/npm/oh-my-opencode-slim@3.0.7/1795196519910/node_modules/oh-my-opencode-slim/dist/server/index.js`
+entrypoint=file:///home/dev/.cache/opencode/npm/oh-my-opencode-slim@3.0.7/1795196519910/node_modules/oh-my-opencode-slim/dist/server/index.js`
       in `/home/dev/.local/share/opencode/log/opencode.log`; the OMO log
       `/home/dev/.local/share/opencode/log/oh-my-opencode-slim.20261207T173740-953325.log`
       carries `[v2] build info {"version":"3.0.7","buildTime":"2026-11-04T19:10:20.044Z"}`

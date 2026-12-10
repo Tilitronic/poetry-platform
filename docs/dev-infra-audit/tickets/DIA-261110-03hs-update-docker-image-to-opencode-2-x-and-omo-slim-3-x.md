@@ -79,3 +79,39 @@ checked by `scripts/check-omo-version-sync.sh`.
 Live remainder: the five unchecked build/smoke checkboxes above - image build on
 the supported architecture(s), a recreated container start, a bounded runtime
 smoke test, and the config/pin-sync validation.
+
+## UPDATE 2026-12-10 W4-B2
+
+Live-switchover defect fixes plus the formatting gate. No `.opencode/` path is
+touched by this commit.
+
+1. `dev-entrypoint.sh` stale X99 lock: the Xvfb launch block now runs
+   `rm -f /tmp/.X99-lock /tmp/.X11-unix/X99`. A SIGKILLed `podman stop`
+   followed by a `start` on the same container left `/tmp/.X99-lock` behind
+   while the socket was gone, so `Xvfb :99` refused the display. The comment
+   block above that line now names the case.
+2. `scripts/__tests__/dev-entrypoint.bats`: the stale-lock case was hardened.
+   Its namespace fixture (`test-helper.bash`) now creates BOTH stale paths and
+   the recording fake Xvfb flags any survivor as `STALE_STILL_PRESENT=...`; the
+   test asserts neither survives. Verified RED against the pre-fix line
+   (`not ok 6 ... STALE_STILL_PRESENT=/tmp/.X99-lock`).
+3. `scripts/__tests__/verify-pre-commit.bats`: the main-worktree in-container
+   case asserted the literal `npx cwd=/workspace`, which only holds where the
+   repo is mounted at `/workspace`. The hook resolves
+   `git rev-parse --show-toplevel`; `/workspace` is only the last-resort
+   fallback, so the assertion is now `npx cwd=$REPO_ROOT` and the test name
+   states the real contract (lint-staged runs at the repo root).
+4. Formatting: the ticket
+   `DIA-261119-xy1n-s6-group-2-probe-matrix-on-dev-v2-omo-ponytail-envsitter-pins-permission-surfaces-path-api.md`
+   was re-formatted with `npx prettier --write` (formatting only, no content
+   edit).
+
+Gate results (inside `poetry-dev`):
+
+- `make test-shell` -> exit 0 -> `1..715`, 715 ok, 0 not ok
+- `pnpm verify:format` -> exit 0 -> `All matched files use Prettier code style!`
+- `make test-config` -> exit 0 -> 51 PASS lines
+- `scripts/tickets rollup --check` -> exit 0 -> `rollup: counts already match - README unchanged`
+
+The `status:` line and the acceptance checkboxes are deliberately unchanged -
+a separate closure lane owns them.

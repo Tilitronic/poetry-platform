@@ -544,12 +544,19 @@ mount -t tmpfs tmpfs /tmp
 mkdir -p /run/secrets /tmp/fakebin
 cat > /tmp/fakebin/Xvfb <<'FAKEXVFB'
 #!/usr/bin/env bash
+# Record the invocation, then flag any display file the entrypoint failed to
+# clear - a real Xvfb aborts while /tmp/.X99-lock still exists.
 printf '%s\n' "$*" >> /tmp/fake-xvfb.log
+for f in /tmp/.X99-lock /tmp/.X11-unix/X99; do
+  [ -e "$f" ] && printf 'STALE_STILL_PRESENT=%s\n' "$f" >> /tmp/fake-xvfb.log
+done
 FAKEXVFB
 chmod +x /tmp/fakebin/Xvfb
 if [ -n "${NS_XVFB_LOCK:-}" ]; then
   mkdir -p /tmp/.X11-unix
   : > /tmp/.X11-unix/X99
+  # the SIGKILLed-stop leftover: lock without a live display behind it
+  : > /tmp/.X99-lock
 fi
 export PATH="/tmp/fakebin:$PATH"
 exec "$@"
@@ -662,8 +669,9 @@ run_entrypoint_ns() {
 # (the host /tmp/.X11-unix is a read-only mount here, so the lock file cannot
 # be created from outside) and plants a recording fake Xvfb INSIDE the
 # namespace. The fake logs its invocation to /tmp/fake-xvfb.log; tests read it
-# back by cat-ing it from the exec'd command's stdout. Lock controlled via
-# NS_XVFB_LOCK (non-empty => /tmp/.X11-unix/X99 pre-created).
+# back by cat-ing it from the exec'd command's stdout. Stale display state
+# controlled via NS_XVFB_LOCK (non-empty => /tmp/.X11-unix/X99 and
+# /tmp/.X99-lock pre-created, the SIGKILLed-stop state).
 run_entrypoint_xvfb_ns() {
   require_unshare
   unset DISPLAY
