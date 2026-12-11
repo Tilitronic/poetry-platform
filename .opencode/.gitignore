@@ -1,0 +1,7 @@
+# package.json is TRACKED on purpose (DIA-261204-l2kw): .opencode is its own
+# dependency tree, and an uncommitted manifest left fresh clones/worktrees with
+# no plugin SDK. The lockfile and node_modules stay local.
+node_modules
+package-lock.json
+bun.lock
+.gitignore

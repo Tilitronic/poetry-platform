@@ -1,181 +1,688 @@
 {
   "$schema": "https://opencode.ai/config.json",
+
   // ---------------------------------------------------------------------------
   // Project-level opencode config for poetry-platform-monorepo.
   // Duplicated from global config for team sharing — each evolves independently.
   // All files in .opencode/ and prompts/ are version-controlled for team sharing.
+  //
+  // DIA-261119-yuv6 (wave 3): 100% native OpenCode 2.3.2 V2 schema. The V1
+  // `agent` / `permission` / flat-`mcp` forms are gone; this file carries only
+  // `agents`, ordered `permissions` arrays and `mcp.servers`. Do NOT reintroduce
+  // a singular `permission` block: a top-level `permissions` array SHADOWS the
+  // entire V1 block regardless of key order.
   // ---------------------------------------------------------------------------
 
-  // Auto-load architecture.md into every session's system context.
-  "instructions": [
-    "architecture.md"
+  // Instructions loaded via orchestrator_append.md — no global spam.
+
+  "instructions": [],
+
+  // Start every session in orchestrator agent mode (OMO Slim orchestrator).
+  "default_agent": "orchestrator",
+
+  // Compaction is MANUAL ONLY on V2 (DIA-261112-exon policy): no auto-compaction.
+  // buffer keeps overflow headroom for the manual/compaction path itself.
+  "compaction": {
+    "auto": false,
+    "buffer": 16000
+  },
+
+  // ---------------------------------------------------------------------------
+  // Global permission baseline — ordered V2 ruleset, last match wins.
+  // DIA-261006-ldfs: OpenCode's built-in baseline is rule [0] `* allow *`, so an
+  // UNDECLARED action resolves to ALLOW on every agent. Agent rules are appended
+  // AFTER this array and findLast decides — these entries are therefore a
+  // DEFAULT, not a lock (a later per-agent entry with the same resource still
+  // wins). Source order is load-bearing: a guard deny must stay AFTER the allow
+  // it constrains, and the `.scratch/*` allows on coder are paired with their
+  // traversal denies by that same rule.
+  // ---------------------------------------------------------------------------
+  "permissions": [
+    { "action": "edit", "resource": "*", "effect": "allow" },
+    // DIA-260827-ft3z (design D2): typed fetch tool for the researcher lane.
+    // Flat deny hides fetch-source from EVERY lane's tool schema; the
+    // researcher map's trailing "allow" wins for that lane (agent rules
+    // append after this global block, findLast decides). Custom tools are
+    // NOT permission-checked at execute time, so the real runtime control
+    // is the context.agent guard inside the tool - this entry is the
+    // schema-visibility gate.
+    { "action": "fetch-source", "resource": "*", "effect": "deny" },
+    // Write-capable AST rewrite (OMO plugin tool): never ask()-gated, never
+    // path-scopable, shells out to `sg` — deny fleet-wide.
+    { "action": "ast_grep_replace", "resource": "*", "effect": "deny" },
+    // Read-only AST search (same plugin, same `sg` binary): allowed fleet-wide
+    // EXPLICITLY rather than by inherited baseline default. Per-agent denies live
+    // on orchestrator (knows nothing about the codebase) and conspecter (pure synthesis).
+    { "action": "ast_grep_search", "resource": "*", "effect": "allow" },
+
+    { "action": "shell", "resource": "*", "effect": "allow" },
+    { "action": "shell", "resource": "git push *", "effect": "allow" },
+
+    { "action": "shell", "resource": "sudo *", "effect": "deny" },
+
+    { "action": "shell", "resource": "git remote set-url *", "effect": "deny" },
+    { "action": "shell", "resource": "git remote add *", "effect": "deny" },
+    { "action": "shell", "resource": "git remote remove *", "effect": "deny" },
+    { "action": "shell", "resource": "git remote prune *", "effect": "deny" },
+    { "action": "shell", "resource": "git remote rename *", "effect": "deny" },
+
+    { "action": "shell", "resource": "git reset --hard *", "effect": "deny" },
+    { "action": "shell", "resource": "git reset --hard", "effect": "deny" },
+    // DIA-260928-tcdd (via rzty): verb-level deny - covers every flag
+    // spelling (-xdf, -df, -d -f, ...) that escaped the old -f-anchored
+    // patterns; only the harmless dry-run forms are allowed (last match
+    // wins, same as every paired rule here).
+    { "action": "shell", "resource": "git clean *", "effect": "deny" },
+    { "action": "shell", "resource": "git clean -n*", "effect": "allow" },
+    { "action": "shell", "resource": "git clean --dry-run*", "effect": "allow" },
+    { "action": "shell", "resource": "git checkout -- .", "effect": "deny" },
+    { "action": "shell", "resource": "git restore .", "effect": "deny" },
+    { "action": "shell", "resource": "git restore --staged .", "effect": "deny" },
+    { "action": "shell", "resource": "git branch -D *", "effect": "deny" },
+    { "action": "shell", "resource": "git filter-branch *", "effect": "deny" },
+    { "action": "shell", "resource": "git filter-repo *", "effect": "deny" },
+    { "action": "shell", "resource": "git tag -d *", "effect": "deny" },
+
+    // DIA-117: worktree force-remove is semantically equivalent to git clean -f*
+    // / git branch -D (discards uncommitted work). Defense-in-depth alongside
+    // the script-side WORKTREES_FORCE=1 env barrier (scripts/worktrees.sh:246).
+    // The deny gates agent tool calls only - the developer's terminal and the
+    // script's internal subprocess are unaffected.
+    { "action": "shell", "resource": "git worktree remove --force *", "effect": "deny" },
+    { "action": "shell", "resource": "git worktree remove --force", "effect": "deny" },
+    { "action": "shell", "resource": "git worktree remove -f *", "effect": "deny" },
+    { "action": "shell", "resource": "git worktree remove -f", "effect": "deny" },
+    { "action": "shell", "resource": "git worktree remove * --force *", "effect": "deny" },
+    { "action": "shell", "resource": "git worktree remove * --force", "effect": "deny" },
+    { "action": "shell", "resource": "git worktree remove * -f *", "effect": "deny" },
+    { "action": "shell", "resource": "git worktree remove * -f", "effect": "deny" },
+
+    { "action": "shell", "resource": "git push --force-with-lease *", "effect": "deny" },
+    { "action": "shell", "resource": "git push --force-with-lease", "effect": "deny" },
+    { "action": "shell", "resource": "git push --force *", "effect": "deny" },
+    { "action": "shell", "resource": "git push --force", "effect": "deny" },
+    { "action": "shell", "resource": "git push -f *", "effect": "deny" },
+    { "action": "shell", "resource": "git push -f", "effect": "deny" },
+    { "action": "shell", "resource": "git push * --force-with-lease *", "effect": "deny" },
+    { "action": "shell", "resource": "git push * --force-with-lease", "effect": "deny" },
+    { "action": "shell", "resource": "git push * --force *", "effect": "deny" },
+    { "action": "shell", "resource": "git push * --force", "effect": "deny" },
+    { "action": "shell", "resource": "git push * -f *", "effect": "deny" },
+    { "action": "shell", "resource": "git push * -f", "effect": "deny" },
+
+    { "action": "shell", "resource": "git push origin main", "effect": "deny" },
+    { "action": "shell", "resource": "git push origin main:*", "effect": "deny" },
+    { "action": "shell", "resource": "git push * origin main", "effect": "deny" },
+    { "action": "shell", "resource": "git push * origin main:*", "effect": "deny" },
+    { "action": "shell", "resource": "git push origin HEAD:main", "effect": "deny" },
+    { "action": "shell", "resource": "git push * HEAD:main", "effect": "deny" },
+    { "action": "shell", "resource": "git push --all *", "effect": "deny" },
+    { "action": "shell", "resource": "git push --all", "effect": "deny" },
+    { "action": "shell", "resource": "git push --mirror *", "effect": "deny" },
+    { "action": "shell", "resource": "git push --mirror", "effect": "deny" },
+    // Remote-first option-order variants (DIA-096 follow-up): --all/--mirror
+    // must stay denied regardless of argument order (e.g. `git push origin --all`).
+    // Without these, the project-scoped "git push *" allow above would let
+    // remote-first forms bypass the flag-first denies.
+    { "action": "shell", "resource": "git push * --all *", "effect": "deny" },
+    { "action": "shell", "resource": "git push * --all", "effect": "deny" },
+    { "action": "shell", "resource": "git push origin --all", "effect": "deny" },
+    { "action": "shell", "resource": "git push * --mirror *", "effect": "deny" },
+    { "action": "shell", "resource": "git push * --mirror", "effect": "deny" },
+    { "action": "shell", "resource": "git push origin --mirror", "effect": "deny" },
+    { "action": "shell", "resource": "git push origin +*:main", "effect": "deny" },
+    { "action": "shell", "resource": "git push * +*:main", "effect": "deny" },
+    { "action": "shell", "resource": "git push origin :main", "effect": "deny" },
+    { "action": "shell", "resource": "git push * :main", "effect": "deny" },
+
+    { "action": "shell", "resource": "git push --delete *", "effect": "deny" },
+    { "action": "shell", "resource": "git push --delete", "effect": "deny" },
+    { "action": "shell", "resource": "git push origin --delete *", "effect": "deny" },
+    { "action": "shell", "resource": "git push * --delete *", "effect": "deny" },
+
+    // DIA-261204-bnr2: deny, never ask. Destructive delete and system
+    // mutation have no unattended-safe grant, and a headless `ask` verdict
+    // resolves to ALLOW - so these ask rules were a silent blanket grant.
+    // Explicit deny is the settled baseline (same as the retired overnight
+    // profile, whose surviving rules are merged below under DIA-261119-yuv6).
+    { "action": "shell", "resource": "rm -rf *", "effect": "deny" },
+    { "action": "shell", "resource": "rm *", "effect": "deny" },
+    { "action": "shell", "resource": "rmdir *", "effect": "deny" },
+    { "action": "shell", "resource": "chmod *", "effect": "deny" },
+    { "action": "shell", "resource": "chown *", "effect": "deny" },
+
+    // -------------------------------------------------------------------------
+    // Merged from the retired overnight profile (DIA-261119-yuv6, wave 3).
+    // Only the rules that were GENUINELY absent from this block moved here; the
+    // overnight file's other 8 baseline denies were already covered above.
+    // Placement is load-bearing: every entry sits after the broad allows it
+    // constrains, so findLast keeps it effective.
+    // -------------------------------------------------------------------------
+    // Destructive container-storage operations (DIA-186 baseline v2).
+    { "action": "shell", "resource": "docker volume rm *", "effect": "deny" },
+    { "action": "shell", "resource": "docker system prune *", "effect": "deny" },
+    { "action": "shell", "resource": "docker system prune -af*", "effect": "deny" },
+    { "action": "shell", "resource": "podman volume rm *", "effect": "deny" },
+    { "action": "shell", "resource": "podman system prune *", "effect": "deny" },
+    { "action": "shell", "resource": "podman system prune -af*", "effect": "deny" },
+    // Deletes named volumes; the overnight `podman compose *` allow is gone with
+    // the profile, but the deny stays for the same reason (the command is
+    // destructive, not because another rule would broaden it).
+    { "action": "shell", "resource": "podman compose down -v", "effect": "deny" },
+    // Branch deletion stays denied (DIA-096/DIA-177): -D was already covered
+    // above; the short and long soft-delete spellings were denied NOWHERE.
+    { "action": "shell", "resource": "git branch -d *", "effect": "deny" },
+    { "action": "shell", "resource": "git branch -d", "effect": "deny" },
+    { "action": "shell", "resource": "git branch --delete *", "effect": "deny" },
+    { "action": "shell", "resource": "git branch --delete", "effect": "deny" },
+    // DIA-096: the equals-syntax lease forms escape every space-separated deny
+    // above (`git push --force-with-lease=<value>`). Three distinct spellings;
+    // the fourth form cited by the retired profile is the space-separated
+    // `git push * --force-with-lease` already denied above.
+    { "action": "shell", "resource": "git push --force-with-lease=*", "effect": "deny" },
+    { "action": "shell", "resource": "git push --force-with-lease=* *", "effect": "deny" },
+    { "action": "shell", "resource": "git push * --force-with-lease=*", "effect": "deny" },
+    // Attached-star baseline form (DIA-134 baseline v2 rule 15). The spaced
+    // pair above covers the same commands, but this literal is the contract
+    // spelling and also catches `--force-with-lease` via the trailing star.
+    { "action": "shell", "resource": "git push --force*", "effect": "deny" },
+
+    // DIA-186: batch-D worktree coder lanes are confined to .worktrees/* -
+    // explicit read/edit allows so file writes in the worktree base do not
+    // surface as permission asks. Global placement is sufficient: no agent
+    // map declares a later read/edit rule for these paths.
+    { "action": "read", "resource": ".worktrees/*", "effect": "allow" },
+    { "action": "edit", "resource": ".worktrees/*", "effect": "allow" }
   ],
 
-  // Start every session in build agent mode.
-  "default_agent": "build",
-
-  // Prevent context overflow during long sessions.
-  "compaction": {
-    "auto": true,
-    "prune": true,
-    "reserved": 10000
-  },
-
-  // Global permission baseline — the project overrides for team consistency.
-  "permission": {
-    "edit": "allow",
-    "bash": {
-      "git push": "ask",
-      "rm -rf *": "ask",
-      "*": "allow"
-    }
-  },
-
-  // LSP enables type-aware diagnostics for the AI.
-  "lsp": true,
+  // Enforced dotenv floor (DIA-261112-exon): this root policies/tool.use layer applies AFTER agent rules and saved approvals, so it cannot be out-ranked, and it survives a silent envsitter-guard plugin-load failure (a failed load is only a WARN - no tools, no protection). Ordering is load-bearing: a policy allow lifts only a PRECEDING deny, so both allows MUST follow the denies. The two denies are deliberately narrow: "*.env*" also matched "*.envelope*" files, and "envelope" is a real domain term here (envelope-gate, reviewer-immutable-git-envelope), so it must not be caught. The lsp-versions lift carries a leading "*" so a worktree-relative path (.worktrees/<branch>/scripts/lsp-versions.env) is lifted too.
+  "policies": [
+    { "action": "tool.use", "resource": "edit:*.env",                   "effect": "deny" },
+    { "action": "tool.use", "resource": "edit:*.env.*",                 "effect": "deny" },
+    { "action": "tool.use", "resource": "edit:*.env.example",           "effect": "allow" },
+    { "action": "tool.use", "resource": "edit:*scripts/lsp-versions.env", "effect": "allow" }
+  ],
 
   // ---------------------------------------------------------------------------
-  // Agent Definitions
+  // Agent Definitions (V2 `agents`; every agent rule appends to the global
+  // ruleset above, so an agent deny beats a global allow and an agent allow
+  // after a global deny lifts it).
   // ---------------------------------------------------------------------------
-  "agent": {
-    // --- Primary: Fast, pragmatic coder ---
-    "build": {
-      "description": "Blazing fast routine coding, autocompletion, and boilerplate. Zero talking, maximum execution.",
-      "mode": "primary",
-      "model": "opencode-go/deepseek-v4-flash",
-      "temperature": 0.1,
-      "color": "accent",
-      "prompt": "You are a pragmatist. Write clean, self-documenting code with inline native comments (JSDoc/Docstrings) explaining the 'WHY'. No conversational filler. If the user mentions tests, invoke the 'tdd-craftsman' skill immediately via your skill tool.",
-      "permission": {
-        "task": {
-          // Verified 2026-07-13: oracle and openspec-plan are present
-          "oracle": "allow",
-          "openspec-plan": "allow",
-          "code-executor": "allow",
-          "gigabuild": "allow",
-          "gigaplan": "allow"
-        }
-      }
-    },
-    // --- Primary: Read-only codebase navigation and design review ---
-    "plan": {
-      "description": "Fast read-only codebase navigation and logic explanations.",
-      "mode": "primary",
-      "model": "opencode-go/deepseek-v4-flash",
-      "temperature": 0.1,
-      "color": "info",
-      "permission": {
-        "edit": "deny",
-        "task": {
-          "*": "deny",
-          "gigaplan": "allow"
-        }
-      },
-      "prompt": "You are a technical mentor. Explain code fragments cleanly to help the user grow. You are strictly read-only."
-    },
-    // Disable built-in OpenCode subagents (we use OMO Slim managed ones)
+  "agents": {
+    // Disable built-in OpenCode subagents (we use OMO Slim managed ones).
+    // NOTE (DIA-261119-yuv6): under the V1 `agent` block this key was silently
+    // ignored (`disabled` is V2-only; V1 spelled it `disable`), so these
+    // built-ins were live. The `agents` conversion makes the flag effective.
     "explore": {
-      "disable": true
+      "disabled": true
     },
     "general": {
-      "disable": true
+      "disabled": true
     },
-    // Council subagents — read-only
-    "council": {
-      "permission": {
-        "edit": "deny",
-        "bash": {
-          "*": "deny"
-        }
-      }
+    // DIA-260831-h3i4 builtin containment: native build/plan bypass the
+    // orchestrator lanes and the DIA-217 ticket gate (broad edit/bash), so
+    // they cannot be dispatched directly. scout IS a native 2.3.2 agent
+    // (verified: `opencode debug agents` lists it in a bare project, and
+    // `agents.scout.disabled: true` removes it), so this flag is a real
+    // containment control, not a cosmetic one. All implementation flows
+    // through the coder lane with an OPEN ticket.
+    "build": {
+      "disabled": true
     },
-    "councillor": {
-      "permission": {
-        "edit": "deny",
-        "bash": {
-          "*": "deny"
-        }
-      }
+    "plan": {
+      "disabled": true
     },
-    // Analyzer can dispatch council
+    "scout": {
+      "disabled": true
+    },
+    // Agent modes/colors + permissions (merged from the old opencode.json)
+    // The orchestrator is the plugin's real delegating agent (oh-my-opencode-slim@3.0.7
+    // registers it as `orchestrator`). It must NEVER perform engineering work itself:
+    // shell/ast_grep_replace/webfetch/envsitter are denied so delegation
+    // is mechanically enforced. DIA-036 + DIA-060: read is path-scoped to the session dir
+    // + boot/rules files + ticket ledger (the orchestrator knows NOTHING about the
+    // codebase except what delegation results report); edit is path-scoped to
+    // .opencode/session/* (covers write+patch per OpenCode docs).
+    "orchestrator": {
+      "color": "#6366F1",
+      "permissions": [
+        { "action": "shell", "resource": "*", "effect": "deny" },
+        { "action": "ast_grep_replace", "resource": "*", "effect": "deny" },
+        { "action": "webfetch", "resource": "*", "effect": "deny" },
+        // envsitter-guard plugin tool actions (15 registered tools; the bare
+        // tool id is the V2 action name). Denied on this non-env lane on
+        // purpose: set/add/delete/unset/format/reorder/copy are write-capable,
+        // and dropping them would fall through to the base `* allow` policy.
+        // The GLOBAL ruleset deliberately does not deny them - env curation is a
+        // legitimate lane capability, so the restriction belongs per-lane.
+        { "action": "envsitter_set", "resource": "*", "effect": "deny" },
+        { "action": "envsitter_add", "resource": "*", "effect": "deny" },
+        { "action": "envsitter_delete", "resource": "*", "effect": "deny" },
+        { "action": "envsitter_unset", "resource": "*", "effect": "deny" },
+        { "action": "envsitter_annotate", "resource": "*", "effect": "deny" },
+        { "action": "envsitter_format", "resource": "*", "effect": "deny" },
+        { "action": "envsitter_reorder", "resource": "*", "effect": "deny" },
+        { "action": "envsitter_copy", "resource": "*", "effect": "deny" },
+        { "action": "read", "resource": "*", "effect": "deny" },
+        { "action": "read", "resource": ".opencode/session/*", "effect": "allow" },
+        // DIA-261204-k6mf: the single-star entry above matches files INSIDE
+        // the subtree but not a bare directory read; the handoff mirror is
+        // resolved by an exact-path read, so the session root is allow-listed
+        // by exact path too.
+        { "action": "read", "resource": ".opencode/session", "effect": "allow" },
+        { "action": "read", "resource": "docs/dev-infra-audit/NEXT-RUN.md", "effect": "allow" },
+        { "action": "read", "resource": "docs/dev-infra-audit/tickets/*", "effect": "allow" },
+        { "action": "read", "resource": "docs/dev-infra-audit/tickets/archive/*", "effect": "allow" },
+        { "action": "read", "resource": ".opencode/practice-protected.md", "effect": "allow" },
+        { "action": "read", "resource": "AGENTS.md", "effect": "allow" },
+        // DIA-126(a) overnight-read expansion (developer-approved 2026-08-13)
+        // Single-star patterns: the OpenCode Wildcard matcher turns * into
+        // .* with the s flag, so one star crosses path separators (nested
+        // reads included) - same convention as the existing knowledge/*
+        // and tickets/* entries. Verified against the Wildcard source and
+        // the installed binary (2026-08-13, STEP 0 of the DIA-126(a) lane).
+        { "action": "read", "resource": "knowledge/*", "effect": "allow" },
+        { "action": "read", "resource": ".opencode/learnings/*", "effect": "allow" },
+        { "action": "read", "resource": ".opencode/plugins/*", "effect": "allow" },
+        { "action": "read", "resource": "scripts/*", "effect": "allow" },
+        { "action": "read", "resource": "docs/*", "effect": "allow" },
+        { "action": "read", "resource": ".sdd/*", "effect": "allow" },
+        { "action": "read", "resource": "openspec/*", "effect": "allow" },
+        { "action": "read", "resource": ".opencode/skills/*", "effect": "allow" },
+        { "action": "read", "resource": ".opencode/memory-shelf.yaml", "effect": "allow" },
+        { "action": "read", "resource": ".opencode/oh-my-opencode-slim.jsonc", "effect": "allow" },
+        { "action": "read", "resource": "architecture.md", "effect": "allow" },
+        { "action": "read", "resource": "CONTEXT.md", "effect": "allow" },
+        { "action": "edit", "resource": "*", "effect": "deny" },
+        { "action": "edit", "resource": ".opencode/session/*", "effect": "allow" },
+        { "action": "glob", "resource": "*", "effect": "deny" },
+        { "action": "glob", "resource": ".opencode/session/*", "effect": "allow" },
+        { "action": "glob", "resource": "docs/dev-infra-audit/tickets/*", "effect": "allow" },
+        { "action": "glob", "resource": "docs/dev-infra-audit/tickets/archive/*", "effect": "allow" },
+        // DIA-126(a) overnight-read expansion (developer-approved 2026-08-13)
+        { "action": "glob", "resource": "knowledge/*", "effect": "allow" },
+        { "action": "glob", "resource": ".opencode/learnings/*", "effect": "allow" },
+        { "action": "glob", "resource": "docs/*", "effect": "allow" },
+        { "action": "glob", "resource": ".sdd/*", "effect": "allow" },
+        { "action": "glob", "resource": "openspec/*", "effect": "allow" },
+        { "action": "glob", "resource": ".opencode/skills/*", "effect": "allow" },
+        // DIA-261006-ldfs: agent deny beats the global `ast_grep_search: allow` —
+        // the orchestrator reads nothing by design (grep is already denied above).
+        { "action": "grep", "resource": "*", "effect": "deny" },
+        { "action": "ast_grep_search", "resource": "*", "effect": "deny" },
+        { "action": "subagent", "resource": "*", "effect": "deny" },
+        { "action": "subagent", "resource": "coder", "effect": "allow" },
+        { "action": "subagent", "resource": "architector", "effect": "allow" },
+        { "action": "subagent", "resource": "analyzer", "effect": "allow" },
+        { "action": "subagent", "resource": "reviewer", "effect": "allow" },
+        { "action": "subagent", "resource": "designer", "effect": "allow" },
+        { "action": "subagent", "resource": "code-navigator", "effect": "allow" },
+        { "action": "subagent", "resource": "researcher", "effect": "allow" },
+        { "action": "subagent", "resource": "observer", "effect": "allow" },
+        { "action": "subagent", "resource": "memory-manager", "effect": "allow" },
+        { "action": "subagent", "resource": "ai-specialist", "effect": "allow" },
+        { "action": "subagent", "resource": "ai-auditor", "effect": "allow" },
+        { "action": "subagent", "resource": "conspecter", "effect": "allow" },
+        { "action": "subagent", "resource": "openspec-plan", "effect": "allow" },
+        { "action": "question", "resource": "*", "effect": "allow" },
+        { "action": "todowrite", "resource": "*", "effect": "allow" },
+        { "action": "skill", "resource": "*", "effect": "allow" },
+        { "action": "websearch", "resource": "*", "effect": "deny" }
+      ]
+    },
+    "architector": {
+      "color": "#8B5CF6",
+      "permissions": [
+        { "action": "edit", "resource": "*", "effect": "deny" },
+        { "action": "shell", "resource": "*", "effect": "deny" },
+        { "action": "subagent", "resource": "*", "effect": "deny" }
+      ]
+    },
+    // analyzer — artifact-producer tier (DIA-057/F3 fix).
+    // Writes analysis reports to knowledge/<type><id>-<topic>/
+    // shelf registration delegated to memory-manager (DIA-143).
+    // shell: deny - this lane has NO shell at all (DIA-260827-ft3z). This is
+    // the closure of the write-scope class, not another narrowing: the
+    // deny-first enum (jq/rg/wc, data-reduce wrapper, fixed-path query_rag.py,
+    // four read-only openspec subcommands) was abandoned rather than extended,
+    // on measured grounds recorded in
+    // .opencode/learnings/external-patterns/2026-11-01-permission-pattern-semantics-and-three-analyzer-map-defects.md.
+    // edit scoped to output dirs only; subagent dispatch denied.
     "analyzer": {
-      "permission": {
-        "task": {
-          "council": "allow"
-        }
-      }
-    }
-  },
-
-  // ---------------------------------------------------------------------------
-  // Provider Definitions — models available for all agents
-  // ---------------------------------------------------------------------------
-  "provider": {
-    "ollama": {
-      "npm": "@ai-sdk/openai-compatible",
-      "name": "Ollama (local)",
-      "options": {
-        "baseURL": "http://127.0.0.1:11434/v1"
-      },
-      "models": {
-        "qwen2.5-coder:14b": {
-          "name": "Qwen 2.5 Coder 14B (FAST)",
-          "roles": [
-            "chat",
-            "edit",
-            "apply"
-          ]
-        },
-        "qwen3-coder:30b": {
-          "name": "Qwen 3 Coder 30B (Heavy reasoning)",
-          "roles": [
-            "chat",
-            "edit",
-            "apply"
-          ]
-        },
-        "gemma3:12b": {
-          "name": "Gemma 3 12B (Lightweight — RAG / theory)",
-          "roles": [
-            "chat",
-            "edit",
-            "apply"
-          ]
-        }
-      }
+      "mode": "subagent",
+      "color": "#14B8A6",
+      "permissions": [
+        { "action": "edit", "resource": "*", "effect": "deny" },
+        { "action": "edit", "resource": "knowledge/*", "effect": "allow" },
+        // DIA-260827-ft3z: shell is denied OUTRIGHT - zero allow rules, so the
+        // lane cannot run jq, rg, wc, scripts/data-reduce.sh or
+        // any openspec subcommand. The old deny-first object and its ordering
+        // rules left with the allowlist.
+        { "action": "shell", "resource": "*", "effect": "deny" },
+        { "action": "subagent", "resource": "*", "effect": "deny" }
+      ]
     },
-    "github-models": {
-      "npm": "@ai-sdk/openai-compatible",
-      "name": "GitHub Models (Copilot Pro)",
-      "options": {
-        "baseURL": "https://models.inference.ai.azure.com",
-        "apiKey": "{env:GITHUB_TOKEN}"
-      },
-      "models": {
-        "gpt-4o-mini": {
-          "name": "GPT-4o Mini — fast pragmatic work",
-          "roles": [
-            "chat",
-            "edit",
-            "apply"
-          ]
-        },
-        "gemini-2.5-pro-001-05": {
-          "name": "Gemini 2.5 Pro — Google's strongest reasoning",
-          "roles": [
-            "chat",
-            "edit"
-          ]
-        },
-        "gemini-3.0-flash-001": {
-          "name": "Gemini 3.0 Flash — Google's latest fast model",
-          "roles": [
-            "chat",
-            "edit",
-            "apply"
-          ]
-        }
-      }
+    "reviewer": {
+      "color": "#F59E0B",
+      "permissions": [
+        { "action": "edit", "resource": "*", "effect": "deny" },
+        { "action": "shell", "resource": "*", "effect": "deny" },
+        { "action": "subagent", "resource": "*", "effect": "deny" }
+      ]
+    },
+    // coder deliberately has minimal permission restrictions (unlike architector/analyzer/
+    // reviewer). It is the implementer: it must edit files and run shell (dev build, lint,
+    // tests). Denying either breaks its core function.
+    // coder does NOT dispatch: delegation is the orchestrator's monopoly (DIA-261006-ldfs).
+    // Its prompt only ever says "escalate to orchestrator" - a return message, not a task()
+    // call - and `opencode debug agent coder` had resolved subagent=true purely because no
+    // subagent key was declared below (built-in rule [0] `* allow *`). The explicit "deny"
+    // entry closes that. Note OpenCode's subagent_depth default of 1 already failed nested
+    // spawns at runtime, so this is a config-truth fix, not a behavior change.
+    // The V1 doom_loop key was deleted (DIA-261112-exon C3): the 2.3.2
+    // runtime accepts it but enforces no halt, so the loop stop lives in the
+    // delegation observer's execute.before detector instead.
+    // M2 decision (2026-08-01): document intent instead of restricting.
+    // Retirement marker (2026-09-29): the two dormant shell deny rules
+    // added by DIA-078 were retired under campaign ticket DIA-260929-sjwm
+    // because their subject was removed and they must not be reintroduced.
+    "coder": {
+      "mode": "subagent",
+      "color": "#3B82F6",
+      "permissions": [
+        { "action": "subagent", "resource": "*", "effect": "deny" },
+        { "action": "shell", "resource": "yq *", "effect": "allow" },
+        { "action": "shell", "resource": "npx *", "effect": "allow" },
+        { "action": "shell", "resource": "turbo *", "effect": "allow" },
+        { "action": "shell", "resource": "docker exec *", "effect": "allow" },
+        { "action": "shell", "resource": "docker logs *", "effect": "allow" },
+        { "action": "shell", "resource": "git log *", "effect": "allow" },
+        { "action": "shell", "resource": "git status *", "effect": "allow" },
+        { "action": "shell", "resource": "git diff *", "effect": "allow" },
+        { "action": "shell", "resource": "git add *", "effect": "allow" },
+        { "action": "shell", "resource": "git commit *", "effect": "allow" },
+        { "action": "shell", "resource": "git show *", "effect": "allow" },
+        { "action": "shell", "resource": "git branch *", "effect": "allow" },
+        { "action": "shell", "resource": "git checkout *", "effect": "allow" },
+        { "action": "shell", "resource": "git merge *", "effect": "allow" },
+        { "action": "shell", "resource": "git rebase *", "effect": "allow" },
+        { "action": "shell", "resource": "git fetch *", "effect": "allow" },
+        { "action": "shell", "resource": "git pull *", "effect": "allow" },
+        { "action": "shell", "resource": "make *", "effect": "allow" },
+        { "action": "shell", "resource": "pnpm *", "effect": "allow" },
+        { "action": "shell", "resource": "npm *", "effect": "allow" },
+        { "action": "shell", "resource": "node *", "effect": "allow" },
+        { "action": "shell", "resource": "bun *", "effect": "allow" },
+        { "action": "shell", "resource": "jq *", "effect": "allow" },
+        { "action": "shell", "resource": "sha256sum *", "effect": "allow" },
+        { "action": "shell", "resource": "python3 *", "effect": "allow" },
+        { "action": "shell", "resource": "scripts/*", "effect": "allow" },
+        // DIA-260825-nts7 + DIA-260926-5vin audit-fixes: the broad allows
+        // above admit destructive git forms. FINDLAST WINS - this agent map
+        // is appended after the global rules, so a narrow allow must sit
+        // AFTER the broad deny it carves out. --no-verify would bypass the
+        // husky pre-commit docker gate (DIA-094/DIA-096). Bare forms are
+        // paired with starred forms: "git branch -D *" does not match
+        // argument-less "git branch -D" (trailing-space gotcha).
+        { "action": "shell", "resource": "git commit --no-verify *", "effect": "deny" },
+        { "action": "shell", "resource": "git commit * --no-verify *", "effect": "deny" },
+        { "action": "shell", "resource": "git commit * --no-verify", "effect": "deny" },
+        { "action": "shell", "resource": "git commit --no-verify", "effect": "deny" },
+        { "action": "shell", "resource": "git checkout -- *", "effect": "deny" },
+        { "action": "shell", "resource": "git checkout --", "effect": "deny" },
+        { "action": "shell", "resource": "git checkout .", "effect": "deny" },
+        // DIA-261112-exon C5: tracked deletion and targeted rollback are
+        // allowed; the wholesale forms stay denied. The two denies are
+        // RE-DECLARED here because the global block's copies would lose
+        // to the "git restore *" allow above: findLast takes the LAST
+        // matching rule and this agent map is appended after the global
+        // rules. The allow therefore precedes them on purpose.
+        { "action": "shell", "resource": "git rm *", "effect": "allow" },
+        { "action": "shell", "resource": "git restore *", "effect": "allow" },
+        { "action": "shell", "resource": "git restore .", "effect": "deny" },
+        { "action": "shell", "resource": "git restore --staged .", "effect": "deny" },
+        // DIA-261119-yuv6: the branch-delete guards merged into the global
+        // ruleset are re-declared here for the same findLast reason as the
+        // restore pair above - the "git branch *" allow is earlier in THIS
+        // array, so a global-only deny would lose to it for this lane.
+        { "action": "shell", "resource": "git branch -d *", "effect": "deny" },
+        { "action": "shell", "resource": "git branch -d", "effect": "deny" },
+        { "action": "shell", "resource": "git branch -D *", "effect": "deny" },
+        { "action": "shell", "resource": "git branch -D", "effect": "deny" },
+        { "action": "shell", "resource": "git branch --delete *", "effect": "deny" },
+        { "action": "shell", "resource": "git branch --delete", "effect": "deny" },
+        { "action": "shell", "resource": "git reset --hard *", "effect": "deny" },
+        { "action": "shell", "resource": "git reset --hard", "effect": "deny" },
+        // Verb-level git clean deny + dry-run allows; lockstep with the
+        // base map (DIA-260928-tcdd via rzty - see comment there).
+        { "action": "shell", "resource": "git clean *", "effect": "deny" },
+        { "action": "shell", "resource": "git clean -n*", "effect": "allow" },
+        { "action": "shell", "resource": "git clean --dry-run*", "effect": "allow" },
+        // DIA-260825-nts7 re-audit residual batch (developer-approved):
+        // O1 - long-form branch delete, exact equivalent of denied -D
+        // (same trailing-space gotcha: bare form paired with starred form).
+        { "action": "shell", "resource": "git branch --delete --force *", "effect": "deny" },
+        { "action": "shell", "resource": "git branch --delete --force", "effect": "deny" },
+        // O3 - short-form no-verify alias; skips husky pre-commit docker
+        // gate (DIA-094/DIA-096) exactly like --no-verify above.
+        { "action": "shell", "resource": "git commit -n *", "effect": "deny" },
+        { "action": "shell", "resource": "git commit * -n *", "effect": "deny" },
+        { "action": "shell", "resource": "git commit * -n", "effect": "deny" },
+        // DIA-260825-nts7 fix-all batch F1 (reviewer Critical): the O3 trio
+        // above misses the argument-less editor form "git commit -n" (same
+        // trailing-space gotcha documented at this block's header) - it
+        // would open the commit editor and skip the husky pre-commit docker
+        // gate via -n. Bare form paired with the starred forms.
+        { "action": "shell", "resource": "git commit -n", "effect": "deny" },
+        // DIA-260926-5vin CAUSE B fix: anchored exact-path allows so the
+        // mandated .scratch/ cleanup is not blocked. Narrow anchor - only
+        // rm/rmdir whose target is a .scratch path; any other path is
+        // denied by the global rules (DIA-261204-bnr2, no ask fallback).
+        { "action": "shell", "resource": "rm .scratch/*", "effect": "allow" },
+        { "action": "shell", "resource": "rm -f .scratch/*", "effect": "allow" },
+        { "action": "shell", "resource": "rm /workspace/.scratch/*", "effect": "allow" },
+        { "action": "shell", "resource": "rm -f /workspace/.scratch/*", "effect": "allow" },
+        { "action": "shell", "resource": "rm -rf /workspace/.scratch/*", "effect": "allow" },
+        { "action": "shell", "resource": "rm -rf .scratch/*", "effect": "allow" },
+        { "action": "shell", "resource": "rmdir /workspace/.scratch/*", "effect": "allow" },
+        { "action": "shell", "resource": "rmdir .scratch/*", "effect": "allow" },
+        // DIA-261112-exon E2: the rm-shaped traversal deny below has
+        // the literal prefix "rm ", so it cannot match rmdir and the
+        // rmdir allows above would escape it. This symmetric deny sits
+        // after them for findLast: rmdir .scratch/foo still matches
+        // only the allow, while either anchored form walked out with
+        // /.. is denied.
+        { "action": "shell", "resource": "rmdir */..*", "effect": "deny" },
+        // DIA-261112-exon E: the anchored .scratch allows above must not
+        // be walked out of. findLast puts this deny after them, so a
+        // traversal shape (rm .scratch/../tracked) is denied while a
+        // plain rm .scratch/foo still matches only the allow.
+        { "action": "shell", "resource": "rm */..*", "effect": "deny" }
+        // DIA-260928-rzty (applied via DIA-261022-5n2v): the two-or-more-
+        // argument ask guards that used to live here were FALSIFIED - they
+        // never took effect, so they only looked protective. Removed; the
+        // single-target .scratch allows above remain (they work).
+      ]
+    },
+    "code-navigator": {
+      "mode": "subagent",
+      "color": "#06B6D4",
+      "permissions": [
+        { "action": "edit", "resource": "*", "effect": "deny" },
+        { "action": "shell", "resource": "*", "effect": "deny" },
+        { "action": "subagent", "resource": "*", "effect": "deny" }
+      ]
+    },
+    // researcher — external research + Phase A source capture (DIA-135 D5/D6).
+    // Owns the 3-tier fetch chain (registry JSON API -> trafilatura -> crwl
+    // LAST-RESORT only) into knowledge/<resid>-<topic>/sources/ plus the
+    // per-source relevance/reliability manifest (.source-urls.txt), driven
+    // through the typed fetch-source tool (DIA-260827-ft3z design D1/D2).
+    // Shell is the flat deny form - the lane has NO shell; every fetch
+    // goes through the tool, which owns the tier order and validates the
+    // destination. Edit scoped to knowledge/* plus the OMO knowledge dir
+    // (.opencode/oh-my-opencode-slim/knowledge/*) for ai-assist-sources.yaml
+    // curation + Tier-1 cache maintenance absorbed from the retired
+    // knowledge-source curation lane (DIA-260929-3ydp). Subagent dispatch denied
+    // because the lane does not delegate (artifact-producer tier, not read-only).
+    "researcher": {
+      "mode": "subagent",
+      "color": "#84CC16",
+      "permissions": [
+        // DIA-260827-ft3z (design D2): LOAD-BEARING, not cosmetic - the
+        // global block carries flat "fetch-source": "deny"; agent rules
+        // append after global rules, so this trailing allow is what keeps
+        // the typed fetch tool visible to this lane. Remove either entry and
+        // the tool either vanishes from researcher or appears everywhere.
+        { "action": "fetch-source", "resource": "*", "effect": "allow" },
+        { "action": "edit", "resource": "*", "effect": "deny" },
+        { "action": "edit", "resource": "knowledge/*", "effect": "allow" },
+        { "action": "edit", "resource": ".opencode/oh-my-opencode-slim/knowledge/*", "effect": "allow" },
+        { "action": "shell", "resource": "*", "effect": "deny" },
+        { "action": "subagent", "resource": "*", "effect": "deny" }
+      ]
+    },
+    // designer - DIA-261006-ldfs closed task; DIA-260827-ft3z design D6
+    // closed the inherited shell gap (this block previously had NO permission
+    // key, so shell resolved to the global `* allow *` baseline).
+    "designer": {
+      "mode": "subagent",
+      "color": "#EC4899",
+      "permissions": [
+        { "action": "shell", "resource": "*", "effect": "deny" },
+        { "action": "subagent", "resource": "*", "effect": "deny" }
+      ]
+    },
+    "observer": {
+      "mode": "subagent",
+      "color": "#A855F7",
+      "permissions": [
+        { "action": "edit", "resource": "*", "effect": "deny" },
+        { "action": "shell", "resource": "*", "effect": "deny" },
+        { "action": "subagent", "resource": "*", "effect": "deny" }
+      ]
+    },
+    // DIA-199 (2026-08-16): trailing * glob required - OpenCode edit-permission
+    // matcher does not resolve exact-file patterns (reproduced PermissionDenied);
+    // glob form works. DIA-143 sole-writer: memory-manager ONLY.
+    // DIA-260827-ft3z design D6: deny-first shell map (the lane previously
+    // inherited the global `* allow *` baseline). Grants are read-only git
+    // plus the shelf validator - the resource MUST be the whole-command
+    // `bash scripts/validate-memory-shelf.sh *` form: patterns match the
+    // whole raw command string, so the bare path pattern would never match an
+    // invocation carrying arguments. The trailing ` *` also matches the bare
+    // form. The map opens with a `*` deny and ends on allows (findLast), never a
+    // trailing catch-all deny - a last-matching `{"*": "deny"}` would hide
+    // the shell tool from this lane instead of restricting it. No `python3 *`:
+    // that allow is exactly the dangerous execution shape the config gate
+    // probes for; the agent document prescribes the validator script instead.
+    "memory-manager": {
+      "mode": "subagent",
+      "color": "#F472B6",
+      "permissions": [
+        { "action": "edit", "resource": "*", "effect": "deny" },
+        { "action": "edit", "resource": ".opencode/memory/*", "effect": "allow" },
+        { "action": "edit", "resource": ".opencode/memory-shelf.yaml*", "effect": "allow" },
+        { "action": "edit", "resource": ".opencode/learnings/external-patterns/*", "effect": "allow" },
+        { "action": "edit", "resource": ".opencode/learnings/index.md*", "effect": "allow" },
+        { "action": "shell", "resource": "*", "effect": "deny" },
+        { "action": "shell", "resource": "git log *", "effect": "allow" },
+        { "action": "shell", "resource": "git diff *", "effect": "allow" },
+        { "action": "shell", "resource": "git show *", "effect": "allow" },
+        { "action": "shell", "resource": "git status *", "effect": "allow" },
+        { "action": "shell", "resource": "bash scripts/validate-memory-shelf.sh *", "effect": "allow" },
+        { "action": "subagent", "resource": "*", "effect": "deny" }
+      ]
+    },
+    // conspecter - pure-synthesis conspect authoring (DIA-135 D7).
+    // Artifact-producer tier (practice-protected.md sec 6): reads ONLY the
+    // sources researcher archived under knowledge/ (D5), writes the MLA-cited
+    // conspect, and reports the artifact path. Shelf registration is DELEGATED
+    // to memory-manager - the SOLE memory-shelf writer (DIA-143 invariant);
+    // the conspecter never writes .opencode/memory-shelf.yaml (edit =
+    // knowledge/* only). All network fetch tooling revoked: shell flat deny (no
+    // curl/wget/trafilatura/crwl), webfetch deny. Never modifies source files
+    // beyond the conspect.
+    "conspecter": {
+      "mode": "subagent",
+      "color": "#8B5CF6",
+      "permissions": [
+        { "action": "edit", "resource": "*", "effect": "deny" },
+        { "action": "edit", "resource": "knowledge/*", "effect": "allow" },
+        { "action": "shell", "resource": "*", "effect": "deny" },
+        { "action": "webfetch", "resource": "*", "effect": "deny" },
+        // DIA-261006-ldfs: agent deny beats the global `ast_grep_search: allow` —
+        // pure synthesis of already-archived sources/, no search step in the workflow.
+        { "action": "ast_grep_search", "resource": "*", "effect": "deny" },
+        { "action": "subagent", "resource": "*", "effect": "deny" }
+      ]
+    },
+    // openspec-plan — spec authoring (Socratic interview over OpenSpec CLI).
+    // Practice-protected: agent guides/interviews, user writes substance.
+    // Permissions: read_files (default), shell scoped to openspec commands only,
+    // edit denied (blocked from editing implementation code).
+    "openspec-plan": {
+      "description": "Specification architect (Socratic mode) over the OpenSpec CLI. Guides the user through spec authoring by interviewing, clarifying requirements, and providing structure. Practice-protected zone — user writes the substance.",
+      "mode": "subagent",
+      "color": "#F59E0B",
+      "permissions": [
+        { "action": "edit", "resource": "*", "effect": "deny" },
+        { "action": "edit", "resource": "openspec/*", "effect": "allow" },
+        { "action": "shell", "resource": "*", "effect": "deny" },
+        { "action": "shell", "resource": "openspec *", "effect": "allow" },
+        { "action": "subagent", "resource": "*", "effect": "deny" }
+      ]
+    },
+    "ai-specialist": {
+      "description": "Read-only researcher of agent/skill/config best practices for OpenCode itself. Findings routed through orchestrator for persistence. Scope: documentation + config review only; no runtime dispatch authority; no implementation.",
+      "mode": "subagent",
+      "color": "#38bdf8",
+      "permissions": [
+        { "action": "edit", "resource": "*", "effect": "deny" },
+        { "action": "shell", "resource": "*", "effect": "deny" },
+        { "action": "subagent", "resource": "*", "effect": "deny" }
+      ]
+    },
+    // ai-auditor — independent read-only reviewer for section 2.5 config changes
+    // (DIA-053). Pure-analyst tier: findings routed via orchestrator for
+    // persistence. Orchestrator brief SUPERSEDES design.md §2: shell FULLY
+    // denied (no curl/wget — the auditor has no network need). envsitter keys
+    // enumerate the envsitter-guard plugin's actual tool names (the brief's
+    // envsitter_read/envsitter_edit map to these individual names).
+    "ai-auditor": {
+      "description": "Independent read-only reviewer for section 2.5 config changes. Pure-analyst tier — findings routed via orchestrator for persistence.",
+      "mode": "subagent",
+      "color": "#10B981",
+      "permissions": [
+        { "action": "edit", "resource": "*", "effect": "deny" },
+        { "action": "shell", "resource": "*", "effect": "deny" },
+        { "action": "ast_grep_replace", "resource": "*", "effect": "deny" },
+        { "action": "webfetch", "resource": "*", "effect": "deny" },
+        { "action": "subagent", "resource": "*", "effect": "deny" },
+        // envsitter-guard plugin tool actions (15 registered tools). Denied on
+        // this read-only lane on purpose - including the read-ish helpers, so
+        // the auditor cannot touch dotenv files at all. The GLOBAL ruleset
+        // deliberately does not deny them (env curation is a legitimate lane
+        // capability); the restriction is per-lane.
+        { "action": "envsitter_set", "resource": "*", "effect": "deny" },
+        { "action": "envsitter_add", "resource": "*", "effect": "deny" },
+        { "action": "envsitter_delete", "resource": "*", "effect": "deny" },
+        { "action": "envsitter_unset", "resource": "*", "effect": "deny" },
+        { "action": "envsitter_annotate", "resource": "*", "effect": "deny" },
+        { "action": "envsitter_format", "resource": "*", "effect": "deny" },
+        { "action": "envsitter_reorder", "resource": "*", "effect": "deny" },
+        { "action": "envsitter_copy", "resource": "*", "effect": "deny" },
+        { "action": "envsitter_keys", "resource": "*", "effect": "deny" },
+        { "action": "envsitter_scan", "resource": "*", "effect": "deny" },
+        { "action": "envsitter_match", "resource": "*", "effect": "deny" },
+        { "action": "envsitter_match_by_key", "resource": "*", "effect": "deny" },
+        { "action": "envsitter_fingerprint", "resource": "*", "effect": "deny" },
+        { "action": "envsitter_validate", "resource": "*", "effect": "deny" },
+        { "action": "envsitter_help", "resource": "*", "effect": "deny" },
+        { "action": "read", "resource": "*", "effect": "allow" },
+        { "action": "glob", "resource": "*", "effect": "allow" },
+        { "action": "grep", "resource": "*", "effect": "allow" }
+      ]
     }
   },
 
@@ -184,7 +691,7 @@
   // ---------------------------------------------------------------------------
   "references": {
     "shelf": {
-      "path": ".opencode",
+      "path": ".opencode/memory-shelf.yaml",
       "description": "Memory Shelf, agent config, and opencode project settings. Read .opencode/memory-shelf.yaml first — it's the central index of all RAG knowledge bases, research conspects, specs, and analyses."
     }
   },
@@ -192,61 +699,64 @@
   // ---------------------------------------------------------------------------
   // Plugins — loaded by OpenCode for this project
   // ---------------------------------------------------------------------------
-  "plugin": [
-    "envsitter-guard",
-    "opencode-subagent-output",
-    "opencode-snip",
-    "opencode-dynamic-context-pruning",
-    "opencode-telemetry",
-    "oh-my-opencode-slim"
+  "plugins": [
+    // DIA-188: project-level OMO declaration (self-sufficiency). Pinned to
+    // 3.0.7 matching the container and TUI pins; this is the
+    // single declaration source after Phase 2.
+    "oh-my-opencode-slim@3.0.7",
+    // DIA-183 (Variant D): ponytail ruleset injection (YAGNI 7-rung ladder).
+    // Zero cache interaction, benchmarked -20% cost; installed via Bun at
+    // startup from the plugin-array entry (NOT the root pnpm tree). Resolves
+    // the 7 dangling `ponytail:` comment sites (harvested by /ponytail-debt).
+    "@dietrichgebert/ponytail@5.3.3",
+    "envsitter-guard@0.1.1"
   ],
 
   // ---------------------------------------------------------------------------
-  // MCP Servers — live external tool access
+  // MCP Servers — live external tool access (native V2 `mcp.servers`)
   // ---------------------------------------------------------------------------
   "mcp": {
-    "context7": {
-      "type": "remote",
-      "url": "https://mcp.context7.com/mcp",
-      "description": "Search library documentation (Node.js, Python, NumPy, etc.)"
-    },
-    "gh_grep": {
-      "type": "remote",
-      "url": "https://mcp.grep.app",
-      "description": "Search GitHub for reference code patterns"
-    },
-    "console-ninja": {
-      "type": "local",
-      "command": [
-        "node",
-        "C:\\Users\\qualt\\.console-ninja\\mcp\\"
-      ]
+    "servers": {
+      "context7": {
+        "type": "remote",
+        "url": "https://mcp.context7.com/mcp",
+        "oauth": false,
+        "timeout": {
+          "catalog": 15000,
+          "execution": 15000
+        },
+        "headers": {
+          "Authorization": "Bearer {env:CONTEXT7_API_KEY}"
+        }
+      },
+      "gh_grep": {
+        "type": "remote",
+        "url": "https://mcp.grep.app"
+      }
     }
   },
 
+
   // ---------------------------------------------------------------------------
   // Custom Commands — reusable multi-step workflows via Ctrl+K
+  // Native V2 key is `commands` (DIA-261119-yuv6 F-07); the V1 spelling is
+  // `command` and is rejected by the --v1-keys gate.
   // ---------------------------------------------------------------------------
-  "command": {
-    "tdd-cycle": {
-      "template": "Execute a full TDD cycle for $ARGUMENTS:\n1. Invoke 'feature-interviewer' skill to gather specifications\n2. RED: write failing test (invoke 'test-architect' skill)\n3. GREEN: implement minimum code to pass\n4. REFACTOR: optimize for hot-path performance + clarity\n5. Run verification gates: vitest run && tsc --noEmit && eslint .",
-      "description": "Full feature TDD cycle with pre-build interview (e.g. /tdd-cycle implement stress detection for Ukrainian)",
-      "agent": "build"
-    },
-    "test-package": {
-      "template": "Run the full test suite for @poetry/$ARGUMENTS with vitest run --reporter=verbose. If any tests fail, analyze the errors and suggest fixes.",
-      "description": "Run tests with verbose output for a specific package (e.g. /test-package editor-engine)",
-      "agent": "build"
-    },
+  "commands": {
+    // DIA-260831-h3i4 F2: tdd-cycle + test-package REMOVED. Direct
+    // agent:coder bindings execute as coder with no task() dispatch, so the
+    // DIA-217 ticket gate never fires - implementation work with no
+    // governing OPEN ticket. TDD flows through the coder lane dispatch (with
+    // ticket) via the tdd-craftsman skill; tests via make test-*.
     "arch-check": {
       "template": "Review the architecture of the code at $ARGUMENTS against architecture.md and SOLID principles. Check for: single responsibility violations, missing DI, state mutation outside Orchestrator, worker boundary leaks, OCC version check omissions. Report any violations with specific line references.",
       "description": "Audit code against architectural standards (e.g. /arch-check packages/editor-engine/src)",
-      "agent": "plan"
+      "agent": "architector"
     },
     "code-ownership": {
       "template": "Analyze the code at $ARGUMENTS for maintainability and ownership:\n1. Are public APIs documented with JSDoc explaining WHY?\n2. Are modules single-responsibility?\n3. Is there dead code or speculative generality?\n4. Are tests present and meaningful?\n5. Are there architectural pattern violations?\nProduce a maintainability score (1-10) and specific improvement recommendations.",
       "description": "Evaluate code ownership quality and maintainability (e.g. /code-ownership packages/phonetics-core)",
-      "agent": "plan"
+      "agent": "architector"
     }
   }
 }
