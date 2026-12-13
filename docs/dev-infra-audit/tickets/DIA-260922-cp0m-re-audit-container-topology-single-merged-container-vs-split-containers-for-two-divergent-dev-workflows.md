@@ -30,7 +30,10 @@ attempts: 0
 lease_expires_at: "" # ISO-8601; set on DISPATCHED, cleared on COMPLETE
 files_touched: []
 artifacts: []
-evidence: []
+evidence:
+
+- DIA-261104-rhez
+- DIA-261104-rhez
 
 ---
 
@@ -120,6 +123,16 @@ ACCEPTANCE CRITERIA:
 4. Recommendation with trade-offs (keep merged / revert to split / hybrid)
 
 ---
+
+### Re-audit at 995cbbb3 (DIA-261104-rhez)
+
+- Verified OPEN. The topology on HEAD is one dev-like service
+  (`docker-compose.yml:30 dev`, `:107 postgres`; no `dev-v2`), pinned by
+  `scripts/__tests__/check-compose-config.bats:387`.
+- Residual: the body still carries the falsified claim that
+  `check-pin-sync.sh` does 4 comparisons (this ticket, line 134), and no
+  `STACK_READY` probe output is recorded, which this ticket's own
+  Verification requires.
 
 ## Audit + Verification Findings (2026-09-22)
 

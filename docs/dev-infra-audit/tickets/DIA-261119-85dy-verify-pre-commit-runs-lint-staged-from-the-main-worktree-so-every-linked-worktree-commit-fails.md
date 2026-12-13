@@ -6,7 +6,7 @@ id: DIA-261119-85dy
 title: "verify-pre-commit runs lint-staged from the main worktree so every linked-worktree commit fails"
 area: dev-infra
 severity: Major
-status: OPEN
+status: CLOSED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: ""
 gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
@@ -17,7 +17,7 @@ discovered: 2026-11-19
 source: fix-lane
 date: 2026-11-19
 created: 2026-11-19
-updated: 2026-11-19
+updated: 2026-12-13
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -30,22 +30,60 @@ attempts: 0
 lease_expires_at: "" # ISO-8601; set on DISPATCHED, cleared on COMPLETE
 files_touched: []
 artifacts: []
-evidence: []
+evidence:
+
+- bf9e7380
+- scripts/verify-pre-commit.sh:24-33
 
 ---
 
 ## Description
 
-<To be filled at creation time: what is wrong / what to build, with exact
-files and line references where known.>
+`scripts/verify-pre-commit.sh` ran lint-staged from the hardcoded main
+checkout, so every commit made from a linked worktree aborted.
+
+Root cause: git hands a linked-worktree commit a `GIT_INDEX_FILE` pointing at
+that worktree's index. lint-staged unsets `GIT_DIR` but not `GIT_INDEX_FILE`,
+so a lint-staged run whose cwd was the main checkout evaluated the linked
+worktree's index against the wrong tree and failed.
+
+Fix: the hook resolves `WORKSPACE` from the committing repository's top level
+(`scripts/verify-pre-commit.sh:24-33`); `POETRY_WORKSPACE` stays a test seam
+and `/workspace` the last-resort fallback when no git toplevel resolves.
 
 ## Verification
 
-<Acceptance criteria as checkboxes - how to prove the ticket is done.>
+- [x] `scripts/__tests__/verify-pre-commit.bats:261` - a linked-worktree
+      commit runs lint-staged at the committing top level, never at
+      `/workspace`.
+- [x] `scripts/__tests__/verify-pre-commit.bats:282` - a main-worktree commit
+      still runs lint-staged at the repo root.
+- [x] `scripts/__tests__/verify-pre-commit.bats:297` - host dispatch runs
+      exactly one lint-staged invocation.
+- [x] `scripts/__tests__/verify-pre-commit.bats:360` - host dispatch names the
+      linked worktree's container path, never the host path.
+- [x] `make test-shell` exits 0 with those four cases green.
 
 ## Fix
 
-> To be filled at fix time.
+Fixed on HEAD 995cbbb3 (2026-12-13, DIA-261104-rhez):
+
+- Root cause and fix at `scripts/verify-pre-commit.sh:24-33`:
+  `WORKSPACE="${POETRY_WORKSPACE:-$(git rev-parse --show-toplevel 2>/dev/null || echo /workspace)}"`
+  plus the `GIT_INDEX_FILE` rationale comment. The hook now resolves the
+  committing repository's top level instead of the hardcoded main checkout.
+  Why: git hands a linked-worktree commit a GIT_INDEX_FILE pointing at that
+  worktree's index, and lint-staged unsets GIT_DIR but not GIT_INDEX_FILE, so
+  running from the main checkout evaluated the index against the wrong tree
+  and aborted every such commit.
+- Regression coverage in `scripts/__tests__/verify-pre-commit.bats`: `:261`
+  (a linked-worktree commit runs lint-staged at the committing top level),
+  `:282` (a main-worktree commit stays at the repo root), `:297` (exactly one
+  delegated lint-staged invocation), `:360` (host dispatch names the linked
+  worktree's container path, never the host path).
+- Origin commit `bf9e7380` (ancestor of HEAD), subject "fix(dev-infra):
+  resolve lint-staged cwd from the committing worktree (DIA-261119-85dy)".
+- `make test-shell` exits 0.
 
 ## Re-verify
 

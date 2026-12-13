@@ -3,13 +3,13 @@ id: DIA-227
 title: 'Wire test-harness into test-infra + section 10 validation'
 area: tests-infra
 severity: Major
-status: DONE
+status: CLOSED
 blocked_by: [DIA-226]
 discovered:
   source: council-consensus
   date: 2026-08-18
 created: 2026-08-18
-updated: 2026-08-18
+updated: 2026-12-13
 session_id: ''
 lane_id: ''
 agent: ''
@@ -19,7 +19,8 @@ attempts: 0
 lease_expires_at: ''
 files_touched: []
 artifacts: []
-evidence: []
+evidence:
+  - DIA-261104-rhez
 ---
 
 ## Description

@@ -14,7 +14,7 @@ id: DIA-187
 title: "OMO slim 2.2.14 update evaluation - research what is new, decide safety/worth for the project"
 area: opencode-config
 severity: Medium
-status: DONE
+status: CLOSED
 blocked_by: [] # no blockers
 parent_epic: ""
 
@@ -30,7 +30,7 @@ discovered:
 source: developer request
 date: 2026-08-15
 created: 2026-08-15
-updated: 2026-09-22
+updated: 2026-12-13
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -43,7 +43,9 @@ attempts: 0
 lease_expires_at: ""
 files_touched: [docs/dev-infra-audit/tickets/DIA-187-omo-slim-2-2-14-update-evaluation.md, docs/dev-infra-audit/tickets/README.md, .opencode/opencode.jsonc]
 artifacts: []
-evidence: []
+evidence:
+
+- DIA-261104-rhez
 
 ---
 

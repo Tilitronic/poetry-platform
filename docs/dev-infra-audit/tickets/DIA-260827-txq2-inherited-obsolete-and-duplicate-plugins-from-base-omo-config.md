@@ -6,7 +6,7 @@ id: DIA-260827-txq2
 title: "Inherited obsolete and duplicate plugins from base OMO config"
 area: opencode-config
 severity: High
-status: OPEN
+status: CLOSED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: DIA-260827-wfcx
 gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
@@ -17,7 +17,7 @@ discovered: 2026-08-27
 source: test-lane
 date: 2026-08-27
 created: 2026-08-27
-updated: 2026-08-27
+updated: 2026-12-13
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -32,6 +32,9 @@ files_touched: []
 artifacts: []
 evidence:
 
+- 25eb9289
+- 69dcdaf1
+- docs/dev-infra-audit/tickets/DIA-260827-txq2-inherited-obsolete-and-duplicate-plugins-from-base-omo-config.md
 - DIA-260827-wfcx
 
 ---
@@ -47,6 +50,18 @@ opencode debug shows no global snip/DCP/local Ponytail loaded; only the project-
 ## Fix
 
 Remove the global snip, DCP, and local Ponytail plugins and the stale dcp.jsonc from the global user config; keep a single project-pinned Ponytail. Resolve the merged runtime to the intended project preset.
+
+Verified on HEAD 995cbbb3 (2026-12-13, DIA-261104-rhez):
+
+- `opencode debug config` on this checkout reports exactly 3 plugins:
+  `oh-my-opencode-slim@3.0.7`, `@dietrichgebert/ponytail@5.3.3`,
+  `envsitter-guard@0.1.1`; zero snip / dcp / global Ponytail entries.
+- Exactly one project-pinned Ponytail (the project's own plugin array,
+  `.opencode/opencode.jsonc:711`); zero `snip|dcp|ponytail` hits in the OMO
+  preset config (`.opencode/oh-my-opencode-slim.jsonc`).
+- Global state gone: the user-level config directory (`~/.config/opencode`)
+  holds only `service.json` (no agent config, no `dcp.jsonc`).
+- Removal commits: `25eb9289` (snip traces), `69dcdaf1` (DCP removal).
 
 ## Re-verify
 

@@ -6,7 +6,7 @@ id: DIA-211
 title: "Event-driven orchestration harness evolution"
 area: opencode-config
 severity: Medium
-status: DONE
+status: CLOSED
 blocked_by: []
 parent_epic: ""
 
@@ -22,7 +22,7 @@ discovered:
 source: developer-requirement
 date: 2026-08-17
 created: 2026-08-17
-updated: 2026-09-22
+updated: 2026-12-13
 
 # --- Session Attribution (v2 schema, optional - GRANDFATHERED for DIA-001..049) ---
 
@@ -35,7 +35,9 @@ attempts: 0 # how many delegations attempted
 lease_expires_at: "" # ISO-8601; set on DISPATCHED, cleared on COMPLETE
 files_touched: [] # list of file paths modified
 artifacts: [] # list of artifact references (commits, test outputs)
-evidence: [] # list of evidence URIs (messages.md#row, registry.jsonl#seq)
+evidence:
+
+- DIA-261104-rhez
 
 ---
 

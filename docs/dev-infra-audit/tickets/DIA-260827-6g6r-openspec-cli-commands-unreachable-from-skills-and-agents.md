@@ -32,6 +32,7 @@ files_touched: []
 artifacts: []
 evidence:
 
+- DIA-261104-rhez
 - DIA-260827-wfcx
 
 ---
@@ -47,6 +48,16 @@ Each opsx command uses only tools available in OpenCode, has an explicit owning 
 ## Fix
 
 Rewrite the OpenSpec commands with native OpenCode tool names and schema, project agent names, and an explicit owning agent; add a host/container functional smoke test.
+
+### Re-audit at 995cbbb3 (DIA-261104-rhez)
+
+- Verified OPEN. Mostly fixed: `.opencode/commands/` has no `AskUserQuestion`
+  and no `general-purpose` hits; `openspec --version` = `1.7.0` and
+  `openspec validate --all --strict` = 60 passed / 0 failed in the dev
+  container.
+- Residual: one Claude-style token survives at
+  `.opencode/commands/opsx-continue.md:32` (`TodoWrite tool`), and none of the
+  eight `opsx-*.md` commands declares an owning `agent:` in frontmatter.
 
 ## Re-verify
 

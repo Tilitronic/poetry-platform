@@ -6,7 +6,7 @@ id: DIA-260918-yug6
 title: "preset free switching fails after make preset NAME=free"
 area: scripts
 severity: Medium
-status: DONE
+status: CLOSED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: ""
 gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
@@ -17,7 +17,7 @@ discovered: 2026-09-18
 source: inventory
 date: 2026-09-18
 created: 2026-09-18
-updated: 2026-09-22
+updated: 2026-12-13
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -30,14 +30,29 @@ attempts: 0
 lease_expires_at: "" # ISO-8601; set on DISPATCHED, cleared on COMPLETE
 files_touched: []
 artifacts: []
-evidence: []
+evidence:
+
+- DIA-261104-rhez
 
 ---
 
 ## Description
 
-<To be filled at creation time: what is wrong / what to build, with exact
-files and line references where known.>
+`make preset NAME=free` switching did not work end to end: the preset store was
+host-global and identity-keyed, so the container never read it, and a resolve
+failure degraded silently to `none`.
+
+Fixed by commits `bcb6f26a`, `9cd078fa` and `e50c1de0` (all in git log): a
+project-local store `.opencode/state/workspace-preset.json` (schema v2)
+replaces the host-global store; one resolver with five tiers (PRESET,
+deprecated bridge, project store, config preset, none); the loader degrades
+loudly instead of a FATAL init failure; `/preset none` clears via
+`clearWorkspacePreset`; the Makefile forwards the stored/override selection and
+prints the Effective line, exiting 1 only for missing arguments.
+
+The multi-path launch this ticket targeted was later superseded by
+DIA-260918-vsq8 (single-path `make opencode PRESET=<name>`); the Close residual
+notes record what was not re-run.
 
 ## Verification
 

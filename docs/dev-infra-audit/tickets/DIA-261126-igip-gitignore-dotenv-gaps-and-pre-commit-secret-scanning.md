@@ -76,19 +76,55 @@ passes the hook unchallenged.
 
 ## Verification
 
-- [ ] `.gitignore` ignores `.env.production`, `.env.staging`, `api.env` and
+- [x] `.gitignore` ignores `.env.production`, `.env.staging`, `api.env` and
       `config.env` (for example `git check-ignore -v .env.production` resolves
       to a gitignore rule) while `.env.example` stays visible to git
       (`git check-ignore .env.example` exits 1).
-- [ ] A secret scanner runs in `scripts/verify-pre-commit.sh` (or the pre-push
+      Evidence: `.gitignore:29-33` now carries `.env`, `.env.*` and `*.env`
+      with `!.env.example` and `!scripts/lsp-versions.env` as the only
+      exceptions.
+- [x] A secret scanner runs in `scripts/verify-pre-commit.sh` (or the pre-push
       path) and a seeded fake secret in a staged file fails the hook.
-- [ ] `make test-shell` exits 0 (any hook change carries its bats coverage).
-- [ ] Scanner dependency choice is recorded through its own gate before the
+      Evidence: `scripts/scan-staged-secrets.sh` is invoked at
+      `scripts/verify-pre-commit.sh:98`; the 16 cases in
+      `scripts/__tests__/scan-staged-secrets.bats` seed real-shaped secrets and
+      assert the block.
+- [x] `make test-shell` exits 0 (any hook change carries its bats coverage).
+      Evidence: `make test-shell` exit 0, 739 ok / 0 not-ok at `995cbbb3`.
+- [x] Scanner dependency choice is recorded through its own gate before the
       dependency lands.
+      Evidence: no dependency was added - the scanner is bash + git only, so
+      the dependency gate has nothing to approve.
 
 ## Fix
 
-> To be filled at fix time.
+### Fix at 995cbbb3
+
+- New `scripts/scan-staged-secrets.sh`; no dependency added - bash + git only,
+  so the "scanner dependency choice" AC is met by a zero-dependency
+  implementation.
+- DOTENV rule: a staged `.env`, `.env.*` or `*.env` file blocks, with a
+  template allowlist (`.env.example` / `*.env.example` / `.env.sample` /
+  `.env.template`) that stays committed.
+- SECRET rule: an ADDED diff line matching a high-confidence provider prefix
+  (AWS key id, GitHub token / fine-grained PAT, Slack token, OpenAI /
+  Anthropic style key, PRIVATE KEY header) or a generic `*_KEY` / secret /
+  token / password assignment to a 16+ char literal blocks.
+- Diagnostics go to stderr only and never echo the matched value, line or
+  hunk: a secret printed to a terminal, a log or a CI transcript is still
+  leaked. They name only the rule id and the path.
+- Fails closed when no git repository resolves from the CWD.
+- Wired in `scripts/verify-pre-commit.sh` after `guard_no_home_qualt` (`:93`)
+  and BEFORE the DIA-094 container gate (`:100`), so it blocks with the stack
+  down.
+- `.gitignore` dotenv block (lines 29-33) covers `.env`, `.env.*` and `*.env`
+  with `!.env.example` and `!scripts/lsp-versions.env` as tracked exceptions.
+- Coverage: `scripts/__tests__/scan-staged-secrets.bats` (16 tests) plus 2 new
+  cases in `scripts/__tests__/verify-pre-commit.bats` (`:322` scanner wiring
+  order, `:337` a staged `.env` blocked before the container gate).
+- `make test-shell` = 739 ok / 0 not-ok.
+- Commits `1da86cba` (tests) and `995cbbb3` (scanner, wiring, gitignore).
+- `git ls-files secrets/` lists only `secrets/README.md`.
 
 ## Re-verify
 

@@ -13,13 +13,13 @@ id: DIA-153
 title: "Push omo-slim-changes to origin: lineage reconciliation (rebase) + SSH transport setup (openssh-client in opencode-docker, origin remote to SSH)"
 area: dev-infra
 severity: Major
-status: DONE
+status: CLOSED
 blocked_by: []
 discovered: 2026-08-14
 source: developer-directive ("ok, teper mozhna pushyty zminy na rimoout, sprobuy" (transliterated Ukrainian, 2026-08-14))
 date: 2026-08-14
 created: 2026-08-14
-updated: 2026-08-14
+updated: 2026-12-13
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -32,7 +32,9 @@ attempts: 0
 lease_expires_at: ""
 files_touched: ["docs/dev-infra-audit/tickets/DIA-153-push-omo-slim-changes-to-origin.md", "docs/dev-infra-audit/tickets/README.md"]
 artifacts: []
-evidence: []
+evidence:
+
+- DIA-261104-rhez
 
 ---
 

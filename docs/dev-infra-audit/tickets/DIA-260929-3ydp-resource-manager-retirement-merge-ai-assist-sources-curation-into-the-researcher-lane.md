@@ -6,7 +6,7 @@ id: DIA-260929-3ydp
 title: "resource-manager retirement: merge ai-assist-sources curation into the researcher lane"
 area: scripts
 severity: Medium
-status: IMPLEMENTED
+status: CLOSED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: ""
 gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
@@ -17,7 +17,7 @@ discovered: 2026-09-29
 source: inventory
 date: 2026-09-29
 created: 2026-09-29
-updated: 2026-10-06
+updated: 2026-12-13
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -32,6 +32,7 @@ files_touched: []
 artifacts: []
 evidence:
 
+- DIA-261104-rhez
 - make test-config exit 0 (2026-10-06, post-change)
 - scripts/validate-agent-names.sh: 26 passed, 0 failed, 0 warnings
 - ai-auditor Phase-6 accept-with-conditions; targeted re-review cycle 1/2 all prior findings closed

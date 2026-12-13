@@ -6,7 +6,7 @@ id: DIA-260827-ic3r
 title: "[MEDIUM] Resource-manager can delegate any lane (task allow unrestricted)"
 area: opencode-config
 severity: Medium
-status: IMPLEMENTED
+status: CLOSED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: ""
 gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
@@ -17,7 +17,7 @@ discovered: 2026-08-27
 source: inventory
 date: 2026-08-27
 created: 2026-08-27
-updated: 2026-10-06
+updated: 2026-12-13
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -32,6 +32,7 @@ files_touched: []
 artifacts: []
 evidence:
 
+- DIA-261104-rhez
 - resolved-by-deletion under DIA-260929-3ydp (2026-10-06)
 - .opencode/opencode.jsonc:581-602
 
