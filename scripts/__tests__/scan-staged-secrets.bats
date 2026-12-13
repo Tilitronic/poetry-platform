@@ -119,6 +119,25 @@ run_scanner_in() {
   assert_output_not_contains "DOTENV"
 }
 
+@test "scan-staged-secrets: blocks a dotenv name that changes type from symlink to file" {
+  local repo
+  repo="$(scan_repo)"
+  # a T (type change) entry: the name was a symlink in history, is a plain file
+  # now. Without T in the diff filter the dotenv name would slip past the rule
+  # (F6).
+  ln -s README.md "$repo/conf.env"
+  git -C "$repo" add conf.env
+  git -C "$repo" commit -q -m "symlink conf.env"
+  rm "$repo/conf.env"
+  printf 'APP_PORT=9000\n' > "$repo/conf.env"
+  git -C "$repo" add conf.env
+
+  run_scanner_in "$repo"
+
+  assert_status 1
+  assert_output_contains "DOTENV"
+}
+
 # ---------------------------------------------------------------------------
 # SECRET rule: added diff lines only, and never echoed back
 # ---------------------------------------------------------------------------
@@ -126,8 +145,9 @@ run_scanner_in() {
 @test "scan-staged-secrets: blocks an AWS key id without echoing it or its line" {
   local repo payload
   repo="$(scan_repo)"
-  # AWS's own documented EXAMPLE id: matches AKIA[0-9A-Z]{16}, is not a key
-  payload="AKIAIOSFODNN7EXAMPLE"
+  # AWS's own documented EXAMPLE id: matches AKIA[0-9A-Z]{16}, is not a key.
+  # Built at runtime so this test file's own diff never trips the guard (F5).
+  payload="AKIA$(printf 'IOSFODNN7EXAMPLE')"
 
   stage_scan "$repo" "deploy/config.txt" <<< "aws_access_key_id = $payload"
 
@@ -201,7 +221,8 @@ run_scanner_in() {
 @test "scan-staged-secrets: blocks a private key header without echoing it" {
   local repo payload
   repo="$(scan_repo)"
-  payload="-----BEGIN RSA PRIVATE KEY-----"
+  # Assembled from parts: the literal header must not appear in this file (F5).
+  payload="$(printf -- '-----BEGIN %s PRIVATE KEY-----' 'RSA')"
 
   stage_scan "$repo" "keys/service.pem" <<< "$payload"
 
@@ -221,6 +242,141 @@ run_scanner_in() {
   assert_status 1
   assert_output_contains "SECRET"
   assert_output_not_contains "$payload"
+}
+
+# F1: "+ /dev/null" as added CONTENT renders as "+++ /dev/null" in the diff. It
+# used to be read as a file header, blanking the path so every later added line
+# of that file was skipped - a secret reached the index.
+@test "scan-staged-secrets: scans past an added line that looks like a file header" {
+  local repo payload
+  repo="$(scan_repo)"
+  payload="AKIA$(printf 'IOSFODNN7EXAMPLE')"
+  mkdir -p "$repo/notes"
+  {
+    printf '%s\n' '++ /dev/null'
+    printf 'aws_access_key_id = %s\n' "$payload"
+  } > "$repo/notes/deploy.txt"
+  git -C "$repo" add notes/deploy.txt
+
+  run_scanner_in "$repo"
+
+  assert_status 1
+  assert_output_contains "SECRET"
+  assert_output_contains "notes/deploy.txt"
+  assert_output_not_contains "$payload"
+}
+
+# F3: real-world secret shapes contain /, +, = or . - the old charset rejected
+# them and let AWS secret keys, base64 blobs and JWTs through.
+@test "scan-staged-secrets: blocks an AWS secret access key containing a slash" {
+  local repo payload
+  repo="$(scan_repo)"
+  payload="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
+
+  stage_scan "$repo" "conf/aws.conf" <<< "aws_secret_access_key=$payload"
+
+  assert_status 1
+  assert_output_contains "SECRET"
+  assert_output_not_contains "$payload"
+}
+
+@test "scan-staged-secrets: blocks a base64 literal secret" {
+  local repo payload
+  repo="$(scan_repo)"
+  # base64 with +, / and = padding: the old charset rejected all three
+  payload="dGhlK3NlY3JldC9pc0hlcmUxMjM0NTY3OA=="
+
+  stage_scan "$repo" "conf/app.ini" <<< "api_key=$payload"
+
+  assert_status 1
+  assert_output_contains "SECRET"
+  assert_output_not_contains "$payload"
+}
+
+@test "scan-staged-secrets: blocks a JWT" {
+  local repo payload
+  repo="$(scan_repo)"
+  payload="eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dBjftJeZ4CVPmB92K27uhbUJU1p1r_wW1gFWFOEjXk"
+
+  stage_scan "$repo" "conf/jwt.txt" <<< "token=$payload"
+
+  assert_status 1
+  assert_output_contains "SECRET"
+  assert_output_not_contains "$payload"
+}
+
+@test "scan-staged-secrets: blocks a Stripe live key" {
+  local repo payload
+  repo="$(scan_repo)"
+  payload="sk_live_$(printf 'a%.0s' {1..24})"
+
+  stage_scan "$repo" "conf/stripe.txt" <<< "STRIPE_KEY=$payload"
+
+  assert_status 1
+  assert_output_contains "SECRET"
+  assert_output_not_contains "$payload"
+}
+
+@test "scan-staged-secrets: blocks a temporary AWS key id (ASIA)" {
+  local repo payload
+  repo="$(scan_repo)"
+  payload="ASIA$(printf 'IOSFODNN7EXAMPLE')"
+
+  stage_scan "$repo" "conf/sts.txt" <<< "AccessKeyId=$payload"
+
+  assert_status 1
+  assert_output_contains "SECRET"
+  assert_output_not_contains "$payload"
+}
+
+@test "scan-staged-secrets: blocks a Google API key (AIza)" {
+  local repo payload
+  repo="$(scan_repo)"
+  payload="AIza$(printf 'SyA1b2C3d4E5f6G7h8I9j0K1l2M3n4O5pQ6')"
+
+  stage_scan "$repo" "conf/google.txt" <<< "GOOGLE=$payload"
+
+  assert_status 1
+  assert_output_contains "SECRET"
+  assert_output_not_contains "$payload"
+}
+
+# F4: key names are matched as whole segments, so *_KEY / credential are covered
+# while a word that merely ends in "key" is not.
+@test "scan-staged-secrets: blocks a *_KEY assignment" {
+  local repo payload
+  repo="$(scan_repo)"
+  payload="abcdefghijklmnopqrstuvwxyz"
+
+  stage_scan "$repo" "conf/signing.txt" <<< "SIGNING_KEY=$payload"
+
+  assert_status 1
+  assert_output_contains "SECRET"
+  assert_output_not_contains "$payload"
+}
+
+@test "scan-staged-secrets: does not block a word that merely ends in key" {
+  local repo
+  repo="$(scan_repo)"
+
+  stage_scan "$repo" "conf/monkey.txt" <<< "monkey=abcdefghijklmnopqrstuvwxyz"
+
+  assert_status 0
+  assert_output_not_contains "SECRET"
+}
+
+# F11: a CRLF checkout must not hide the value behind the trailing CR.
+@test "scan-staged-secrets: blocks a keyword assignment whose value ends with CR" {
+  local repo
+  repo="$(scan_repo)"
+  mkdir -p "$repo/conf"
+  printf 'token=abcdefghijklmnopqrstuvwxyz\r\n' > "$repo/conf/crlf.conf"
+  git -C "$repo" add conf/crlf.conf
+
+  run_scanner_in "$repo"
+
+  assert_status 1
+  assert_output_contains "SECRET"
 }
 
 # ---------------------------------------------------------------------------
@@ -245,6 +401,22 @@ DUMMY_TOKEN=dummy-value
 LONG_PLACEHOLDER_KEY=your-key-goes-here-placeholder
 LONG_REDACTED_SECRET=REDACTED-REDACTED-REDACTED
 LONG_DUMMY_TOKEN=dummy-dummy-dummy-dummy
+PLACEHOLDERS
+
+  assert_status 0
+  assert_output_not_contains "SECRET"
+}
+
+# F8: placeholder vocabulary is matched as whole words, so "your"/"here"/
+# "replace" count while a real token that merely contains a vocabulary word
+# still blocks.
+@test "scan-staged-secrets: passes your-key-here and replace-me placeholders" {
+  local repo
+  repo="$(scan_repo)"
+
+  stage_scan "$repo" "config/local.conf" <<'PLACEHOLDERS'
+API_KEY=your-api-key-here
+API_KEY=replace-me-in-local-env
 PLACEHOLDERS
 
   assert_status 0
@@ -306,6 +478,49 @@ DOC
   run_scanner_in "$repo"
 
   assert_status 0
+}
+
+# F5: the guard must not block its own fixtures. Every seeded provider shape in
+# this file is assembled at runtime, so staging this file is a clean diff.
+@test "scan-staged-secrets: does not block its own test file" {
+  local repo
+  repo="$(scan_repo)"
+  mkdir -p "$repo/scripts/__tests__"
+  cp "$SCRIPTS_DIR/__tests__/scan-staged-secrets.bats" \
+    "$repo/scripts/__tests__/scan-staged-secrets.bats"
+  git -C "$repo" add scripts/__tests__/scan-staged-secrets.bats
+
+  run_scanner_in "$repo"
+
+  assert_status 0
+  assert_output_not_contains "SECRET"
+}
+
+# F2: a failed `git diff` used to disappear inside process substitution, so the
+# scan came back empty and the commit passed. It must fail closed.
+@test "scan-staged-secrets: fails closed when the staged diff cannot be read" {
+  local repo bin
+  repo="$(scan_repo)"
+  bin="$BATS_TEST_TMPDIR/failbin"
+  mkdir -p "$bin"
+  cat > "$bin/git" <<'FAKEGIT'
+#!/usr/bin/env bash
+# Fault injection: repo resolution succeeds, every diff fails.
+case "${1:-}" in
+  rev-parse) printf '%s\n' "${FAKE_GIT_TOP:?}"; exit 0 ;;
+  diff) exit 1 ;;
+esac
+exit 0
+FAKEGIT
+  chmod +x "$bin/git"
+  printf 'more\n' >> "$repo/README.md"
+  git -C "$repo" add README.md
+
+  run env FAKE_GIT_TOP="$repo" PATH="$bin:$PATH" \
+    bash -c "cd '$repo' && exec bash '$SCANNER'"
+
+  assert_status 1
+  assert_output_contains "refusing to pass"
 }
 
 @test "scan-staged-secrets: fails closed outside a git repository" {

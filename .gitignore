@@ -30,6 +30,10 @@ __pycache__/
 .env.*
 *.env
 !.env.example
+# .env.sample / .env.template are templates too: the scanner allows the same
+# four names, so ignore rules and guard agree.
+!.env.sample
+!.env.template
 # Tracked tool-version pins, not secrets: the *.env rule above would otherwise
 # hide this file from git.
 !scripts/lsp-versions.env
