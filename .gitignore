@@ -23,9 +23,16 @@ __pycache__/
 **/.venv/
 
 # === Environment files ===
+# Any dotenv name (.env, .env.<stage>, <name>.env) holds live values, so the
+# whole family is ignored and only committed templates are allowed through.
+# scripts/scan-staged-secrets.sh enforces the same rule at commit time.
 .env
-.env.local
-.env.*.local
+.env.*
+*.env
+!.env.example
+# Tracked tool-version pins, not secrets: the *.env rule above would otherwise
+# hide this file from git.
+!scripts/lsp-versions.env
 
 # === Logs and OS artifacts ===
 *.log
