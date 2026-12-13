@@ -8,7 +8,11 @@
 #            is the committed form and stays allowed.
 #   SECRET - an ADDED diff line matching a high-confidence provider pattern or a
 #            generic *_KEY / secret / token / password assignment to a 16+ char
-#            literal blocks.
+#            literal token blocks. The value must be EXACTLY ONE token of
+#            [A-Za-z0-9_-] (quotes and a trailing # comment allowed): prose,
+#            paths, backticked names and table rows must never trip the guard,
+#            because a guard that blocks documentation gets bypassed with
+#            --no-verify, which is worse than no guard.
 #
 # Never prints the matched value, the matched line or the hunk: a secret echoed
 # into a terminal, a log or a CI transcript is still leaked. Diagnostics name
@@ -48,28 +52,33 @@ block() {
   blocked=1
 }
 
-# ltrim/trim + first token, then quote stripping: assignments commonly carry
-# quotes, CRLF endings and trailing comments.
-normalize() {
-  local v="$1"
-  v="${v#"${v%%[![:space:]]*}"}"
-  v="${v%%[[:space:]]*}"
-  v="${v%$'\r'}"
-  v="${v#\"}"
-  v="${v%\"}"
-  v="${v#\'}"
-  v="${v%\'}"
-  printf '%s' "$v"
-}
-
-# literal_secret <value>: a 16+ char single token that is not placeholder
-# vocabulary and not a $REF / <marker> placeholder.
+# literal_secret <value>: the remainder after the separator counts only when it
+# is EXACTLY ONE literal token - 16+ chars of [A-Za-z0-9_-], optionally wrapped
+# in matching quotes, optionally followed by a # comment. Prose, paths,
+# backticked names, table-row pipes and $REF / <marker> placeholders are
+# documentation, so a space, a backtick, /, \, ., <, > or $ rejects the value
+# (the class check below covers all of them).
 literal_secret() {
-  local v
-  v="$(normalize "$1")"
+  local v="$1"
+  # trim both ends before and after dropping a trailing comment, so
+  # "KEY = token   # note" and CRLF endings normalise to the bare token
+  v="${v#"${v%%[![:space:]]*}"}"
+  v="${v%"${v##*[![:space:]]}"}"
+  case "$v" in
+    *'#'*)
+      v="${v%%#*}"
+      v="${v%"${v##*[![:space:]]}"}"
+      ;;
+  esac
+  # unwrap a PAIR of matching quotes; a lone quote or backtick falls through to
+  # the class check and is rejected
+  case "$v" in
+    \"*\") v="${v#\"}"; v="${v%\"}" ;;
+    \'*\') v="${v#\'}"; v="${v%\'}" ;;
+  esac
   [ "${#v}" -ge 16 ] || return 1
   case "$v" in
-    *'$'*|*'<'*|*'>'*) return 1 ;;
+    *[!A-Za-z0-9_-]*) return 1 ;;
   esac
   # nocasematch keeps this a single case pattern instead of a case-mangled
   # alternation; -u restores the caller's matching behaviour.

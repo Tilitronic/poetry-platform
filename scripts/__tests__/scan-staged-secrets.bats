@@ -251,6 +251,35 @@ PLACEHOLDERS
   assert_output_not_contains "SECRET"
 }
 
+# Field-proven false positive: a docs line naming a secret PATH next to an "="
+# blocked a real commit. A guard that blocks documentation gets bypassed with
+# --no-verify, which is worse than no guard: only a single 16+ char literal
+# token counts as a suspected value, never prose.
+@test "scan-staged-secrets: passes a docs line naming a secret path next to an equals sign" {
+  local repo
+  repo="$(scan_repo)"
+
+  stage_scan "$repo" "docs/NOTES.md" <<'DOC'
+- `git ls-files secrets/` = `secrets/README.md` only.
+DOC
+
+  assert_status 0
+  assert_output_not_contains "SECRET"
+}
+
+@test "scan-staged-secrets: passes documentation table rows and prose around equals signs" {
+  local repo
+  repo="$(scan_repo)"
+
+  stage_scan "$repo" "docs/secrets.md" <<'DOC'
+| `secrets/<name> = per-service-key-material` | gitignored, never committed |
+Pass the token = abcdefghijklmnopqrstuvwxyz to the CLI once.
+DOC
+
+  assert_status 0
+  assert_output_not_contains "SECRET"
+}
+
 @test "scan-staged-secrets: ignores a tracked dotenv-named file that is not restaged" {
   local repo
   repo="$(scan_repo)"
