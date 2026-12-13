@@ -102,9 +102,15 @@ Test strategy - two layers:
 
 - `scripts/__tests__/scan-staged-secrets.bats` is the hermetic unit layer: each
   rule family (DOTENV dotenv-name blocking and the template allowlist; SECRET
-  provider prefixes and generic key assignments), each bypass class found in
+  provider prefixes and generic key assignments), every bypass class found in
   review, zero-leakage assertions (no value, line or hunk reaches stdout or
-  stderr) and the fail-closed paths.
+  stderr) and the fail-closed paths. The bypass classes carry a named case
+  each: documentation prose next to an `=` (false positive), a diff whose first
+  file is a deletion (`+++ /dev/null` blanking the parse state), a multi-file
+  diff where the secret sits in the SECOND file (per-file state reset and path
+  attribution), a rename that launders a dotenv source into an allowed template
+  destination, a failed `git diff` (fail closed instead of a silent pass), and
+  the guard blocking its own fixtures.
 - `scripts/__tests__/verify-pre-commit.bats` is the wiring layer: the scanner
   runs before the lint-staged step and a staged `.env` blocks before the DIA-094
   container gate (`:322`, `:337`).
@@ -137,7 +143,9 @@ Rollback plan:
   implementation.
 - DOTENV rule: a staged `.env`, `.env.*` or `*.env` file blocks, with a
   template allowlist (`.env.example` / `*.env.example` / `.env.sample` /
-  `.env.template`) that stays committed.
+  `.env.template`) that stays committed. A rename or copy is checked on BOTH
+  sides, so an allowed destination never launders a dotenv source, and the
+  `ALLOW_PATH` exception applies to the destination side only.
 - SECRET rule: an ADDED diff line matching a high-confidence provider prefix
   (AWS key id, GitHub token / fine-grained PAT, Slack token, OpenAI /
   Anthropic style key, PRIVATE KEY header) or a generic `*_KEY` / secret /
@@ -151,18 +159,26 @@ Rollback plan:
   and BEFORE the DIA-094 container gate (`:100`), so it blocks with the stack
   down.
 - `.gitignore` dotenv block (lines 29-33) covers `.env`, `.env.*` and `*.env`
-  with `!.env.example` and `!scripts/lsp-versions.env` as tracked exceptions.
-- Coverage: `scripts/__tests__/scan-staged-secrets.bats` (32 tests) plus the
+  with `!.env.example`, `!.env.sample`, `!.env.template` and
+  `!scripts/lsp-versions.env` as tracked exceptions; the bare `.env` line is
+  kept for readers although `*.env` already matches it.
+- Coverage: `scripts/__tests__/scan-staged-secrets.bats` (36 tests) plus the
   hook suite `scripts/__tests__/verify-pre-commit.bats` (12 cases; `:322` the
   scanner wiring order, `:337` a staged `.env` blocked before the container
   gate).
-- `make test-shell` = 755 ok / 0 not-ok.
+- `make test-shell` = 759 ok / 0 not-ok.
 - Commits `1da86cba` (tests), `995cbbb3` (scanner, wiring, gitignore),
-  `886d03bb` (documentation false-positive fix) and `081bf267` (review fixes).
+  `886d03bb` (documentation false-positive fix), `081bf267` (review fixes) and
+  `1137697` (per-file parser reset, rename hole).
 - Review findings closed in `081bf267`: diff-parser `+++ ` bypass, fail-open
   `git diff` status, too-narrow value charset, `*_KEY` mismatch, guard blocking
   its own fixtures, `--diff-filter` T, template / ignore mismatch, placeholder
   vocabulary, CRLF case.
+- Review findings closed in `1137697`: per-file diff state (later files were
+  attributed to the first file's path, and a deletion as the first change
+  skipped every later added line), rename laundering of a dotenv source into an
+  allowed destination, and header/comment alignment with `KEY_NAME_RE` and the
+  `ACMRT` filter.
 - `git ls-files secrets/` lists only `secrets/README.md`.
 
 ## Re-verify
