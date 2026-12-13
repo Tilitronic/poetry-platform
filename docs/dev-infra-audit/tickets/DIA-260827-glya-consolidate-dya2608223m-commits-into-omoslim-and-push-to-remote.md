@@ -85,9 +85,11 @@ origin/omo-slim-changes...HEAD` = `0 21`, i.e. 21 local commits not on
   `git rev-list --left-right --count origin/omo-slim-changes...omo-slim-changes`
   = `0 0`, the remote ref is recorded at the same tip `c60d6491`, and
   `main..omo-slim-changes` = 3.
-- The identifier `dya2608223M` resolves nowhere: `grep -rn dya2608223 docs/
-.opencode/` matches only this ticket, one validator log line in
-  `DIA-260901-s4ij:448`, and the README row.
+- The identifier `dya2608223M` resolves nowhere:
+  `grep -rn dya2608223 docs/ .opencode/` matches only four tracked ledger
+  files - this ticket, one validator log line inside `DIA-260901-s4ij:448`,
+  the README row, and `DIA-261104-rhez` (the campaign ticket references the
+  identifier); gitignored session-log copies aside.
 
 ## Re-verify
 

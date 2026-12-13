@@ -17,7 +17,7 @@ discovered: 2026-11-04
 source: inventory
 date: 2026-11-04
 created: 2026-11-04
-updated: 2026-11-04
+updated: 2026-12-13
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -110,6 +110,21 @@ What changed:
 - `DIA-261126-igip` Fix appended with the scanner wave evidence and four
   verification boxes ticked; the ticket stays OPEN.
 
+Captured verification at HEAD `081bf267` (review-response pass; outputs recorded
+verbatim):
+
+- `pnpm verify:format` -> exit 0, "All matched files use Prettier code style!"
+  on two consecutive runs in this wave.
+- `scripts/tickets rollup --check` -> exit 0, "rollup: counts already match".
+- `make test-shell` -> exit 0, 755 ok / 0 not-ok (`1..755`).
+- `make test-config` -> exit 0, "validate-plugin-structure.sh: all structural
+  gates PASS".
+- `make test-typecheck` -> exit 0 (prerequisite of `test-config`).
+- `pnpm typecheck --force` -> exit 0, 6 successful / 6 total, 0 cached.
+- `bun test` (`.opencode/plugins/__tests__`) -> exit 0, 255 pass / 0 fail, 470
+  expect() calls across 18 files.
+- `openspec validate --all --strict` -> exit 0, 60 passed / 0 failed.
+
 Deliberately NOT touched: the VERIFIED (28) and FIXED (2) statuses, the WSL2 /
 Docker-Desktop parity group (`DIA-207`, `DIA-260831-ffuj`, `DIA-260831-tscn`,
 `DIA-261126-3svn`), and the statuses of `DIA-261126-igip` / `DIA-261104-rhez`
@@ -146,6 +161,21 @@ ADR, or the ticket's own existing Fix / Re-verify body); none is fabricated.
 Two of the re-audited tickets still need a decision before their bodies can be
 grounded: `DIA-260917-bm5k` (which 2026-08-01 audit artifact is meant) and
 `DIA-260827-glya` (what `dya2608223M` names).
+
+### Residual defects found during this wave (not fixed here)
+
+1. `scripts/tickets` parses only indented evidence items (two spaces before
+   the dash) while prettier normalises frontmatter lists to column 0, so a
+   later `--evidence` run would silently drop column-0 entries
+   (`scripts/tickets:1718-1760`).
+2. `scripts/tickets rollup` does not reconcile per-ticket README rows:
+   `docs/dev-infra-audit/tickets/README.md:243` still shows `DIA-260827-nza6`
+   as OPEN while its frontmatter is CLOSED, and `README.md:321` shows
+   `DIA-260918-czsi` as OPEN while its frontmatter is CLOSED; `rollup --check`
+   exits 0 regardless. Two pre-existing row-order inversions are reported as
+   warnings only - `rollup_sort_check` never affects the exit code.
+3. The 73 remaining generator-placeholder bodies listed above still need
+   owner-grounded content.
 
 ## Re-verify
 

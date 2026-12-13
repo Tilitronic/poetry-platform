@@ -9,15 +9,15 @@ severity: Critical
 status: OPEN
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: DIA-261112-exon
-gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
+gate_state: "waived" # grilled | waived | bypassed | partial | skipped
 gate_triggers: [] # new-module | cross-boundary | schema-state | new-public-api | cross-cutting | hard-to-reverse | new-ui-component
 gate_waivers: [] # hotfix | incremental-to-grilled-module | spike-poc | refactor-no-behavior-change
-gate_override: "" # free-text: developer signal + reason; empty = no override
+gate_override: "Developer-approved waiver (EBDV-4 variant A): the section 2.4 design artifact is this ticket's ## Design section instead of an openspec change, because the developer directed this wave and DIA-261126-igip + DIA-261104-rhez serve as the spec." # free-text: developer signal + reason; empty = no override
 discovered: 2026-11-26
 source: inventory
 date: 2026-11-26
 created: 2026-11-26
-updated: 2026-11-26
+updated: 2026-12-13
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -86,19 +86,51 @@ passes the hook unchallenged.
 - [x] A secret scanner runs in `scripts/verify-pre-commit.sh` (or the pre-push
       path) and a seeded fake secret in a staged file fails the hook.
       Evidence: `scripts/scan-staged-secrets.sh` is invoked at
-      `scripts/verify-pre-commit.sh:98`; the 16 cases in
+      `scripts/verify-pre-commit.sh:98`; the 32 cases in
       `scripts/__tests__/scan-staged-secrets.bats` seed real-shaped secrets and
       assert the block.
 - [x] `make test-shell` exits 0 (any hook change carries its bats coverage).
-      Evidence: `make test-shell` exit 0, 739 ok / 0 not-ok at `995cbbb3`.
+      Evidence: `make test-shell` exit 0, 755 ok / 0 not-ok at `081bf267`.
 - [x] Scanner dependency choice is recorded through its own gate before the
       dependency lands.
       Evidence: no dependency was added - the scanner is bash + git only, so
       the dependency gate has nothing to approve.
 
+## Design
+
+Test strategy - two layers:
+
+- `scripts/__tests__/scan-staged-secrets.bats` is the hermetic unit layer: each
+  rule family (DOTENV dotenv-name blocking and the template allowlist; SECRET
+  provider prefixes and generic key assignments), each bypass class found in
+  review, zero-leakage assertions (no value, line or hunk reaches stdout or
+  stderr) and the fail-closed paths.
+- `scripts/__tests__/verify-pre-commit.bats` is the wiring layer: the scanner
+  runs before the lint-staged step and a staged `.env` blocks before the DIA-094
+  container gate (`:322`, `:337`).
+- Gate: `make test-shell`, which auto-discovers every bats file under
+  `scripts/__tests__/`, so a new suite needs no registration.
+- Method: RED before GREEN, per rule family. Each family got its failing test
+  first, then the implementation; every review finding got a regression case
+  before its fix, so the bypass class stays closed.
+
+Rollback plan:
+
+- The guard is additive: no persisted state, no migration, no dependency, no
+  schema. Reverting the wave commits (`1da86cba`, `995cbbb3`, `886d03bb`,
+  `081bf267`) restores the previous hook and the previous `.gitignore`;
+  `git revert` is sufficient and safe because nothing else depends on the new
+  files.
+- Incident escape hatch: `git commit --no-verify` bypasses the hook for one
+  commit without reverting the wave.
+- Failure mode if the guard is wrong: a blocked commit - loud and recoverable,
+  with the index and working tree untouched. It cannot corrupt the index or
+  leak a value: it only reads `git diff --cached` and writes diagnostics to
+  stderr.
+
 ## Fix
 
-### Fix at 995cbbb3
+### Fix at 081bf267
 
 - New `scripts/scan-staged-secrets.sh`; no dependency added - bash + git only,
   so the "scanner dependency choice" AC is met by a zero-dependency
@@ -113,17 +145,24 @@ passes the hook unchallenged.
 - Diagnostics go to stderr only and never echo the matched value, line or
   hunk: a secret printed to a terminal, a log or a CI transcript is still
   leaked. They name only the rule id and the path.
-- Fails closed when no git repository resolves from the CWD.
+- Fails closed when no git repository resolves from the CWD, and when the
+  `git diff` status itself fails.
 - Wired in `scripts/verify-pre-commit.sh` after `guard_no_home_qualt` (`:93`)
   and BEFORE the DIA-094 container gate (`:100`), so it blocks with the stack
   down.
 - `.gitignore` dotenv block (lines 29-33) covers `.env`, `.env.*` and `*.env`
   with `!.env.example` and `!scripts/lsp-versions.env` as tracked exceptions.
-- Coverage: `scripts/__tests__/scan-staged-secrets.bats` (16 tests) plus 2 new
-  cases in `scripts/__tests__/verify-pre-commit.bats` (`:322` scanner wiring
-  order, `:337` a staged `.env` blocked before the container gate).
-- `make test-shell` = 739 ok / 0 not-ok.
-- Commits `1da86cba` (tests) and `995cbbb3` (scanner, wiring, gitignore).
+- Coverage: `scripts/__tests__/scan-staged-secrets.bats` (32 tests) plus the
+  hook suite `scripts/__tests__/verify-pre-commit.bats` (12 cases; `:322` the
+  scanner wiring order, `:337` a staged `.env` blocked before the container
+  gate).
+- `make test-shell` = 755 ok / 0 not-ok.
+- Commits `1da86cba` (tests), `995cbbb3` (scanner, wiring, gitignore),
+  `886d03bb` (documentation false-positive fix) and `081bf267` (review fixes).
+- Review findings closed in `081bf267`: diff-parser `+++ ` bypass, fail-open
+  `git diff` status, too-narrow value charset, `*_KEY` mismatch, guard blocking
+  its own fixtures, `--diff-filter` T, template / ignore mismatch, placeholder
+  vocabulary, CRLF case.
 - `git ls-files secrets/` lists only `secrets/README.md`.
 
 ## Re-verify

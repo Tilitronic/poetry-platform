@@ -63,6 +63,10 @@ Verified on HEAD 995cbbb3 (2026-12-13, DIA-261104-rhez):
   holds only `service.json` (no agent config, no `dcp.jsonc`).
 - Removal commits: `25eb9289` (snip traces), `69dcdaf1` (DCP removal).
 
+The plugin-list output and the user-level config directory state were observed
+during the fix probe; neither is reproducible from the repo, so the durable
+evidence is the project-side facts and the two removal commits.
+
 ## Re-verify
 
 > To be filled at re-verify time.
