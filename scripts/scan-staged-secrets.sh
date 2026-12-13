@@ -11,13 +11,15 @@
 #   DOTENV - a staged ADD/COPY/MODIFY/RENAME/TYPE-file entry named .env, .env.*
 #            or *.env blocks; the committed template family (.env.example,
 #            *.env.example, .env.sample, .env.template) stays allowed and the
-#            .gitignore re-includes match this list exactly.
+#            .gitignore re-includes match this list exactly. A rename or copy is
+#            checked on BOTH sides, so a dotenv source cannot be laundered into
+#            an allowed destination name.
 #   SECRET - an ADDED diff line blocks when either
 #            a) it matches a high-confidence provider pattern: AWS AKIA/ASIA key
 #               ids, GitHub tokens/PATs, Slack xox*, OpenAI/Anthropic sk- keys,
 #               Google AIza keys, Stripe sk_live/sk_test keys, or a
 #               "-----BEGIN ... PRIVATE KEY-----" header; or
-#            b) a key named as its own segment - api_key/api-key, key, secret,
+#            b) a key named as its own segment - api_key/apikey, key, secret,
 #               token, password, passwd, credential, client_secret (bounded by
 #               start, "_" or end, case-insensitive) - is assigned a value that
 #               is EXACTLY ONE literal token of 16+ chars from
@@ -142,29 +144,52 @@ key_named() {
   return 1
 }
 
-# Staged name list, captured with an explicit status check: a failed git call
+# Staged status list, captured with an explicit status check: a failed git call
 # must fail the commit, never come back as an empty (clean-looking) scan (F2).
-if ! names="$(git diff --cached --name-only --diff-filter=ACMRT)"; then
-  echo "scan-staged-secrets: staging list failed (git diff --cached --name-only) - refusing to pass." >&2
+# Name-status rather than name-only so a rename exposes BOTH of its paths (R1).
+if ! statuses="$(git diff --cached --name-status --diff-filter=ACMRT)"; then
+  echo "scan-staged-secrets: staging list failed (git diff --cached --name-status) - refusing to pass." >&2
   exit 1
 fi
 
+# dotenv_name <path>: true when the basename is a dotenv name that blocks.
+dotenv_name() {
+  case "${1##*/}" in
+    .env.example|*.env.example|.env.sample|.env.template) return 1 ;;
+    .env|.env.*|*.env) return 0 ;;
+  esac
+  return 1
+}
+
+DOTENV_WHY="dotenv files carry live values; commit a template and keep the real file in .env or secrets/<name> (both gitignored)"
+
 # --- DOTENV: staged dotenv file names -------------------------------------
 # ACMRT keeps type changes (symlink -> file) in scope; a dotenv-named file that
-# is already tracked and untouched stays history, not a new leak.
-while IFS= read -r path; do
-  [ -n "$path" ] || continue
-  if [ "$path" = "$ALLOW_PATH" ]; then
-    continue
-  fi
-  base="${path##*/}"
-  case "$base" in
-    .env.example|*.env.example|.env.sample|.env.template) continue ;;
-    .env|.env.*|*.env) ;;
-    *) continue ;;
+# is already tracked and untouched stays history, not a new leak. A rename or
+# copy is checked on BOTH sides: an allowed destination never launders a dotenv
+# source, and only the destination can use the ALLOW_PATH exception.
+while IFS= read -r entry; do
+  [ -n "$entry" ] || continue
+  st="${entry%%$'\t'*}"
+  rest="${entry#*$'\t'}"
+  case "$st" in
+    R*|C*)
+      src="${rest%%$'\t'*}"
+      dst="${rest#*$'\t'}"
+      if dotenv_name "$src"; then
+        block DOTENV "$src" "$DOTENV_WHY"
+      fi
+      if [ "$dst" != "$ALLOW_PATH" ] && dotenv_name "$dst"; then
+        block DOTENV "$dst" "$DOTENV_WHY"
+      fi
+      ;;
+    *)
+      if [ "$rest" != "$ALLOW_PATH" ] && dotenv_name "$rest"; then
+        block DOTENV "$rest" "$DOTENV_WHY"
+      fi
+      ;;
   esac
-  block DOTENV "$path" "dotenv files carry live values; commit a template and keep the real file in .env or secrets/<name> (both gitignored)"
-done <<< "$names"
+done <<< "$statuses"
 
 # Staged content diff, same explicit status check as the name list.
 if ! patch="$(git diff --cached -U0 --no-color --no-ext-diff)"; then
@@ -173,16 +198,23 @@ if ! patch="$(git diff --cached -U0 --no-color --no-ext-diff)"; then
 fi
 
 # --- SECRET: added lines only ---------------------------------------------
-# Header state machine: "+++ " is a FILE HEADER only directly after a "--- "
-# header and before that file's first "@@" - inside a hunk an added line can
-# itself read "++ ..." and renders as "+++ ...", which used to blank the path
-# and skip the rest of the file (F1).
+# Per-file state resets on EVERY "diff --git " line, outside any guard: leaking
+# the first file's in_hunk/cur into files 2..N mis-names their findings and, when
+# file 1 is a deletion ("+++ /dev/null" blanks the path), silently skips every
+# later added line (N1). Inside a hunk a "+" line is content even when it reads
+# "+++ ...".
 cur=""
 line_no=0
 in_hunk=0
 after_minus=0
 while IFS= read -r line; do
   case "$line" in
+    'diff --git '*)
+      cur=""
+      in_hunk=0
+      after_minus=0
+      continue
+      ;;
     '@@ '*)
       in_hunk=1
       after_minus=0
@@ -195,11 +227,6 @@ while IFS= read -r line; do
 
   if [ "$in_hunk" -eq 0 ]; then
     case "$line" in
-      'diff --git '*)
-        cur=""
-        after_minus=0
-        continue
-        ;;
       '--- '*)
         after_minus=1
         continue

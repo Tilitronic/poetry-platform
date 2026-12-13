@@ -26,6 +26,7 @@ __pycache__/
 # Any dotenv name (.env, .env.<stage>, <name>.env) holds live values, so the
 # whole family is ignored and only committed templates are allowed through.
 # scripts/scan-staged-secrets.sh enforces the same rule at commit time.
+# The bare .env line here is explicit for readers only: *.env matches it too.
 .env
 .env.*
 *.env

@@ -10,16 +10,18 @@
 #
 # Pinned contract (the implementation may change, these outcomes may not):
 #   - DOTENV: a staged file named .env, .env.* or *.env blocks, except the
-#     .env.example / *.env.example / .env.sample / .env.template family
+#     .env.example / *.env.example / .env.sample / .env.template family; a
+#     rename or copy is checked on BOTH sides, so a dotenv source cannot be
+#     laundered into an allowed destination name
 #   - SECRET: an ADDED diff line matching a high-confidence provider pattern,
-#     or an api_key/apikey/secret/token/password/client_secret assignment to a
-#     16+ char literal, blocks
+#     or a key segment (api_key/apikey, key, secret, token, password, passwd,
+#     credential, client_secret) assigned a 16+ char literal, blocks
 #   - placeholders and $REF references never block
 #   - zero leakage: the matched value is never echoed
-#   - fail closed: no resolvable repo => non-zero, never a silent pass
+#   - fail closed: no resolvable repo, or a failed staged-diff read => non-zero
 #
-# Only staged ADD/MODIFY/RENAME entries count, so a dotenv-named file that is
-# already tracked and not restaged is not a commit blocker by name alone.
+# Only staged ADD/COPY/MODIFY/RENAME/TYPE entries count, so a dotenv-named file
+# that is already tracked and not restaged is not a commit blocker by name alone.
 
 load test-helper
 
@@ -136,6 +138,39 @@ run_scanner_in() {
 
   assert_status 1
   assert_output_contains "DOTENV"
+}
+
+# R1: a pure rename carries no content hunk, and the destination name alone is
+# not enough - a dotenv source must not be laundered into an allowed template.
+@test "scan-staged-secrets: blocks a rename from a dotenv path into an allowed template name" {
+  local repo
+  repo="$(scan_repo)"
+  printf 'APP_PORT=9000\n' > "$repo/legacy.env"
+  git -C "$repo" add legacy.env
+  git -C "$repo" commit -q -m "track legacy.env"
+  mkdir -p "$repo/config"
+  git -C "$repo" mv legacy.env config/.env.example
+
+  run_scanner_in "$repo"
+
+  assert_status 1
+  assert_output_contains "DOTENV"
+  # the diagnostic names the offending SOURCE side
+  assert_output_contains "legacy.env"
+}
+
+@test "scan-staged-secrets: allows a rename between non-dotenv paths" {
+  local repo
+  repo="$(scan_repo)"
+  printf 'notes\n' > "$repo/old-name.txt"
+  git -C "$repo" add old-name.txt
+  git -C "$repo" commit -q -m "add old-name.txt"
+  git -C "$repo" mv old-name.txt new-name.txt
+
+  run_scanner_in "$repo"
+
+  assert_status 0
+  assert_output_not_contains "DOTENV"
 }
 
 # ---------------------------------------------------------------------------
@@ -377,6 +412,53 @@ run_scanner_in() {
 
   assert_status 1
   assert_output_contains "SECRET"
+}
+
+# N1: `in_hunk` used to stay 1 for the rest of the diff, so a DELETION as the
+# first file ("+++ /dev/null") blanked the path and every added line of the
+# later files was skipped - a staged secret reached the index.
+@test "scan-staged-secrets: still scans later files when the first staged change is a deletion" {
+  local repo payload
+  repo="$(scan_repo)"
+  payload="AKIA$(printf 'IOSFODNN7EXAMPLE')"
+  mkdir -p "$repo/docs" "$repo/src"
+  printf 'gone\n' > "$repo/docs/gone.txt"
+  git -C "$repo" add docs/gone.txt
+  git -C "$repo" commit -q -m "add docs/gone.txt"
+  git -C "$repo" rm -q docs/gone.txt
+  printf 'aws_access_key_id = %s\n' "$payload" > "$repo/src/leak.txt"
+  git -C "$repo" add src/leak.txt
+
+  run_scanner_in "$repo"
+
+  assert_status 1
+  assert_output_contains "SECRET"
+  assert_output_contains "src/leak.txt"
+  assert_output_not_contains "$payload"
+}
+
+# N1: per-file state must reset, otherwise every later file is reported under
+# the FIRST file's path.
+@test "scan-staged-secrets: names the second file when a multi-file diff carries the secret" {
+  local repo payload
+  repo="$(scan_repo)"
+  payload="AKIA$(printf 'IOSFODNN7EXAMPLE')"
+  mkdir -p "$repo/a" "$repo/b"
+  printf 'one\n' > "$repo/a/notes.txt"
+  git -C "$repo" add a/notes.txt
+  git -C "$repo" commit -q -m "add a/notes.txt"
+  printf 'one\ntwo\n' > "$repo/a/notes.txt"
+  git -C "$repo" add a/notes.txt
+  printf 'aws_access_key_id = %s\n' "$payload" > "$repo/b/secret.txt"
+  git -C "$repo" add b/secret.txt
+
+  run_scanner_in "$repo"
+
+  assert_status 1
+  assert_output_contains "b/secret.txt:1"
+  # the first file must not be blamed
+  assert_output_not_contains "a/notes.txt"
+  assert_output_not_contains "$payload"
 }
 
 # ---------------------------------------------------------------------------
