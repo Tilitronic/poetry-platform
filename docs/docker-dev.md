@@ -13,9 +13,8 @@ OpenWebUI intentionally runs per-developer (locally in WSL Docker) — not here.
 │   /workspace = this monorepo (bind mount)                    │
 │   pnpm dev  →  turbo runs author-studio (Quasar dev server)  │
 │                → :9000                                       │
-│   api-server (FastAPI) and publishing-platform (Nuxt) are    │
-│   NOT started by turbo: api-server is Python (start it with  │
-│   uvicorn), publishing-platform has no `dev` script.         │
+│   api-server (FastAPI) is Python and started separately      │
+│   with uvicorn on :8000 (not managed by turbo).              │
 └──────────────────────────┬───────────────────────────────────┘
                            │ compose network
 ┌──────────────────────────▼───────────────────────────────────┐
@@ -45,11 +44,10 @@ script. Start the others manually inside the container:
 
 ```bash
 # api-server (Python/FastAPI) — NOT started by turbo
-docker compose exec dev bash -c 'cd /workspace/apps/api-server && uv run uvicorn app.main:app --host 0.0.0.0 --port 8000'
-# publishing-platform (Nuxt) has no `dev` script yet
+bash scripts/container-engine.sh compose exec --user dev dev bash -lc 'cd /workspace/apps/api-server && uv run uvicorn app.main:app --host 0.0.0.0 --port 8000'
 ```
 
-Open in browser: `http://localhost:9000` (author-studio), `:8000` (api), `:3000` (publishing).
+Open in browser: `http://localhost:9000` (author-studio), `http://localhost:8000` (api-server).
 
 ## Make Targets
 
@@ -60,7 +58,7 @@ Open in browser: `http://localhost:9000` (author-studio), `:8000` (api), `:3000`
 | `make shell`    | Open a bash shell in the dev container                                 |
 | `make opencode` | Run `opencode` in the dev container                                    |
 | `make dev`      | `pnpm dev` → turbo starts author-studio (only app with a `dev` script) |
-| `make install`  | `pnpm install` inside the dev container                                |
+| `make install`  | `pnpm install` + `npm --prefix .opencode install` inside `poetry-dev`  |
 | `make db-psql`  | `psql` into postgres                                                   |
 | `make logs`     | Follow compose logs                                                    |
 | `make down`     | Stop containers (keep data)                                            |

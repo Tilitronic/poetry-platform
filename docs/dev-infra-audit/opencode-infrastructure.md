@@ -1,327 +1,267 @@
 # OpenCode Infrastructure Map
 
-> Updated: 2026-09-16
+> Updated: 2026-12-14 (OpenCode 2.3.2 + OMO Slim 3.0.7 V2 runtime)
 >
-> Scope: the Poetry Platform development environment, OpenCode runtime, OMO Slim,
-> project observer plugins, persistent session state, and verification gates.
-> This is an operational map, not a replacement for `AGENTS.md` or the `.sdd/`
-> architecture records.
+> Scope: the Poetry Platform containerized dev environment, OpenCode V2 runtime,
+> OMO Slim preset routing, local V2 governance plugins, durable state surfaces,
+> and verification gates. Complements `AGENTS.md` and `.sdd/`.
 
 ## 1. Runtime topology
 
 ```mermaid
 flowchart TB
-  Dev["Developer / terminal"]
+  Dev["Developer terminal (Host)"]
 
-  subgraph Host["Host: Docker or Podman"]
-    Make["Makefile"]
-    Compose["docker compose / engine adapter"]
+  subgraph Host["Host: Rootless Podman (or Docker)"]
+    Make["Makefile + scripts/container-engine.sh"]
+    Hooks[".husky git hooks"]
 
-    subgraph Stack["Poetry Platform stack"]
-      DevC["poetry-dev\nNode, Bun, pnpm, OpenCode CLI"]
-      Pg["poetry-postgres\npersistent database"]
-      Vol["Named volumes\npgdata, pnpm_store,\ndev_state, dev_cache"]
+    subgraph Stack["Poetry Platform stack (poetry-net)"]
+      DevC["poetry-dev (debian:13-slim)\nNode 24, Bun 1.4.2, pnpm, Python 3, Rust,\nPlaywright + Xvfb, OpenCode CLI 2.3.2"]
+      Pg["poetry-postgres\npostgres:16-alpine"]
+      Vol["Named volumes\npgdata, pnpm_store_v2,\ndev_v2_state, dev_v2_cache, dev_v2_config"]
     end
   end
 
-  subgraph OC["OpenCode runtime inside poetry-dev"]
-    CLI["make opencode\nOpenCode CLI"]
-    BaseCfg[".opencode/opencode.jsonc\nbase agents, permissions,\nplugins, provider auth"]
-    PresetCfg[".opencode/oh-my-opencode-slim.jsonc\nactive preset, model routes,\nprompts, skills"]
-    Rules["AGENTS.md\nworkflow rules"]
-    Skills[".opencode/skills/*\nagent skills"]
-    Agents[".opencode/agents/*.md\nagent contracts"]
+  subgraph OC["OpenCode 2.3.2 runtime inside poetry-dev"]
+    CLI["make opencode / opencode run"]
+    BaseCfg[".opencode/opencode.jsonc\nV2 agents, ordered permissions,\nroot policies, plugins, mcp.servers, commands"]
+    PresetCfg[".opencode/oh-my-opencode-slim.jsonc\nmimo-balanced preset + role blurbs"]
+    Prompts[".opencode/oh-my-opencode-slim/*.md\n+ .opencode/agents/*.md + AGENTS.md"]
+    Skills[".opencode/skills/* (20 skills)"]
 
-    Slim["OMO Slim upstream plugin\nagents, tools, MCP, hooks,\nbackground-job board"]
-    DO["delegation-observer\npolicy and session lifecycle"]
-    PAW["permission-ask-watchdog\npermission ask timeouts"]
+    Slim["oh-my-opencode-slim@3.0.7\n+ ponytail@5.3.3 + envsitter-guard@0.1.1"]
+    DO["delegation-observer.ts\nticket, routing, bash-write, loop-stop,\nreviewer envelope & prettier hooks"]
+    PAW["permission-ask-watchdog.ts\nask-timeout auto-reject"]
+    FST["fetch-source-tool.ts\ntyped researcher archival tool"]
   end
 
   Dev --> Make
-  Make --> Compose
-  Compose --> DevC
-  Compose --> Pg
-  Compose --> Vol
+  Dev --> Hooks
+  Make --> DevC
+  Make --> Pg
+  DevC --> Vol
+  Pg --> Vol
   DevC --> CLI
   CLI --> BaseCfg
   CLI --> PresetCfg
   BaseCfg --> Slim
   BaseCfg --> DO
   BaseCfg --> PAW
+  BaseCfg --> FST
   PresetCfg --> Slim
-  Rules --> Slim
+  Prompts --> Slim
   Skills --> Slim
-  Agents --> Slim
 ```
 
 ### What happens
 
-- `make up` creates the development stack. `poetry-dev` is the working
-  environment; Postgres and the named volumes preserve state across restarts.
-- `make opencode` starts OpenCode inside `poetry-dev`, so the CLI sees the same
-  tools, dependencies, repository files, and credentials as the development
-  environment.
-- `.opencode/opencode.jsonc` controls provider authentication, global
-  permissions, and plugin loading. `oh-my-opencode-slim.jsonc` adds the active
-  preset: agent model chains, prompts, skills, and routing policy.
-- OMO Slim provides the generic runtime integration. The two project plugins
-  (delegation-observer, permission-ask-watchdog) provide local workflow
-  enforcement and visibility.
+- `make up` starts the single canonical `poetry-dev` workstation service and
+  `poetry-postgres` (ADR 17). Named `_v2` volumes persist provider auth, the
+  SQLite session DB, plugin caches, `service.json`, and `node_modules`.
+- `make opencode` launches `opencode v2.3.2` inside `poetry-dev` as non-root `dev`.
+- `.opencode/opencode.jsonc` declares native V2 `agents`, ordered `permissions`
+  (`findLast` wins), and root `policies` (evaluated after agent permissions and
+  saved approvals to enforce the dotenv floor).
+- `.opencode/oh-my-opencode-slim.jsonc` (`mimo-balanced`) routes all 14 active
+  agents across `opencode-go/*` models.
 
-## 2. Delegation and session lifecycle
+## 2. Delegation and pre-dispatch containment
 
 ```mermaid
 flowchart LR
   User["Developer request"]
-  Orch["@orchestrator"]
-  Task["OpenCode task()"]
+  Orch["orchestrator"]
+  Sub["V2 subagent dispatch"]
 
-  Ticket["DIA ticket\nscripts/tickets"]
-  Gate["delegation-observer\nbefore-task policy"]
-  Cap["Capability grant\nmint_capability"]
-  Lane["@coder / @reviewer /\n@researcher / etc."]
-  Child["Child OpenCode session"]
+  Gate["delegation-observer.ts\ntool.hook('execute.before')"]
+  Loop["Duplicate-call loop-stop\n(replays lastError)"]
+  TGate["Coder OPEN-ticket gate\n(1 OPEN DIA ticket or\nscripts/tickets new carve-out)"]
+  RGate["Sec. 2.5 routing gate\n(on-disk ai-specialist learning\nfor protected config/plugins)"]
+  Env["Immutable FIXED_POINT\ngit envelope (reviewer only)"]
 
-  OMO["OMO Slim\nTaskSessionManager"]
-  Board["BackgroundJobBoard\nstate and reconciliation"]
-  Mux["MultiplexerSessionManager\npanes and deferred close"]
+  Child["Child subagent session\n(coder / reviewer / researcher / ...)"]
+  BGate["Bash write-gate & V2 permissions\n+ root policies dotenv floor"]
+  PAW["permission-ask-watchdog.ts\nauto-reject stalled asks"]
+  Fmt["tool.hook('execute.after')\nnon-fatal Prettier"]
 
-  Reg["registry.jsonl\nlifecycle rows"]
-  Msg["messages.jsonl\nsemantic decisions and handoffs"]
-
-  User --> Orch
-  Orch --> Task
-  Task --> Gate
-  Ticket --> Gate
-  Cap --> Gate
-
-  Gate -->|allowed| Lane
-  Lane --> Child
-  Child --> OMO
-  OMO --> Board
-  Board --> Mux
-
-  Gate --> Reg
-  Gate --> Msg
-
-  Child --> PAW["permission-ask-watchdog\nask-timeout auto-reject"]
-
-  Reg --> Render["scripts/session-log render\nscripts/jsonl-cross-check"]
-  Msg --> Render
+  User --> Orch --> Sub --> Gate
+  Gate --> Loop --> TGate --> RGate --> Env --> Child
+  Child --> BGate
+  Child --> PAW
+  Child --> Fmt
 ```
 
 ### What happens
 
-1. The orchestrator selects a specialist lane and delegates with `task()`.
-2. `delegation-observer` validates the work: ticket correlation, capability
-   exceptions, routing restrictions, resource conditions, and workflow rules.
-3. If allowed, the child session starts. OMO Slim tracks the task and maintains
-   its `BackgroundJobBoard` state; the multiplexer owns its terminal pane.
-4. A terminal result is not treated as fully complete until it is reconciled.
-   This avoids closing a pane or marking a lane done merely because an abort or
-   incomplete return channel claimed that it ended.
-5. The project observers write durable records. JSONL is the event history;
-   Markdown views are derived from it and must not become alternate sources of
-   truth.
+1. `orchestrator` delegates all engineering, recon, research, review, and memory
+   persistence via V2 `subagent` dispatches.
+2. Before tool execution, `delegation-observer.ts` enforces deterministic gates
+   (V1 capability tokens, keyword correlation, and JSONL session journals were
+   retired in ADR 16):
+   - **Duplicate-call loop stop:** blocks repeated identical failing calls and
+     replays `lastError`.
+   - **Coder ticket gate (`lib/ticket-gate.ts`):** requires `coder` (and any
+     unlisted lane) to resolve exactly one `OPEN` DIA ticket (`campaign ticket
+DIA-...`), with a narrow procedural carve-out only for `scripts/tickets new`.
+   - **Section 2.5 routing gate (`lib/routing-gate.ts`):** blocks edits to
+     `.opencode/*.jsonc`, `.opencode/plugins/**`, and `.opencode/package.json`
+     unless a ticket-scoped `ai-specialist` gate record exists in
+     `.opencode/learnings/external-patterns/`.
+   - **Reviewer immutable git envelope (`lib/envelope-gate.ts`):** injects a
+     verified three-dot `git diff` + commit log from `FIXED_POINT: <sha>`.
+3. During execution, `lib/bash-write-gate.ts`, native V2 `permissions` (zero
+   `ask` rules; destructive rules are explicit `deny`), root `policies`, and
+   `envsitter-guard@0.1.1` contain mutations, while `permission-ask-watchdog.ts`
+   auto-rejects stalled asks.
 
-### Persistent state ownership
+### Durable state ownership (V2)
 
-| State                   | Primary writer                                   | Main readers                       | Purpose                              |
-| ----------------------- | ------------------------------------------------ | ---------------------------------- | ------------------------------------ |
-| `registry.jsonl`        | `delegation-observer` through registry library   | observer tools, validation scripts | lifecycle and delegation evidence    |
-| `messages.jsonl`        | `delegation-observer`; selected observer signals | session-log renderer               | decisions, handoffs, semantic events |
-| `handoffs/HANDOFF-*.md` | `/make-handoff` slash command (developer)        | developer via `/read-handoff`      | per-branch manual session snapshot   |
-| `memory-shelf.yaml`     | memory workflow                                  | validation and agents              | durable project knowledge index      |
+| Surface                                                 | Primary writer                                    | Main readers                                   | Purpose                                       |
+| ------------------------------------------------------- | ------------------------------------------------- | ---------------------------------------------- | --------------------------------------------- |
+| `docs/dev-infra-audit/tickets/*.md`                     | `coder` via `scripts/tickets`                     | `ticket-gate.ts`, `scripts/tickets`, humans    | Canonical work-item & verification ledger     |
+| `.opencode/learnings/external-patterns/*.md`            | `memory-manager` / `coder` (from `ai-specialist`) | `routing-gate.ts`, `ai-auditor`                | Mechanical sec. 2.5 Phase-1 gate evidence     |
+| `.opencode/CHANGELOG.yaml` (-> `.md`)                   | `coder` via `scripts/changelog-add`               | `validate-changelog.sh`, humans                | Structured sec. 2.5 config audit trail        |
+| `.opencode/memory-shelf.yaml` & `.opencode/memory/*.md` | `memory-manager` (sole shelf writer)              | `validate-memory-shelf.sh`, agents             | Conspects, analyses, ADRs, lessons, failures  |
+| `.opencode/session/handoffs/{HANDOFF-*,LATEST}.md`      | Developer via `/make-handoff`                     | Developer / `orchestrator` via `/read-handoff` | Gitignored manual branch continuity snapshots |
+| OpenCode SQLite DB (`dev_v2_state`)                     | OpenCode 2.3.2 core                               | OpenCode CLI / TUI                             | Native session & message history              |
 
-## 3. OpenCode configuration-change workflow
+## 3. OpenCode section 2.5 configuration-change workflow
 
 ```mermaid
 flowchart TB
-  Change["Change .opencode/*, AGENTS.md,\nor agent policy"]
-  Ticket["OPEN DIA ticket"]
-  Research["@ai-specialist\nread-only research"]
-  Learn[".opencode/learnings/\nexternal-patterns"]
-  Decision["Developer decision\nEBDV for policy choices"]
-  Design["@architector\nonly for non-trivial design"]
-  Code["@coder\napproved implementation"]
+  Change["Protected sec. 2.5 touchpoint:\n.opencode/*.jsonc, .opencode/plugins/**,\nor .opencode/package.json"]
+  Ticket["OPEN DIA ticket\n(scripts/tickets new)"]
+  Research["ai-specialist\nPhase-1 read-only gate research"]
+  Learn[".opencode/learnings/external-patterns/\n(ticket ID in H1 + Source: ai-specialist)"]
+  Decision["Developer decision\n(EBDV variants for policy choices)"]
+  Design["architector\n(only if non-trivial architecture)"]
+  Code["coder\nRED -> GREEN implementation"]
 
-  Validate["Validation"]
-  Config["make test-config"]
-  Restart["Restart OpenCode\nfunctional smoke"]
-  Audit["@ai-auditor\nindependent review"]
+  Validate["make test-config + bun test\n+ opencode debug config + restart smoke"]
+  Audit["ai-auditor\nPhase-6 independent audit (advisory)"]
 
   Ledger["scripts/changelog-add\nCHANGELOG.yaml -> CHANGELOG.md"]
-  Memory["@memory-manager\nlessons, failures, repo facts"]
-  Close["Ticket closure"]
+  Memory["memory-manager\nlessons / ADRs + validate-memory-shelf.sh"]
+  Close["scripts/tickets update --status CLOSED\n+ scripts/tickets rollup"]
 
-  Change --> Ticket
-  Ticket --> Research
-  Research --> Learn
-  Learn --> Decision
-  Decision --> Design
+  Change --> Ticket --> Research --> Learn --> Decision
+  Decision --> Design --> Code
   Decision --> Code
-  Design --> Code
-
-  Code --> Validate
-  Validate --> Config
-  Config --> Restart
-  Restart --> Audit
-  Audit --> Ledger
-  Ledger --> Memory
-  Memory --> Close
+  Code --> Validate --> Audit --> Ledger --> Memory --> Close
 ```
 
-### Why this is deliberately long
-
-Configuration can change the behavior, permissions, models, and tools of every
-future agent. The workflow separates research, developer authority,
-implementation, runtime validation, and independent review so a model or prompt
-change is not silently accepted as correct merely because JSONC parses.
+_Note:_ Markdown prompt/doc files (`.opencode/agents/*.md`, `.opencode/skills/**`,
+`.opencode/commands/**`, `.opencode/oh-my-opencode-slim/*.md`, `AGENTS.md`)
+follow standard `coder -> reviewer` routing without a step-1 `ai-specialist` gate.
 
 ## 4. Quality gates, hooks, and scripts
 
 ```mermaid
 flowchart TB
   Edit["Agent or developer edit"]
+  Fmt["delegation-observer\nedit-time Prettier (non-fatal)"]
 
-  Format["delegation-observer\nedit-time Prettier\nnon-fatal"]
-  PreCommit[".husky pre-commit\nscripts/verify-pre-commit.sh"]
-  PrePush[".husky pre-push\nscripts/verify-pre-push.sh"]
+  PreCommit[".husky/pre-commit\nscripts/verify-pre-commit.sh"]
+  CommitMsg[".husky/commit-msg\nscripts/check-budget-gate.sh"]
+  PrePush[".husky/pre-push\nscripts/verify-pre-push.sh"]
+  PostPush[".husky/post-push\nworktrees.sh cleanup --dry-run"]
 
-  subgraph Make["Makefile gates"]
+  subgraph PreCommitStages["pre-commit stages"]
+    HQ["Host guards + scan-staged-secrets.sh"]
+    DG["Container running gate (poetry-dev)"]
+    LS["lint-staged (ESLint, Prettier, Ruff, bats --quick)"]
+  end
+
+  subgraph MakeGates["Makefile verification targets"]
     TC["make test-config"]
     TS["make test-shell"]
-    TI["make test-infra"]
+    TH["make test-harness (Bun plugins)"]
     TP["make test-python"]
-    TH["test-harness / plugin suites"]
+    TI["make test-infra (host full smoke)"]
   end
 
-  subgraph ConfigChecks["test-config checks"]
-    Jsonc["validate-opencode-config.sh\nJSONC and config"]
-    Names["validate-agent-names.sh\n4-source name lockstep"]
-    Review["validate-reviewer-sections.sh"]
-    Shelf["validate-memory-shelf.sh"]
-    Changelog["validate-changelog.sh"]
-    Dia["validate-dia-mentions.sh"]
-    Structure["validate-plugin-structure.sh"]
-  end
-
-  subgraph ShellChecks["test-shell checks"]
-    Pins["check-pin-sync"]
-    Host["check-host-jq / check-host-lsp"]
-    Bats["Bats suites for scripts,\nworktrees, tickets, hooks"]
-  end
-
-  subgraph InfraChecks["test-infra checks"]
-    Compose["Docker or Podman compose smoke"]
-    Harness["Plugin behavioral harness"]
-    Python["Python tests"]
-  end
-
-  Edit --> Format
-  Format --> PreCommit
-  PreCommit --> TC
-  PreCommit --> TS
+  Edit --> Fmt --> PreCommit --> CommitMsg
+  PreCommit --> HQ --> DG --> LS
   PrePush --> TC
   PrePush --> TS
   PrePush --> TP
-
-  TC --> Jsonc
-  TC --> Names
-  TC --> Review
-  TC --> Shelf
-  TC --> Changelog
-  TC --> Dia
-  TC --> Structure
-
-  TS --> Pins
-  TS --> Host
-  TS --> Legacy
-  TS --> Bats
-
+  CommitMsg -.push.-> PrePush --> PostPush
   TI --> TS
   TI --> TH
-  TI --> Compose
-  TI --> Python
-  TH --> Harness
+  TI --> TP
 ```
 
 ### Gate responsibilities
 
-| Command or hook        | Primary purpose                                                                                                               |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `make test-config`     | Validates OpenCode JSONC, agent-name consistency, contracts, memory shelf, changelog, decision records, and plugin structure. |
-| `make test-shell`      | Runs host and shell-script checks with Bats; includes pin and host-tool checks.                                               |
-| `make test-infra`      | Runs the heavier integration path: shell gate, harness, compose smoke, and Python coverage.                                   |
-| `verify-pre-commit.sh` | Requires the development container and prevents commits that bypass the project gate.                                         |
-| `verify-pre-push.sh`   | Runs the selected fast gates before a push. It is not a substitute for the full infra path.                                   |
+| Command or hook        | Primary purpose                                                                                                                                         |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `verify-pre-commit.sh` | Runs host path/secret guards first, requires `poetry-dev` running, and runs `lint-staged` in the committing worktree.                                   |
+| `check-budget-gate.sh` | Enforces plugin LOC ceilings and requires an OPEN-ticket `Budget-Scope` trailer for `scripts/budget-baselines.json` edits.                              |
+| `verify-pre-push.sh`   | Fails closed if `poetry-dev` is down; runs `pnpm verify`, `make test-config`, `make test-shell`, and host compose check.                                |
+| `make test-config`     | Validates V2 JSONC, V1-key ban, 4-source agent lockstep, prompt drift, skills, memory shelf, changelog, model IDs, tool coverage, and plugin structure. |
+| `make test-shell`      | Runs 4-pin sync, host `jq`/LSP checks, `bash -n`, and all Bats suites.                                                                                  |
+| `make test-harness`    | Runs Bun unit/integration tests under `.opencode/plugins/__tests__/`.                                                                                   |
+| `make test-infra`      | Host-side image/container smoke, Xvfb, `:9000` HTTP probe, shell + plugin harnesses, and Python tests.                                                  |
 
-## 5. Agent responsibilities
+## 5. Agent responsibilities (14 active lanes)
 
 ```mermaid
 flowchart LR
-  Orch["@orchestrator\nworkflow and dispatch only"]
-  Plan["@openspec-plan\nSocratic specification"]
-  Arch["@architector\narchitecture decisions"]
-  Code["@coder\nimplementation"]
-  Review["@reviewer\ncode and spec review"]
+  Orch["orchestrator\nworkflow & dispatch only"]
 
-  AIS["@ai-specialist\nconfig research"]
-  AIA["@ai-auditor\nindependent config audit"]
-  Research["@researcher\nexternal sources"]
-  Conspect["@conspecter\nsource synthesis"]
-  Memory["@memory-manager\nknowledge persistence"]
+  Plan["openspec-plan\nSocratic specs"]
+  Arch["architector\n.sdd ADRs"]
+  Code["coder\nRED / GREEN / verifier"]
+  Review["reviewer\nStandards + Spec + Falsification"]
+  Design["designer\nUI/UX"]
+  Obs["observer\nmultimodal visual"]
 
-  Nav["@code-navigator\nlocal recon"]
-  Analyzer["@analyzer\nstructured analysis"]
-  Council["@council\ncrisis-only consensus"]
+  AIS["ai-specialist\nsec. 2.5 config research"]
+  AIA["ai-auditor\nsec. 2.5 config audit"]
+
+  Res["researcher\nfetch-source + curation"]
+  Con["conspecter\nair-gapped synthesis"]
+  Ana["analyzer\nstructured analysis"]
+  Nav["code-navigator\nfast local recon"]
+  Mem["memory-manager\nsole shelf & memory writer"]
 
   Orch --> Plan
   Orch --> Arch
   Orch --> Code
   Orch --> Review
+  Orch --> Design
+  Orch --> Obs
   Orch --> AIS
   Orch --> AIA
-  Orch --> Research
-  Orch --> Conspect
-  Orch --> Memory
+  Orch --> Res
+  Orch --> Con
+  Orch --> Ana
   Orch --> Nav
-  Orch --> Analyzer
-  Orch --> Council
+  Orch --> Mem
 
-  AIS -.config findings.-> Code
-  AIA -.audit verdict.-> Orch
-  Research --> Conspect
-  Conspect --> Memory
+  AIS -.learnings gate-record.-> Code
+  AIA -.advisory verdict.-> Orch
+  Res --> Con --> Mem
   Plan --> Code
   Arch --> Code
   Code --> Review
-  Review --> Code
 ```
 
 ### Separation rules that matter
 
-- The orchestrator controls flow; it is not an implementation or research lane.
-- `@ai-specialist` researches configuration; `@ai-auditor` independently reviews
-  it after implementation.
-- RED test writing and GREEN implementation use different coder instances.
-- Fix loops return to the same implementation session, preserving the context
-  needed to repair a reviewed change.
-- `@council` is not a general planner; it is restricted to defined crisis cases.
+- `orchestrator` controls workflow and never edits code or executes shell commands.
+- `reviewer` (`hy4`) runs on a distinct model family from `coder` (`deepseek-v4.1-flash`); `ai-auditor` (`step-5`) runs on a distinct model family from `ai-specialist` (`glm-5.3`).
+- RED test writing and GREEN implementation use separate `coder` sessions; fix loops resume the original GREEN implementer session.
+- `conspecter` has zero network and zero shell access (D7 citation air gap); `memory-manager` is the sole writer of `.opencode/memory-shelf.yaml`.
 
 ## 6. Operational reading order
 
-When diagnosing an issue, use this order:
-
-1. Check the active container and `make` gate that should prove the behavior.
-2. Check the OpenCode config and active preset for declared intent.
-3. Check the relevant observer state file and derived renderer output.
-4. Check the corresponding plugin test or Bats test.
-5. Check the DIA ticket, changelog, and memory entry for the decision history.
-
-This avoids treating a prompt, a JSON file, a rendered Markdown view, or a
-stale handoff as the source of truth when the durable lifecycle evidence says
-otherwise.
+1. Container health and gate output (`scripts/check-stack-ready.sh`, `make test-config`, `make test-shell`, `make test-harness`).
+2. Merged V2 runtime config (`opencode debug config`) and `.opencode/*.jsonc`.
+3. Section 2.5 gate records (`.opencode/learnings/external-patterns/`) and OpenCode logs (`/home/dev/.local/share/opencode/log/`).
+4. Corresponding Bun suite (`.opencode/plugins/__tests__/`) or Bats suite (`scripts/__tests__/`).
+5. Live DIA ticket (`scripts/tickets show <id>`), `.opencode/CHANGELOG.yaml`, and `.opencode/memory/`.
 
 ## Policies smoke test (ADR 16 :177)
 
