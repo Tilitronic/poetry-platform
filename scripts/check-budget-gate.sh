@@ -248,7 +248,7 @@ hook_mode() { # check-budget-gate.sh <message-file> (commit-msg hook)
   exit 1
 }
 range_mode() { # check-budget-gate.sh --range <rev> (pre-push/CI; always blocking)
-  local rev="${1:-}" rev_list any_failed=0 sha tmp_msg line rc
+  local rev="${1:-}" rev_list any_failed=0 sha tmp_msg line rc first_parent
   if [ -z "$rev" ]; then
     fail "budget gate usage: check-budget-gate.sh --range <rev>"
     exit 2
@@ -264,7 +264,15 @@ range_mode() { # check-budget-gate.sh --range <rev> (pre-push/CI; always blockin
     EVAL_SHA="$sha" # each iteration re-reads the manifest from this commit's own tree; if ! manifest_load decides per-commit, so a prior commit's verdict cannot mask this one
     git -C "$ROOT" log -1 --format=%B "$sha" > "$tmp_msg" 2>/dev/null
     MSGFILE="$tmp_msg"
-    CHANGED="$(git -C "$ROOT" diff-tree --no-commit-id --name-only -r --root "$sha" 2>/dev/null)"
+    # diff-tree emits nothing for a merge commit, which would fast-path the
+    # scoped changes a merge/squash-style merge introduces. Diff merges
+    # against their first parent; linear history keeps --root behavior.
+    first_parent="$(git -C "$ROOT" rev-list --parents -n 1 "$sha" 2>/dev/null | awk 'NF > 2 { print $2 }')"
+    if [ -n "$first_parent" ]; then
+      CHANGED="$(git -C "$ROOT" diff --name-only "$first_parent" "$sha" 2>/dev/null)"
+    else
+      CHANGED="$(git -C "$ROOT" diff-tree --no-commit-id --name-only -r --root "$sha" 2>/dev/null)"
+    fi
     eval_commit
     rc=$?
     if [ "$rc" -eq 0 ]; then

@@ -554,14 +554,49 @@ find_count_table_range() {
   fi
 }
 
+# reconcile_index_row <line>: rewrite the Status cell of an index row from
+# its linked ticket's frontmatter, preserving the cell's padding. Rows whose
+# linked file is missing are returned unchanged (compute_ledger_counts falls
+# back to display values for those and warns).
+reconcile_index_row() {
+  local line="$1"
+  local -a cells
+  IFS='|' read -r -a cells <<<"$line"
+  [ "${#cells[@]}" -ge 7 ] || { printf '%s\n' "$line"; return 0; }
+  local link path f status cell lead stripped trail inner newcell out="" j
+  link="$(trim "${cells[6]}")"
+  path="${link#*](}"
+  path="${path%)}"
+  path="$(trim "$path")"
+  f="$TICKETS_DIR/$path"
+  [ -f "$f" ] || { printf '%s\n' "$line"; return 0; }
+  status="$(fm_field "$f" status)"
+  [ -n "$status" ] || { printf '%s\n' "$line"; return 0; }
+  cell="${cells[5]}"
+  lead="${cell%%[! ]*}"
+  stripped="${cell#"$lead"}"
+  trail="${stripped##*[! ]}"
+  inner=$(( ${#cell} - ${#lead} - ${#trail} ))
+  newcell="${lead}$(printf '%-*s' "$inner" "$status")${trail}"
+  for ((j = 0; j < ${#cells[@]}; j++)); do
+    [ "$j" -gt 0 ] && out+="|"
+    if [ "$j" -eq 5 ]; then out+="$newcell"; else out+="${cells[$j]}"; fi
+  done
+  case "$line" in
+    *'|') out+="|" ;;
+  esac
+  printf '%s\n' "$out"
+}
+
 # emit_readme <out> <insert_at> <newrow> <sev_range> <st_range>: write the
 # regenerated README to <out>. Behavior: emit newrow before the line at
 # insert_at (when newrow is non-empty and insert_at is a valid index; a
 # trailing append when insert_at is past EOF); replace the severity and
-# status count-table data ranges with freshly computed rows; copy everything
-# else verbatim. Reads $README. ONLY the count-table data rows (and the
-# optional index row) differ from the source, so a byte diff between source
-# and out detects count drift exactly.
+# status count-table data ranges with freshly computed rows; reconcile each
+# index row's Status cell from its ticket frontmatter; copy everything else
+# verbatim. Reads $README. ONLY the count-table data rows, index-row status
+# cells (and the optional index row) can differ from the source, so a byte
+# diff between source and out detects drift exactly.
 emit_readme() {
   local out="$1" insert_at="$2" newrow="$3" sev_range="$4" st_range="$5"
   local sev_hdr=-1 sev_start=-1 sev_end=-1 st_hdr=-1 st_start=-1 st_end=-1
@@ -591,7 +626,10 @@ emit_readme() {
       i=$((i + 1))
       continue
     fi
-    printf '%s\n' "$line"
+    case "$line" in
+      '| DIA-'*) reconcile_index_row "$line" ;;
+      *) printf '%s\n' "$line" ;;
+    esac
     i=$((i + 1))
   done < "$README"
   if [ "$insert_at" -ge "$total" ] && [ -n "$newrow" ]; then
@@ -1738,12 +1776,17 @@ apply_evidence() {
     while IFS= read -r line; do
       if [ "$in_block" = 1 ]; then
         case "$line" in
-          '  - '*|'   - '*|'  - '*)
+          '  - '*|'   - '*|'  - '*|'- '*)
             item="${line#*- }"
             item="$(printf '%s' "$item" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
             [ -n "$item" ] && existing+=("$item")
             ;;
-          '---'|*) in_block=0 ;;
+          '---') in_block=0 ;;
+          '')
+            # Prettier emits a blank line between the evidence: key and its
+            # column-0 list items; keep scanning the block.
+            ;;
+          *) in_block=0 ;;
         esac
       else
         case "$line" in
@@ -1772,8 +1815,8 @@ apply_evidence() {
         *)
           if [ "$in_block" = 1 ]; then
             case "$line" in
-              '  - '*|'   - '*|'  - '*)
-                # skip old item line
+              '  - '*|'   - '*|'  - '*|'- '*)
+                # skip old item line (indented or Prettier column-0)
                 ;;
               '---')
                 in_block=0
