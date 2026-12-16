@@ -6,7 +6,7 @@ id: DIA-261216-tcp2
 title: "Agent-consolidation Wave A: merge analyzer and conspecter into analyst; keep researcher"
 area: scripts
 severity: Medium
-status: OPEN
+status: CLOSED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: ""
 gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
@@ -154,7 +154,28 @@ Implementation evidence:
 
 ## Re-verify
 
-> To be filled at re-verify time.
+Re-verify (2026-12-16, cycle 2/2, DIA-261216-tcp2):
+
+- Reviewer re-review cycle 2/2: all prior findings verified-closed.
+- ai-auditor advisory verdict recorded (advisory FAIL: 1 Major, 1 Minor,
+  1 INFO); all three dispositions applied in commit 3c148a5f (single
+  placeholder ROLE marker in the analyst dispatch template, analyst seat-pin
+  test, explicit envsitter\_\* wildcard deny on analyst).
+- Memory lesson persisted: .opencode/memory/lessons.md entry
+  L20261216-tcp2-001, committed in fa76607c; memory-shelf validation exit 0
+  (1 passed, 0 failed).
+
+Gate evidence from commits c48af8a5 / 3c148a5f (all exit 0):
+
+- make test-config: 0
+- make test-shell: 0
+- plugin bun test suite: 256 pass, 0 fail
+- pnpm typecheck --force: 0 (6/6 successful)
+- pnpm verify:format: 0
+- openspec validate --all --strict: 0 (60 passed, 0 failed)
+- scripts/tickets rollup --check: 0
+- opencode debug agents / config: 0 (analyst deny map confirmed:
+  network, shell, subagent, envsitter\_\* denies resolve as expected)
 
 ## UPDATE (2026-12-16, fix pass - legacy-grandfather validation policy)
 
