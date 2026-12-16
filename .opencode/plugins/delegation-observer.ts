@@ -461,13 +461,13 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
       //   2. field missing + one tagged governing ticket -> materialize it
       //   3. field missing + one literal DIA ID in text -> materialize it
       //   4. field missing + no unambiguous governing ID -> block
-      //   5. ticket_id present but invalid format -> block (gate_blocked)
-      //   6. ticket_id present, format valid, file not found -> warn (gate.warn)
-      //   7. ticket_id present, format valid, file found -> proceed
+      //   5. ticket_id present but invalid format -> block (DIA-217 GATE)
+      //   6. ticket_id present, format valid, file not found or not OPEN -> block (DIA-217 GATE)
+      //   7. ticket_id present, format valid, ticket OPEN -> proceed
       //
-      // Fail-soft on scan errors: a missing/unreadable tickets directory is
-      // treated as "ticket not found" (warn, not block) -- a broken gate is
-      // worse than no gate (fail-soft, like the other gates).
+      // Fail-closed on scan errors: a missing/unreadable tickets directory leaves
+      // ticketStatus null and hard-blocks the dispatch (DIA-217 GATE) -- a broken
+      // gate must never fail open.
       if (input.tool === TOOL_SUBAGENT) {
         // === DIA-260820-jlu0 meta-task carve-out, narrowed by DIA-260831-h3i4 F3 ===
         // Removes the chicken-and-egg deadlock: a brand-new ticket's ID is

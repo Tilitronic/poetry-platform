@@ -76,28 +76,10 @@ Items 1-7 describe narrower, simpler governance code than what runs today. Leavi
 
 ## Fix
 
-ADR 16 reconciled and gate-module comments cleaned on branch
-chore/post-v2-pre-freeze-cleanup (DIA-261203-uwmi).
-
-- ADR 16 (.sdd/dev-infra/architecture.md): item 8 routing gate now reads
-  only the on-disk learnings corpus and learnings index, never the tickets
-  directory, with the rationale that a ticket file existing on disk does not
-  prove section-2.5 research ran; live module counts updated; capability-token
-  bypass recorded cancelled while the narrow scripts/tickets new
-  isMetaTaskBypass carve-out is recorded deliberately retained
-  (chicken-and-egg); q9r9 decision 5 updated to the single active preset
-  recorded on DIA-261119-yuv6 with the shared orchestrator prompt hoisted.
-- Gate modules cleanup, zero behavior change: .opencode/plugins/lib/ticket-gate.ts
-  (dead V1 comment remnant, stray alias markers, duplicate sentence, double
-  blank line, section numbering 1-8) and .opencode/plugins/lib/routing-gate.ts
-  (stale session-scoped comment updated to on-disk ticket record).
-- Stale references: AGENTS.md line 28 source anchor updated from
-  delegation-observer.ts:89-102 to delegation-observer.ts:472-506;
-  scripts/validate-plugin-loads.sh stale .server-guard comment corrected.
-- Test-author lane commit db50d22f2d5ed7e4e5471155c615e879cc8153a5 already
-  corrected stale test comments and scripts/test-builtin-containment.sh anchor;
-  no test files or test scripts were edited here.
-- Status remains OPEN: reviewer and final closure gates are pending.
+See the 2026-12-16 UPDATE below for the canonical record: ADR 16
+reconciliation, gate-module comment cleanup, source-anchor fixes, accurate
+test-author commit description, and reviewer round-1 corrections. Status
+remains OPEN; reviewer and final closure gates are pending.
 
 ## Re-verify
 
@@ -314,14 +296,18 @@ no further work.
 
 Current on-disk state at this update:
 
-- ADR 16 amended in .sdd/dev-infra/architecture.md (Context, Decision 2 Layer 2
-  and Layer 3, Decision 3 preset bullet, Consequences). Item 8 now states the
-  routing gate reads only .opencode/learnings/external-patterns/ plus
-  .opencode/learnings/index.md, never docs/dev-infra-audit/tickets/, because a
-  ticket file existing on disk does not prove section-2.5 research ran.
-  Module line counts updated to live post-cleanup sizes: ticket-gate 306 lines
-  (314 before this dead-comment cleanup) and routing-gate 273 lines; retained
-  call-site anchors updated to delegation-observer.ts:322-447 and :471-593.
+- ADR 16 amended in .sdd/dev-infra/architecture.md (Context, Decision 1
+  traceability anchor, Decision 2 Layer 2/Layer 3, Decision 3 preset bullet,
+  Consequences). Item 8 states the routing gate reads only
+  .opencode/learnings/external-patterns/ plus .opencode/learnings/index.md,
+  never docs/dev-infra-audit/tickets/, because a ticket file existing on disk
+  does not prove section-2.5 research ran. Ticket-gate wording requires an
+  OPEN ticket only (IN-PROGRESS/DISPATCHED hard-block) and drops the stale
+  ~40-line size claim; the Traceability Table anchor is corrected to lines
+  201-220, row 15 at :219. Module line counts updated to live post-cleanup
+  sizes: ticket-gate 306 lines (314 before this dead-comment cleanup) and
+  routing-gate 273 lines; retained call-site anchors updated to
+  delegation-observer.ts:322-447 and :471-593.
 - isMetaTaskBypass narrowing recorded in ADR 16: capability-token path
   ([CAPABILITY: CAP-...] plus mint_capability) cancelled/deleted; narrow strict
   procedural scripts/tickets new carve-out deliberately retained because a
@@ -333,14 +319,25 @@ Current on-disk state at this update:
   entry is the observer-seat ruling, not the preset retirement), with the
   shared orchestrator prompt hoisted at
   .opencode/oh-my-opencode-slim/orchestrator.md.
-- Gate module cleanup (zero behavior change): ticket-gate.ts is 306 lines with
-  section numbering 1-8; dead V1 comment remnant, stray alias markers, duplicate
-  sentence and double blank line removed; routing-gate.ts is 273 lines with its
-  stale session-scoped comment updated. Exported symbols and isMetaTaskBypass
-  behavior are unchanged.
-- Source anchors: AGENTS.md line 28 now points to
-  delegation-observer.ts:472-506; scripts/validate-plugin-loads.sh stale
-  .server-guard comment corrected.
+- Gate module and entry-module comment cleanup (zero behavior change):
+  ticket-gate.ts is 306 lines with section numbering 1-8 (dead V1 comment
+  remnant, stray alias markers, duplicate sentence and double blank line
+  removed); routing-gate.ts is 273 lines with its stale session-scoped comment
+  updated; delegation-observer.ts:459-470 check-order and fail-closed comments
+  corrected (file-not-found and not-OPEN documented as hard blocks, scan
+  errors fail closed). Exported symbols, code and isMetaTaskBypass behavior
+  are unchanged.
+- Source anchors: AGENTS.md line 28 now cites both escape ranges,
+  delegation-observer.ts:87-100 and :472-506; scripts/validate-plugin-loads.sh
+  stale .server-guard comment corrected.
+- Test-author lane: commit db50d22f2d5ed7e4e5471155c615e879cc8153a5 was NOT
+  comment-only - it also semantically re-pointed the F1 test (agent
+  ai-specialist -> coder, added ticket_id, renamed the test, rewrote
+  payloads/fixture) and updated stale weak-correlation/checksum wording;
+  follow-up commit ecae72c071588af1870df7c348af68e6064ea370 added a
+  falsification control that strengthened coverage and refreshed the
+  containment comment. No test files or test scripts were edited in the
+  implementation commits.
 - Historical correction: the 2026-12-08 UPDATE (a) quotes AGENTS.md:29 as
   saying the capability-token escape and mint_capability are REMOVED. The
   current AGENTS.md line 29 is the DIA-217 procedural carve-out paragraph and
@@ -350,4 +347,8 @@ Current on-disk state at this update:
   covered by this ADR amendment; checkbox 3 wording updated to record the
   matrix replacement by behavioural node suites plus the structural gate
   (scripts/test-ticket-gate.sh was retired by DIA-261204-k6mf F5).
+- Reviewer round-1 findings applied in this 2026-12-16 fix loop: ADR OPEN-only
+  status and live check-size wording, observer fail-closed comments,
+  Traceability Table anchor, AGENTS.md both-range escape anchors, ticket
+  evidence de-duplication, and the db50d22f commit description correction.
 - Review and final closure gates are still pending; status stays OPEN.
