@@ -31,7 +31,7 @@ mechanics the skill deliberately leaves open:
 ## Branch naming convention
 
 Branches follow DIA-074's human-readable naming: `feature/<ticket>-<short-name>`
-where `<ticket>` is the DIA id and `<short-name>` is a short kebab-case
+where `<ticket>` is the DIA id (`DIA-NNN` or `DIA-YYMMDD-XXXX`) and `<short-name>` is a short kebab-case
 descriptor of the work.
 
 Examples:
@@ -45,7 +45,7 @@ Rules enforced by `scripts/worktrees.sh create`:
 - The part after `feature/` is a single path component of `[A-Za-z0-9._-]`
   (no extra slashes, no leading dash/dot).
 - A warning is printed when the name does not match
-  `DIA-<NNN>-<short-name>` — ticket-less branches should be rare and
+  `DIA-<id>-<short-name>` — ticket-less branches should be rare and
   deliberate.
 
 ## Worktree location
@@ -139,7 +139,7 @@ Strategy: **squash-merge to main after review**. Rationale:
 Worked example (ticket `DIA-100`):
 
 ```bash
-# 1. Orchestrator dispatches @coder to create the lane (see dispatch pattern)
+# 1. Orchestrator dispatches coder to create the lane (see dispatch pattern)
 bash scripts/worktrees.sh create feature/DIA-100-worktree-lifecycle
 #    -> worktree at .worktrees/feature-DIA-100-worktree-lifecycle on
 #       branch feature/DIA-100-worktree-lifecycle
@@ -152,13 +152,13 @@ git push -u origin feature/DIA-100-worktree-lifecycle
 
 # 3. Reviewer reviews (in the worktree context or from the pushed branch).
 
-# 4. Developer (ONLY the developer pushes to main — DIA-096) squashes:
-git checkout main && git pull
-git merge --squash feature/DIA-100-worktree-lifecycle
-git commit -m "feat(infra): <summary> (DIA-100)"
-git push origin main
+# 4. Developer merges via GitHub PR (squash-merge keeps main linear and
+#    respects GitHub branch protection) and updates local main:
+gh pr create --base main --head feature/DIA-100-worktree-lifecycle --fill
+gh pr merge --squash
+git checkout main && git pull --ff-only origin main
 
-# 5. Orchestrator dispatches @coder to teardown: `remove` THEN `cleanup`
+# 5. Orchestrator dispatches coder (or developer runs make worktree-gc) to teardown:
 #    (DIA-177). `remove` drops the worktree dir (branch kept for rollback);
 #    `cleanup` verifies the branch content is on main and deletes the branch
 #    (plus any leftover worktree dir on disk). Lanes never run either form
@@ -259,19 +259,19 @@ The post-push hook warns; the developer acts.
   developer-only: it requires `WORKTREES_FORCE=1`, which lanes must never
   set. `cleanup` has NO `--force`: a candidate with a dirty linked worktree
   is always skipped (`would-skip (worktree dirty)`), so a scan can never
-  lose work. The env guard exists because `git worktree remove --force` is
-  not itself in the DIA-096 deny list — only `git clean -f*` and
-  `git branch -D` are. The script is the policy boundary.
+  lose work. Both `.opencode/opencode.jsonc` (8 `git worktree remove --force/-f`
+  denies + all `git branch -d/-D/--delete` denies) and the script's
+  `WORKTREES_FORCE=1` check enforce this boundary in depth.
 
 ## DIA-096 safe/destructive mapping
 
-| Operation                              | Lane-accessible     | Enforced by                                                     |
-| -------------------------------------- | ------------------- | --------------------------------------------------------------- |
-| `git worktree add` / `remove` (clean)  | yes                 | config (not denied) + script                                    |
-| `git push -u origin <feature-branch>`  | yes                 | config allow (DIA-096)                                          |
-| `git worktree remove --force`          | no (developer only) | script env guard `WORKTREES_FORCE=1`                            |
-| `git branch -d` / `-D`                 | no                  | config deny (`git branch -D *`) + script never invokes deletion |
-| `git clean -f*`, force-push, main push | no                  | config deny (DIA-096)                                           |
+| Operation                              | Lane-accessible     | Enforced by                                                    |
+| -------------------------------------- | ------------------- | -------------------------------------------------------------- |
+| `git worktree add` / `remove` (clean)  | yes                 | config (not denied) + script                                   |
+| `git push -u origin <feature-branch>`  | yes                 | config allow (DIA-096)                                         |
+| `git worktree remove --force` / `-f`   | no (developer only) | config shell deny (8 patterns) + script `WORKTREES_FORCE=1`    |
+| `git branch -d` / `-D` / `--delete`    | no                  | config shell deny (all forms) + script owns post-merge cleanup |
+| `git clean -f*`, force-push, main push | no                  | config deny (DIA-096)                                          |
 
 Note: the OpenCode permission config gates agent tool calls on the OUTER
 command (`bash scripts/worktrees.sh ...`), not on the git commands the script
@@ -291,10 +291,12 @@ verification checklist item (f).
 
 ## Orchestrator dispatch pattern
 
-Dispatch to `@coder` (lane: worktree lifecycle, DIA-100). Creation:
+Dispatch to `coder` (citing governing OPEN ticket; no leading at-sign per mention hygiene). Creation:
 
 ```text
-Task: create the worktree lane for <ticket>.
+Campaign ticket <DIA-ID>.
+ROLE: implementer
+Task: create the worktree lane for <DIA-ID>.
 1. Run: bash scripts/worktrees.sh create feature/DIA-<NNN>-<short-name>
 2. Confirm the worktree path .worktrees/<branch-with-dashes>/ exists and
    that .opencode/session/ exists inside it (isolation verified).
@@ -305,7 +307,9 @@ Task: create the worktree lane for <ticket>.
 Teardown:
 
 ```text
-Task: teardown the worktree lane for <ticket> after its squash-merge.
+Campaign ticket <DIA-ID>.
+ROLE: implementer
+Task: teardown the worktree lane for <DIA-ID> after its PR merge.
 1. Verify the branch was merged to main (or the merge was explicitly
    waived).
 2. Run: bash scripts/worktrees.sh remove feature/DIA-<NNN>-<short-name>

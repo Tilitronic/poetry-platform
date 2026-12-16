@@ -5,7 +5,7 @@ Measured inside the dev container at HEAD `4c6b3b65` with the W1-C working tree 
 ## 1. Root Toolchain
 
 - Repo root inside the container is `/workspace`; the host path is not measured.
-- Workspace packages: `apps/{api-server,author-studio,publishing-platform}` and `packages/{analytics-pipeline,data-contracts,editor-engine,phonetics-core,stress-lang-core,visualizer-2d,visualizer-3d}`.
+- Workspace packages on disk: `apps/{api-server,author-studio}` and `packages/{analytics-pipeline,data-contracts,editor-engine,phonetics-core,visualizer-2d,visualizer-3d}` (`publishing-platform` and `stress-lang-core` were deleted 2026-08-25; `architecture.md` retains their future seams).
 - package.json scripts: dev/build/lint/typecheck/clean = `turbo run <task>`; test = `turbo test`; stack = `bash scripts/dev-stack.sh`; format/format:check = prettier; verify:format → format:check; verify:js → lint+typecheck; verify:js-tests → test; verify:python → scripts/verify-python.sh; verify = all four; prepare = husky.
 - pnpm-workspace.yaml: globs `apps/*` + `packages/*`; onlyBuiltDependencies `@parcel/watcher`, `esbuild`.
 - turbo.json declares 8 tasks: generate:phonetic-atlas, codegen, build, test, dev, lint, typecheck, format.
@@ -93,7 +93,7 @@ Present in the Makefile (`grep -oE '^[a-zA-Z][a-zA-Z0-9_-]*:'`): stack, build, u
 
 ## 8. Test Infrastructure
 
-- bats (make test-shell): 48 suites, TAP plan 1..688 as measured above.
+- bats (make test-shell): 48 suites, TAP plan 1..709 as measured in section 4.1.
 - Plugin surface: `bun test` from `.opencode/plugins` → 258 pass / 0 fail / 479 expect() calls across 18 files; `npx tsc --noEmit -p .opencode/plugins/tsconfig.json` → 0 diagnostics.
 - Vitest: configs exist in apps/author-studio, packages/data-contracts, packages/editor-engine and packages/phonetics-core; 6 `*.test.ts` files were found. The turbo `test` task was not executed in this measurement.
 - Pytest: tests directories exist for apps/api-server (2 `test_*.py`), packages/analytics-pipeline (2) and packages/phonetics-core (3); `scripts/verify-python.sh` runs ruff + pytest for all three (`verify_package` calls at the end of the script). `make test-python` was not executed in this measurement.
@@ -111,7 +111,7 @@ Present in the Makefile (`grep -oE '^[a-zA-Z][a-zA-Z0-9_-]*:'`): stack, build, u
 ## 11. Docs / Process
 
 - Root design docs: `architecture.md`, `AGENTS.md`, `CONTEXT.md`; `.sdd/` holds README.md plus capability-authorization, dev-infra, dia-redispatch-cycle, opencode-config, permission-stall-hardening and scratch-lifecycle.
-- `docs/`: PONYTAIL-DEBT.md, dev-infra-audit-plan.md, docker-dev.md, onboarding.md, opencode-v2-migration-audit-register.md, opencode-v2-migration-brief.md, workflow-loop.md.
+- `docs/`: PONYTAIL-DEBT.md, docker-dev.md, onboarding.md.
 - `openspec/` holds config.yaml, changes (61 entries), schemas, specs and templates.
 - `knowledge/` holds the research/analysis conspects and `model-registry.yaml`; the sources directories are gitignored.
 

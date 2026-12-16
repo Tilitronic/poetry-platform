@@ -1,7 +1,7 @@
 # Onboarding: Poetry Platform & AI-Assisted Development
 
-> **Target audience:** New developers joining the team.
-> **What you'll learn:** The project structure, how we work with AI (OpenCode), and how to be productive on day one.
+> **Target audience:** Developers working on the repository.
+> **What you'll learn:** The monorepo structure, the containerized OpenCode V2 workflow, and how our 14-agent system and gates work.
 
 ---
 
@@ -18,253 +18,164 @@
 
 ## 1. Project Overview
 
-A **poetry analysis platform** — a polyglot monorepo (TypeScript + Python) that:
+A **poetry analysis platform** -- a polyglot monorepo (TypeScript + Python) that:
 
-- Provides a **CodeMirror 6 editor** for writing poetry with real-time linguistic analysis
-- Detects **stress patterns** and generates **IPA transcriptions** using Web Workers
+- Provides a **CodeMirror 6 editor** (`author-studio`) for writing poetry with real-time linguistic analysis
+- Detects **phonetic features** and generates **IPA transcriptions** using Web Workers
 - Renders **2D/3D visualizations** of phonetic data
-- Publishes poems to a **Nuxt 3 SSR platform**
-- Runs **offline analytics** via a Python pipeline
+- Serves backend APIs via **FastAPI** (`api-server`) and runs **offline analytics** via Python (`analytics-pipeline`)
 
-**Tech stack:** pnpm workspaces, Turborepo v2, TypeScript, Vue 3 / Quasar, Python 3.11+, FastAPI
+**Tech stack:** pnpm workspaces, Turborepo v2, TypeScript, Vue 3 / Quasar, Python 3.11+, FastAPI, PostgreSQL 16, Rootless Podman / Docker.
 
 ---
 
 ## 2. Quick Start
 
-> **Prerequisite — mise (tool version manager):** the repo pins `node` and
-> `pnpm` in `.mise.toml` (node 24.18.0, pnpm 10.33.0) and the dev container
-> ships `mise` as the tool manager (replaces Volta — DIA-030 closure). On a
-> host shell, install mise from <https://mise.jdx.dev>, then run
-> `mise activate bash` (or `mise activate zsh`) once and add it to your shell
-> rc so the pinned versions resolve automatically. Inside the dev container,
-> `mise` is already on PATH; `make check-tools` verifies the pins resolve.
+Development, tests, git hooks, and OpenCode run inside the canonical `poetry-dev` container paired with `poetry-postgres` (see `docs/docker-dev.md`). Commits hard-fail when `poetry-dev` is down.
 
 ```bash
-git clone <repo-url>
-cd poetry-platform-monorepo
-pnpm install
-pnpm dev          # starts all apps in dev mode
-pnpm build        # builds everything
-pnpm test         # runs workspace JS tests
-pnpm --filter @poetry/editor-engine test  # test a specific package
+# 1. First clone only: create gitignored secret placeholders
+mkdir -p secrets && touch secrets/anthropic_api_key secrets/openai_api_key \
+  secrets/context7_api_key secrets/github_token secrets/exa_api_key
+cp .env.example .env            # optional: override ports or USER_UID / USER_GID
+
+# 2. Bring up containers and install dependencies
+make up                         # starts poetry-dev + poetry-postgres
+make install                    # pnpm install + npm --prefix .opencode install
+make dev                        # starts author-studio on http://localhost:9000
+
+# 3. Launch OpenCode V2 inside poetry-dev (second terminal)
+make opencode
 ```
 
-**OpenCode** is our AI coding assistant. Start it with:
-
-```bash
-opencode
-```
-
-Then use **Ctrl+K** for custom commands. OpenCode starts in **orchestrator** mode — the delegating agent that dispatches specialists via `@mentions` (see [Layer 1](#layer-1-agents--specialized-ai-roles)); it never edits code itself.
+**OpenCode (`v2.3.2`)** starts in **`orchestrator`** mode -- the primary coordinator that dispatches specialized subagents and never edits production code itself. Press **Ctrl+K** (or `/` slash commands) for custom commands.
 
 ---
 
 ## 3. The AI Assistance Architecture
 
-We built a **layered AI workflow** that ensures code quality, maintainability, and scientific rigor. Think of it as an onion with five layers:
-
-```
-                    ┌──────────────────────┐
-                    │   LAYER 5: VALUES    │
-                    │  Code Ownership      │
-                    │  (§0c in AGENTS.md)  │
-                    ├──────────────────────┤
-                    │   LAYER 4: SPEED     │
-                    │  Commands + MCP      │
-                    │  (Ctrl+K shortcuts)  │
-                    ├──────────────────────┤
-                    │   LAYER 3: BUILD     │
-                    │  Turbo Pipeline      │
-                    │  (turbo.json)        │
-                    ├──────────────────────┤
-                    │  LAYER 2: SKILLS    │
-                    │  Reusable Playbooks  │
-                    │  (tdd-craftsman +    │
-                    │   project skills in  │
-                    │   .opencode/skills/) │
-                    ├──────────────────────┤
-                    │   LAYER 1: AGENTS    │
-                    │  Specialized Roles   │
-                    │  (orchestrator +     │
-                    │   13 subagents)      │
-                    ├──────────────────────┤
-                    │   LAYER 0: CONFIG    │
-                    │  Rules + Settings    │
-                    │  (opencode.jsonc +   │
-                    │   AGENTS.md)         │
-                    └──────────────────────┘
+```text
+                    +------------------------+
+                    |    LAYER 5: VALUES     |
+                    |    Code Ownership      |
+                    |  (AGENTS.md sec. 1-2)  |
+                    +------------------------+
+                    |    LAYER 4: SPEED      |
+                    |   Commands + MCP       |
+                    |  (Ctrl+K / slash cmds) |
+                    +------------------------+
+                    |    LAYER 3: GATES      |
+                    |  Turbo + Bats + Bun    |
+                    | (pre-commit/pre-push)  |
+                    +------------------------+
+                    |    LAYER 2: SKILLS     |
+                    |  Reusable Playbooks    |
+                    |  (.opencode/skills/)   |
+                    +------------------------+
+                    |    LAYER 1: AGENTS     |
+                    |   Specialized Roles    |
+                    |   (orchestrator +      |
+                    |    13 subagents)       |
+                    +------------------------+
+                    |    LAYER 0: CONFIG     |
+                    |   Rules + Policies     |
+                    | (.opencode/*.jsonc +   |
+                    |      AGENTS.md)        |
+                    +------------------------+
 ```
 
 ### Layer 0: Configuration Files
 
-These are the **foundation**. They tell the AI who it is and how to behave.
+| File                                  | Purpose                                                                                                                   | Who reads it            |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| `.opencode/opencode.jsonc`            | Native V2 config -- `agents`, ordered `permissions`, root `policies` (dotenv floor), `plugins`, `mcp.servers`, `commands` | OpenCode + config gates |
+| `.opencode/oh-my-opencode-slim.jsonc` | Active `mimo-balanced` preset -- per-agent model routes, variants, skills, MCPs, role blurbs                              | OMO Slim + drift gates  |
+| `AGENTS.md`                           | Project engineering handbook -- workflows (sec. 2.1-2.5), pre-work gates (sec. 6), agent table (sec. 9)                   | Humans + AI agents      |
+| `architecture.md` & `.sdd/`           | System architecture authority and module ADRs                                                                             | Everyone                |
+| `turbo.json`                          | Monorepo build/lint/typecheck/test task graph                                                                             | Developers + hooks      |
 
-| File              | Purpose                                              | Who reads it |
-| ----------------- | ---------------------------------------------------- | ------------ |
-| `opencode.jsonc`  | Control panel — agents, tools, MCP servers, commands | The AI       |
-| `AGENTS.md`       | Company handbook — rules, workflow, values           | The AI       |
-| `architecture.md` | System design — data flow, component boundaries      | Everyone     |
-| `turbo.json`      | Build pipeline — dependency ordering                 | The AI + CI  |
+### Layer 1: Agents -- Specialized AI Roles
 
-**Key principle:** `opencode.jsonc` and `AGENTS.md` are the AI's operating instructions. `architecture.md` is its design reference.
+We have **14 active agents** (`orchestrator` plus 13 operational subagents) declared in `.opencode/opencode.jsonc` and routed in `.opencode/oh-my-opencode-slim.jsonc`:
 
-### Layer 1: Agents — Specialized AI Roles
+| Agent            | Role                                                                                         | Effective V2 Permissions                                                                                                                                        |
+| ---------------- | -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `orchestrator`   | Primary coordinator -- delegates work, enforces workflow gates                               | Scoped `read`/`glob` (docs, tickets, specs, knowledge); `edit` `.opencode/session/*` only; `shell` denied; `subagent`, `question`, `todowrite`, `skill` allowed |
+| `architector`    | Architecture & ADRs (`.sdd/<module>/architecture.md`)                                        | Read-only (`edit`, `shell`, `subagent` denied)                                                                                                                  |
+| `openspec-plan`  | Socratic spec authoring (`proposal.md`, `design.md`, `tasks.md`)                             | `edit` `openspec/*` only; `shell` `openspec *` only; `subagent` denied                                                                                          |
+| `coder`          | Implementation, tests, and gate verification (`test-author` / `implementer` / `verifier`)    | `edit` allowed (dotenv protected by root `policies`); curated `shell` allowlist + `.scratch/*` cleanup; destructive git/rm & `subagent` denied                  |
+| `reviewer`       | Two-axis code review (Standards + Spec fidelity + Falsification)                             | Read-only (`edit`, `shell`, `subagent` denied); receives pre-injected `FIXED_POINT` git envelope                                                                |
+| `analyzer`       | Multi-method analysis reports & Mermaid diagrams                                             | `edit` `knowledge/*` only; `shell` and `subagent` denied; MCP `websearch`                                                                                       |
+| `code-navigator` | Fast read-only codebase reconnaissance                                                       | Read-only (`edit`, `shell`, `subagent` denied)                                                                                                                  |
+| `researcher`     | External research, Phase-A source capture, `ai-assist-sources.yaml` curation                 | `fetch-source` plugin tool; `edit` `knowledge/*` & OMO knowledge dir; MCP `websearch`, `context7`, `gh_grep`; `shell` denied                                    |
+| `conspecter`     | Air-gapped MLA conspect synthesis from archived `sources/`                                   | `edit` `knowledge/*` only; `shell`, `webfetch`, `ast_grep_search`, `subagent` denied                                                                            |
+| `designer`       | UI/UX implementation                                                                         | `edit` allowed; `shell` and `subagent` denied                                                                                                                   |
+| `observer`       | Multimodal visual/image/diagram analysis                                                     | Read-only (`edit`, `shell`, `subagent` denied); vision model route                                                                                              |
+| `memory-manager` | Sole writer for `.opencode/memory-shelf.yaml`, `.opencode/memory/*`, `.opencode/learnings/*` | Scoped `edit` on memory/learnings/shelf; read-only `git` + `validate-memory-shelf.sh` in `shell`                                                                |
+| `ai-specialist`  | Section 2.5 Phase-1 read-only research on OpenCode config/plugins                            | Read-only (`edit`, `shell`, `subagent` denied); MCP `websearch`                                                                                                 |
+| `ai-auditor`     | Section 2.5 Phase-6 independent config/plugin auditor (advisory)                             | Read-only (`edit`, `shell`, `webfetch`, `envsitter_*`, `subagent` denied); MCP `websearch`                                                                      |
 
-We have **14 active agents** (the orchestrator plus 13 operational subagents), each with a different job and different permissions. They are defined in `.opencode/opencode.jsonc` (the orchestrator is registered by the oh-my-opencode-slim plugin):
+### Layer 2: Skills -- Repeatable Step-by-Step Recipes
 
-| Agent            | Role                                                                                | Permissions                                                  |
-| ---------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| `orchestrator`   | Default agent — delegates to specialists, never edits code                          | Read-only + delegation (`task`, `question`, `wait_for_user`) |
-| `architector`    | Architecture & strategy — authors `.sdd/` docs with ADRs                            | Read-only                                                    |
-| `analyzer`       | Analysis reports & visualizations                                                   | Read-only subagent                                           |
-| `reviewer`       | Two-axis review (Standards + Spec fidelity)                                         | Read-only                                                    |
-| `coder`          | Bounded implementation, test-first via tdd-craftsman                                | Full (edit, bash, tests)                                     |
-| `code-navigator` | Fast codebase recon                                                                 | Subagent                                                     |
-| `researcher`     | External research; knowledge-source curation (ai-assist-sources.yaml, Tier-1 cache) | Subagent                                                     |
-| `conspecter`     | Research conspect authoring — pure synthesis from archived sources                  | Read-only subagent                                           |
-| `openspec-plan`  | Socratic spec authoring via openspec-propose (practice-protected)                   | Subagent (edit `openspec/*`, bash `openspec:*`)              |
-| `designer`       | UI/UX design                                                                        | Subagent                                                     |
-| `observer`       | Visual/media analysis                                                               | Subagent                                                     |
-| `memory-manager` | Knowledge persistence (`.opencode/memory/`, memory shelf)                           | Subagent                                                     |
-| `ai-specialist`  | OpenCode tooling best-practices research                                            | Read-only subagent (curl/wget only)                          |
-| `ai-auditor`     | Independent review of section 2.5 config changes (never writes)                     | Read-only subagent                                           |
+Project skills are pinned in `.opencode/skills/` (20 skill directories + `README.md` convention doc) so every container and developer machine resolves the exact same playbooks:
 
-**Why multiple agents?** Separation of concerns. A code reviewer shouldn't have write access. A test writer should never touch implementation. Each agent is focused and restricted — this prevents the AI from cutting corners.
+| Skill                             | What it does                                                                  |
+| --------------------------------- | ----------------------------------------------------------------------------- |
+| `tdd-craftsman`                   | Strict RED -> GREEN -> REFACTOR cycle with scientific verification            |
+| `openspec-propose` / `openspec-*` | Interview-first OpenSpec authoring, updates, syncing, applying, and archiving |
+| `domain-grilling`                 | Socratic domain modeling, `CONTEXT.md` glossary, and `.sdd/` ADR capture      |
+| `to-tickets`                      | Vertical-slice breakdown published via `scripts/tickets new`                  |
+| `code-review-fowler`              | 12-smell Fowler baseline for `reviewer`                                       |
+| `review-re-verify`                | Targeted re-review verification loop (max 2 cycles)                           |
+| `debugging-workflow`              | Reproduce -> isolate -> root-cause -> fix bug investigation                   |
+| `resolving-merge-conflicts`       | Safe merge-conflict classification and escalation rules                       |
+| `data-reducer`                    | In-worker reduction of large datasets/logs                                    |
+| `git-diff` / `git-permissions`    | Diff inspection and safe/destructive git command policy                       |
+| `mermaid-diagramming`             | Architecture and workflow diagram conventions                                 |
+| `playwright-browser`              | Browser automation for E2E verification under Xvfb                            |
 
-### Layer 2: Skills — Repeatable Step-by-Step Recipes
+### Layer 3: Build Pipeline & Runtime Plugins
 
-Skills are like **cookbook recipes** the AI follows to the letter.
-
-| Skill                     | Location                      | What it does                                                      |
-| ------------------------- | ----------------------------- | ----------------------------------------------------------------- |
-| `tdd-craftsman`           | Project (`.opencode/skills/`) | Full RED → GREEN → REFACTOR cycle with scientific verification    |
-| `openspec-propose`        | Project (`.opencode/skills/`) | Interview-first OpenSpec change authoring (proposal/design/tasks) |
-| `openspec-apply-change`   | Project (`.opencode/skills/`) | Implement tasks from an OpenSpec change                           |
-| `openspec-update-change`  | Project (`.opencode/skills/`) | Revise a change's planning artifacts                              |
-| `openspec-explore`        | Project (`.opencode/skills/`) | Thinking-partner mode for exploring ideas/requirements            |
-| `openspec-archive-change` | Project (`.opencode/skills/`) | Archive a completed change                                        |
-| `openspec-sync-specs`     | Project (`.opencode/skills/`) | Sync delta specs to main specs                                    |
-| `debugging-workflow`      | Project (`.opencode/skills/`) | Language-specific debugging tools and techniques                  |
-| `git-diff`                | Project (`.opencode/skills/`) | Inject current git status + diff context                          |
-| `mermaid-diagramming`     | Project (`.opencode/skills/`) | Mermaid diagram best practices                                    |
-| `playwright-browser`      | Project (`.opencode/skills/`) | Browser automation for acceptance/E2E tests                       |
-
-**Why skills instead of just telling the AI?** The AI can "forget" a step or take shortcuts. Skills are structured documents it must follow — they make the workflow repeatable and auditable.
-
-> **Skill location convention (DIA-084, 2026-08-11):** this project follows a
-> two-tier skill layout. Project skills live in `.opencode/skills/` (tracked in
-> git — reproducible on any machine); the remaining per-user skills live in
-> `~/.config/opencode/skills/` and are intentionally **non-load-bearing** for
-> this repo (personal workflow tools only). Skills relevant to the project are
-> pinned at project level so they resolve in CI / containers / other machines
-> without this user's home directory. See
-> `.opencode/skills/README.md` for the full convention, resolution order, and
-> the risk outside this user home.
-
-### Layer 3: Turbo Build Pipeline
-
-```
-compile:lezer  →  build  →  test
-(grammar)        (code)    (verify)
-```
-
-Turbo ensures the **build order** is correct — tests never run on stale builds, and packages are built in dependency order. This gives fast feedback.
+- **Turbo pipeline:** `compile:lezer -> build -> test` keeps workspace JS builds and Vitest runs ordered.
+- **Project V2 plugins (`.opencode/plugins/`):** `delegation-observer.ts` (OPEN-ticket gate for `coder`, sec. 2.5 `ai-specialist` gate-record check, bash write-gate, duplicate-call loop-stop, `FIXED_POINT` reviewer diff envelope, non-fatal edit-time Prettier), `permission-ask-watchdog.ts` (ask-timeout auto-reject), and `fetch-source-tool.ts` (researcher archival fetcher).
 
 ### Layer 4: Commands & MCP (Speed Layer)
 
-**Custom commands** (press Ctrl+K):
+- **Commands:** `/arch-check <path>`, `/code-ownership <path>`, `/frontier`, `/make-handoff`, `/read-handoff`, and `/ponytail*`.
+- **MCP servers:** `context7` (library docs) and `gh_grep` (GitHub code search).
 
-```
-/arch-check <path>        # Audit code against architecture standards
-/code-ownership <path>    # Get maintainability score
-```
+### Layer 5: Code Ownership & Values
 
-> `/tdd-cycle` and `/test-package` were REMOVED (DIA-260831-h3i4): their
-> direct `agent:coder` bindings bypassed the DIA-217 ticket gate. TDD now
-> runs through coder lane dispatch with an OPEN ticket (tdd-craftsman
-> skill); package tests via `make test-*`.
-
-**MCP servers** (live AI tool access):
-
-```
-context7   → The AI searches library docs in real-time
-gh_grep    → The AI searches GitHub for code patterns
-```
-
-These give the AI **live access to current information** — its training data is frozen, but MCP lets it look up docs and real-world code.
-
-### Layer 5: Code Ownership & Values (The Philosophy)
-
-This is the **most important layer**. It's documented in `AGENTS.md` (see §1 Architectural Integrity and §2 Feature Workflow Chain).
-
-**The rules:**
-
-1. Every module has one clear owner
-2. Every public API has JSDoc explaining **why** (not what)
-3. No tests = unowned code — don't commit it
-4. No speculative abstractions (YAGNI)
-5. Architecture > cleverness
-6. Every change gets a `reviewer` pass before commit
-
-**The motto:** _"Write code that your future self can debug at 2 AM six months from now, after you've forgotten everything about this feature."_
+1. Every module respects `architecture.md` and `.sdd/` boundaries.
+2. Public APIs carry JSDoc/docstrings explaining **why**, not just what.
+3. RED tests and GREEN code run in **different `coder` instances**; fix loops resume the **same** implementer session.
+4. No speculative abstractions (YAGNI / Ponytail 7-rung ladder).
+5. Every change passes deterministic gates + `reviewer` (plus `ai-auditor` for sec. 2.5 config/plugin edits) before merge.
 
 ---
 
 ## 4. The Development Workflow
 
-Here's what happens step by step when you ask the AI to build something:
-
+```text
+1. SPEC PHASE (openspec-plan)
+   Reads architecture.md + .sdd/ constraints.
+   Socratic interview -> openspec/changes/<name>/{proposal,design,tasks}.md.
+        |
+        v
+2. TDD CYCLE (coder + tdd-craftsman, backed by an OPEN DIA ticket)
+   - RED instance (ROLE: test-author): writes failing test first.
+   - GREEN instance (ROLE: implementer): writes minimum code to pass.
+   - Runs gates: pnpm typecheck/test, make test-config, make test-shell, bun test.
+        |
+        v
+3. REVIEW & FIX LOOP (reviewer [+ ai-auditor for sec. 2.5 config])
+   Evaluates Standards + Spec fidelity against FIXED_POINT: <base_sha>.
+   Accepted fixes resume the SAME coder session (max 2 re-review cycles).
+        |
+        v
+4. PERSIST & PR MERGE (memory-manager + GitHub PR)
+   Durable lessons/ADRs persisted to .opencode/memory/; merged via PR.
 ```
-YOU: "Add heteronym resolution to the editor"
-
-     │
-     ▼
-┌──────────────────────────────────────────────────────┐
-│ 1. SPEC PHASE (openspec-plan)                       │
-│    reads architecture.md + .sdd/ constraints          │
-│    Socratic interview — one question at a time:       │
-│      "What's in scope?"                              │
-│      "What are the edge cases?"                      │
-│      "What are the performance targets?"             │
-│      "Which modules does this touch?"                │
-│      ...                                             │
-│    Authors openspec/changes/<name>/proposal.md,      │
-│    design.md, tasks.md from the interview            │
-│    (practice-protected: you write the substance)     │
-└──────────────────────────────────────────────────────┘
-     │
-     ▼ CONFIRMED
-     │
-┌──────────────────────────────────────────────────────┐
-│ 2. TDD CYCLE (coder + tdd-craftsman)                │
-│    coder implements tasks.md as vertical slices     │
-│    test-first via the tdd-craftsman skill            │
-│                                                      │
-│    RED:    write a failing test at the pre-agreed    │
-│            seam → run → FAIL (expected!)             │
-│                                                      │
-│    GREEN:  implement the minimum code to pass        │
-│            → run → PASS                              │
-│                                                      │
-│    verify gates after each slice:                    │
-│              turbo run typecheck lint test           │
-│              (scripts/verify-python.sh for Python)   │
-└──────────────────────────────────────────────────────┘
-     │
-     ▼
-┌──────────────────────────────────────────────────────┐
-│ 3. REVIEW PHASE (reviewer)                          │
-│    reviewer runs the two-axis review:               │
-│      (a) Standards — SOLID, JSDoc, test coverage     │
-│      (b) Spec fidelity — matches proposal/design     │
-└──────────────────────────────────────────────────────┘
-     │
-     ▼
-     COMMIT (or fix issues and repeat)
-```
-
-**Total time:** You answer the interview questions once, then `coder` implements the slices. The interview prevents "vibe coding" — building something that looks right but misses all the edge cases.
 
 ---
 
@@ -272,92 +183,84 @@ YOU: "Add heteronym resolution to the editor"
 
 ### Package Status
 
-| Package               | What it does                                      | Tests                                         |
-| --------------------- | ------------------------------------------------- | --------------------------------------------- |
-| `editor-engine`       | CodeMirror 6 editor + Signia state + orchestrator | ✅ 91 tests                                   |
-| `data-contracts`      | JSON Schema shared across all packages            | ✅ vitest                                     |
-| `stress-lang-core`    | W1 worker: lang detection + WASM stress           | deleted 2026-08-25, re-scaffold when W1 lands |
-| `phonetics-core`      | W2 worker: IPA + metrics + ring buffer            | ✅ vitest                                     |
-| `visualizer-2d`       | D3 SVG (interactive + SSR template)               | 🔲 Not yet                                    |
-| `visualizer-3d`       | TresJS/Three.js (lazy dynamic import)             | 🔲 Not yet                                    |
-| `analytics-pipeline`  | Python: offline analytics (NumPy, asyncpg)        | 🔲 Not yet                                    |
-| `author-studio`       | Quasar 2 + Vue 3 SPA (main editor app)            | ✅ vitest                                     |
-| `publishing-platform` | Nuxt 3 SSR (public reader — stub)                 | deleted 2026-08-25, re-scaffold when W1 lands |
-| `api-server`          | FastAPI (Python — lives in `apps/api-server`)     | 🔲 Not yet                                    |
+| Package / App         | Location                      | What it does                                         | Tests                         |
+| --------------------- | ----------------------------- | ---------------------------------------------------- | ----------------------------- |
+| `author-studio`       | `apps/author-studio`          | Quasar 2 + Vue 3 SPA (`:9000`)                       | `vitest` + Playwright         |
+| `api-server`          | `apps/api-server`             | FastAPI Python backend (`:8000`)                     | `pytest` (`make test-python`) |
+| `editor-engine`       | `packages/editor-engine`      | CodeMirror 6 editor + Signia state + orchestrator    | `vitest`                      |
+| `data-contracts`      | `packages/data-contracts`     | Shared JSON Schema & TS contracts                    | `vitest`                      |
+| `phonetics-core`      | `packages/phonetics-core`     | W2 worker: IPA + metrics + ring buffer               | `vitest` + `pytest`           |
+| `analytics-pipeline`  | `packages/analytics-pipeline` | Python offline analytics (NumPy, asyncpg)            | `pytest` (`make test-python`) |
+| `visualizer-2d`       | `packages/visualizer-2d`      | D3 SVG phonetic visualizations                       | Planned                       |
+| `visualizer-3d`       | `packages/visualizer-3d`      | TresJS / Three.js visualizations                     | Planned                       |
+| `stress-lang-core`    | _(deleted 2026-08-25)_        | W1 WASM stress worker (Rust toolchain kept in image) | Re-scaffold when W1 lands     |
+| `publishing-platform` | _(deleted 2026-08-25)_        | Former Nuxt 3 stub removed in Ponytail audit         | Re-scaffold when needed       |
 
-### Root Commands
+### Root & Make Commands
 
-| Command                 | What it does                       |
-| ----------------------- | ---------------------------------- |
-| `pnpm dev`              | Start all apps in dev mode         |
-| `pnpm build`            | Build everything                   |
-| `pnpm test`             | Run workspace JS tests (via turbo) |
-| `pnpm lint`             | Lint all code                      |
-| `pnpm typecheck`        | TypeScript type checking           |
-| `pnpm format`           | Prettier formatting                |
-| `opencode`              | Start AI assistant                 |
-| `opencode agent create` | Create a new AI agent              |
-
-> Note: `pnpm test` covers only the workspace JS suites (vitest via turbo:
-> author-studio, data-contracts, editor-engine, phonetics-core). It does not
-> cover shell/config (`make test-shell`, `make test-config`), Python
-> (`make test-python`), or plugins. For the full gate, run
-> `pnpm test && make test-infra && make test-config`.
-
-### OpenCode Custom Commands (Ctrl+K)
-
-| Command                  | When to use                                            |
-| ------------------------ | ------------------------------------------------------ |
-| `/arch-check <path>`     | You want to verify code follows our architecture rules |
-| `/code-ownership <path>` | You want to evaluate code quality and maintainability  |
-
-> `/tdd-cycle` and `/test-package` were REMOVED (DIA-260831-h3i4): TDD via
-> coder lane dispatch with ticket (tdd-craftsman skill), tests via `make test-*`.
+| Command                                                     | What it does                                                           |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `make up` / `make down`                                     | Start or stop `poetry-dev` + `poetry-postgres`                         |
+| `make shell`                                                | Open interactive bash in `poetry-dev`                                  |
+| `make opencode`                                             | Launch OpenCode V2 TUI inside `poetry-dev`                             |
+| `make install`                                              | Run `pnpm install` + `npm --prefix .opencode install` in `poetry-dev`  |
+| `make dev`                                                  | Start `author-studio` dev server (`:9000`) via Turbo                   |
+| `pnpm build` / `pnpm test` / `pnpm lint` / `pnpm typecheck` | Workspace JS/TS tasks via Turbo                                        |
+| `make test-config`                                          | Validate OpenCode V2 JSONC, skills, lockstep, drift, shelf, plugins    |
+| `make test-shell`                                           | Run pin-sync, host tool probes, and Bats shell test suites             |
+| `make test-harness`                                         | Run Bun plugin test suites (`.opencode/plugins/__tests__/`)            |
+| `make test-python`                                          | Run Ruff + pytest across Python packages                               |
+| `make test-infra`                                           | Full host-side build, smoke, Xvfb/HTTP probe, harness, and Python gate |
 
 ---
 
 ## 6. Where Everything Lives
 
-```
-poetry-platform-monorepo/
-├── opencode.jsonc              AI agent config (team-shared via git)
-├── AGENTS.md                   AI rules and workflow handbook
-├── architecture.md             System design reference
-├── turbo.json                  Build pipeline
-├── docs/
-│   ├── onboarding.md           ← You are here
-│   └── ...                     (more docs as needed)
-├── .opencode/
-│   ├── opencode.jsonc          Agent definitions, permissions, MCP, commands
-│   ├── oh-my-opencode-slim.jsonc  OMO Slim plugin config (agent prompts/presets)
-│   ├── agents/                 Project-specific agent prompt overrides
-│   ├── commands/               Project-specific AI commands (Ctrl+K)
-│   ├── skills/                 Project-specific AI skills (22)
-│   ├── scripts/                Config/skill validators and session-log helpers
-│   └── memory-shelf.yaml       Central index of RAG KBs, conspects, specs
-├── apps/
-│   ├── author-studio/          Vue 3 / Quasar SPA
-│   ├── publishing-platform/    Nuxt 3 SSR (deleted 2026-08-25, re-scaffold when W1 lands)
-│   └── api-server/             FastAPI (Python)
-├── packages/
-│   ├── editor-engine/          Core editor + state
-│   ├── phonetics-core/         IPA + metrics workers
-│   ├── stress-lang-core/       Stress detection worker (deleted 2026-08-25, re-scaffold when W1 lands)
-│   ├── data-contracts/         Shared JSON schemas
-│   ├── visualizer-2d/          D3 visualizations
-│   ├── visualizer-3d/          Three.js visualizations
-│   └── analytics-pipeline/     Python analytics
+```text
+poetry-platform/
+|-- AGENTS.md                       AI rules, workflows (sec. 2), agent lockstep table (sec. 9)
+|-- CONTEXT.md                      Domain glossary
+|-- architecture.md                 System design authority
+|-- Dockerfile.dev                  Dev workstation image (OpenCode 2.3.2, OMO 3.0.7)
+|-- docker-compose.yml              Canonical dev + postgres services (+ overlays)
+|-- Makefile                        Container lifecycle and verification gate targets
+|-- turbo.json                      Monorepo build pipeline
+|-- .sdd/                           Module-level architecture docs & ADRs
+|-- openspec/                       OpenSpec feature specifications and archives
+|-- knowledge/                      Research conspects, analyses, and model-registry.yaml
+|-- scripts/                        Validators, tickets CLI, worktrees CLI, Bats suites
+|-- secrets/                        Gitignored API key files mounted at /run/secrets
+|-- docs/
+|   |-- onboarding.md               <- You are here
+|   |-- docker-dev.md               Container, volume, UID, and Podman/WSL2 guide
+|   |-- PONYTAIL-DEBT.md            Harvested ponytail: shortcut ledger
+|   |-- dev-infra/                  Operational guides (LSP, presets, worktrees, eval-lite)
+|   `-- dev-infra-audit/            Inventory, V2 runtime map, NEXT-RUN manual, DIA ledger
+|-- .opencode/
+|   |-- opencode.jsonc              Native V2 agents, permissions, policies, plugins, MCP, commands
+|   |-- oh-my-opencode-slim.jsonc   Active mimo-balanced preset routing & role blurbs
+|   |-- package.json                Plugin SDK dependencies (@opencode/plugin 2.3.2)
+|   |-- plugins/                    V2 plugins (delegation-observer, watchdog, fetch-source)
+|   |-- oh-my-opencode-slim/        Per-agent prompt overrides (orchestrator.md, coder.md, ...)
+|   |-- agents/                     Agent contract docs (analyzer, ai-specialist, ai-auditor, ...)
+|   |-- commands/                   Slash commands (/make-handoff, /read-handoff, /frontier, ...)
+|   |-- skills/                     20 project-pinned skills + README convention doc
+|   |-- scripts/                    Config and skill validators
+|   |-- learnings/                  External patterns & sec. 2.5 ai-specialist gate records
+|   |-- memory/                     Durable ADRs, lessons, repo facts, failure root causes
+|   `-- memory-shelf.yaml           Central index of conspects, analyses, ADRs, and specs
+|-- apps/
+|   |-- author-studio/              Vue 3 / Quasar SPA (:9000)
+|   `-- api-server/                 FastAPI Python backend (:8000)
+`-- packages/
+    |-- editor-engine/              Core CM6 editor + state
+    |-- phonetics-core/             IPA + phonetic metrics workers
+    |-- data-contracts/             Shared JSON schemas
+    |-- visualizer-2d/              D3 visualizations
+    |-- visualizer-3d/              Three.js visualizations
+    `-- analytics-pipeline/         Python offline analytics
 ```
 
 ---
 
-## Need Help?
-
-- **OpenCode docs:** `opencode help` or `https://opencode.ai/docs`
-- **Architecture questions:** Read `architecture.md` first
-- **AI not behaving?** Check `AGENTS.md` and `.opencode/opencode.jsonc` — those control its behavior
-- **Want to add a new agent/command?** Edit `.opencode/opencode.jsonc` and send a PR
-
----
-
-_Last updated: August 2026_
+_Last updated: December 2026_
