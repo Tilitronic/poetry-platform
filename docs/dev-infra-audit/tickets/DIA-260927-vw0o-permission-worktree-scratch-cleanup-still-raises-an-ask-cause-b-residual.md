@@ -6,7 +6,7 @@ id: DIA-260927-vw0o
 title: "permission: worktree .scratch cleanup still raises an ask (CAUSE B residual)"
 area: scripts
 severity: Medium
-status: OPEN
+status: DEFERRED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: ""
 gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
@@ -17,7 +17,7 @@ discovered: 2026-09-27
 source: inventory
 date: 2026-09-27
 created: 2026-09-27
-updated: 2026-09-27
+updated: 2026-12-16
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -91,3 +91,11 @@ as the observed command string plus zero asks.
 
 Live remainder: the CAUSE B residual itself - an absolute `.scratch` path under
 a worktree root is outside both anchored allows and still asks.
+
+## UPDATE (2026-12-16 triage)
+
+Status set to DEFERRED: the Description records the developer deferral until a
+real emitted worktree scratch command form is observed (YAGNI on a fifth
+permission rule). Verified on disk: .opencode/opencode.jsonc:483-501 carries
+only the .scratch anchors, no absolute .worktrees/\*/.scratch anchor. Non-urgent
+future permission backlog.

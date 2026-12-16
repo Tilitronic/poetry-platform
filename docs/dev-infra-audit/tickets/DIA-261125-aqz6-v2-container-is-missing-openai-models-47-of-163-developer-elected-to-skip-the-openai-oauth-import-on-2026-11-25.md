@@ -6,7 +6,7 @@ id: DIA-261125-aqz6
 title: "V2 container is missing openai/\* models (47 of 163) - developer elected to skip the openai oauth import on 2026-11-25"
 area: docker
 severity: Medium
-status: OPEN
+status: DEFERRED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: ""
 gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
@@ -17,7 +17,7 @@ discovered: 2026-11-25
 source: inventory
 date: 2026-11-25
 created: 2026-11-25
-updated: 2026-11-25
+updated: 2026-12-16
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -67,3 +67,10 @@ restart the container, then re-check the model count (see Verification).
 ## Re-verify
 
 > To be filled at re-verify time.
+
+## UPDATE (2026-12-16 triage)
+
+Status set to DEFERRED: the ticket records the developer decision of 2026-11-25
+to skip the openai oauth import in dev-v2; this is a known, elected gap, not a
+current defect to fix. Remedy is documented in the ticket. Non-urgent future
+backlog.

@@ -6,7 +6,7 @@ id: DIA-261023-jdx3
 title: "budget gate: re-baseline the plugin LOC ceilings and own the refactor campaign"
 area: scripts
 severity: Medium
-status: OPEN
+status: DEFERRED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: ""
 gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
@@ -17,7 +17,7 @@ discovered: 2026-10-23
 source: inventory
 date: 2026-10-23
 created: 2026-10-23
-updated: 2026-10-23
+updated: 2026-12-16
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -161,3 +161,11 @@ prod 7800 / shell 4300. The ceilings are no longer exceeded, so the re-baseline
 decision itself is moot and the live question is whether the ceilings should be
 lowered to keep the gate meaningful. Sizing the shrink follow-up waits on a
 fresh measurement and on the post-V1 seam list, not on the V1 table.
+
+## UPDATE (2026-12-16 triage)
+
+Status set to DEFERRED: Fix landed (manifest ceilings prod 7800 / shell 4300
+with campaign entry present in scripts/budget-baselines.json; check-budget-gate.sh
+present). The 2026-12-09 UPDATE re-measured live prod 2294 / shell 915, so the
+re-baseline is moot and only optional ceiling-lowering cleanup remains;
+non-urgent future backlog.

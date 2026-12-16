@@ -6,7 +6,7 @@ id: DIA-260831-d9e0
 title: "CommandBus serves only no-op producer"
 area: js-tooling
 severity: Low
-status: OPEN
+status: DEFERRED
 blocked_by: []
 parent_epic: DIA-260827-wfcx
 gate_state: "skipped"
@@ -17,7 +17,7 @@ discovered: 2026-08-31
 source: inventory
 date: 2026-08-31
 created: 2026-08-31
-updated: 2026-08-31
+updated: 2026-12-16
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -49,3 +49,10 @@ Delete the no-op producer enqueue path. Remove the public CommandBus Seam only a
 ## Re-verify
 
 > To be filled at re-verify time.
+
+## UPDATE (2026-12-16 triage)
+
+Status set to DEFERRED: Low-severity js-tooling cleanup; the no-op producer is
+still present (opusDecorator.ts pushes id reformat with execute () => {}) and
+CommandBus (command-bus.ts) still sorts and flushes the queue. Future cleanup
+backlog.

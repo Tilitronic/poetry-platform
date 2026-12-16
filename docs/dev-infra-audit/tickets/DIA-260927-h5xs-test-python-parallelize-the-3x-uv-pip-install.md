@@ -6,7 +6,7 @@ id: DIA-260927-h5xs
 title: "test-python: parallelize the 3x uv pip install"
 area: tests-infra
 severity: Low
-status: OPEN
+status: DEFERRED
 blocked_by: [DIA-260927-0zii] # DIA-NNN refs, or empty
 parent_epic: DIA-260927-k8nh
 gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
@@ -17,7 +17,7 @@ discovered: 2026-09-27
 source: fix-lane
 date: 2026-09-27
 created: 2026-09-27
-updated: 2026-09-27
+updated: 2026-12-16
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -50,3 +50,8 @@ The 3 per-package `uv pip install` calls run sequentially; overlap them. File: M
 ## Re-verify
 
 > To be filled at re-verify time.
+
+## UPDATE (2026-12-16 triage)
+
+Status set to DEFERRED: Low-severity Makefile micro-optimization estimated at
+approx. 2 s, blocked by DIA-260927-0zii. Future performance backlog.

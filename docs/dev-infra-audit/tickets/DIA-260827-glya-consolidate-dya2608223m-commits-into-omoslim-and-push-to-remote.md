@@ -6,7 +6,7 @@ id: DIA-260827-glya
 title: "Consolidate dya2608223M commits into omoslim and push to remote"
 area: scripts
 severity: Medium
-status: OPEN
+status: DEFERRED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: ""
 gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
@@ -17,7 +17,7 @@ discovered: 2026-08-27
 source: inventory
 date: 2026-08-27
 created: 2026-08-27
-updated: 2026-08-27
+updated: 2026-12-16
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -106,3 +106,10 @@ git rev-list --left-right --count origin/omo-slim-changes...omo-slim-changes
 - `git log --all --oneline --grep=dya2608223` (0 hits; identifier unrecoverable)
 - `git rev-list --left-right --count origin/omo-slim-changes...HEAD` (0 / 21 at rewrite time)
 - Commit `20a922bf` (ticket creation only; no consolidation commit found)
+
+## UPDATE (2026-12-16 triage)
+
+Status set to DEFERRED: the push half is done (git rev-list --left-right --count
+origin/omo-slim-changes...omo-slim-changes = 0 0), while the identifier
+dya2608223M resolves nowhere and the owner must name the commit SHAs before any
+action. Pending owner input; non-urgent backlog.

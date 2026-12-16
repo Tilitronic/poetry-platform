@@ -6,7 +6,7 @@ id: DIA-260831-f1g2
 title: "Editor redundant paths debug machinery"
 area: js-tooling
 severity: Low
-status: OPEN
+status: DEFERRED
 blocked_by: []
 parent_epic: DIA-260827-wfcx
 gate_state: "skipped"
@@ -17,7 +17,7 @@ discovered: 2026-08-31
 source: inventory
 date: 2026-08-31
 created: 2026-08-31
-updated: 2026-08-31
+updated: 2026-12-16
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -49,3 +49,9 @@ After semantic regression tests, remove the unused punctuation catalog and Token
 ## Re-verify
 
 > To be filled at re-verify time.
+
+## UPDATE (2026-12-16 triage)
+
+Status set to DEFERRED: Low-severity js-tooling cleanup; tokenizer.ts still
+declares TokenType typographical / punctuation catalog and OpusEditorView.ts:102
+still writes the window.\_\_edotorView debug global. Future cleanup backlog.

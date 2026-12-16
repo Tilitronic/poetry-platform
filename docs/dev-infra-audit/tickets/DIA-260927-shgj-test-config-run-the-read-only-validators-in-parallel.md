@@ -6,7 +6,7 @@ id: DIA-260927-shgj
 title: "test-config: run the read-only validators in parallel"
 area: tests-infra
 severity: Low
-status: OPEN
+status: DEFERRED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: DIA-260927-k8nh
 gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
@@ -17,7 +17,7 @@ discovered: 2026-09-27
 source: fix-lane
 date: 2026-09-27
 created: 2026-09-27
-updated: 2026-09-27
+updated: 2026-12-16
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -50,3 +50,8 @@ test-config runs ~20 read-only bash validators sequentially (~1.6 s). Run them c
 ## Re-verify
 
 > To be filled at re-verify time.
+
+## UPDATE (2026-12-16 triage)
+
+Status set to DEFERRED: Low-severity test-config validator parallelization
+estimated at approx. 1 s; validators are read-only. Future performance backlog.

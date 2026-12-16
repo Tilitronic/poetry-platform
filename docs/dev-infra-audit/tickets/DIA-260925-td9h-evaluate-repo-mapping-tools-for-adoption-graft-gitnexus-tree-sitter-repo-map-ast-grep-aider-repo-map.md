@@ -6,7 +6,7 @@ id: DIA-260925-td9h
 title: "evaluate repo-mapping tools for adoption (graft, gitnexus, tree-sitter repo map + ast-grep, aider repo map)"
 area: dev-infra
 severity: Medium
-status: OPEN
+status: DEFERRED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: ""
 gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
@@ -17,7 +17,7 @@ discovered: 2026-09-25
 source: inventory
 date: 2026-09-25
 created: 2026-09-25
-updated: 2026-09-25
+updated: 2026-12-16
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -85,3 +85,12 @@ No code, config, or script change is required for the V1 path.
     scripts/tickets show DIA-260925-td9h        # body now carries the decision block
     grep -rn "DIA-260925-td9h" .opencode/CHANGELOG.yaml   # non-empty only if V2/config work happened
     grep -n "task_ref: DIA-260925-td9h" .opencode/memory-shelf.yaml   # study stays shelf-registered
+
+## UPDATE (2026-12-16 triage)
+
+Status set to DEFERRED: the evaluation report is delivered at
+knowledge/ana-260925-5v4r-repo-mapping-tools-evaluation/ana-260925-5v4r-repo-mapping-tools-evaluation-report.md
+and recommends V1 status quo (adopt none). Verified on disk: the ticket has no
+UPDATE/decision block and .opencode/CHANGELOG.yaml has no entry citing
+DIA-260925-td9h. Only the advisory disposition record is pending; non-urgent
+study-disposition backlog.

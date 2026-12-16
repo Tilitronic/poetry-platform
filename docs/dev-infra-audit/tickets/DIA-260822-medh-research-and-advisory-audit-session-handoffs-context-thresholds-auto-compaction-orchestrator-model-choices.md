@@ -6,7 +6,7 @@ id: DIA-260822-medh
 title: "Research and advisory audit: session handoffs, context thresholds, auto-compaction, orchestrator-model choices"
 area: opencode-config
 severity: Major
-status: OPEN
+status: DEFERRED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: ""
 gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
@@ -17,7 +17,7 @@ discovered: 2026-08-22
 source: inventory
 date: 2026-08-22
 created: 2026-08-22
-updated: 2026-08-22
+updated: 2026-12-16
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -94,3 +94,11 @@ deletion/shipping, not by work.
 Live remainder: R4 (benchmark debt at `knowledge/model-registry.yaml:58` and
 `:98`) and R5 (the missing handoff-versus-manual-compaction threshold note in
 `docs/dev-infra-audit/NEXT-RUN.md`).
+
+## UPDATE (2026-12-16 triage)
+
+Status set to DEFERRED: the advisory audit is delivered; the live remainder is
+R4 benchmark debt (knowledge/model-registry.yaml:58,98 still carry absent or
+unarchived benchmark evidence) and R5, the missing handoff threshold note in
+docs/dev-infra-audit/NEXT-RUN.md (grep returned no matches). Remaining work is
+advisory/docs tracking; non-urgent backlog.
