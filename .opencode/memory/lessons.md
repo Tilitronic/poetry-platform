@@ -3841,3 +3841,10 @@ Review findings, each now backed by a test in `scripts/__tests__/scan-staged-sec
 - Keep ONE canonical evidence copy per ticket instead of repeating the same evidence in both Fix and UPDATE sections; duplicates drift and a reviewer then cannot tell which copy is authoritative. Cross-reference the existing copy rather than restating it.
 - Ledger triage rationale must be committed and honest: re-checked candidates that remain at an older status stay OPEN with a concrete, dated reason in the ticket body; do not force-close on a stale rationale. This run left 3 candidates OPEN with reasons and rejected a stale close rationale, and closed one ticket only with deletion-SHA proof.
 - Extends the existing instruction-surface coherence rule (lessons.md ~505-521): a cleanup that claims a semantic correction in one artifact must sweep every artifact describing that semantic, or the half-fixed state contradicts itself.
+
+## L20261216-tcp2-001 - agent-consolidation Wave A lessons (DIA-261216-tcp2, 2026-12-16)
+
+- Copy-pasteable dispatch templates must contain at most one literal ROLE marker; use a placeholder such as ROLE: <analyze|conspect> so a verbatim copy cannot trigger a dual-mode stop contract.
+- Validator legacy grandfather policies must be cutoff-scoped by datetime ticket ID (at or after the cutoff, missing required marker blocks hard-fail; pre-cutoff or legacy entries warn) rather than an open-ended omission escape hatch, and wrong-marker cross-contamination must hard-fail.
+- When merging two agent lanes, sweep every artifact that describes the old lane semantics in the same change (prompts, skills, validators, plugin lane lists, model registry, docs) to avoid half-fixed contradictions.
+- Mechanical per-agent network denial in OpenCode V2 requires explicit deny rules because undeclared actions resolve to allow; wildcard MCP action denies plus empty preset MCP seats provide defense in depth.

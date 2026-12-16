@@ -9,9 +9,9 @@ models:
     req_per_month: 18900  # ESTIMATE (per res024 sec 3.3)
     swe_bench_verified: 73.7
     source_ref: "res013, res030"
-    lane: ["coder", "reviewer", "analyzer", "researcher", "conspecter", "openspec-plan", "orchestrator", "memory-manager", "code-navigator"]
+    lane: ["coder", "reviewer", "analyst", "researcher", "openspec-plan", "orchestrator", "memory-manager", "code-navigator"]
     fallback: ["opencode/mimo-v2.5-free", "opencode/big-pickle"]
-    quota_notes: "Promo primary for orchestrator + fallback for coder/reviewer/analyzer/researcher/conspecter/openspec-plan/memory-manager/code-navigator (DIA-260901-s4ij); peak $0.44/$1.32 01:00-04:00+06:00-10:00 UTC"
+    quota_notes: "Promo primary for orchestrator + fallback for coder/reviewer/analyst/researcher/openspec-plan/memory-manager/code-navigator (DIA-260901-s4ij); peak $0.44/$1.32 01:00-04:00+06:00-10:00 UTC"
     active: true
 
   - model_id: "opencode-go/deepseek-v4.1-flash"
@@ -21,9 +21,9 @@ models:
     req_per_month: 130000  # ESTIMATE under 4x promo ($60 bucket, ends 2026-09-27)
     swe_bench_verified: null  # no archived benchmark yet - benchmark conspect pending (separate ticket)
     source_ref: "DIA-260827-bry9 gate 2026-09-17 (Go-exclusive); promo verified 2026-09-20 from https://opencode.ai/docs/go/"
-    lane: ["orchestrator", "openspec-plan", "coder", "analyzer", "designer", "conspecter", "memory-manager"]  # DIA-261119-yuv6 2026-12-09: lanes read from the live mimo-balanced preset (reviewer moved to hy4, ai-specialist to glm-5.3); architector/ai-auditor carry no seat on this model.
+    lane: ["orchestrator", "openspec-plan", "coder", "analyst", "designer", "memory-manager"]  # DIA-261119-yuv6 2026-12-09: lanes read from the live mimo-balanced preset (reviewer moved to hy4, ai-specialist to glm-5.3); architector/ai-auditor carry no seat on this model. DIA-261216-tcp2: two-mode analyst merge.
     fallback: ["opencode-go/glm-5.3-flash"]  # live fallback of every lane above (mimo-v2.5 / deepseek-v4-flash fallbacks were dead IDs)
-    quota_notes: "4x promo: $60/130,000 req/mo, ends 2026-09-27 (verified from opencode.ai/docs/go/ 2026-09-20); post-promo: $15/32,500 req/mo ($0.15/$0.60). mimo-balanced reasoning lanes (orchestrator/openspec-plan/reviewer/ai-specialist/analyzer; architector + ai-auditor moved to opencode-go/gemini-4-argon, DIA-261022-6vcz). Fallback chain: mimo-v2.5 (volume) + deepseek-v4-flash (non-promo reasoning)."
+    quota_notes: "4x promo: $60/130,000 req/mo, ends 2026-09-27 (verified from opencode.ai/docs/go/ 2026-09-20); post-promo: $15/32,500 req/mo ($0.15/$0.60). mimo-balanced reasoning lanes (orchestrator/openspec-plan/reviewer/ai-specialist/analyst; architector + ai-auditor moved to opencode-go/gemini-4-argon, DIA-261022-6vcz). Fallback chain: mimo-v2.5 (volume) + deepseek-v4-flash (non-promo reasoning)."
     active: true
 
   - model_id: "mimo-v2.5"
@@ -33,7 +33,7 @@ models:
     req_per_month: 150400  # ESTIMATE (per res024 sec 3.3)
     swe_bench_verified: null  # vendor-only, benchmark gap per res017
     source_ref: "res030"
-    lane: ["coder", "code-navigator", "researcher", "conspecter", "memory-manager"]
+    lane: ["coder", "code-navigator", "researcher", "analyst", "memory-manager"]
     fallback: []
     quota_notes: "New volume king 2026-08-17: $0.14/$0.28, 150,400 req/mo, $60 bucket (res030)"
     active: true
@@ -45,7 +45,7 @@ models:
     req_per_month: 150400  # identical pricing/bucket to mimo-v2.5
     swe_bench_verified: null
     source_ref: "DIA-260926-n49u gate 2026-09-26 (Tier-2 https://opencode.ai/docs/go/)"
-    lane: ["coder", "code-navigator", "researcher", "conspecter", "memory-manager"]
+    lane: ["coder", "code-navigator", "researcher", "analyst", "memory-manager"]
     fallback: ["opencode-go/mimo-v2.5"]
     quota_notes: "$0.14/$0.28, 150,400 req/mo, $60 bucket, 1,048,576 ctx - identical to mimo-v2.5; direct successor released 2026-09-22; ZDR (Not used / 0 days)"
     active: true
@@ -57,7 +57,7 @@ models:
     req_per_month: 21500  # res030 quota
     swe_bench_verified: "no independent reproduction archived (res030 pricing only)"
     source_ref: "res030"
-    lane: ["coder","reviewer","conspecter","memory-manager","code-navigator","researcher"]
+    lane: ["coder","reviewer","analyst","memory-manager","code-navigator","researcher"]
     fallback: ["opencode-go/mimo-v2.5","opencode/big-pickle"]
     quota_notes: "$60 bucket, 4,300 req/5h, 21,500 req/mo, 256K ctx - retired DIA-260901-s4ij, replaced by opencode-go/deepseek-v4-flash"
     active: false
@@ -69,7 +69,7 @@ models:
     req_per_month: 226600
     swe_bench_verified: null
     source_ref: "res041"
-    lane: ["coder", "reviewer", "analyzer", "researcher", "conspecter", "openspec-plan"]
+    lane: ["coder", "reviewer", "analyst", "researcher", "openspec-plan"]
     fallback: ["opencode-go/deepseek-v4-flash", "opencode-go/mimo-v2.5"]
     quota_notes: "Cheapest input ($0.10) + highest Intelligence (56.8) of promo trio, 1.05M ctx; 100 RPM = 144k/day vs workload 120 dispatches/day max (ana036); ADMITTED per DIA-260828-qtsi (privacy cleared by developer: no sensitive traffic)"
     privacy_notes: "Meta Contributor tier trains on prompts/completions; developer cleared (no sensitive traffic) per DIA-260828-qtsi; region-limited availability"
@@ -85,7 +85,7 @@ models:
     source_ref: "DIA-260909-tp5e 2026-09-09 (mirror 1.2 res041)"
     lane: []  # DIA-260827-8la4 (2026-09-20): removed from the active mimo-balanced preset (trains-on-data, NOT ZDR); no lane seat remains - its only seat was promo-union-alpha, whose preset was deleted DIA-260929-5c6m (2026-09-29)
     fallback: ["opencode-go/deepseek-v4-flash", "opencode/mimo-v2.5-free"]
-    quota_notes: "Mirror 1.2 ($0.10/$0.20 226600/mo 1.05M ctx); ADMITTED per DIA-260828-qtsi privacy cleared (no sensitive traffic), 1.3 admission basis DIA-260909-tp5e; 100 RPM = 144k/day vs 120/day max (ana036). Decision: 1.3 does NOT supersede 1.2 globally - promo retains 1.2 primary; muse-qwen-balanced uses 1.3 on coder/researcher/conspecter primary + analyzer/openspec-plan fallback (lane-containment)."
+    quota_notes: "Mirror 1.2 ($0.10/$0.20 226600/mo 1.05M ctx); ADMITTED per DIA-260828-qtsi privacy cleared (no sensitive traffic), 1.3 admission basis DIA-260909-tp5e; 100 RPM = 144k/day vs 120/day max (ana036). Decision: 1.3 does NOT supersede 1.2 globally - promo retains 1.2 primary; muse-qwen-balanced uses 1.3 on coder/researcher/analyst primary + openspec-plan fallback (lane-containment)."
     privacy_notes: "trains-on-data NOT-ZDR region-limited (Meta Contributor tier trains on prompts/completions; developer cleared per DIA-260828-qtsi; region-limited availability)"
     variant_support: true
     active: true
@@ -121,7 +121,7 @@ models:
     req_per_month: 31580
     swe_bench_verified: null
     source_ref: "DIA-260827-8la4 design 2026-09-20 (Tier-2 https://opencode.ai/docs/go/)"
-    lane: []  # no primary seat; DIA-261119-yuv6 2026-12-09: it is the live SECOND fallback of orchestrator/openspec-plan/coder/analyzer/designer in mimo-balanced
+    lane: []  # no primary seat; DIA-261119-yuv6 2026-12-09: it is the live SECOND fallback of orchestrator/openspec-plan/coder/analyst/designer in mimo-balanced
     fallback: ["opencode-go/deepseek-v4-flash"]
     quota_notes: "$60 bucket, 31,580 req/mo, $0.15/$0.50 pricing (Go-proxied GLM 5.3 Flash); ai-auditor independence from ai-specialist (different model family)"
     active: true
@@ -133,7 +133,7 @@ models:
     req_per_month: null  # pay-as-you-go (no monthly request cap)
     swe_bench_verified: null  # no archived benchmark yet - benchmark conspect pending (separate ticket)
     source_ref: "DIA-260909-18f4 2026-09-09"
-    lane: ["openspec-plan", "reviewer", "analyzer", "ai-specialist"]  # DIA-261112-exon: escalated-lane seats removed (the escalated lanes were retired).
+    lane: ["openspec-plan", "reviewer", "analyst", "ai-specialist"]  # DIA-261112-exon: escalated-lane seats removed (the escalated lanes were retired).
     fallback: ["opencode-go/muse-spark-1.3-contributor", "opencode-go/deepseek-v4-flash", "opencode-go/deepseek-v4-pro", "github-copilot/gpt-5.3-codex", "opencode/big-pickle"]
     quota_notes: "Direct OpenAI pricing short-context <=272K $2.00/$12.00 per 1M; over-272K long-context $4.00/$18.00 per 1M (res013); 429 history per DIA-260827-qc59; live PASS 2026-09-09 probe TERRA-PROBE-OK; Variant A primary in muse-qwen-balanced (accepts full high/max ladder)"
     active: true
@@ -394,6 +394,6 @@ routing_table:
     quota_guarded: false
   - rung: "Analyzer"
     signal: "Default analysis"
-    lane: "analyzer"
-    model: "opencode-go/deepseek-v4.1-flash"  # DIA-260929-wjir: matches mimo-balanced analyzer primary (variant high).
+    lane: "analyst"
+    model: "opencode-go/deepseek-v4.1-flash"  # DIA-260929-wjir: matches mimo-balanced analyst primary (variant high).
     quota_guarded: false

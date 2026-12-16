@@ -1493,3 +1493,9 @@
 - **Change:** V2 policies static validator, dotenv template allows, reviewer swap to glm-5.3
 - **Files:** .opencode/oh-my-opencode-slim.jsonc - .opencode/opencode.jsonc - .opencode/scripts/lib/jsonc-parse.js - .opencode/scripts/validate-opencode-config.sh - knowledge/model-registry.yaml - scripts/__tests__/test-config-wiring.bats - docs/dev-infra-audit/opencode-infrastructure.md - docs/dev-infra-audit/NEXT-RUN.md - .env.example - docs/onboarding.md
 - **Verification:** manual
+
+## 2026-12-16 - DIA-261216-tcp2: config
+
+- **Change:** Agent-Consolidation Wave A: merge analyzer and conspecter into the two-mode analyst lane (ROLE: analyze | ROLE: conspect), keep researcher; add mechanical network denies and knowledge-only edit scope, OMO V1 analyst seat with empty MCPs, lockstep prompt/roster/model-registry updates, plugin lane-gate swap, and cutoff-scoped knowledge contract validation
+- **Files:** .opencode/opencode.jsonc - .opencode/oh-my-opencode-slim.jsonc - .opencode/plugins/delegation-observer.ts
+- **Verification:** manual

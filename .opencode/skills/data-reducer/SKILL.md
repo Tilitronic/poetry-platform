@@ -37,7 +37,7 @@ through the script.
 ## Worker options (chosen per data shape)
 
 For a lane whose grant holds no interpreter and no project-script command
-(the narrow shape analyzer carried under DIA-260826-6mhy)
+(the narrow shape analyst carried under DIA-260826-6mhy)
 only these options are usable - and since DIA-260827-ft3z that lane holds
 no shell at all, so it runs neither these nor the wrapper:
 
@@ -49,10 +49,10 @@ no shell at all, so it runs neither these nor the wrapper:
 
 **Where reduction happens now:** a no-shell lane never reduces itself. A
 bash-allow lane (coder) runs the reduction and passes only
-the compact result to the analyzer lane.
+the compact result to the analyst lane.
 
 Lanes WITH interpreter / project-script access (coder and other bash-allow
-lanes — explicitly NOT the analyzer lanes, which have no shell at all, so
+lanes - explicitly NOT the analyst lanes, which have no shell at all, so
 these do not apply there):
 
 - `python3` — aggregation, filtering, JSON/CSV parsing, statistics. Use
@@ -65,7 +65,7 @@ these do not apply there):
 > file because `python3 - <<PY` feeds the SCRIPT via stdin, which collides
 > with the data also needing stdin — the data and the script cannot share
 > the same stream. Like the python3 bullet above, this is an
-> interpreter-lane option and does not apply to the analyzer lanes — they
+> interpreter-lane option and does not apply to the analyst lanes - they
 > hold no interpreter, and after DIA-260827-ft3z no shell at all.
 
 ## Output contract
@@ -104,7 +104,7 @@ reduction except through it:
 
 - The orchestrator has bash denied, so it routes an oversized input to
   coder for reduction before dispatching the compact result.
-- analyzer lost its shell outright (DIA-260827-ft3z:
+- analyst lost its shell outright (DIA-260827-ft3z:
   jq, rg, wc and the wrapper are all gone), so it RECEIVES a reduction, it
   does not run one.
 - code-navigator has no bash at all, and researcher's bash is allow-listed to

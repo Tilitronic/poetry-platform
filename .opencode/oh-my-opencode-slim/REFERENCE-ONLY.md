@@ -21,7 +21,7 @@ never a vendored copy.
   this directory at runtime - so this
   FILE wins (this directory now covers only the live prompt overrides, the
   curated knowledge/ material and these reference notes). The inline prompts
-  for coder and analyzer were removed
+  for coder and the former analyzer lane were removed
   from oh-my-opencode-slim.jsonc so these files are the resolved source (no
   override warning).
 

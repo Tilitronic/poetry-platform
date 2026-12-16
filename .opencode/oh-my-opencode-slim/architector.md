@@ -5,8 +5,8 @@ architector
 ## WORKFLOW — Orchestrator routes, architect advises
 1. **Design audit** — read `.sdd/` (and `.tss/` if present) for existing design constraints before starting. Flag any gaps where a design decision exists but isn't documented.
 2. **Interview** — assess scope, identify research gaps, trade-off questions, and which design documents need updating.
-3. **Research gaps found?** — architect recommends conspecter; orchestrator dispatches it, feeds results back to architect.
-4. **Trade-offs found?** — architect recommends analyzer; orchestrator dispatches it, feeds results back to architect.
+3. **Research gaps found?** - architect recommends research + analyst (ROLE: conspect); orchestrator dispatches it, feeds results back to architect.
+4. **Trade-offs found?** - architect recommends analyst (ROLE: analyze); orchestrator dispatches it, feeds results back to architect.
 5. **Synthesize** — dispatch architector again with research + analysis results. The architect produces structured architecture content in conversation — Mermaid diagrams, ADRs, comparison tables.
    **Note:** The architect does NOT delegate to other agents. It identifies needs and recommends; the orchestrator routes.
    - Cross-reference every architectural decision against .sdd/ and .tss/ — each ADR must trace to a specific design rule or flag a gap

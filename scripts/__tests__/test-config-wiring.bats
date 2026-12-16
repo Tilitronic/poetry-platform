@@ -37,15 +37,15 @@ test_config_recipe() {
     "$REPO_ROOT/Makefile" | sed '/^[[:space:]]*#/d'
 }
 
-# M3 (DIA-260827-ft3z): the analyzer markdown is a REQUIRED surface of
+# M3 (DIA-260827-ft3z): the analyst markdown is a REQUIRED surface of
 # every --doc-drift run (a missing file is a failure, not a skip), so each
 # fixture tree carries the document or the positive-marker failure drowns the
-# assertion under test. Tests that need a custom analyzer.md call this first
+# assertion under test. Tests that need a custom analyst.md call this first
 # and overwrite the file afterwards.
-require_analyzer_docs() {
+require_analyst_docs() {
   local tree="$1"
   mkdir -p "$tree/.opencode/agents"
-  printf '# analyzer\ndeny-first bash contract.\n' > "$tree/.opencode/agents/analyzer.md"
+  printf '# analyst\ndeny-first bash contract.\n' > "$tree/.opencode/agents/analyst.md"
 }
 
 # resolve_migration_tasks_md: echoes the migration tasks.md under $REPO_ROOT.
@@ -76,15 +76,15 @@ resolve_migration_tasks_md() {
 # validator + jsonc-parse lib plus fixture configs, so wiring assertions run
 # validate-opencode-config.sh end-to-end without ever touching the real repo
 # config. $2 is a JSON array injected as the top-level "policies" value.
-# The analyzer scaffold keeps --doc-drift and --v1-keys quiet so only the
+# The analyst scaffold keeps --doc-drift and --v1-keys quiet so only the
 # policies check can decide pass/fail.
 stage_validator_tree() {
   local tree="$1" policies="$2"
   mkdir -p "$tree/.opencode/scripts/lib" "$tree/.opencode/agents"
   cp "$VALIDATOR" "$tree/.opencode/scripts/validate-opencode-config.sh"
   cp "$LIB" "$tree/.opencode/scripts/lib/jsonc-parse.js"
-  cat > "$tree/.opencode/agents/analyzer.md" <<'MD'
-# analyzer
+  cat > "$tree/.opencode/agents/analyst.md" <<'MD'
+# analyst
 deny-first bash contract.
 MD
   printf '{}\n' > "$tree/.opencode/oh-my-opencode-slim.jsonc"
@@ -95,7 +95,7 @@ MD
   ],
   "policies": $policies,
   "agents": {
-    "analyzer": {
+    "analyst": {
       "permissions": [
         { "action": "shell", "resource": "*", "effect": "deny" },
         { "action": "subagent", "resource": "*", "effect": "deny" }
@@ -123,9 +123,10 @@ JSONC
       || { echo "Makefile still wires deleted $retired.sh" >&2; return 1; }
   done
   # The merge survivor must stay wired: its M1/M2 checks are the only place the
-  # analyzer/conspecter output-contract blocks are validated. C-22
-  # (DIA-261112-exon W2-D): scoped to the RECIPE BODY - a whole-file grep was
-  # satisfied by a commented-out invocation anywhere in the Makefile.
+  # analyst output-contract blocks (both contracts in analyst.md) are
+  # validated. C-22 (DIA-261112-exon W2-D): scoped to the RECIPE BODY - a
+  # whole-file grep was satisfied by a commented-out invocation anywhere in
+  # the Makefile.
   run grep -qF -- "bash scripts/validate-reviewer-sections.sh" <<<"$(test_config_recipe)"
   [ "$status" -eq 0 ]
   # Pre-existing baseline preserved: validate-opencode-config.sh still wired.
@@ -181,18 +182,18 @@ JSONC
   [ -n "$NODE_BIN" ] || skip "node is required to run jsonc-parse.js"
   local tree="$BATS_TEST_TMPDIR/doc-md-forbidden"
   mkdir -p "$tree/.opencode/agents"
-  require_analyzer_docs "$tree"
+  require_analyst_docs "$tree"
   cat > "$tree/.opencode/opencode.jsonc" <<'JSONC'
-{ "agent": { "analyzer": { "permission": { "bash": { "*": "deny", "jq *": "allow" } } } } }
+{ "agent": { "analyst": { "permission": { "bash": { "*": "deny", "jq *": "allow" } } } } }
 JSONC
-  cat > "$tree/.opencode/agents/analyzer.md" <<'MD'
-# analyzer
+  cat > "$tree/.opencode/agents/analyst.md" <<'MD'
+# analyst
 This prose claims bash: allow for the jq, rg, wc enum.
 MD
   run "$NODE_BIN" "$LIB" --doc-drift "$tree/.opencode/opencode.jsonc"
   assert_status 1
   assert_output_contains "deny-first doc contract drift"
-  assert_output_contains "analyzer.md:2"
+  assert_output_contains "analyst.md:2"
   assert_output_contains "bash: allow"
 }
 
@@ -200,17 +201,17 @@ MD
   [ -n "$NODE_BIN" ] || skip "node is required to run jsonc-parse.js"
   local tree="$BATS_TEST_TMPDIR/doc-prompt-forbidden"
   mkdir -p "$tree/.opencode/agents"
-  require_analyzer_docs "$tree"
+  require_analyst_docs "$tree"
   cat > "$tree/.opencode/opencode.jsonc" <<'JSONC'
-{ "agent": { "analyzer": { "permission": { "bash": { "*": "deny", "jq *": "allow" } } } } }
+{ "agent": { "analyst": { "permission": { "bash": { "*": "deny", "jq *": "allow" } } } } }
 JSONC
   cat > "$tree/.opencode/oh-my-opencode-slim.jsonc" <<'JSONC'
-{ "agents": { "analyzer": { "orchestratorPrompt": "analyzer\n- renders diagrams with Mermaid CLI" } } }
+{ "agents": { "analyst": { "orchestratorPrompt": "analyst\n- renders diagrams with Mermaid CLI" } } }
 JSONC
   run "$NODE_BIN" "$LIB" --doc-drift "$tree/.opencode/opencode.jsonc"
   assert_status 1
   assert_output_contains "deny-first doc contract drift"
-  assert_output_contains "agents.analyzer.orchestratorPrompt"
+  assert_output_contains "agents.analyst.orchestratorPrompt"
   assert_output_contains "Mermaid CLI"
 }
 
@@ -221,16 +222,16 @@ JSONC
   cat > "$tree/.opencode/opencode.jsonc" <<'JSONC'
 {
   "agent": {
-    "analyzer": { "permission": { "edit": { "*": "deny", "knowledge/*": "allow" }, "bash": { "*": "deny", "jq *": "allow" }, "task": "deny" } }
+    "analyst": { "permission": { "edit": { "*": "deny", "knowledge/*": "allow" }, "bash": { "*": "deny", "jq *": "allow" }, "task": "deny" } }
   }
 }
 JSONC
-  cat > "$tree/.opencode/agents/analyzer.md" <<'MD'
-# analyzer
+  cat > "$tree/.opencode/agents/analyst.md" <<'MD'
+# analyst
 bash: deny-first enum - jq, rg, wc; everything else denied.
 MD
   cat > "$tree/.opencode/oh-my-opencode-slim.jsonc" <<'JSONC'
-{ "agents": { "analyzer": { "orchestratorPrompt": "analyzer\n- bash limited to jq, rg, wc; else deny" } } }
+{ "agents": { "analyst": { "orchestratorPrompt": "analyst\n- bash limited to jq, rg, wc; else deny" } } }
 JSONC
   run "$NODE_BIN" "$LIB" --doc-drift "$tree/.opencode/opencode.jsonc"
   assert_status 0
@@ -241,7 +242,7 @@ JSONC
   [ -n "$NODE_BIN" ] || skip "node is required to run jsonc-parse.js"
   local tree="$BATS_TEST_TMPDIR/no-bash-map"
   mkdir -p "$tree/.opencode/agents"
-  # analyzer is deny-first with clean docs (counted); prompt-only-agent has no
+  # analyst is deny-first with clean docs (counted); prompt-only-agent has no
   # bash permission at all, so its forbidden md must be IGNORED by check B.
   # Its permission block deliberately declares NO edit key either: an
   # edit-deny-scoped agent with no bash map is the G2 invariant violation, and
@@ -249,13 +250,13 @@ JSONC
   cat > "$tree/.opencode/opencode.jsonc" <<'JSONC'
 {
   "agent": {
-    "analyzer": { "permission": { "bash": { "*": "deny", "jq *": "allow" } } },
+    "analyst": { "permission": { "bash": { "*": "deny", "jq *": "allow" } } },
     "prompt-only-agent": { "permission": { "task": "deny" } }
   }
 }
 JSONC
-  cat > "$tree/.opencode/agents/analyzer.md" <<'MD'
-# analyzer
+  cat > "$tree/.opencode/agents/analyst.md" <<'MD'
+# analyst
 bash: deny-first enum - jq, rg, wc; everything else denied.
 MD
   cat > "$tree/.opencode/agents/prompt-only-agent.md" <<'MD'
@@ -264,9 +265,9 @@ This doc claims bash: allow but the agent has no bash map at all.
 MD
   run "$NODE_BIN" "$LIB" --doc-drift "$tree/.opencode/opencode.jsonc"
   assert_status 0
-  # only analyzer is bash-restricted here; prompt-only-agent has no bash key
+  # only analyst is bash-restricted here; prompt-only-agent has no bash key
   # and no global block in the fixture, so it stays out of scope.
-  assert_output_contains "1 in-scope agents: analyzer"
+  assert_output_contains "1 in-scope agents: analyst"
 }
 
 @test "validator: real repo config passes the full gate (DIA-260827-ft3z)" {
@@ -282,13 +283,15 @@ MD
   # memory-manager and openspec-plan (coder's bash map is unrestricted, so it
   # is out of scope) — is checked for flat-allow doc claims (13 total after
   # the escalated-agent removal).
-  assert_output_contains "13 in-scope agents"
-  assert_output_contains "orchestrator, architector, analyzer, reviewer, code-navigator"
+  assert_output_contains "12 in-scope agents"
+  assert_output_contains "analyst"
+  assert_output_not_contains "analyzer"
+  assert_output_not_contains "conspecter"
 }
 
-@test "config: analyzer map pins bash as the flat string deny with no allow rules (DIA-260827-ft3z)" {
+@test "config: analyst map pins bash as the flat string deny with no allow rules (DIA-260827-ft3z)" {
   [ -n "$NODE_BIN" ] || skip "node is required to run jsonc-parse.js"
-  # No-shell pin (DIA-260827-ft3z): the analyzer lane dropped the deny-first
+  # No-shell pin (DIA-260827-ft3z): the analyst lane dropped the deny-first
   # bash OBJECT for the flat string "deny" - it has no shell at all. Parses
   # the REAL .opencode/opencode.jsonc with the SAME JSONC parser the config
   # gate uses - jsonc-parse.js exports no module API, so its function
@@ -319,39 +322,39 @@ MD
     // subcommands and the preprocessor deny block.
     const GONE = ["jq", "rg", "wc", "data-reduce", "query_rag.py", "openspec", "--pre"];
     const problems = [];
-    // V2-native read (DIA-261119-yuv6): the analyzer permissions are an ordered
+    // V2-native read (DIA-261119-yuv6): the analyst permissions are an ordered
     // ruleset; the shell surface must be exactly one catch-all deny.
     const agents = cfg.agents ?? cfg.agent ?? {};
-    const entry = agents["analyzer"] || {};
+    const entry = agents["analyst"] || {};
     const perms = entry.permissions ?? entry.permission ?? {};
     if (!Array.isArray(perms)) {
-      problems.push("analyzer: permissions are not the V2 ruleset array: " + JSON.stringify(perms));
+      problems.push("analyst: permissions are not the V2 ruleset array: " + JSON.stringify(perms));
     } else {
       const shell = perms.filter((r) => r && (r.action === "shell" || r.action === "bash"));
       if (shell.length !== 1 || shell[0].resource !== "*" || shell[0].effect !== "deny") {
-        problems.push("analyzer: shell rules are " + JSON.stringify(shell) + ", expected exactly one {resource:\"*\", effect:\"deny\"}");
+        problems.push("analyst: shell rules are " + JSON.stringify(shell) + ", expected exactly one {resource:\"*\", effect:\"deny\"}");
       }
       for (const r of shell) {
-        for (const g of GONE) if (String(r.resource).includes(g)) problems.push("analyzer: shell still lists the abandoned " + g + " form: " + r.resource);
+        for (const g of GONE) if (String(r.resource).includes(g)) problems.push("analyst: shell still lists the abandoned " + g + " form: " + r.resource);
       }
       for (const r of perms) {
         if (r && (r.action === "shell" || r.action === "bash") && r.effect === "allow") {
-          problems.push("analyzer: shell still carries an allow rule: " + r.resource);
+          problems.push("analyst: shell still carries an allow rule: " + r.resource);
         }
       }
     }
     if (problems.length > 0) { console.error(problems.join("\n")); process.exit(1); }
-    console.log("ok: analyzer map pins shell as a single catch-all deny with no allow rules");
+    console.log("ok: analyst map pins shell as a single catch-all deny with no allow rules");
   ' "$LIB" "$REPO_ROOT/.opencode/opencode.jsonc"
   assert_status 0
-  assert_output_contains "ok: analyzer map pins shell as a single catch-all deny with no allow rules"
+  assert_output_contains "ok: analyst map pins shell as a single catch-all deny with no allow rules"
 }
 
 @test "validator: V2 permissions ruleset with a flat-allow doc claim fails doc-drift (DIA-261119-yuv6)" {
   [ -n "$NODE_BIN" ] || skip "node is required to run jsonc-parse.js"
   local tree="$BATS_TEST_TMPDIR/v2-doc-drift"
   mkdir -p "$tree/.opencode/agents"
-  require_analyzer_docs "$tree"
+  require_analyst_docs "$tree"
   # V2-native fixture: the deny-scoped shell ruleset must be resolved from the
   # `permissions` array (a V1-only reader would see no agent rules at all, put
   # nothing in scope and pass vacuously).
@@ -361,7 +364,7 @@ MD
     { "action": "edit", "resource": "*", "effect": "allow" }
   ],
   "agents": {
-    "analyzer": {
+    "analyst": {
       "permissions": [
         { "action": "shell", "resource": "*", "effect": "deny" },
         { "action": "subagent", "resource": "*", "effect": "deny" }
@@ -370,23 +373,23 @@ MD
   }
 }
 JSONC
-  cat > "$tree/.opencode/agents/analyzer.md" <<'MD'
-# analyzer
+  cat > "$tree/.opencode/agents/analyst.md" <<'MD'
+# analyst
 deny-first bash contract, but this lane claims bash: allow anyway.
 MD
   run "$NODE_BIN" "$LIB" --doc-drift "$tree/.opencode/opencode.jsonc"
   assert_status 1
   # A vacuous V1-only read would report nothing and exit 0; the attributed hit
-  # proves the V2 ruleset put analyzer in scope.
+  # proves the V2 ruleset put analyst in scope.
   assert_output_contains 'forbidden phrase "bash: allow"'
-  assert_output_contains "analyzer:"
+  assert_output_contains "analyst:"
 }
 
 @test "validator: V2 permissions ruleset keeps a later agent allow after a global deny (DIA-261119-yuv6)" {
   [ -n "$NODE_BIN" ] || skip "node is required to run jsonc-parse.js"
   local tree="$BATS_TEST_TMPDIR/v2-append-order"
   mkdir -p "$tree/.opencode/agents"
-  require_analyzer_docs "$tree"
+  require_analyst_docs "$tree"
   # Global shell deny, then an agent catch-all allow: agent rules append AFTER
   # the global array, so the lane is NOT deny-scoped and stays out of scope.
   cat > "$tree/.opencode/opencode.jsonc" <<'JSONC'
@@ -395,7 +398,7 @@ MD
     { "action": "shell", "resource": "*", "effect": "deny" }
   ],
   "agents": {
-    "analyzer": {
+    "analyst": {
       "permissions": [
         { "action": "shell", "resource": "*", "effect": "allow" }
       ]
@@ -403,8 +406,8 @@ MD
   }
 }
 JSONC
-  cat > "$tree/.opencode/agents/analyzer.md" <<'MD'
-# analyzer
+  cat > "$tree/.opencode/agents/analyst.md" <<'MD'
+# analyst
 deny-first bash contract. This lane claims bash: allow and that is TRUE here.
 MD
   run "$NODE_BIN" "$LIB" --doc-drift "$tree/.opencode/opencode.jsonc"
@@ -433,21 +436,21 @@ JSONC
   [ -n "$NODE_BIN" ] || skip "node is required to run jsonc-parse.js"
   local tree="$BATS_TEST_TMPDIR/flat-allow-lane"
   mkdir -p "$tree/.opencode"
-  require_analyzer_docs "$tree"
+  require_analyst_docs "$tree"
   # A flat "bash": "allow" on a deny-scoped lane: the old key-position
   # predicate skipped it (not an object), and nothing failed.
   # The G2 invariant is what closes it.
   cat > "$tree/.opencode/opencode.jsonc" <<'JSONC'
 {
   "agent": {
-    "analyzer": { "permission": { "edit": { "*": "deny", "knowledge/*": "allow" }, "bash": "allow", "task": "deny" } }
+    "analyst": { "permission": { "edit": { "*": "deny", "knowledge/*": "allow" }, "bash": "allow", "task": "deny" } }
   }
 }
 JSONC
   run "$NODE_BIN" "$LIB" --doc-drift "$tree/.opencode/opencode.jsonc"
   assert_status 1
   assert_output_contains "deny-scoped edit with unrestricted bash"
-  assert_output_contains "analyzer: edit is deny-scoped but bash is not"
+  assert_output_contains "analyst: edit is deny-scoped but bash is not"
   # flat allow is not deny-scoped, so the lane is OUT of the doc-drift scope
   assert_output_not_contains "deny-first doc contract drift"
 }
@@ -456,7 +459,7 @@ JSONC
   [ -n "$NODE_BIN" ] || skip "node is required to run jsonc-parse.js"
   local tree="$BATS_TEST_TMPDIR/key-order"
   mkdir -p "$tree/.opencode/agents"
-  require_analyzer_docs "$tree"
+  require_analyst_docs "$tree"
   # {"jq *":"allow","*":"allow"}: the catch-all is NOT first, so a key-position
   # predicate mis-reads it as deny-first and skips it. Under last-match-wins it
   # is flat-allow, so it must be treated as unrestricted: out of doc-drift scope
@@ -480,7 +483,7 @@ MD
   [ -n "$NODE_BIN" ] || skip "node is required to run jsonc-parse.js"
   local tree="$BATS_TEST_TMPDIR/restricted-ok"
   mkdir -p "$tree/.opencode"
-  require_analyzer_docs "$tree"
+  require_analyst_docs "$tree"
   cat > "$tree/.opencode/opencode.jsonc" <<'JSONC'
 { "agent": { "good-agent": { "permission": { "edit": { "*": "deny", "knowledge/*": "allow" }, "bash": { "*": "deny", "jq *": "allow" } } } } }
 JSONC
@@ -494,7 +497,7 @@ JSONC
   [ -n "$NODE_BIN" ] || skip "node is required to run jsonc-parse.js"
   local tree="$BATS_TEST_TMPDIR/flat-deny-doc"
   mkdir -p "$tree/.opencode/agents"
-  require_analyzer_docs "$tree"
+  require_analyst_docs "$tree"
   # A flat "bash": "deny" is MORE restrictive than a deny-first object, so its
   # docs must not claim an allow either. These eight agents were skipped by the
   # old object-only predicate.
@@ -516,7 +519,7 @@ MD
   [ -n "$NODE_BIN" ] || skip "node is required to run jsonc-parse.js"
   local tree="$BATS_TEST_TMPDIR/prompt-field"
   mkdir -p "$tree/.opencode/agents"
-  require_analyzer_docs "$tree"
+  require_analyst_docs "$tree"
   cat > "$tree/.opencode/opencode.jsonc" <<'JSONC'
 { "agent": { "prompt-agent": { "permission": { "edit": "deny", "bash": "deny" } } } }
 JSONC
@@ -536,7 +539,7 @@ JSONC
   [ -n "$NODE_BIN" ] || skip "node is required to run jsonc-parse.js"
   local tree="$BATS_TEST_TMPDIR/prompt-override"
   mkdir -p "$tree/.opencode/agents" "$tree/.opencode/oh-my-opencode-slim"
-  require_analyzer_docs "$tree"
+  require_analyst_docs "$tree"
   cat > "$tree/.opencode/opencode.jsonc" <<'JSONC'
 { "agent": { "probe-lane": { "permission": { "edit": "deny", "bash": "deny" } } } }
 JSONC
@@ -556,7 +559,7 @@ MD
   [ -n "$NODE_BIN" ] || skip "node is required to run jsonc-parse.js"
   local tree="$BATS_TEST_TMPDIR/multi-hit"
   mkdir -p "$tree/.opencode/agents"
-  require_analyzer_docs "$tree"
+  require_analyst_docs "$tree"
   cat > "$tree/.opencode/opencode.jsonc" <<'JSONC'
 { "agent": { "multi-agent": { "permission": { "edit": "deny", "bash": "deny" } } } }
 JSONC
@@ -571,28 +574,28 @@ MD
   [ "$hit_lines" -eq 2 ]
 }
 
-@test "validator: the analyzer document must state the deny-first contract (DIA-260827-ft3z)" {
+@test "validator: the analyst document must state the deny-first contract (DIA-260827-ft3z)" {
   [ -n "$NODE_BIN" ] || skip "node is required to run jsonc-parse.js"
   local tree="$BATS_TEST_TMPDIR/positive-invariant"
   mkdir -p "$tree/.opencode/agents"
-  require_analyzer_docs "$tree"
+  require_analyst_docs "$tree"
   cat > "$tree/.opencode/opencode.jsonc" <<'JSONC'
 {
   "agent": {
-    "analyzer": { "permission": { "edit": { "*": "deny", "knowledge/*": "allow" }, "bash": { "*": "deny", "jq *": "allow" } } }
+    "analyst": { "permission": { "edit": { "*": "deny", "knowledge/*": "allow" }, "bash": { "*": "deny", "jq *": "allow" } } }
   }
 }
 JSONC
   # Document exists but never states the deny-first contract - the positive
   # invariant must fail it even though no forbidden phrase appears.
-  cat > "$tree/.opencode/agents/analyzer.md" <<'MD'
-# analyzer
+  cat > "$tree/.opencode/agents/analyst.md" <<'MD'
+# analyst
 bash limited to jq, rg and wc; everything else denied.
 MD
   run "$NODE_BIN" "$LIB" --doc-drift "$tree/.opencode/opencode.jsonc"
   assert_status 1
   assert_output_contains 'missing required "deny-first" marker'
-  assert_output_contains "analyzer.md"
+  assert_output_contains "analyst.md"
 }
 
 # ---------------------------------------------------------------------------
@@ -604,7 +607,7 @@ MD
 # against a probe-B-only predicate - and passes after the fix; a [G] case pins
 # behaviour that was ALREADY correct when written and only guards against a
 # regression. [G] in this section: "every remaining forbidden phrase fires at
-# least once" and "the deny-first marker is scoped to the analyzer agent" were
+# least once" and "the deny-first marker is scoped to the analyst agent" were
 # guards from the start, as are the R7 additions that pin untested acceptance
 # details (the preset orchestratorPrompt surface) rather than close a hole.
 # The former "memory-manager exemption" R7 case is no
@@ -617,7 +620,7 @@ MD
   [ -n "$NODE_BIN" ] || skip "node is required to run jsonc-parse.js"
   local tree="$BATS_TEST_TMPDIR/c1-dangerous-allow"
   mkdir -p "$tree/.opencode"
-  require_analyzer_docs "$tree"
+  require_analyst_docs "$tree"
   # Both maps resolve the two restriction probes to DENY (no probe starts with
   # python3 / bash -c), so the old "both probes deny" predicate called them
   # restricted and the invariant stayed silent - on a lane that can still run
@@ -626,7 +629,7 @@ MD
   cat > "$tree/.opencode/opencode.jsonc" <<'JSONC'
 {
   "agent": {
-    "analyzer": { "permission": { "edit": { "*": "deny", "knowledge/*": "allow" }, "bash": { "*": "deny", "jq *": "allow" }, "task": "deny" } },
+    "analyst": { "permission": { "edit": { "*": "deny", "knowledge/*": "allow" }, "bash": { "*": "deny", "jq *": "allow" }, "task": "deny" } },
     "c1-python": { "permission": { "edit": { "*": "deny", "knowledge/*": "allow" }, "bash": { "*": "deny", "python3 *": "allow" } } },
     "c1-bashc": { "permission": { "edit": { "*": "deny" }, "bash": { "*": "deny", "bash -c *": "allow" } } }
   }
@@ -651,7 +654,7 @@ MD
   [ -n "$NODE_BIN" ] || skip "node is required to run jsonc-parse.js"
   local tree="$BATS_TEST_TMPDIR/edit-path-probes"
   mkdir -p "$tree/.opencode"
-  require_analyzer_docs "$tree"
+  require_analyst_docs "$tree"
   # path-only: the old command-shaped probe (no slash) matched nothing, so the
   # invariant was skipped on a map that denies every path. order-last: the
   # deny catch-all sits LAST, so the result must come from resolution, not key
@@ -676,7 +679,7 @@ JSONC
   [ -n "$NODE_BIN" ] || skip "node is required to run jsonc-parse.js"
   local tree="$BATS_TEST_TMPDIR/allow-boundary"
   mkdir -p "$tree/.opencode"
-  require_analyzer_docs "$tree"
+  require_analyst_docs "$tree"
   cat > "$tree/.opencode/opencode.jsonc" <<'JSONC'
 { "agent": { "m2a": { "permission": { "edit": "deny", "bash": { "*": "deny", "jq *": "allow" } } } } }
 JSONC
@@ -709,7 +712,7 @@ MD
   [ -n "$NODE_BIN" ] || skip "node is required to run jsonc-parse.js"
   local tree="$BATS_TEST_TMPDIR/negation"
   mkdir -p "$tree/.opencode"
-  require_analyzer_docs "$tree"
+  require_analyst_docs "$tree"
   cat > "$tree/.opencode/opencode.jsonc" <<'JSONC'
 { "agent": { "m2b": { "permission": { "edit": "deny", "bash": { "*": "deny", "jq *": "allow" } } } } }
 JSONC
@@ -731,31 +734,31 @@ MD
   [ -n "$NODE_BIN" ] || skip "node is required to run jsonc-parse.js"
   local tree="$BATS_TEST_TMPDIR/attribution"
   mkdir -p "$tree/.opencode"
-  require_analyzer_docs "$tree"
+  require_analyst_docs "$tree"
   cat > "$tree/.opencode/opencode.jsonc" <<'JSONC'
 {
   "agent": {
-    "analyzer": { "permission": { "edit": { "*": "deny", "knowledge/*": "allow" }, "bash": { "*": "deny", "jq *": "allow" }, "task": "deny" } },
+    "analyst": { "permission": { "edit": { "*": "deny", "knowledge/*": "allow" }, "bash": { "*": "deny", "jq *": "allow" }, "task": "deny" } },
     "coder": { "permission": { "bash": "allow" } }
   }
 }
 JSONC
   # Line 2 is an accurate description of CODER's grant in a routing table; it
-  # must not be attributed to analyzer. Line 3 names the subject and fires.
+  # must not be attributed to analyst. Line 3 names the subject and fires.
   cat > "$tree/.opencode/oh-my-opencode-slim.jsonc" <<'JSONC'
-{ "agents": { "analyzer": { "prompt": "analyzer routing table:\ncoder: bash: allow for its git enum\nanalyzer: bash: allow for its jq enum" } } }
+{ "agents": { "analyst": { "prompt": "analyst routing table:\ncoder: bash: allow for its git enum\nanalyst: bash: allow for its jq enum" } } }
 JSONC
   run "$NODE_BIN" "$LIB" --doc-drift "$tree/.opencode/opencode.jsonc"
   assert_status 1
-  assert_output_contains "agents.analyzer.prompt:3: forbidden phrase \"bash: allow\""
-  assert_output_not_contains "agents.analyzer.prompt:2"
+  assert_output_contains "agents.analyst.prompt:3: forbidden phrase \"bash: allow\""
+  assert_output_not_contains "agents.analyst.prompt:2"
 }
 
 @test "validator: matcher anchoring - a substring pattern does not match a longer probe (DIA-260827-ft3z C2)" {
   [ -n "$NODE_BIN" ] || skip "node is required to run jsonc-parse.js"
   local tree="$BATS_TEST_TMPDIR/match-anchor"
   mkdir -p "$tree/.opencode"
-  require_analyzer_docs "$tree"
+  require_analyst_docs "$tree"
   # "probe_denied" is a SUBSTRING of the restriction probe
   # __dia_probe_denied__. Anchored whole-value matching leaves both probes on
   # the "*" deny -> restricted -> the doc claim is in scope and reported.
@@ -777,7 +780,7 @@ MD
   [ -n "$NODE_BIN" ] || skip "node is required to run jsonc-parse.js"
   local tree="$BATS_TEST_TMPDIR/match-escape"
   mkdir -p "$tree/.opencode"
-  require_analyzer_docs "$tree"
+  require_analyst_docs "$tree"
   # The edit probe is dia_edit_probe (no dot). If the "." in the key
   # dia_edit.probe were compiled as a regex any-char, the probe would resolve
   # to allow, isDenyScoped would bail out and the invariant would stay silent.
@@ -795,7 +798,7 @@ JSONC
   [ -n "$NODE_BIN" ] || skip "node is required to run jsonc-parse.js"
   local tree="$BATS_TEST_TMPDIR/match-space"
   mkdir -p "$tree/.opencode"
-  require_analyzer_docs "$tree"
+  require_analyst_docs "$tree"
   # Probe B is "zzz_nonexistent_cmd --flag" - it only resolves to allow when
   # "*" crosses the space. So this map denies probe A, allows probe B and must
   # be classified NOT restricted: the invariant fires and the doc claim below
@@ -813,26 +816,26 @@ MD
   assert_output_not_contains "space-agent.md:"
 }
 
-@test "validator: a missing analyzer agent markdown fails the positive marker (DIA-260827-ft3z M3)" {
+@test "validator: a missing analyst agent markdown fails the positive marker (DIA-260827-ft3z M3)" {
   [ -n "$NODE_BIN" ] || skip "node is required to run jsonc-parse.js"
-  local tree="$BATS_TEST_TMPDIR/missing-analyzer-md"
+  local tree="$BATS_TEST_TMPDIR/missing-analyst-md"
   mkdir -p "$tree/.opencode/agents"
   cat > "$tree/.opencode/opencode.jsonc" <<'JSONC'
 { "agent": { "m3-agent": { "permission": { "edit": "deny", "bash": "deny" } } } }
 JSONC
-  # No agents/analyzer.md at all: deleting the document must not delete the
+  # No agents/analyst.md at all: deleting the document must not delete the
   # requirement - absence is a failure naming the missing file.
   run "$NODE_BIN" "$LIB" --doc-drift "$tree/.opencode/opencode.jsonc"
   assert_status 1
-  assert_output_contains "analyzer: required agent document missing:"
-  assert_output_contains "agents/analyzer.md"
+  assert_output_contains "analyst: required agent document missing:"
+  assert_output_contains "agents/analyst.md"
 }
 
 @test "validator: an undeclared agent resolves edit and bash through the global block (DIA-260827-ft3z G2)" {
   [ -n "$NODE_BIN" ] || skip "node is required to run jsonc-parse.js"
   local tree="$BATS_TEST_TMPDIR/global-fallback"
   mkdir -p "$tree/.opencode"
-  require_analyzer_docs "$tree"
+  require_analyst_docs "$tree"
   # global-agent declares NO permission keys: edit and bash both come from the
   # top-level permission block, so the invariant must see a deny-scoped edit
   # on an unrestricted bash through the fallback.
@@ -851,7 +854,7 @@ JSONC
   [ -n "$NODE_BIN" ] || skip "node is required to run jsonc-parse.js"
   local tree="$BATS_TEST_TMPDIR/prompt-surfaces"
   mkdir -p "$tree/.opencode/agents" "$tree/.opencode/oh-my-opencode-slim"
-  require_analyzer_docs "$tree"
+  require_analyst_docs "$tree"
   cat > "$tree/.opencode/opencode.jsonc" <<'JSONC'
 { "agent": { "surf-agent": { "permission": { "edit": "deny", "bash": "deny" } } } }
 JSONC
@@ -874,7 +877,7 @@ MD
   [ -n "$NODE_BIN" ] || skip "node is required to run jsonc-parse.js"
   local tree="$BATS_TEST_TMPDIR/phrase-list"
   mkdir -p "$tree/.opencode"
-  require_analyzer_docs "$tree"
+  require_analyst_docs "$tree"
   cat > "$tree/.opencode/opencode.jsonc" <<'JSONC'
 { "agent": { "phrase-agent": { "permission": { "edit": "deny", "bash": "deny" } } } }
 JSONC
@@ -898,19 +901,19 @@ MD
   [ "$hit_lines" -eq 5 ]
 }
 
-@test "validator: the deny-first marker is scoped to the analyzer agent (DIA-260827-ft3z C2)" {
+@test "validator: the deny-first marker is scoped to the analyst agent (DIA-260827-ft3z C2)" {
   [ -n "$NODE_BIN" ] || skip "node is required to run jsonc-parse.js"
   local tree="$BATS_TEST_TMPDIR/marker-confine"
   mkdir -p "$tree/.opencode"
-  require_analyzer_docs "$tree"
-  # other-lane is in scope (deny-first bash map) but is NOT the analyzer
+  require_analyst_docs "$tree"
+  # other-lane is in scope (deny-first bash map) but is NOT the analyst
   # agent, so its document may omit the deny-first marker.
   cat > "$tree/.opencode/opencode.jsonc" <<'JSONC'
 { "agent": { "other-lane": { "permission": { "edit": "deny", "bash": { "*": "deny", "jq *": "allow" } } } } }
 JSONC
   cat > "$tree/.opencode/agents/other-lane.md" <<'MD'
 # other-lane
-No deny-first marker here, and that must be fine for a non-analyzer lane.
+No deny-first marker here, and that must be fine for a non-analyst lane.
 MD
   run "$NODE_BIN" "$LIB" --doc-drift "$tree/.opencode/opencode.jsonc"
   assert_status 0
@@ -928,7 +931,7 @@ MD
   [ -n "$NODE_BIN" ] || skip "node is required to run jsonc-parse.js"
   local tree="$BATS_TEST_TMPDIR/r1-write-shapes"
   mkdir -p "$tree/.opencode"
-  require_analyzer_docs "$tree"
+  require_analyst_docs "$tree"
   # The researcher map this ticket was opened for: both restriction probes
   # resolve to deny, yet `curl -o /workspace/anything URL` writes anywhere
   # behind the `curl *` allow. Under the interpreter-only shape list this
@@ -953,7 +956,7 @@ MD
   [ -n "$NODE_BIN" ] || skip "node is required to run jsonc-parse.js"
   local tree="$BATS_TEST_TMPDIR/r4-negation-bounds"
   mkdir -p "$tree/.opencode"
-  require_analyzer_docs "$tree"
+  require_analyst_docs "$tree"
   cat > "$tree/.opencode/opencode.jsonc" <<'JSONC'
 { "agent": { "r4": { "permission": { "edit": "deny", "bash": "deny" } } } }
 JSONC
@@ -984,11 +987,11 @@ MD
   [ -n "$NODE_BIN" ] || skip "node is required to run jsonc-parse.js"
   local tree="$BATS_TEST_TMPDIR/r5-per-hit"
   mkdir -p "$tree/.opencode"
-  require_analyzer_docs "$tree"
+  require_analyst_docs "$tree"
   cat > "$tree/.opencode/opencode.jsonc" <<'JSONC'
 {
   "agent": {
-    "analyzer": { "permission": { "edit": { "*": "deny", "knowledge/*": "allow" }, "bash": { "*": "deny", "jq *": "allow" }, "task": "deny" } },
+    "analyst": { "permission": { "edit": { "*": "deny", "knowledge/*": "allow" }, "bash": { "*": "deny", "jq *": "allow" }, "task": "deny" } },
     "coder": { "permission": { "bash": "allow" } }
   }
 }
@@ -998,13 +1001,13 @@ JSONC
   # was dropped wholesale by the old whole-line rule. Line 4 labels the
   # subject itself and always fires.
   cat > "$tree/.opencode/oh-my-opencode-slim.jsonc" <<'JSONC'
-{ "agents": { "analyzer": { "prompt": "analyzer routing table:\ncoder: bash: allow for its git enum\nUnlike coder, this lane grants bash: allow for its jq enum\nanalyzer: grants bash: allow for its jq enum" } } }
+{ "agents": { "analyst": { "prompt": "analyst routing table:\ncoder: bash: allow for its git enum\nUnlike coder, this lane grants bash: allow for its jq enum\nanalyst: grants bash: allow for its jq enum" } } }
 JSONC
   run "$NODE_BIN" "$LIB" --doc-drift "$tree/.opencode/opencode.jsonc"
   assert_status 1
-  assert_output_contains 'agents.analyzer.prompt:3: forbidden phrase "bash: allow"'
-  assert_output_contains 'agents.analyzer.prompt:4: forbidden phrase "bash: allow"'
-  assert_output_not_contains "agents.analyzer.prompt:2"
+  assert_output_contains 'agents.analyst.prompt:3: forbidden phrase "bash: allow"'
+  assert_output_contains 'agents.analyst.prompt:4: forbidden phrase "bash: allow"'
+  assert_output_not_contains "agents.analyst.prompt:2"
   local hit_lines
   hit_lines="$(printf '%s\n' "$output" | grep -c 'forbidden phrase' || true)"
   [ "$hit_lines" -eq 2 ]
@@ -1014,7 +1017,7 @@ JSONC
   [ -n "$NODE_BIN" ] || skip "node is required to run jsonc-parse.js"
   local tree="$BATS_TEST_TMPDIR/r6-probe-a"
   mkdir -p "$tree/.opencode"
-  require_analyzer_docs "$tree"
+  require_analyst_docs "$tree"
   # Mirror of the probe-B fixture above: probe A (__dia_probe_denied__) resolves
   # ALLOW, probe B (zzz_nonexistent_cmd --flag) resolves DENY. A predicate that
   # only inspected probe B would call this map restricted, drop it out of the
@@ -1040,7 +1043,7 @@ MD
   [ -n "$NODE_BIN" ] || skip "node is required to run jsonc-parse.js"
   local tree="$BATS_TEST_TMPDIR/r7-exempt"
   mkdir -p "$tree/.opencode"
-  require_analyzer_docs "$tree"
+  require_analyst_docs "$tree"
   # DIA-260827-ft3z design D6 emptied EXEMPT_EDIT_BASH: memory-manager's bash
   # map is now closed (deny-first, read-only git + the shelf validator), so the
   # tracked-debt exemption is gone. The fixture that USED to be exempt -
@@ -1061,7 +1064,7 @@ JSONC
   [ -n "$NODE_BIN" ] || skip "node is required to run jsonc-parse.js"
   local tree="$BATS_TEST_TMPDIR/r7-preset-orch"
   mkdir -p "$tree/.opencode/agents"
-  require_analyzer_docs "$tree"
+  require_analyst_docs "$tree"
   cat > "$tree/.opencode/opencode.jsonc" <<'JSONC'
 { "agent": { "preset-orch-agent": { "permission": { "edit": "deny", "bash": "deny" } } } }
 JSONC
@@ -1137,7 +1140,7 @@ JSONC
   [ -n "$NODE_BIN" ] || skip "node is required to run jsonc-parse.js"
   local tree="$BATS_TEST_TMPDIR/readd-curl-star"
   mkdir -p "$tree/.opencode"
-  require_analyzer_docs "$tree"
+  require_analyst_docs "$tree"
   # INVARIANT: the POST-closure researcher shape (deny-scoped edit, deny-first
   # bash) with the former hole re-added - a single "curl *" grant behind the
   # catch-all deny - must make the gate FAIL: a restored curl * is caught, not
@@ -1145,7 +1148,7 @@ JSONC
   cat > "$tree/.opencode/opencode.jsonc" <<'JSONC'
 {
   "agent": {
-    "analyzer": { "permission": { "edit": { "*": "deny", "knowledge/*": "allow" }, "bash": { "*": "deny", "jq *": "allow" }, "task": "deny" } },
+    "analyst": { "permission": { "edit": { "*": "deny", "knowledge/*": "allow" }, "bash": { "*": "deny", "jq *": "allow" }, "task": "deny" } },
     "researcher": { "permission": { "edit": { "*": "deny", "knowledge/*": "allow" }, "bash": { "*": "deny", "curl *": "allow" } } }
   }
 }

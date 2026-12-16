@@ -430,6 +430,7 @@
 | DIA-261207-s29p | add lib/bash-write-gate.ts to the Gate A retained map in scripts/validate-plugin-structure.sh | scripts | Medium | CLOSED | [DIA-261207-s29p-add-lib-bash-write-gate-ts-to-the-gate-a-retained-map-in-scripts-validate-plugin-structure-sh.md](DIA-261207-s29p-add-lib-bash-write-gate-ts-to-the-gate-a-retained-map-in-scripts-validate-plugin-structure-sh.md) |
 | DIA-261210-8gwv | Phase 4B residual: prettier convergence on the 03hs evidence span, final gate suite and Phase 4B review | docs | Medium | CLOSED | [DIA-261210-8gwv-phase-4b-residual-prettier-convergence-on-the-03hs-evidence-span-final-gate-suite-and-phase-4b-review.md](DIA-261210-8gwv-phase-4b-residual-prettier-convergence-on-the-03hs-evidence-span-final-gate-suite-and-phase-4b-review.md) |
 | DIA-261210-t1f1 | Commit the Wave 4 Phase 4B memory persistence and validate the memory shelf | docs | Medium | CLOSED | [DIA-261210-t1f1-commit-the-wave-4-phase-4b-memory-persistence-and-validate-the-memory-shelf.md](DIA-261210-t1f1-commit-the-wave-4-phase-4b-memory-persistence-and-validate-the-memory-shelf.md) |
+| DIA-261216-tcp2 | Agent-consolidation Wave A: merge analyzer and conspecter into analyst; keep researcher | scripts | Medium | CLOSED | [DIA-261216-tcp2-agent-consolidation-wave-a-merge-analyzer-and-conspecter-into-analyst-keep-researcher.md](DIA-261216-tcp2-agent-consolidation-wave-a-merge-analyzer-and-conspecter-into-analyst-keep-researcher.md) |
 | DIA-261216-ytca | scan-staged-secrets sk- prefix false positive on task- slugs | scripts | Medium | CLOSED | [DIA-261216-ytca-scan-staged-secrets-sk-prefix-false-positive-on-task-slugs.md](DIA-261216-ytca-scan-staged-secrets-sk-prefix-false-positive-on-task-slugs.md) |
 
 ## Status summary
@@ -439,7 +440,7 @@
 | Blocker  | 9     |
 | Critical | 21    |
 | Major    | 105   |
-| Medium   | 230   |
+| Medium   | 231   |
 | Minor    | 2     |
 | Low      | 40    |
 | Info     | 2     |
@@ -456,7 +457,7 @@
 | FIXED       | 2     |
 | IMPLEMENTED | 0     |
 | VERIFIED    | 29    |
-| CLOSED      | 328   |
+| CLOSED      | 329   |
 | BLOCKED     | 0     |
 | DISPATCHED  | 0     |
 | RUNNING     | 0     |

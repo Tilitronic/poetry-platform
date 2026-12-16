@@ -5934,3 +5934,17 @@
     glm-5.3
   verification: manual
   area: opencode
+- date: '2026-12-16'
+  ticket: DIA-261216-tcp2
+  scope: config
+  files:
+  - .opencode/opencode.jsonc
+  - .opencode/oh-my-opencode-slim.jsonc
+  - .opencode/plugins/delegation-observer.ts
+  summary: 'Agent-Consolidation Wave A: merge analyzer and conspecter into the two-mode
+    analyst lane (ROLE: analyze | ROLE: conspect), keep researcher; add mechanical
+    network denies and knowledge-only edit scope, OMO V1 analyst seat with empty MCPs,
+    lockstep prompt/roster/model-registry updates, plugin lane-gate swap, and cutoff-scoped
+    knowledge contract validation'
+  verification: manual
+  area: opencode

@@ -10,9 +10,11 @@
  *   - only the `coder` lane requires a governing OPEN DIA ticket
  *   - read-only lanes (code-navigator, researcher, ai-specialist, ai-auditor,
  *     reviewer, observer, architector) and artifact writers (designer,
- *     memory-manager, conspecter, analyzer, openspec-plan) are allowed with no
+ *     memory-manager, analyst, openspec-plan) are allowed with no
  *     ticket id at all
  *   - absent / empty / unknown lane names fail CLOSED
+ *   - DIA-261216-tcp2: analyst replaces retired analyzer/conspecter lanes;
+ *     the retired names are no longer exempt and fail CLOSED
  *   - coder with an OPEN ticket still passes and coder citing only a CLOSED
  *     ticket still blocks (the relaxation must not leak)
  *   - isMetaTaskBypass is untouched
@@ -159,8 +161,7 @@ const NON_CODER_LANES = [
   "architector",
   "designer",
   "memory-manager",
-  "conspecter",
-  "analyzer",
+  "analyst",
   "openspec-plan",
 ]
 
@@ -234,6 +235,22 @@ test("DIA-261204-k6mf: absent, empty or unknown lane fails closed", async () => 
   for (const { label, args } of cases) {
     const { error } = await dispatch(harness, args)
     expect(error, `${label} must be blocked (fail closed)`).not.toBeNull()
+  }
+})
+
+test("DIA-261216-tcp2: retired analyzer and conspecter lanes are no longer exempt", async () => {
+  const harness = await createHarness(freshWorkspace())
+  for (const lane of ["analyzer", "conspecter"]) {
+    const { error } = await dispatch(harness, {
+      agent: lane,
+      prompt: NO_TICKET_PROMPT,
+      description: NO_TICKET_DESCRIPTION,
+    })
+    expect(
+      error,
+      `retired lane '${lane}' must fail closed; got: ${error?.message ?? ""}`,
+    ).not.toBeNull()
+    expect(error.message).toContain("DIA-217 GATE:")
   }
 })
 

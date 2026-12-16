@@ -490,13 +490,13 @@ if (args[0] === '--doc-drift') {
     }
   }
 
-  // G3.6 positive invariant, scoped to the analyzer agent only: its document
+  // G3.6 positive invariant, scoped to the analyst agent only: its document
   // is the one the deny-first contract is written into, and asserting it on
   // every in-scope agent would only add noise. The markdown is a REQUIRED
   // surface (M3): a missing file used to `continue` silently, so deleting the
   // document removed the requirement. Negative phrase scans above stay
   // skip-on-absent (no file, no claim); this positive check does not.
-  for (const name of ['analyzer']) {
+  for (const name of ['analyst']) {
     const mdFile = path.join(dir, 'agents', name + '.md');
     if (!fs.existsSync(mdFile)) {
       problems.push(

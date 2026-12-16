@@ -158,7 +158,7 @@ echo "ok: openspec ${osver}"
 bash "$ENGINE_ADAPTER" compose exec -T dev make --version >/dev/null
 echo "ok: make present in dev container"
 
-echo "-> verifying trafilatura (DIA-067: source-capture for @conspecter)..."
+echo "-> verifying trafilatura (DIA-067: source-capture for analyst conspect)..."
 # DIA-067: trafilatura is installed in Dockerfile.dev via the Option A fallback
 # (`uv pip install --system --break-system-packages trafilatura==2.2.0`) —
 # Option C (`uv tool install` + UV_TOOL_BIN_DIR) left the tool env under

@@ -268,12 +268,11 @@ Canonical agent-name mapping for every agent the project declares (mention form 
 | -------------------------- | ---------------- | ------------------------------------------------------------------------- |
 | at-sign + `orchestrator`   | `orchestrator`   | Orchestrator (OMO primary)                                                |
 | at-sign + `architector`    | `architector`    | Architecture & strategy                                                   |
-| at-sign + `analyzer`       | `analyzer`       | Analysis reports & visualization                                          |
+| at-sign + `analyst`        | `analyst`        | Analysis and conspect authoring (ROLE: analyze / ROLE: conspect)          |
 | at-sign + `reviewer`       | `reviewer`       | Code review & QA                                                          |
 | at-sign + `coder`          | `coder`          | Bounded implementation                                                    |
 | at-sign + `code-navigator` | `code-navigator` | Fast codebase recon                                                       |
 | at-sign + `researcher`     | `researcher`     | External research                                                         |
-| at-sign + `conspecter`     | `conspecter`     | Research conspect authoring                                               |
 | at-sign + `openspec-plan`  | `openspec-plan`  | Spec authoring (Socratic, practice-protected)                             |
 | at-sign + `ai-specialist`  | `ai-specialist`  | OpenCode system research & config (read-only)                             |
 | at-sign + `ai-auditor`     | `ai-auditor`     | Read-only config/skill surface auditor (documentation-only; never writes) |

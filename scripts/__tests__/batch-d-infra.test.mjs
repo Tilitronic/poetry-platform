@@ -287,12 +287,12 @@ describe('S2 CONFIG DRIFT (post-DIA-172)', () => {
     );
   });
 
-  it('conspecter edit allow is knowledge/* only (agent md + opencode config agree)', () => {
-    assert.match(readRoot('.opencode/agents/conspecter.md'), /knowledge\/\*/);
-    const edit = agentRules('conspecter').filter((rule) => rule.action === 'edit');
+  it('analyst edit allow is knowledge/* only (agent md + opencode config agree)', () => {
+    assert.match(readRoot('.opencode/agents/analyst.md'), /knowledge\/\*/);
+    const edit = agentRules('analyst').filter((rule) => rule.action === 'edit');
     // DIA-143 (VERIFIED) keeps memory-manager the SOLE memory-shelf writer;
     // DIA-190 reverted to direction B (delegation) on 2026-08-16 - the
-    // conspecter edit allow must stay knowledge/* only, no memory-shelf.yaml.
+    // analyst edit allow must stay knowledge/* only, no memory-shelf.yaml.
     assert.deepEqual(edit.map((rule) => rule.resource).sort(), ['*', 'knowledge/*']);
     assert.equal(edit.find((rule) => rule.resource === '*').effect, 'deny');
     assert.equal(edit.find((rule) => rule.resource === 'knowledge/*').effect, 'allow');
@@ -714,6 +714,359 @@ describe('S8 DIA-260927-vmpa: test-infra log wrapper (review FIX 1/2a)', () => {
       wrapper,
       /tee -a "\$log" 3>&- >&2/,
       'inner tee must not inherit the outer tee pipe write end',
+    );
+  });
+});
+
+// ============================================================================
+// S9 DIA-261216-tcp2: agent-consolidation Wave A (analyzer + conspecter ->
+// analyst; researcher remains). Tests the live roster, runtime permission
+// contract, OMO preset routing, AGENTS section 9 lockstep and the model
+// registry live lane lists.
+// ============================================================================
+describe('S9 DIA-261216-tcp2 agent-consolidation Wave A (analyst merge)', () => {
+  const agents = opencodeConfig.agents ?? {};
+  const preset = omoConfig.presets?.['mimo-balanced'] ?? {};
+  const omoAgents = omoConfig.agents ?? {};
+
+  function wildcardMatcher(pattern, value) {
+    const escaped = String(pattern)
+      .replace(/[.+^${}()|[\]\\]/g, '\\$&')
+      .replace(/\*/g, '.*')
+      .replace(/\?/g, '.');
+    return new RegExp(`^${escaped}$`).test(String(value));
+  }
+
+  function effectiveEffect(agentRuleset, tool) {
+    let effect = 'allow';
+    for (const rule of [...(opencodeConfig.permissions ?? []), ...agentRuleset]) {
+      if (wildcardMatcher(rule.action, tool) && wildcardMatcher(rule.resource, '*')) {
+        effect = rule.effect;
+      }
+    }
+    return effect;
+  }
+
+  it('roster: analyst.md carries both mode markers and both output contracts; old definitions are gone', () => {
+    assert.ok(
+      existsSync(join(TEST_ROOT, '.opencode/agents/analyst.md')),
+      '.opencode/agents/analyst.md must exist',
+    );
+    assert.ok(
+      !existsSync(join(TEST_ROOT, '.opencode/agents/analyzer.md')),
+      '.opencode/agents/analyzer.md must be removed',
+    );
+    assert.ok(
+      !existsSync(join(TEST_ROOT, '.opencode/agents/conspecter.md')),
+      '.opencode/agents/conspecter.md must be removed',
+    );
+    assert.ok(
+      existsSync(join(TEST_ROOT, '.opencode/agents/researcher.md')),
+      '.opencode/agents/researcher.md must remain',
+    );
+    const md = readRoot('.opencode/agents/analyst.md');
+    assert.match(md, /ROLE:\s*analyze/, 'analyst.md must carry the ROLE: analyze mode marker');
+    assert.match(md, /ROLE:\s*conspect/, 'analyst.md must carry the ROLE: conspect mode marker');
+    assert.match(
+      md,
+      /ANALYZER-OUTPUT-CONTRACT/,
+      'analyst.md must carry the analyzer contract block',
+    );
+    assert.match(md, /agent:\s*analyzer\b/, 'analyzer contract block must keep agent: analyzer');
+    assert.match(
+      md,
+      /CONSPECTER-OUTPUT-CONTRACT/,
+      'analyst.md must carry the conspecter contract block',
+    );
+    assert.match(
+      md,
+      /agent:\s*conspecter\b/,
+      'conspecter contract block must keep agent: conspecter',
+    );
+  });
+
+  it('runtime config: analyst exists with the mechanical network denial and knowledge-only edit scope', () => {
+    assert.ok(agents.analyst, '.opencode/opencode.jsonc must define the analyst agent');
+    assert.equal(agents.analyzer, undefined, 'old analyzer agent entry must be removed');
+    assert.equal(agents.conspecter, undefined, 'old conspecter agent entry must be removed');
+
+    const rules = agents.analyst.permissions ?? [];
+    for (const tool of [
+      'webfetch',
+      'websearch',
+      'fetch-source',
+      'shell',
+      'subagent',
+      'ast_grep_search',
+    ]) {
+      assert.equal(effectiveEffect(rules, tool), 'deny', `analyst must mechanically deny ${tool}`);
+    }
+    for (const prefix of ['context7_', 'gh_grep_']) {
+      const hasPrefixDeny = rules.some(
+        (rule) =>
+          rule.effect === 'deny' &&
+          (String(rule.action).startsWith(prefix) || rule.action === `${prefix}*`),
+      );
+      assert.ok(
+        hasPrefixDeny || effectiveEffect(rules, `${prefix}probe`) === 'deny',
+        `analyst must mechanically deny ${prefix}*`,
+      );
+      const hasPrefixAllow = rules.some(
+        (rule) =>
+          rule.effect === 'allow' &&
+          (String(rule.action).startsWith(prefix) || rule.action === `${prefix}*`),
+      );
+      assert.ok(!hasPrefixAllow, `analyst must not allow ${prefix}*`);
+    }
+
+    const editRules = rules.filter((rule) => rule.action === 'edit');
+    const denyIndex = editRules.findIndex(
+      (rule) => rule.resource === '*' && rule.effect === 'deny',
+    );
+    const allowIndices = editRules
+      .map((rule, index) => ({ rule, index }))
+      .filter(({ rule }) => rule.effect === 'allow');
+    assert.ok(denyIndex >= 0, 'analyst must deny edit globally');
+    assert.deepEqual(
+      allowIndices.map(({ rule }) => rule.resource).sort(),
+      ['knowledge/*'],
+      'analyst edit allow must be knowledge/* only',
+    );
+    assert.ok(
+      denyIndex < allowIndices[0].index,
+      'analyst edit allow must follow the catch-all deny',
+    );
+  });
+
+  it('runtime config: orchestrator delegates to analyst and researcher, not retired lanes', () => {
+    const orchestratorRules = agents.orchestrator?.permissions ?? [];
+    const subagentAllows = orchestratorRules
+      .filter((rule) => rule.action === 'subagent' && rule.effect === 'allow')
+      .map((rule) => rule.resource);
+    assert.ok(subagentAllows.includes('analyst'), 'orchestrator must allow subagent analyst');
+    assert.ok(subagentAllows.includes('researcher'), 'orchestrator must allow subagent researcher');
+    assert.ok(
+      !subagentAllows.includes('analyzer'),
+      'orchestrator must not allow subagent analyzer',
+    );
+    assert.ok(
+      !subagentAllows.includes('conspecter'),
+      'orchestrator must not allow subagent conspecter',
+    );
+  });
+
+  it('runtime config: researcher keeps fetch-source, knowledge edit allows and deny surface', () => {
+    assert.ok(agents.researcher, 'researcher agent must remain');
+    const rules = agents.researcher.permissions ?? [];
+    assert.ok(
+      rules.some(
+        (rule) =>
+          rule.action === 'fetch-source' && rule.resource === '*' && rule.effect === 'allow',
+      ),
+      'researcher must keep the fetch-source allow',
+    );
+    const editAllows = rules
+      .filter((rule) => rule.action === 'edit' && rule.effect === 'allow')
+      .map((rule) => rule.resource)
+      .sort();
+    assert.deepEqual(
+      editAllows,
+      ['.opencode/oh-my-opencode-slim/knowledge/*', 'knowledge/*'].sort(),
+    );
+    for (const action of ['edit', 'shell', 'subagent', 'webfetch']) {
+      assert.ok(
+        rules.some(
+          (rule) => rule.action === action && rule.resource === '*' && rule.effect === 'deny',
+        ),
+        `researcher must deny ${action} catch-all`,
+      );
+    }
+  });
+
+  it('OMO preset: one analyst seat with approved EBDV V1 shape replaces analyzer and conspecter', () => {
+    assert.ok(preset.analyst, 'mimo-balanced preset must carry the analyst seat');
+    assert.equal(preset.analyzer, undefined, 'analyzer seat must be removed');
+    assert.equal(preset.conspecter, undefined, 'conspecter seat must be removed');
+    assert.deepEqual(
+      preset.analyst.model,
+      ['opencode-go/deepseek-v4.1-flash', 'opencode-go/glm-5.3-flash'],
+      'analyst seat must use the ticket-approved primary model with glm-5.3-flash fallback',
+    );
+    assert.equal(preset.analyst.variant, 'high', 'analyst seat must pin variant high');
+    assert.equal(preset.analyst.temperature, 0.1, 'analyst seat must pin temperature 0.1');
+    assert.deepEqual(
+      preset.analyst.skills,
+      ['mermaid-diagramming'],
+      'analyst seat must pin the mermaid-diagramming skill',
+    );
+    assert.deepEqual(preset.analyst.mcps, [], 'analyst seat must declare mcps: []');
+
+    assert.ok(
+      omoAgents.analyst && typeof omoAgents.analyst.orchestratorPrompt === 'string',
+      'agents routing block must carry analyst orchestratorPrompt text',
+    );
+    assert.ok(
+      omoAgents.analyst.orchestratorPrompt.trim().length > 0,
+      'analyst routing text must be non-empty',
+    );
+    assert.equal(omoAgents.analyzer, undefined, 'agents routing block must drop analyzer');
+    assert.equal(omoAgents.conspecter, undefined, 'agents routing block must drop conspecter');
+    assert.deepEqual(
+      preset.researcher?.mcps,
+      ['websearch', 'context7', 'gh_grep'],
+      'researcher external retrieval MCP seat must remain unchanged',
+    );
+  });
+
+  it('AGENTS.md section 9 lists analyst and drops analyzer/conspecter rows', () => {
+    const sectionStart = agentsMd.indexOf('## 9. Agent Naming Convention');
+    assert.ok(sectionStart >= 0, 'AGENTS.md section 9 heading must exist');
+    const section = agentsMd.slice(sectionStart);
+    const names = section
+      .split('\n')
+      .filter((line) => line.trim().startsWith('|'))
+      .map((line) => (line.split('|')[2] ?? '').replace(/`/g, '').trim());
+    assert.ok(names.includes('analyst'), 'section 9 must list the analyst internal name');
+    assert.ok(!names.includes('analyzer'), 'section 9 must drop the analyzer row');
+    assert.ok(!names.includes('conspecter'), 'section 9 must drop the conspecter row');
+  });
+
+  it('model registry: lane lists and routing table use analyst, not analyzer/conspecter', () => {
+    const registry = readRoot('knowledge/model-registry.yaml');
+    const laneValues = registry
+      .split('\n')
+      .map((line) => {
+        const match = line.match(/^\s+lane:\s*(.*)$/);
+        if (!match) return null;
+        return match[1].split('#')[0].trim();
+      })
+      .filter((value) => value !== null);
+    assert.ok(laneValues.length > 0, 'model registry must carry lane entries');
+    for (const value of laneValues) {
+      assert.doesNotMatch(
+        value,
+        /"analyzer"|'analyzer'|\banalyzer\b/,
+        `stale analyzer lane: ${value}`,
+      );
+      assert.doesNotMatch(
+        value,
+        /"conspecter"|'conspecter'|\bconspecter\b/,
+        `stale conspecter lane: ${value}`,
+      );
+    }
+    assert.ok(
+      laneValues.some((value) => /["']analyst["']/.test(value)),
+      'at least one live lane list must name analyst',
+    );
+    const routing = registry.slice(registry.indexOf('routing_table:'));
+    assert.match(
+      routing,
+      /rung:\s*"Analyzer"[\s\S]*?lane:\s*"analyst"/,
+      'routing table Analyzer rung must route the analyst lane',
+    );
+  });
+
+  it('runtime config: analyst explicitly denies the envsitter mutator family', () => {
+    assert.ok(agents.analyst, '.opencode/opencode.jsonc must define the analyst agent');
+    const rules = agents.analyst.permissions ?? [];
+    const envsitterMutators = [
+      'envsitter_set',
+      'envsitter_delete',
+      'envsitter_format',
+      'envsitter_reorder',
+      'envsitter_unset',
+      'envsitter_add',
+      'envsitter_copy',
+    ];
+    const missing = envsitterMutators.filter(
+      (action) =>
+        !rules.some(
+          (rule) =>
+            rule.effect === 'deny' && rule.resource === '*' && wildcardMatcher(rule.action, action),
+        ),
+    );
+    assert.deepEqual(
+      missing,
+      [],
+      `analyst must explicitly deny envsitter mutators; missing: ${missing.join(', ')}`,
+    );
+  });
+
+  it('analyst.md pins the dual-marker MODE_ERROR stop contract (immediate stop, no artifact)', () => {
+    const md = readRoot('.opencode/agents/analyst.md');
+    const modeErrorStart = md.indexOf('MODE_ERROR');
+    assert.ok(modeErrorStart >= 0, 'analyst.md must name the MODE_ERROR stop contract');
+    const modeErrorSection = md.slice(Math.max(0, modeErrorStart - 400), modeErrorStart + 800);
+    assert.match(
+      modeErrorSection,
+      /ROLE:\s*analyze/,
+      'MODE_ERROR contract must cover the ROLE: analyze dual-marker case',
+    );
+    assert.match(
+      modeErrorSection,
+      /ROLE:\s*conspect/,
+      'MODE_ERROR contract must cover the ROLE: conspect dual-marker case',
+    );
+    assert.match(
+      modeErrorSection,
+      /stop immediately/i,
+      'MODE_ERROR contract must require an immediate stop',
+    );
+    assert.match(
+      modeErrorSection,
+      /do not write any artifact|no artifact/i,
+      'MODE_ERROR contract must forbid writing an artifact',
+    );
+  });
+
+  it('orchestrator_append.md: analyst dispatch template uses one placeholder mode marker, not two literals', () => {
+    const lines = orchAppend.split('\n');
+    const start = lines.findIndex((line) => /#\s*analyst dispatch/i.test(line));
+    assert.ok(start >= 0, 'orchestrator_append.md must carry the analyst dispatch template');
+    let end = start + 1;
+    while (end < lines.length && lines[end].trim() !== '') end += 1;
+    const blockLines = lines.slice(start, end);
+    const blockText = blockLines.join('\n');
+    assert.doesNotMatch(
+      blockText,
+      /\bROLE:\s*analyze\b/,
+      'analyst dispatch template must not contain the literal marker ROLE: analyze',
+    );
+    assert.doesNotMatch(
+      blockText,
+      /\bROLE:\s*conspect\b/,
+      'analyst dispatch template must not contain the literal marker ROLE: conspect',
+    );
+    const markerLines = blockLines.filter((line) => /\bROLE:/.test(line));
+    assert.equal(
+      markerLines.length,
+      1,
+      `analyst dispatch template must have exactly one mode marker line; found ${markerLines.length}: ${JSON.stringify(markerLines)}`,
+    );
+    const markerLine = markerLines[0];
+    assert.match(
+      markerLine,
+      /\bROLE:\s*[(<{]\s*(?:analyze\s*\|\s*conspect|conspect\s*\|\s*analyze)\s*[)>}]/,
+      'analyst mode marker line must use a single choice placeholder such as ROLE: <analyze|conspect>',
+    );
+    assert.match(
+      markerLine,
+      /#.*\b(?:pick|choose|select)\s+(?:exactly\s+)?one\b/i,
+      'analyst mode marker line must carry a pick-exactly-one comment',
+    );
+  });
+
+  it('REFERENCE-ONLY.md: retired-lane wording names the former analyzer lane, not retired analyzer lanes', () => {
+    const refDoc = readRoot('.opencode/oh-my-opencode-slim/REFERENCE-ONLY.md');
+    assert.doesNotMatch(
+      refDoc,
+      /retired analyzer lanes/i,
+      'must not conflate Wave A analyzer merge with retired analyzer lanes',
+    );
+    assert.match(
+      refDoc,
+      /former analyzer(?:\s*\/\s*conspecter|\s+and\s+conspecter)?\s+lanes?/i,
+      'must use former analyzer lane wording',
     );
   });
 });
