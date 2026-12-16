@@ -883,10 +883,22 @@ describe('S9 DIA-261216-tcp2 agent-consolidation Wave A (analyst merge)', () => 
     }
   });
 
-  it('OMO preset: one analyst seat with empty mcps replaces analyzer and conspecter', () => {
+  it('OMO preset: one analyst seat with approved EBDV V1 shape replaces analyzer and conspecter', () => {
     assert.ok(preset.analyst, 'mimo-balanced preset must carry the analyst seat');
     assert.equal(preset.analyzer, undefined, 'analyzer seat must be removed');
     assert.equal(preset.conspecter, undefined, 'conspecter seat must be removed');
+    assert.deepEqual(
+      preset.analyst.model,
+      ['opencode-go/deepseek-v4.1-flash', 'opencode-go/glm-5.3-flash'],
+      'analyst seat must use the ticket-approved primary model with glm-5.3-flash fallback',
+    );
+    assert.equal(preset.analyst.variant, 'high', 'analyst seat must pin variant high');
+    assert.equal(preset.analyst.temperature, 0.1, 'analyst seat must pin temperature 0.1');
+    assert.deepEqual(
+      preset.analyst.skills,
+      ['mermaid-diagramming'],
+      'analyst seat must pin the mermaid-diagramming skill',
+    );
     assert.deepEqual(preset.analyst.mcps, [], 'analyst seat must declare mcps: []');
 
     assert.ok(
@@ -954,14 +966,78 @@ describe('S9 DIA-261216-tcp2 agent-consolidation Wave A (analyst merge)', () => 
     );
   });
 
-  it('orchestrator_append.md: analyst dispatch template carries exactly one pipe-joined mode marker line', () => {
+  it('runtime config: analyst explicitly denies the envsitter mutator family', () => {
+    assert.ok(agents.analyst, '.opencode/opencode.jsonc must define the analyst agent');
+    const rules = agents.analyst.permissions ?? [];
+    const envsitterMutators = [
+      'envsitter_set',
+      'envsitter_delete',
+      'envsitter_format',
+      'envsitter_reorder',
+      'envsitter_unset',
+      'envsitter_add',
+      'envsitter_copy',
+    ];
+    const missing = envsitterMutators.filter(
+      (action) =>
+        !rules.some(
+          (rule) =>
+            rule.effect === 'deny' && rule.resource === '*' && wildcardMatcher(rule.action, action),
+        ),
+    );
+    assert.deepEqual(
+      missing,
+      [],
+      `analyst must explicitly deny envsitter mutators; missing: ${missing.join(', ')}`,
+    );
+  });
+
+  it('analyst.md pins the dual-marker MODE_ERROR stop contract (immediate stop, no artifact)', () => {
+    const md = readRoot('.opencode/agents/analyst.md');
+    const modeErrorStart = md.indexOf('MODE_ERROR');
+    assert.ok(modeErrorStart >= 0, 'analyst.md must name the MODE_ERROR stop contract');
+    const modeErrorSection = md.slice(Math.max(0, modeErrorStart - 400), modeErrorStart + 800);
+    assert.match(
+      modeErrorSection,
+      /ROLE:\s*analyze/,
+      'MODE_ERROR contract must cover the ROLE: analyze dual-marker case',
+    );
+    assert.match(
+      modeErrorSection,
+      /ROLE:\s*conspect/,
+      'MODE_ERROR contract must cover the ROLE: conspect dual-marker case',
+    );
+    assert.match(
+      modeErrorSection,
+      /stop immediately/i,
+      'MODE_ERROR contract must require an immediate stop',
+    );
+    assert.match(
+      modeErrorSection,
+      /do not write any artifact|no artifact/i,
+      'MODE_ERROR contract must forbid writing an artifact',
+    );
+  });
+
+  it('orchestrator_append.md: analyst dispatch template uses one placeholder mode marker, not two literals', () => {
     const lines = orchAppend.split('\n');
     const start = lines.findIndex((line) => /#\s*analyst dispatch/i.test(line));
     assert.ok(start >= 0, 'orchestrator_append.md must carry the analyst dispatch template');
     let end = start + 1;
     while (end < lines.length && lines[end].trim() !== '') end += 1;
     const blockLines = lines.slice(start, end);
-    const markerLines = blockLines.filter((line) => /\bROLE:\s*(?:analyze|conspect)\b/.test(line));
+    const blockText = blockLines.join('\n');
+    assert.doesNotMatch(
+      blockText,
+      /\bROLE:\s*analyze\b/,
+      'analyst dispatch template must not contain the literal marker ROLE: analyze',
+    );
+    assert.doesNotMatch(
+      blockText,
+      /\bROLE:\s*conspect\b/,
+      'analyst dispatch template must not contain the literal marker ROLE: conspect',
+    );
+    const markerLines = blockLines.filter((line) => /\bROLE:/.test(line));
     assert.equal(
       markerLines.length,
       1,
@@ -970,8 +1046,8 @@ describe('S9 DIA-261216-tcp2 agent-consolidation Wave A (analyst merge)', () => 
     const markerLine = markerLines[0];
     assert.match(
       markerLine,
-      /\bROLE:\s*analyze\s*\|\s*ROLE:\s*conspect\b|\bROLE:\s*conspect\s*\|\s*ROLE:\s*analyze\b/,
-      'analyst mode marker line must pipe-join both modes on one line',
+      /\bROLE:\s*[(<{]\s*(?:analyze\s*\|\s*conspect|conspect\s*\|\s*analyze)\s*[)>}]/,
+      'analyst mode marker line must use a single choice placeholder such as ROLE: <analyze|conspect>',
     );
     assert.match(
       markerLine,
