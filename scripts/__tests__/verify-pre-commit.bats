@@ -309,6 +309,54 @@ FAKELS
   [ "$output" = "1" ]
 }
 
+# ---------------------------------------------------------------------------
+# Staged-secret / staged-dotenv guard wiring (campaign DIA-261126-igip)
+# ---------------------------------------------------------------------------
+# scripts/scan-staged-secrets.sh must fire on the HOST right after the
+# home-qualt guard and BEFORE container detection, so a staged .env or key is
+# rejected even when the dev container is down. The static case pins the
+# ordering against the lint-staged invocation; the fixture case proves it
+# behaviourally (the DIA-094 gate's message must never be the reason a commit
+# carrying a staged .env is refused).
+
+@test "verify-pre-commit: wires the staged-secret scanner before the lint-staged invocation" {
+  run grep -nF 'scripts/scan-staged-secrets.sh' "$SCRIPTS_DIR/verify-pre-commit.sh"
+  assert_status 0
+  local scan_line="${output%%:*}"
+
+  run grep -nF 'npx lint-staged --allow-empty' "$SCRIPTS_DIR/verify-pre-commit.sh"
+  assert_status 0
+  local lint_line="${output%%:*}"
+
+  if [ "$scan_line" -ge "$lint_line" ]; then
+    echo "scanner wiring (line $scan_line) must precede lint-staged (line $lint_line)" >&2
+    return 1
+  fi
+}
+
+@test "verify-pre-commit: blocks a staged .env before the dev-container gate runs" {
+  export FAKE_DOCKER_SERVICES="postgres"
+  local main
+  main="$(make_main_repo)"
+  # The hook resolves the scanner from its own ROOT (the real checkout); the
+  # fixture copy also covers a hook that resolves it from the committing
+  # toplevel, so this case pins behaviour, not the resolution seam.
+  if [ -f "$SCRIPTS_DIR/scan-staged-secrets.sh" ]; then
+    cp "$SCRIPTS_DIR/scan-staged-secrets.sh" "$main/scripts/"
+  fi
+  printf 'APP_PORT=9000\n' > "$main/.env"
+  git -C "$main" add .env
+
+  run bash -c "cd '$main' && exec bash '$SCRIPTS_DIR/verify-pre-commit.sh'"
+
+  assert_status 1
+  # the scanner's remediation hint, i.e. the secret guard refused the commit
+  assert_output_contains "git restore --staged"
+  # ordering proof: with the container down, the DIA-094 gate is never the
+  # refusing stage for a staged .env
+  assert_output_not_contains "dev container not running"
+}
+
 @test "verify-pre-commit: host dispatch delegates lint-staged to the linked worktree's container path" {
   local linked expected_ws
   linked="$(make_linked_worktree)"

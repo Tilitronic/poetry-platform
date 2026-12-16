@@ -3,13 +3,13 @@ id: DIA-189
 title: 'terminal session identity: unique names + notification attribution + Cyrillic visibility'
 area: opencode-config
 severity: Major
-status: DONE
+status: CLOSED
 blocked_by: []
 discovered: 2026-08-15
 source: session-observation (developer report, 2026-08-15, screenshot clipboard-84a17fb4.png)
 date: 2026-08-15
 created: 2026-08-15
-updated: 2026-09-21
+updated: 2026-12-13
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -26,7 +26,8 @@ files_touched:
     'docs/dev-infra-audit/tickets/README.md',
   ]
 artifacts: []
-evidence: []
+evidence:
+  - DIA-261104-rhez
 ---
 
 ## Description

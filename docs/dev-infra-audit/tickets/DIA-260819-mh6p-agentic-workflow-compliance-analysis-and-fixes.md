@@ -6,7 +6,7 @@ id: DIA-260819-mh6p
 title: "Agentic workflow compliance analysis and fixes"
 area: opencode-config
 severity: Critical
-status: COMPLETE
+status: CLOSED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: ""
 gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
@@ -17,7 +17,7 @@ discovered: 2026-08-19
 source: inventory
 date: 2026-08-19
 created: 2026-08-19
-updated: 2026-08-19
+updated: 2026-12-13
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -30,7 +30,9 @@ attempts: 0
 lease_expires_at: "" # ISO-8601; set on DISPATCHED, cleared on COMPLETE
 files_touched: []
 artifacts: []
-evidence: []
+evidence:
+
+- DIA-261104-rhez
 
 ---
 

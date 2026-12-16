@@ -6,7 +6,7 @@ id: DIA-234
 title: "Datetime-based ticket IDs (DIA-YYMMDD-XXXX) and human-readable mentions"
 area: scripts
 severity: Major
-status: DONE
+status: CLOSED
 blocked_by: []
 parent_epic: ""
 
@@ -18,7 +18,7 @@ discovered:
 source: fix-lane
 date: 2026-08-19
 created: 2026-08-19
-updated: 2026-09-21
+updated: 2026-12-13
 
 session_id: ""
 lane_id: ""
@@ -29,7 +29,9 @@ attempts: 0
 lease_expires_at: ""
 files_touched: []
 artifacts: []
-evidence: []
+evidence:
+
+- DIA-261104-rhez
 
 ---
 

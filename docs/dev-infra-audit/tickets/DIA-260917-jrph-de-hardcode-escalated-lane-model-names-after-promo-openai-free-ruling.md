@@ -6,7 +6,7 @@ id: DIA-260917-jrph
 title: "de-hardcode escalated lane model names after promo openai-free ruling"
 area: scripts
 severity: Medium
-status: DONE
+status: CLOSED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: ""
 gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
@@ -17,7 +17,7 @@ discovered: 2026-09-17
 source: inventory
 date: 2026-09-17
 created: 2026-09-17
-updated: 2026-09-22
+updated: 2026-12-13
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -30,7 +30,9 @@ attempts: 0
 lease_expires_at: "" # ISO-8601; set on DISPATCHED, cleared on COMPLETE
 files_touched: []
 artifacts: []
-evidence: []
+evidence:
+
+- DIA-261104-rhez
 
 ---
 

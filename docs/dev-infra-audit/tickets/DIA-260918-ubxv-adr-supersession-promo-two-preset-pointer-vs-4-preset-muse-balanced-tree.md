@@ -30,7 +30,9 @@ attempts: 0
 lease_expires_at: "" # ISO-8601; set on DISPATCHED, cleared on COMPLETE
 files_touched: []
 artifacts: []
-evidence: []
+evidence:
+
+- DIA-261104-rhez
 
 ---
 
@@ -54,7 +56,13 @@ rename so future preset work reads the tree, not the stale ledger.
 
 ## Fix
 
-> To be filled at fix time.
+### Re-audit at 995cbbb3 (DIA-261104-rhez)
+
+- Verified OPEN. `.opencode/memory/adr.md:2154-2158` still records the
+  two-preset promo contract with no Superseded/Amended block.
+- The later rename record at `adr.md:2486` is a different step
+  (`muse-balanced` -> `mimo-balanced`, DIA-260927-s1gd).
+- Zero lessons entries for promo -> muse-balanced.
 
 ## Re-verify
 

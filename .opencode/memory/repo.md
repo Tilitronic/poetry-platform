@@ -553,3 +553,9 @@ Note: These are navigational facts to help future humans find the infra/test art
   Docker/compose/harness behaviour; those verdicts must come from the host.
   Cross-reference: scripts/in-container.sh (host detection), dev-entrypoint.sh,
   DIA-261119-tnx5, DIA-261119-qdek.
+
+- `scripts/tickets` evidence parser only recognises INDENTED (`  - `) evidence
+  items (scripts/tickets:1718-1760), while prettier normalises frontmatter YAML
+  lists to column 0; a later `--evidence` run therefore silently drops
+  column-0 entries. Keep evidence items indented or re-check after any prettier
+  pass over ticket frontmatter (2026-12-16, DIA-261126-igip).

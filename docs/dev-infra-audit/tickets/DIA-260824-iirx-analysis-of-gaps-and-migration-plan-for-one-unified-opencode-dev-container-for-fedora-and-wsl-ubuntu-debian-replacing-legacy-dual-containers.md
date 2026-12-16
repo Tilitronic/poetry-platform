@@ -30,7 +30,9 @@ attempts: 0
 lease_expires_at: "" # ISO-8601; set on DISPATCHED, cleared on COMPLETE
 files_touched: []
 artifacts: []
-evidence: []
+evidence:
+
+- DIA-261104-rhez
 
 ---
 
@@ -79,6 +81,18 @@ Append a "Gap disposition (G1-G8)" section to this ticket, re-running the
 greps above for each gap and citing the result; file follow-up tickets for
 G5 and G8 if the developer wants them implemented (G7 already exists). Touch:
 this ticket only (plus new tickets if approved).
+
+### Re-audit at 995cbbb3 (DIA-261104-rhez)
+
+- Verified OPEN. The spec exists and is NOT archived:
+  `openspec/changes/dia-260821-x5nj-unified-docker-dev-runtime/`.
+- 12 grilling decisions at `proposal.md:40-52`.
+- ADR 17 "Single Canonical `dev` Service (Dual-Container Topology Retired)"
+  at `.sdd/dev-infra/architecture.md:185`.
+- Cutover commits `248c0876`, `21c7114f`, `ebf8479e`.
+- Residual: no G1-G8 disposition section exists, and two gaps are still open
+  on HEAD - G5 (`openssh` absent from `Dockerfile.dev`) and G8 (no `memory:` /
+  `cpus:` limits in `docker-compose.yml`).
 
 ## Re-verify
 

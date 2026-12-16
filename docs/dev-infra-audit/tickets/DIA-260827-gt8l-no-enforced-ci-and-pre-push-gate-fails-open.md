@@ -30,7 +30,10 @@ attempts: 0
 lease_expires_at: "" # ISO-8601; set on DISPATCHED, cleared on COMPLETE
 files_touched: []
 artifacts: []
-evidence: []
+evidence:
+
+- DIA-261104-rhez
+- DIA-261104-rhez
 
 ---
 
@@ -46,7 +49,14 @@ CI added for root JS, embedded OMO, plugin, shell/config, and Python suites; loc
 
 ## Fix
 
-Add a required CI covering workspace TS, embedded OMO, plugins, shell/config, and Python suites; retain local fail-open only as a developer convenience, never the sole merge gate.
+### Re-audit at 995cbbb3 (DIA-261104-rhez)
+
+- Verified OPEN. The fail-open half is FIXED:
+  `scripts/verify-pre-push.sh:146-148` now exits 1 with
+  `!! pre-push blocked: dev container not running`, pinned by
+  `scripts/__tests__/verify-pre-push.bats:137` (`assert_status 1`), landed in
+  `248c0876`.
+- The CI half is NOT met: `.github/` does not exist.
 
 ## Re-verify
 

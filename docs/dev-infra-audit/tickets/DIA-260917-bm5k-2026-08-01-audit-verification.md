@@ -30,7 +30,9 @@ attempts: 0
 lease_expires_at: "" # ISO-8601; set on DISPATCHED, cleared on COMPLETE
 files_touched: []
 artifacts: []
-evidence: []
+evidence:
+
+- DIA-261104-rhez
 
 ---
 
@@ -78,6 +80,14 @@ and persist a dated findings file; (b) point the ticket at the intended audit
 artifact and close the stale title; (c) re-home the captured side workstreams
 (M6 note, skills-lock learnings) onto their own tickets and close this one.
 Touch: this ticket (+ a new learnings file only for scope (a)).
+
+### Re-audit at 995cbbb3 (DIA-261104-rhez)
+
+- NEEDS OWNER. Two candidate "2026-08-01 audit" artifacts exist:
+  `docs/dev-infra-audit-plan.md:3` ("Audit date: 2026-08-01") and
+  `.opencode/learnings/external-patterns/2026-08-01-aihero-vertical-slice-alignment.md:17`.
+- Which one is meant, and the intended scope, cannot be settled from the
+  repository.
 
 ## Re-verify
 

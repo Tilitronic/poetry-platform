@@ -1,11 +1,13 @@
 ---
 id: DIA-221
 title: 'Evolutional harness infrastructure testing and hardening'
-status: COMPLETE
+status: CLOSED
 priority: high
 created: 2026-08-15
 owner: orchestrator
 tags: [harness, testing, hardening, orchestrator, meta-infra]
+evidence:
+  - DIA-261104-rhez
 ---
 
 # DIA-221: Evolutional harness infrastructure testing and hardening

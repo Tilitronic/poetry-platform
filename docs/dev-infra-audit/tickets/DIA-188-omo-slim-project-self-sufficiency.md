@@ -36,7 +36,7 @@ id: DIA-188
 title: "OMO self-sufficiency: project-level plugin declaration + docker bake (openCode >= 1.18.13 in image)"
 area: opencode-config
 severity: Medium
-status: DONE
+status: CLOSED
 blocked_by: [] # no blockers
 parent_epic: ""
 
@@ -52,7 +52,7 @@ discovered:
 source: developer requirement
 date: 2026-08-15
 created: 2026-08-15
-updated: 2026-09-22
+updated: 2026-12-13
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -65,7 +65,9 @@ attempts: 0
 lease_expires_at: ""
 files_touched: [docs/dev-infra-audit/tickets/DIA-188-omo-slim-project-self-sufficiency.md, docs/dev-infra-audit/tickets/README.md, .opencode/opencode.jsonc, .opencode/tui.json, tools/opencode-docker/config/opencode.json, Dockerfile.dev]
 artifacts: []
-evidence: []
+evidence:
+
+- DIA-261104-rhez
 
 ---
 

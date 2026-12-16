@@ -11,13 +11,13 @@ id: DIA-052
 title: "Skill dup cleanup: 5 byte-exact dup skill dirs + two-tier dup detection in validate-skills.sh"
 area: scripts
 severity: Major
-status: DONE
+status: CLOSED
 blocked_by: []
 discovered: 2026-08-06
 source: inventory
 date: 2026-08-06
 created: 2026-08-06
-updated: 2026-08-06
+updated: 2026-12-13
 
 # --- Session Attribution (v2 schema, optional — GRANDFATHERED for DIA-001..049) ---
 
@@ -30,7 +30,9 @@ attempts: 0
 lease_expires_at: ""
 files_touched: []
 artifacts: []
-evidence: []
+evidence:
+
+- DIA-261104-rhez
 
 ---
 

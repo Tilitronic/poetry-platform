@@ -92,6 +92,11 @@ source "$(git rev-parse --show-toplevel)/scripts/guards/home-qualt.sh"
 # host, so the regression is blocked at commit time on the host.
 guard_no_home_qualt
 
+# Staged-secret / staged-dotenv guard (DIA-261126-igip): also fired before
+# container detection, so a staged .env or live key is refused even when the dev
+# container is down. Owned by its own script; it resolves the repo from the CWD.
+bash "$ROOT/scripts/scan-staged-secrets.sh"
+
 if is_in_dev_container; then
   echo "== poetry-platform pre-commit: running inside dev container =="
 else

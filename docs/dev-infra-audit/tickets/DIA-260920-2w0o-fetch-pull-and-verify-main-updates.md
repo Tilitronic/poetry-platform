@@ -30,7 +30,10 @@ attempts: 0
 lease_expires_at: "" # ISO-8601; set on DISPATCHED, cleared on COMPLETE
 files_touched: []
 artifacts: []
-evidence: []
+evidence:
+
+- DIA-261104-rhez
+- DIA-261104-rhez
 
 ---
 
@@ -72,6 +75,16 @@ Run `git fetch origin --prune`, paste the output of the two
 it as "nothing to pull (verified <date>)" or, if new commits appear, take
 them through the normal merge gate (stack-ready probe + review). Touch: this
 ticket; git fetch only (no working-tree changes).
+
+### Re-audit at 995cbbb3 (DIA-261104-rhez)
+
+- Verified OPEN. Local refs at `995cbbb3`:
+  `git rev-list --left-right --count origin/main...HEAD` = `0 2` (origin/main
+  `14564a7e` is an ancestor).
+- The second ref is NOT settled:
+  `git rev-list --left-right --count origin/omo-slim-changes...HEAD` = `3 141`.
+- This ticket's AC-1/AC-2 need a dated `git fetch origin --prune` output;
+  that was not run in this wave (no network operation).
 
 ## Re-verify
 

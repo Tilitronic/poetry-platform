@@ -6,7 +6,7 @@ id: DIA-260827-bry9
 title: "OMO version and model-routing drift from baseline"
 area: opencode-config
 severity: High
-status: DONE
+status: CLOSED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: DIA-260827-wfcx
 gate_state: "grilled" # grilled | waived | bypassed | partial | skipped
@@ -17,7 +17,7 @@ discovered: 2026-08-27
 source: test-lane
 date: 2026-08-27
 created: 2026-08-27
-updated: 2026-09-17
+updated: 2026-12-13
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -32,6 +32,7 @@ files_touched: []
 artifacts: []
 evidence:
 
+- DIA-261104-rhez
 - DIA-260827-wfcx
 
 ---
