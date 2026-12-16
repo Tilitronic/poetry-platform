@@ -6,7 +6,7 @@ id: DIA-260929-yanz
 title: "ai-auditor websearch MCP drift: network access in a repo-truth-only audit lane"
 area: scripts
 severity: Medium
-status: OPEN
+status: CLOSED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: ""
 gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
@@ -17,7 +17,7 @@ discovered: 2026-09-29
 source: inventory
 date: 2026-09-29
 created: 2026-09-29
-updated: 2026-09-29
+updated: 2026-12-16
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -111,3 +111,23 @@ the assertion fails if a preset re-adds it.
     grep -n -A14 '"ai-auditor"' .opencode/oh-my-opencode-slim.jsonc | grep -n '"mcps"'    # expect "mcps": []
     bash scripts/audit-agent-tool-coverage.sh .opencode/opencode.jsonc
     make test-config
+
+## UPDATE (2026-12-16, resolved by DIA-261216-lird)
+
+Resolved by the Agent-Consolidation Wave B fold of ai-auditor into reviewer
+(ROLE: review | audit, DIA-261216-lird):
+
+- The ai-auditor lane is deleted (`.opencode/agents/ai-auditor.md` removed,
+  `.opencode/opencode.jsonc` agent block and orchestrator subagent allow
+  removed, OMO preset/routing seat removed).
+- The merged reviewer permission map explicitly denies `websearch` (and
+  `webfetch`, `fetch-source`, `context7_*`, `gh_grep_*`), so the repo-truth-only
+  review/audit lane has no network surface.
+- The OMO reviewer preset seat declares `mcps: []`; no network MCP is granted
+  to reviewer.
+- `scripts/audit-agent-tool-coverage.sh` now enforces the invariant: reviewer
+  effective coverage must deny all network tools and the OMO reviewer preset
+  mcps must be empty; it fails exit 1 if a preset re-adds network access to
+  reviewer.
+- Verified by `make test-config` exit 0 and the new invariant tests in
+  `scripts/__tests__/audit-agent-tool-coverage.bats`.

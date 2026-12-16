@@ -3,7 +3,7 @@
 # dispatch-actuating model ID against the live `opencode models` catalog.
 # WHY: test-config validated names/skills/contracts but never model IDs, so a
 # dead ID (opencode-go/gemini-4-argon-contributor) reached runtime and killed
-# the ai-auditor lane.
+# a config-audit lane (audit now lives on reviewer ROLE: audit, DIA-261216-lird).
 #
 # Sources: every "model" key in .opencode/oh-my-opencode-slim.jsonc (preset
 # arrays - ALL elements, since fallbacks also dispatch; agents block; council

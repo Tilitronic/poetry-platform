@@ -32,6 +32,11 @@ write_reviewer_md() {
   cat > "$tree/.opencode/oh-my-opencode-slim/reviewer.md" <<'MD'
 # Reviewer
 
+ROLE: review
+ROLE: audit
+MODE_ERROR: stop immediately on missing, dual, or unknown ROLE marker.
+Every report states ACTIVE_MODE: review or ACTIVE_MODE: audit.
+
 ## Spec
 Fixture spec section.
 
@@ -269,4 +274,34 @@ MD
   assert_output_contains "FAIL:"
   assert_output_contains "ANALYZER-OUTPUT-CONTRACT"
   assert_output_contains "res-261216-ffff-contam-conspect.md"
+}
+
+@test "validate-reviewer-sections: reviewer.md missing ROLE: audit fails the two-mode contract" {
+  local tree
+  tree="$(stage_valid_tree)"
+  sed -i.bak '/^ROLE: audit$/d' "$tree/.opencode/oh-my-opencode-slim/reviewer.md"
+  run bash "$tree/scripts/validate-reviewer-sections.sh"
+  assert_status 1
+  assert_output_contains "FAIL:"
+  assert_output_contains "ROLE: audit"
+}
+
+@test "validate-reviewer-sections: reviewer.md missing MODE_ERROR fails the two-mode contract" {
+  local tree
+  tree="$(stage_valid_tree)"
+  sed -i.bak '/MODE_ERROR/d' "$tree/.opencode/oh-my-opencode-slim/reviewer.md"
+  run bash "$tree/scripts/validate-reviewer-sections.sh"
+  assert_status 1
+  assert_output_contains "FAIL:"
+  assert_output_contains "MODE_ERROR"
+}
+
+@test "validate-reviewer-sections: reviewer.md missing ACTIVE_MODE fails the two-mode contract" {
+  local tree
+  tree="$(stage_valid_tree)"
+  sed -i.bak '/ACTIVE_MODE/d' "$tree/.opencode/oh-my-opencode-slim/reviewer.md"
+  run bash "$tree/scripts/validate-reviewer-sections.sh"
+  assert_status 1
+  assert_output_contains "FAIL:"
+  assert_output_contains "ACTIVE_MODE"
 }

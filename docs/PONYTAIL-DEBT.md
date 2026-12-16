@@ -133,8 +133,8 @@ history; the referenced files no longer exist in this tree.
 ## .opencode/plugins/lib/routing-gate.ts
 
 - :53 - the verification-only marker is self-declared, so a brief could stamp
-  it on a real config edit; the resulting diff still passes reviewer +
-  ai-auditor. ceiling: self-declared marker exemption. upgrade: drop the
+  it on a real config edit; the resulting diff still passes reviewer
+  (ROLE: review + ROLE: audit). ceiling: self-declared marker exemption. upgrade: drop the
   exemption if a stamped marker is ever observed on an actual config edit.
   status: open.
 

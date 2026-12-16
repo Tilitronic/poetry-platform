@@ -51,7 +51,7 @@ export function isConfigWorkDispatch(dispatchText: string): boolean {
 // \w* because the phrase is usually "read-only verification" (the word
 // continues past "verif").
 // ponytail: marker is self-declared, so a brief could stamp it on a real
-// config edit; the resulting diff still passes reviewer + ai-auditor.
+// config edit; the resulting diff still passes reviewer (ROLE: review + ROLE: audit).
 // Upgrade path: drop the exemption if a stamped marker is ever observed on
 // an actual config edit.
 export const VERIFICATION_ONLY_PATTERN =

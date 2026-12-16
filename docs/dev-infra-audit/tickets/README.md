@@ -367,7 +367,7 @@
 | DIA-260929-sjwm | Remove all live SNIP traces: docker binary install, plugin declarations, dormant deny rules, comments, tests, docs and package manifests | scripts | Medium | CLOSED | [DIA-260929-sjwm-remove-all-live-snip-traces-docker-binary-install-plugin-declarations-dormant-deny-rules-comments-tests-docs-and-package-manifests.md](DIA-260929-sjwm-remove-all-live-snip-traces-docker-binary-install-plugin-declarations-dormant-deny-rules-comments-tests-docs-and-package-manifests.md) |
 | DIA-260929-syg0 | scripts/**tests**/test-infra-log.bats: non-bash guard case assumes /bin/sh is not bash and fails where sh is bash, blocking the pre-push make test-shell gate | scripts | Medium | CLOSED | [DIA-260929-syg0-scripts-tests-test-infra-log-bats-non-bash-guard-case-assumes-bin-sh-is-not-bash-and-fails-where-sh-is-bash-blocking-the-pre-push-make-test-shell-gate.md](DIA-260929-syg0-scripts-tests-test-infra-log-bats-non-bash-guard-case-assumes-bin-sh-is-not-bash-and-fails-where-sh-is-bash-blocking-the-pre-push-make-test-shell-gate.md) |
 | DIA-260929-wjir | model swap: architector and ai-auditor kimi-k3 to grok-4.7 (variants preserved), analyzer to deepseek-v4.1-flash variant high | scripts | Medium | CLOSED | [DIA-260929-wjir-model-swap-architector-and-ai-auditor-kimi-k3-to-grok-4-7-variants-preserved-analyzer-to-deepseek-v4-1-flash-variant-high.md](DIA-260929-wjir-model-swap-architector-and-ai-auditor-kimi-k3-to-grok-4-7-variants-preserved-analyzer-to-deepseek-v4-1-flash-variant-high.md) |
-| DIA-260929-yanz | ai-auditor websearch MCP drift: network access in a repo-truth-only audit lane | scripts | Medium | OPEN | [DIA-260929-yanz-ai-auditor-websearch-mcp-drift-network-access-in-a-repo-truth-only-audit-lane.md](DIA-260929-yanz-ai-auditor-websearch-mcp-drift-network-access-in-a-repo-truth-only-audit-lane.md) |
+| DIA-260929-yanz | ai-auditor websearch MCP drift: network access in a repo-truth-only audit lane | scripts | Medium | CLOSED | [DIA-260929-yanz-ai-auditor-websearch-mcp-drift-network-access-in-a-repo-truth-only-audit-lane.md](DIA-260929-yanz-ai-auditor-websearch-mcp-drift-network-access-in-a-repo-truth-only-audit-lane.md) |
 | DIA-260929-yhmd | make test-harness: skip the engine-dependent phase in-container instead of exiting 2 | scripts | Medium | OPEN | [DIA-260929-yhmd-make-test-harness-skip-the-engine-dependent-phase-in-container-instead-of-exiting-2.md](DIA-260929-yhmd-make-test-harness-skip-the-engine-dependent-phase-in-container-instead-of-exiting-2.md) |
 | DIA-261006-ldfs | read-only lane permission hardening: deny task to non-orchestrator lanes, deny ast_grep_replace fleet-wide, explicit ast_grep_search allow | scripts | Medium | CLOSED | [DIA-261006-ldfs-read-only-lane-permission-hardening-deny-task-to-non-orchestrator-lanes-deny-ast-grep-replace-fleet-wide-explicit-ast-grep-search-allow.md](DIA-261006-ldfs-read-only-lane-permission-hardening-deny-task-to-non-orchestrator-lanes-deny-ast-grep-replace-fleet-wide-explicit-ast-grep-search-allow.md) |
 | DIA-261006-y72h | at-sign agent-mention hygiene: strip leading at-sign from agent mentions on the instruction surface, codify the dispatch-payload mention rule, reconcile CAUSE A | scripts | Medium | CLOSED | [DIA-261006-y72h-at-sign-agent-mention-hygiene-strip-leading-at-sign-from-agent-mentions-on-the-instruction-surface-codify-the-dispatch-payload-mention-rule-reconcile-cause-a.md](DIA-261006-y72h-at-sign-agent-mention-hygiene-strip-leading-at-sign-from-agent-mentions-on-the-instruction-surface-codify-the-dispatch-payload-mention-rule-reconcile-cause-a.md) |
@@ -449,7 +449,7 @@
 
 | Status      | Count |
 | ----------- | ----- |
-| OPEN        | 49    |
+| OPEN        | 48    |
 | DONE        | 0     |
 | VALIDATE    | 0     |
 | E2E         | 0     |
@@ -458,7 +458,7 @@
 | FIXED       | 2     |
 | IMPLEMENTED | 0     |
 | VERIFIED    | 29    |
-| CLOSED      | 329   |
+| CLOSED      | 330   |
 | BLOCKED     | 0     |
 | DISPATCHED  | 0     |
 | RUNNING     | 0     |

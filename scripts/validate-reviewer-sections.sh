@@ -53,6 +53,9 @@
 #     2. It appears AFTER `## Spec` and BEFORE `## Summary` (line-order).
 #     3. The section body mentions the `[FALSIFICATION-N]` format and the
 #        exactly-3 claims requirement.
+#     4. The two-mode contract (DIA-261216-lird): literal `ROLE: review` and
+#        `ROLE: audit` mode markers, the `MODE_ERROR` stop contract, and the
+#        `ACTIVE_MODE` reporting requirement.
 #
 # Stream contract (mirrors validate-agent-names.sh): `FAIL:`/`warn:` to
 # stderr, `ok:` to stdout, final `N passed, M failed, K warnings` summary to
@@ -296,6 +299,36 @@ if [ "$mode_failed" -eq 1 ]; then
   failed=$((failed + 1))
 else
   echo "ok: analyst mode markers ROLE: analyze and ROLE: conspect present ($ANALYST_MD)"
+  passed=$((passed + 1))
+fi
+
+# ---------------------------------------------------------------------------
+# Reviewer two-mode contract (DIA-261216-lird): both literal ROLE markers,
+# the MODE_ERROR stop contract, and ACTIVE_MODE reporting must be present so a
+# dispatch can select ROLE: review (two-axis code review) or ROLE: audit
+# (independent section 2.5 config audit) and never guess a missing mode.
+# ---------------------------------------------------------------------------
+reviewer_mode_failed=0
+if ! grep -qF -- 'ROLE: review' "$REVIEWER_MD"; then
+  echo "FAIL: reviewer document must contain the literal mode marker ROLE: review ($REVIEWER_MD)" >&2
+  reviewer_mode_failed=1
+fi
+if ! grep -qF -- 'ROLE: audit' "$REVIEWER_MD"; then
+  echo "FAIL: reviewer document must contain the literal mode marker ROLE: audit ($REVIEWER_MD)" >&2
+  reviewer_mode_failed=1
+fi
+if ! grep -qF -- 'MODE_ERROR' "$REVIEWER_MD"; then
+  echo "FAIL: reviewer document must name the MODE_ERROR stop contract ($REVIEWER_MD)" >&2
+  reviewer_mode_failed=1
+fi
+if ! grep -qF -- 'ACTIVE_MODE' "$REVIEWER_MD"; then
+  echo "FAIL: reviewer document must require ACTIVE_MODE reporting ($REVIEWER_MD)" >&2
+  reviewer_mode_failed=1
+fi
+if [ "$reviewer_mode_failed" -eq 1 ]; then
+  failed=$((failed + 1))
+else
+  echo "ok: reviewer two-mode contract ROLE: review | ROLE: audit + MODE_ERROR + ACTIVE_MODE present ($REVIEWER_MD)"
   passed=$((passed + 1))
 fi
 

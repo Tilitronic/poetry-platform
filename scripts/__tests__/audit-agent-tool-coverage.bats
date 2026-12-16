@@ -750,3 +750,113 @@ JSONC
   assert_status 0
   assert_output_contains "agents audited, 0 gaps"
 }
+
+# ---------------------------------------------------------------------------
+# DIA-261216-lird / DIA-260929-yanz: reviewer network invariant
+# ---------------------------------------------------------------------------
+
+@test "audit-tool-coverage: reviewer allowing websearch fails the network invariant (exit 1)" {
+  local tree
+  tree="$(setup_tree reviewer-network-allow)"
+  write_census "$tree" read websearch
+  cat > "$tree/config.jsonc" <<'JSONC'
+{
+  "agents": {
+    "reviewer": {
+      "permissions": [
+        { "action": "edit", "resource": "*", "effect": "deny" },
+        { "action": "webfetch", "resource": "*", "effect": "deny" },
+        { "action": "read", "resource": "*", "effect": "allow" },
+        { "action": "websearch", "resource": "*", "effect": "allow" }
+      ]
+    }
+  }
+}
+JSONC
+
+  run_audit "$tree" config.jsonc
+
+  assert_status 1
+  assert_output_contains "reviewer network invariant"
+  assert_output_contains "websearch"
+}
+
+@test "audit-tool-coverage: reviewer preset mcps non-empty fails the network invariant (exit 1)" {
+  local tree
+  tree="$(setup_tree reviewer-mcps-drift)"
+  write_census "$tree" read
+  cat > "$tree/config.jsonc" <<'JSONC'
+{
+  "agents": {
+    "reviewer": {
+      "permissions": [
+        { "action": "webfetch", "resource": "*", "effect": "deny" },
+        { "action": "websearch", "resource": "*", "effect": "deny" },
+        { "action": "fetch-source", "resource": "*", "effect": "deny" },
+        { "action": "context7_*", "resource": "*", "effect": "deny" },
+        { "action": "gh_grep_*", "resource": "*", "effect": "deny" },
+        { "action": "read", "resource": "*", "effect": "allow" }
+      ]
+    }
+  }
+}
+JSONC
+  cat > "$tree/oh-my-opencode-slim.jsonc" <<'JSONC'
+{
+  "presets": {
+    "mimo-balanced": {
+      "reviewer": {
+        "model": ["opencode-go/step-5"],
+        "mcps": ["websearch"]
+      }
+    }
+  }
+}
+JSONC
+
+  run_audit "$tree" config.jsonc
+
+  assert_status 1
+  assert_output_contains "reviewer network invariant"
+  assert_output_contains "reviewer.mcps must be []"
+}
+
+@test "audit-tool-coverage: denied reviewer network surface + empty mcps passes the invariant" {
+  local tree
+  tree="$(setup_tree reviewer-network-clean)"
+  write_census "$tree" read
+  cat > "$tree/config.jsonc" <<'JSONC'
+{
+  "agents": {
+    "reviewer": {
+      "permissions": [
+        { "action": "webfetch", "resource": "*", "effect": "deny" },
+        { "action": "websearch", "resource": "*", "effect": "deny" },
+        { "action": "fetch-source", "resource": "*", "effect": "deny" },
+        { "action": "context7_*", "resource": "*", "effect": "deny" },
+        { "action": "gh_grep_*", "resource": "*", "effect": "deny" },
+        { "action": "read", "resource": "*", "effect": "allow" }
+      ]
+    }
+  }
+}
+JSONC
+  cat > "$tree/oh-my-opencode-slim.jsonc" <<'JSONC'
+{
+  "presets": {
+    "mimo-balanced": {
+      "reviewer": {
+        "model": ["opencode-go/step-5"],
+        "skills": [],
+        "mcps": []
+      }
+    }
+  }
+}
+JSONC
+
+  run_audit "$tree" config.jsonc
+
+  assert_status 0
+  assert_output_contains "ok: reviewer network invariant"
+}

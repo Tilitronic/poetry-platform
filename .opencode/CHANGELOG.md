@@ -1499,3 +1499,9 @@
 - **Change:** Agent-Consolidation Wave A: merge analyzer and conspecter into the two-mode analyst lane (ROLE: analyze | ROLE: conspect), keep researcher; add mechanical network denies and knowledge-only edit scope, OMO V1 analyst seat with empty MCPs, lockstep prompt/roster/model-registry updates, plugin lane-gate swap, and cutoff-scoped knowledge contract validation
 - **Files:** .opencode/opencode.jsonc - .opencode/oh-my-opencode-slim.jsonc - .opencode/plugins/delegation-observer.ts
 - **Verification:** manual
+
+## 2026-12-16 - DIA-261216-lird: opencode
+
+- **Change:** Agent-Consolidation Wave B: fold ai-auditor into reviewer as ROLE: review | audit (advisory section 2.5 audit), keep ai-specialist separate; deny-first read-only reviewer map with explicit websearch deny, reviewer mcps empty, lane removed, validators extended; EBDV Variant A reviewer seat step-5 primary + minimax-m3.1-flash fallback (no variant). Resolves DIA-260929-yanz.
+- **Files:** .opencode/agents/ai-auditor.md - .opencode/agents/ai-specialist.md - .opencode/oh-my-opencode-slim/reviewer.md - .opencode/oh-my-opencode-slim/orchestrator.md - .opencode/oh-my-opencode-slim/orchestrator_append.md - .opencode/oh-my-opencode-slim.jsonc - .opencode/opencode.jsonc - .opencode/plugins/delegation-observer.ts - AGENTS.md - knowledge/model-registry.yaml - scripts/audit-agent-tool-coverage.sh - scripts/validate-reviewer-sections.sh
+- **Verification:** manual

@@ -88,7 +88,6 @@ const NO_TICKET_REQUIRED_LANES = new Set([
   "code-navigator",
   "researcher",
   "ai-specialist",
-  "ai-auditor",
   "reviewer",
   "observer",
   "architector",
@@ -324,10 +323,14 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
       // contract requires reviewing a fixed-point delta. The hook pins the
       // range HERE (setup completes before the reviewer dispatches) and
       // appends the evidence in-memory to the reviewer prompt.
-      // Contract: exactly one FIXED_POINT marker across description+prompt;
-      // resolve via the lane worktree (rev-parse base+HEAD, merge-base);
-      // capture three-dot diff + double-dot log; hard-block missing/multiple/
-      // unresolvable/empty with actionable errors leaving the prompt
+      // Contract: exactly one ROLE marker (review | audit) across
+      // description+prompt; missing/dual/unknown hard-blocks with a mode
+      // error before any envelope work. ROLE: review keeps the exactly-one
+      // FIXED_POINT marker contract; ROLE: audit is the advisory section 2.5
+      // audit mode and skips the envelope entirely (a FIXED_POINT is inert).
+      // For ROLE: review FIXED_POINT resolves via the lane worktree (rev-parse
+      // base+HEAD, merge-base), captures three-dot diff + double-dot log, and
+      // hard-blocks missing/multiple/unresolvable/empty leaving the prompt
       // unchanged. Reviewer-only: every other lane skips this block (inert).
       // Rollback = delete this block (reviewer falls back to file inspection).
       if (input.tool === TOOL_SUBAGENT && taskSubagent === "reviewer") {
@@ -337,6 +340,34 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
         // authored-envelope gate below: the description+prompt text the
         // dispatch author actually wrote (DIA-261023-d6b9 hoist).
         const authoredDispatchText = buildDispatchText(taskArgRecord)
+        const roleMarkers = [
+          ...authoredDispatchText.matchAll(/ROLE:\s*([A-Za-z0-9_-]+)/gi),
+        ].map((m) => m[1])
+        const failMode = (detail: string): never => {
+          throw new Error(
+            `REVIEWER MODE: MODE_ERROR: ${detail}\n` +
+              "Action: include exactly one ROLE marker, either 'ROLE: review' " +
+              "(two-axis code review) or 'ROLE: audit' (independent section 2.5 " +
+              "config audit), in the reviewer dispatch description or prompt."
+          )
+        }
+        if (roleMarkers.length === 0) {
+          failMode(
+            "no ROLE marker found (missing ROLE: review or ROLE: audit)"
+          )
+        }
+        if (roleMarkers.length > 1) {
+          failMode(
+            `multiple ROLE markers found (${roleMarkers.length}; expected exactly one of ROLE: review or ROLE: audit)`
+          )
+        }
+        const role = roleMarkers[0].toLowerCase()
+        if (role !== "review" && role !== "audit") {
+          failMode(
+            `unknown ROLE marker '${roleMarkers[0]}' (expected ROLE: review or ROLE: audit)`
+          )
+        }
+        if (role === "review") {
         const fixedPoints = [
           ...authoredDispatchText.matchAll(/FIXED_POINT:\s*(\S+)/gi),
         ]
@@ -444,6 +475,7 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
         "```",
         ].join("\n")
         envelopeInject = `${reviewPrompt}\n\n${envelope}\n`
+        }
       }
 
       // === DIA-217: Universal ticket gate (juxtacrine) ===

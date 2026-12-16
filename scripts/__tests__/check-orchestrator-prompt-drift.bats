@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
 # DIA-097 approved item 3: unit tests for
 # scripts/check-orchestrator-prompt-drift.sh (2026-08-13, implementation lane;
-# marker-set extension 2026-08-13 by the ai-auditor Minor fix lane - 5 -> 8
+# marker-set extension 2026-08-13 by a historical Minor fix lane - 5 -> 8
 # markers, +3 tests below; hoist to a single md source DIA-261126-q9r9 / ADR 16
 # - the fixture writer now seeds orchestrator.md and the jsonc carries NO inline
 # prompt, plus a new negative case for an inline prompt reappearing; the
@@ -64,7 +64,7 @@ CHECKER="$REPO_ROOT/scripts/check-orchestrator-prompt-drift.sh"
 # prompt must contain). Written with the exact marker spellings the checker
 # greps for (pure-dispatch appears uppercase as PURE-DISPATCH in the real
 # prompts; the checker matches it case-insensitively). The last two clauses
-# mirror the DIA-097-added content locked by the ai-auditor Minor fix: the
+# mirror the DIA-097-added content locked by the historical Minor fix: the
 # DIA-126a READ-SCOPE note and the EBDV (DIA-115) clause (READ-SCOPE / EBDV are
 # the two new needles).
 FULL_PROMPT="Orchestrator Operating Rules: you are delegation-only and FORBIDDEN from reading repo files. DIA-133: consult the model registry. PURE-DISPATCH RULE: every task() call is the sole tool call. The orchestrator has no bash tool by design. DIA-126a READ-SCOPE NOTE: read/glob allow-list expanded 2026-08-13. EBDV (DIA-115): evidence-backed decision variants. TODOWRITE DIA-260819-880v: use todowrite for >=3-step work."
@@ -72,7 +72,7 @@ FULL_PROMPT="Orchestrator Operating Rules: you are delegation-only and FORBIDDEN
 # A full-marker prompt minus ONE marker's clause (each drifty test below spells
 # its variant out explicitly - the removed clause is exactly the needle the
 # checker must miss, so gap-count assertions stay accurate). READ-SCOPE / EBDV
-# are the two markers added by the ai-auditor Minor fix.
+# are the two markers added by the historical Minor fix.
 DRIFTY_NO_DIA133="Orchestrator Operating Rules: you are delegation-only and FORBIDDEN from reading repo files. PURE-DISPATCH RULE: every task() call is the sole tool call. The orchestrator has no bash tool by design. DIA-126a READ-SCOPE NOTE: read/glob allow-list expanded 2026-08-13. EBDV (DIA-115): evidence-backed decision variants. TODOWRITE DIA-260819-880v: use todowrite for >=3-step work."
 DRIFTY_NO_DELEGATION="Orchestrator Operating Rules: DIA-133: consult the model registry. PURE-DISPATCH RULE: every task() call is the sole tool call. The orchestrator has no bash tool by design. DIA-126a READ-SCOPE NOTE: read/glob allow-list expanded 2026-08-13. EBDV (DIA-115): evidence-backed decision variants. TODOWRITE DIA-260819-880v: use todowrite for >=3-step work."
 DRIFTY_NO_BASH="Orchestrator Operating Rules: you are delegation-only and FORBIDDEN from reading repo files. DIA-133: consult the model registry. PURE-DISPATCH RULE: every task() call is the sole tool call. DIA-126a READ-SCOPE NOTE: read/glob allow-list expanded 2026-08-13. EBDV (DIA-115): evidence-backed decision variants. TODOWRITE DIA-260819-880v: use todowrite for >=3-step work."

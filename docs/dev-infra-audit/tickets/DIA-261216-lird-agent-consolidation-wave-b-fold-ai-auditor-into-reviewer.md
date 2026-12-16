@@ -50,3 +50,15 @@ files and line references where known.>
 ## Re-verify
 
 > To be filled at re-verify time.
+
+## UPDATE (2026-12-16, GREEN implementation)
+
+- Chosen EBDV Variant A reviewer seat: primary `opencode-go/step-5`, fallback
+  `opencode-go/minimax-m3.1-flash`, no variant key (step-5 declares no
+  variants). Independence preserved from coder (DeepSeek) and from
+  ai-specialist (GLM, unchanged separate Phase 1-5 gate).
+- RED tests from 7feb8324 green; `make test-config` exit 0; plugin bun suite
+  green; changelog entry added via `scripts/changelog-add`.
+- DIA-260929-yanz resolved (explicit websearch deny, ai-auditor lane deleted,
+  reviewer mcps empty, validator invariant added) and closed.
+- Campaign ticket remains OPEN pending independent review.

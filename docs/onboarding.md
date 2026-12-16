@@ -96,23 +96,22 @@ make opencode
 
 ### Layer 1: Agents -- Specialized AI Roles
 
-We have **13 active agents** (`orchestrator` plus 12 operational subagents) declared in `.opencode/opencode.jsonc` and routed in `.opencode/oh-my-opencode-slim.jsonc`:
+We have **12 active agents** (`orchestrator` plus 11 operational subagents) declared in `.opencode/opencode.jsonc` and routed in `.opencode/oh-my-opencode-slim.jsonc`:
 
-| Agent            | Role                                                                                                        | Effective V2 Permissions                                                                                                                                        |
-| ---------------- | ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `orchestrator`   | Primary coordinator -- delegates work, enforces workflow gates                                              | Scoped `read`/`glob` (docs, tickets, specs, knowledge); `edit` `.opencode/session/*` only; `shell` denied; `subagent`, `question`, `todowrite`, `skill` allowed |
-| `architector`    | Architecture & ADRs (`.sdd/<module>/architecture.md`)                                                       | Read-only (`edit`, `shell`, `subagent` denied)                                                                                                                  |
-| `openspec-plan`  | Socratic spec authoring (`proposal.md`, `design.md`, `tasks.md`)                                            | `edit` `openspec/*` only; `shell` `openspec *` only; `subagent` denied                                                                                          |
-| `coder`          | Implementation, tests, and gate verification (`test-author` / `implementer` / `verifier`)                   | `edit` allowed (dotenv protected by root `policies`); curated `shell` allowlist + `.scratch/*` cleanup; destructive git/rm & `subagent` denied                  |
-| `reviewer`       | Two-axis code review (Standards + Spec fidelity + Falsification)                                            | Read-only (`edit`, `shell`, `subagent` denied); receives pre-injected `FIXED_POINT` git envelope                                                                |
-| `analyst`        | Two-mode knowledge specialist: `ROLE: analyze` reports & Mermaid; `ROLE: conspect` air-gapped MLA synthesis | `edit` `knowledge/*` only; `shell`, `subagent`, `webfetch`, `websearch`, `fetch-source`, `ast_grep_search`, `context7_*`, `gh_grep_*` denied; no MCP            |
-| `code-navigator` | Fast read-only codebase reconnaissance                                                                      | Read-only (`edit`, `shell`, `subagent` denied)                                                                                                                  |
-| `researcher`     | External research, Phase-A source capture, `ai-assist-sources.yaml` curation                                | `fetch-source` plugin tool; `edit` `knowledge/*` & OMO knowledge dir; MCP `websearch`, `context7`, `gh_grep`; `shell` and `webfetch` denied                     |
-| `designer`       | UI/UX implementation                                                                                        | `edit` allowed; `shell` and `subagent` denied                                                                                                                   |
-| `observer`       | Multimodal visual/image/diagram analysis                                                                    | Read-only (`edit`, `shell`, `subagent` denied); vision model route                                                                                              |
-| `memory-manager` | Sole writer for `.opencode/memory-shelf.yaml`, `.opencode/memory/*`, `.opencode/learnings/*`                | Scoped `edit` on memory/learnings/shelf; read-only `git` + `validate-memory-shelf.sh` in `shell`                                                                |
-| `ai-specialist`  | Section 2.5 Phase-1 read-only research on OpenCode config/plugins                                           | Read-only (`edit`, `shell`, `subagent` denied); MCP `websearch`                                                                                                 |
-| `ai-auditor`     | Section 2.5 Phase-6 independent config/plugin auditor (advisory)                                            | Read-only (`edit`, `shell`, `webfetch`, `envsitter_*`, `subagent` denied); MCP `websearch`                                                                      |
+| Agent            | Role                                                                                                                                                                              | Effective V2 Permissions                                                                                                                                                                                                                                                                         |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `orchestrator`   | Primary coordinator -- delegates work, enforces workflow gates                                                                                                                    | Scoped `read`/`glob` (docs, tickets, specs, knowledge); `edit` `.opencode/session/*` only; `shell` denied; `subagent`, `question`, `todowrite`, `skill` allowed                                                                                                                                  |
+| `architector`    | Architecture & ADRs (`.sdd/<module>/architecture.md`)                                                                                                                             | Read-only (`edit`, `shell`, `subagent` denied)                                                                                                                                                                                                                                                   |
+| `openspec-plan`  | Socratic spec authoring (`proposal.md`, `design.md`, `tasks.md`)                                                                                                                  | `edit` `openspec/*` only; `shell` `openspec *` only; `subagent` denied                                                                                                                                                                                                                           |
+| `coder`          | Implementation, tests, and gate verification (`test-author` / `implementer` / `verifier`)                                                                                         | `edit` allowed (dotenv protected by root `policies`); curated `shell` allowlist + `.scratch/*` cleanup; destructive git/rm & `subagent` denied                                                                                                                                                   |
+| `reviewer`       | Two-mode via ROLE marker: `ROLE: review` two-axis code review (Standards + Spec + Falsification) / `ROLE: audit` independent section 2.5 config audit (advisory, repo-truth only) | Read-only deny-first (`read`, `glob`, `grep` only; `edit`, `shell`, `subagent`, `ast_grep_replace`, `webfetch`, `websearch`, `fetch-source`, `context7_*`, `gh_grep_*`, `envsitter_*` denied); `FIXED_POINT` git envelope injected for `ROLE: review` only; step-5 + minimax-m3.1-flash fallback |
+| `analyst`        | Two-mode knowledge specialist: `ROLE: analyze` reports & Mermaid; `ROLE: conspect` air-gapped MLA synthesis                                                                       | `edit` `knowledge/*` only; `shell`, `subagent`, `webfetch`, `websearch`, `fetch-source`, `ast_grep_search`, `context7_*`, `gh_grep_*` denied; no MCP                                                                                                                                             |
+| `code-navigator` | Fast read-only codebase reconnaissance                                                                                                                                            | Read-only (`edit`, `shell`, `subagent` denied)                                                                                                                                                                                                                                                   |
+| `researcher`     | External research, Phase-A source capture, `ai-assist-sources.yaml` curation                                                                                                      | `fetch-source` plugin tool; `edit` `knowledge/*` & OMO knowledge dir; MCP `websearch`, `context7`, `gh_grep`; `shell` and `webfetch` denied                                                                                                                                                      |
+| `designer`       | UI/UX implementation                                                                                                                                                              | `edit` allowed; `shell` and `subagent` denied                                                                                                                                                                                                                                                    |
+| `observer`       | Multimodal visual/image/diagram analysis                                                                                                                                          | Read-only (`edit`, `shell`, `subagent` denied); vision model route                                                                                                                                                                                                                               |
+| `memory-manager` | Sole writer for `.opencode/memory-shelf.yaml`, `.opencode/memory/*`, `.opencode/learnings/*`                                                                                      | Scoped `edit` on memory/learnings/shelf; read-only `git` + `validate-memory-shelf.sh` in `shell`                                                                                                                                                                                                 |
+| `ai-specialist`  | Section 2.5 Phase-1 read-only research on OpenCode config/plugins (separate Phase 1-5 gate)                                                                                       | Read-only (`edit`, `shell`, `subagent` denied); MCP `websearch`                                                                                                                                                                                                                                  |
 
 ### Layer 2: Skills -- Repeatable Step-by-Step Recipes
 
@@ -136,7 +135,7 @@ Project skills are pinned in `.opencode/skills/` (20 skill directories + `README
 ### Layer 3: Build Pipeline & Runtime Plugins
 
 - **Turbo pipeline:** `compile:lezer -> build -> test` keeps workspace JS builds and Vitest runs ordered.
-- **Project V2 plugins (`.opencode/plugins/`):** `delegation-observer.ts` (OPEN-ticket gate for `coder`, sec. 2.5 `ai-specialist` gate-record check, bash write-gate, duplicate-call loop-stop, `FIXED_POINT` reviewer diff envelope, non-fatal edit-time Prettier), `permission-ask-watchdog.ts` (ask-timeout auto-reject), and `fetch-source-tool.ts` (researcher archival fetcher).
+- **Project V2 plugins (`.opencode/plugins/`):** `delegation-observer.ts` (OPEN-ticket gate for `coder`, sec. 2.5 `ai-specialist` gate-record check, bash write-gate, duplicate-call loop-stop, reviewer ROLE mode gate + `ROLE: review` `FIXED_POINT` diff envelope, non-fatal edit-time Prettier), `permission-ask-watchdog.ts` (ask-timeout auto-reject), and `fetch-source-tool.ts` (researcher archival fetcher).
 
 ### Layer 4: Commands & MCP (Speed Layer)
 
@@ -149,7 +148,7 @@ Project skills are pinned in `.opencode/skills/` (20 skill directories + `README
 2. Public APIs carry JSDoc/docstrings explaining **why**, not just what.
 3. RED tests and GREEN code run in **different `coder` instances**; fix loops resume the **same** implementer session.
 4. No speculative abstractions (YAGNI / Ponytail 7-rung ladder).
-5. Every change passes deterministic gates + `reviewer` (plus `ai-auditor` for sec. 2.5 config/plugin edits) before merge.
+5. Every change passes deterministic gates + `reviewer` before merge (`ROLE: review` for code/dev-infra; `ROLE: audit` for sec. 2.5 config/plugin edits, advisory).
 
 ---
 
@@ -167,7 +166,7 @@ Project skills are pinned in `.opencode/skills/` (20 skill directories + `README
    - Runs gates: pnpm typecheck/test, make test-config, make test-shell, bun test.
         |
         v
-3. REVIEW & FIX LOOP (reviewer [+ ai-auditor for sec. 2.5 config])
+3. REVIEW & FIX LOOP (reviewer ROLE: review; + reviewer ROLE: audit for sec. 2.5 config)
    Evaluates Standards + Spec fidelity against FIXED_POINT: <base_sha>.
    Accepted fixes resume the SAME coder session (max 2 re-review cycles).
         |
@@ -241,7 +240,7 @@ poetry-platform/
 |   |-- package.json                Plugin SDK dependencies (@opencode/plugin 2.3.2)
 |   |-- plugins/                    V2 plugins (delegation-observer, watchdog, fetch-source)
 |   |-- oh-my-opencode-slim/        Per-agent prompt overrides (orchestrator.md, coder.md, ...)
-|   |-- agents/                     Agent contract docs (analyst, ai-specialist, ai-auditor, ...)
+|   |-- agents/                     Agent contract docs (analyst, ai-specialist, memory-manager, researcher)
 |   |-- commands/                   Slash commands (/make-handoff, /read-handoff, /frontier, ...)
 |   |-- skills/                     20 project-pinned skills + README convention doc
 |   |-- scripts/                    Config and skill validators

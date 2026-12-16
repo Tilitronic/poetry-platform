@@ -63,7 +63,7 @@ flowchart TB
 - `.opencode/opencode.jsonc` declares native V2 `agents`, ordered `permissions`
   (`findLast` wins), and root `policies` (evaluated after agent permissions and
   saved approvals to enforce the dotenv floor).
-- `.opencode/oh-my-opencode-slim.jsonc` (`mimo-balanced`) routes all 13 active
+- `.opencode/oh-my-opencode-slim.jsonc` (`mimo-balanced`) routes all 12 active
   agents across `opencode-go/*` models.
 
 ## 2. Delegation and pre-dispatch containment
@@ -120,7 +120,7 @@ DIA-...`), with a narrow procedural carve-out only for `scripts/tickets new`.
 | Surface                                                 | Primary writer                                    | Main readers                                   | Purpose                                       |
 | ------------------------------------------------------- | ------------------------------------------------- | ---------------------------------------------- | --------------------------------------------- |
 | `docs/dev-infra-audit/tickets/*.md`                     | `coder` via `scripts/tickets`                     | `ticket-gate.ts`, `scripts/tickets`, humans    | Canonical work-item & verification ledger     |
-| `.opencode/learnings/external-patterns/*.md`            | `memory-manager` / `coder` (from `ai-specialist`) | `routing-gate.ts`, `ai-auditor`                | Mechanical sec. 2.5 Phase-1 gate evidence     |
+| `.opencode/learnings/external-patterns/*.md`            | `memory-manager` / `coder` (from `ai-specialist`) | `routing-gate.ts`, `reviewer` (ROLE: audit)    | Mechanical sec. 2.5 Phase-1 gate evidence     |
 | `.opencode/CHANGELOG.yaml` (-> `.md`)                   | `coder` via `scripts/changelog-add`               | `validate-changelog.sh`, humans                | Structured sec. 2.5 config audit trail        |
 | `.opencode/memory-shelf.yaml` & `.opencode/memory/*.md` | `memory-manager` (sole shelf writer)              | `validate-memory-shelf.sh`, agents             | Conspects, analyses, ADRs, lessons, failures  |
 | `.opencode/session/handoffs/{HANDOFF-*,LATEST}.md`      | Developer via `/make-handoff`                     | Developer / `orchestrator` via `/read-handoff` | Gitignored manual branch continuity snapshots |
@@ -139,7 +139,7 @@ flowchart TB
   Code["coder\nRED -> GREEN implementation"]
 
   Validate["make test-config + bun test\n+ opencode debug config + restart smoke"]
-  Audit["ai-auditor\nPhase-6 independent audit (advisory)"]
+  Audit["reviewer ROLE: audit\nPhase-6 independent audit (advisory)"]
 
   Ledger["scripts/changelog-add\nCHANGELOG.yaml -> CHANGELOG.md"]
   Memory["memory-manager\nlessons / ADRs + validate-memory-shelf.sh"]
@@ -204,7 +204,7 @@ flowchart TB
 | `make test-harness`    | Runs Bun unit/integration tests under `.opencode/plugins/__tests__/`.                                                                                   |
 | `make test-infra`      | Host-side image/container smoke, Xvfb, `:9000` HTTP probe, shell + plugin harnesses, and Python tests.                                                  |
 
-## 5. Agent responsibilities (13 active lanes)
+## 5. Agent responsibilities (12 active lanes)
 
 ```mermaid
 flowchart LR
@@ -213,12 +213,11 @@ flowchart LR
   Plan["openspec-plan\nSocratic specs"]
   Arch["architector\n.sdd ADRs"]
   Code["coder\nRED / GREEN / verifier"]
-  Review["reviewer\nStandards + Spec + Falsification"]
+  Review["reviewer\nROLE: review (Standards + Spec + Falsification)\nROLE: audit (sec. 2.5 advisory)"]
   Design["designer\nUI/UX"]
   Obs["observer\nmultimodal visual"]
 
-  AIS["ai-specialist\nsec. 2.5 config research"]
-  AIA["ai-auditor\nsec. 2.5 config audit"]
+  AIS["ai-specialist\nsec. 2.5 Phase 1-5 config research"]
 
   Res["researcher\nfetch-source + curation"]
   Ana["analyst\nROLE: analyze | conspect"]
@@ -232,14 +231,13 @@ flowchart LR
   Orch --> Design
   Orch --> Obs
   Orch --> AIS
-  Orch --> AIA
   Orch --> Res
   Orch --> Ana
   Orch --> Nav
   Orch --> Mem
 
   AIS -.learnings gate-record.-> Code
-  AIA -.advisory verdict.-> Orch
+  Review -.ROLE: audit advisory verdict.-> Orch
   Res --> Ana --> Mem
   Plan --> Code
   Arch --> Code
@@ -249,7 +247,7 @@ flowchart LR
 ### Separation rules that matter
 
 - `orchestrator` controls workflow and never edits code or executes shell commands.
-- `reviewer` (`glm-5.3`) runs on a distinct model family from `coder` (`deepseek-v4.1-flash`); `ai-auditor` (`step-5`) runs on a distinct model family from `ai-specialist` (`glm-5.3`).
+- `reviewer` (two-mode `ROLE: review | audit`; `step-5` primary, `minimax-m3.1-flash` fallback) runs on a distinct model family from `coder` (`deepseek-v4.1-flash`) and from `ai-specialist` (`glm-5.3`, the separate Phase 1-5 config research gate).
 - RED test writing and GREEN implementation use separate `coder` sessions; fix loops resume the original GREEN implementer session.
 - `analyst` (ROLE: conspect) has zero network and zero shell access (D7 citation air gap); `memory-manager` is the sole writer of `.opencode/memory-shelf.yaml`.
 

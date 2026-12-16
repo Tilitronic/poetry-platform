@@ -62,7 +62,7 @@
 # makes that drift mechanically visible.
 #
 # Required markers (DIA-097 lane scope, current as of 2026-12-04; marker set
-# EXTENDED 2026-08-13 by the ai-auditor Minor fix to also lock the DIA-097-added
+# EXTENDED 2026-08-13 by a historical Minor fix lane to also lock the DIA-097-added
 # content - the DIA-126a read-scope note and the EBDV (DIA-115) clause - so
 # future drift of THOSE phrases fails the gate too):
 #   delegation-only   role boundary: orchestrator delegates, never executes
@@ -128,8 +128,8 @@ MARKERS=(delegation-only DIA-133 pure-dispatch no-bash-tool \
   read-scope-note ebdv-clause todowrite-discipline)
 # The MARKERS tokens stay hyphenated/whitespace-safe; the needles below spell
 # out the exact prompt phrases they match (verified present in the orchestrator
-# prompt as of 2026-09-17 - including the DIA-097 additions the ai-auditor
-# Minor locks: the DIA-126a READ-SCOPE note and the EBDV (DIA-115) clause).
+# prompt as of 2026-09-17 - including the DIA-097 additions the historical
+# Minor fix locked: the DIA-126a READ-SCOPE note and the EBDV (DIA-115) clause).
 NO_BASH_MARKER="no bash tool"
 READ_SCOPE_NOTE_MARKER="READ-SCOPE"
 EBDV_CLAUSE_MARKER="EBDV"
