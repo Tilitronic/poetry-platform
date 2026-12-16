@@ -11,9 +11,10 @@
 #   DOTENV - a staged ADD/COPY/MODIFY/RENAME/TYPE-file entry named .env, .env.*
 #            or *.env blocks; the committed template family (.env.example,
 #            *.env.example, .env.sample, .env.template) stays allowed and the
-#            .gitignore re-includes match this list exactly. A rename or copy is
-#            checked on BOTH sides, so a dotenv source cannot be laundered into
-#            an allowed destination name.
+#            ignore rules and the guard agree. A rename or copy is checked on
+#            BOTH sides, so a dotenv source cannot be laundered into an allowed
+#            destination name. The single ALLOW_PATH pin file is exempt on
+#            either side.
 #   SECRET - an ADDED diff line blocks when either
 #            a) it matches a high-confidence provider pattern: AWS AKIA/ASIA key
 #               ids, GitHub tokens/PATs, Slack xox*, OpenAI/Anthropic sk- keys,
@@ -144,14 +145,6 @@ key_named() {
   return 1
 }
 
-# Staged status list, captured with an explicit status check: a failed git call
-# must fail the commit, never come back as an empty (clean-looking) scan (F2).
-# Name-status rather than name-only so a rename exposes BOTH of its paths (R1).
-if ! statuses="$(git diff --cached --name-status --diff-filter=ACMRT)"; then
-  echo "scan-staged-secrets: staging list failed (git diff --cached --name-status) - refusing to pass." >&2
-  exit 1
-fi
-
 # dotenv_name <path>: true when the basename is a dotenv name that blocks.
 dotenv_name() {
   case "${1##*/}" in
@@ -163,33 +156,48 @@ dotenv_name() {
 
 DOTENV_WHY="dotenv files carry live values; commit a template and keep the real file in .env or secrets/<name> (both gitignored)"
 
+# Staged status list in NUL-delimited form so git never C-quotes paths (a
+# quoted path ends in `"` and used to slip past dotenv_name). -M forces
+# rename detection even when diff.renames=false; copy detection is left off
+# (-C absent), so a copy is reported as A and its added lines are scanned by
+# SECRET. A failed git call must still fail the commit: pipefail reports its
+# status, and only rc 0 (or 42 = a DOTENV block was reported) passes this phase.
+list_rc=0
+git diff --cached --name-status -z -M --diff-filter=ACMRT | (
+  while IFS= read -r -d '' st; do
+    case "$st" in
+      R*|C*)
+        IFS= read -r -d '' src || exit 1
+        IFS= read -r -d '' dst || exit 1
+        if [ "$src" != "$ALLOW_PATH" ] && dotenv_name "$src"; then
+          block DOTENV "$src" "$DOTENV_WHY"
+        fi
+        if [ "$dst" != "$ALLOW_PATH" ] && dotenv_name "$dst"; then
+          block DOTENV "$dst" "$DOTENV_WHY"
+        fi
+        ;;
+      *)
+        IFS= read -r -d '' path || exit 1
+        if [ "$path" != "$ALLOW_PATH" ] && dotenv_name "$path"; then
+          block DOTENV "$path" "$DOTENV_WHY"
+        fi
+        ;;
+    esac
+  done
+  if [ "$blocked" -eq 1 ]; then exit 42; fi
+) || list_rc=$?
+if [ "$list_rc" -eq 42 ]; then
+  blocked=1
+elif [ "$list_rc" -ne 0 ]; then
+  echo "scan-staged-secrets: staging list failed (git diff --cached --name-status) - refusing to pass." >&2
+  exit 1
+fi
+
 # --- DOTENV: staged dotenv file names -------------------------------------
 # ACMRT keeps type changes (symlink -> file) in scope; a dotenv-named file that
 # is already tracked and untouched stays history, not a new leak. A rename or
 # copy is checked on BOTH sides: an allowed destination never launders a dotenv
-# source, and only the destination can use the ALLOW_PATH exception.
-while IFS= read -r entry; do
-  [ -n "$entry" ] || continue
-  st="${entry%%$'\t'*}"
-  rest="${entry#*$'\t'}"
-  case "$st" in
-    R*|C*)
-      src="${rest%%$'\t'*}"
-      dst="${rest#*$'\t'}"
-      if dotenv_name "$src"; then
-        block DOTENV "$src" "$DOTENV_WHY"
-      fi
-      if [ "$dst" != "$ALLOW_PATH" ] && dotenv_name "$dst"; then
-        block DOTENV "$dst" "$DOTENV_WHY"
-      fi
-      ;;
-    *)
-      if [ "$rest" != "$ALLOW_PATH" ] && dotenv_name "$rest"; then
-        block DOTENV "$rest" "$DOTENV_WHY"
-      fi
-      ;;
-  esac
-done <<< "$statuses"
+# source, and ALLOW_PATH is exempt on either side.
 
 # Staged content diff, same explicit status check as the name list.
 if ! patch="$(git diff --cached -U0 --no-color --no-ext-diff)"; then

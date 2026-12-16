@@ -173,6 +173,43 @@ run_scanner_in() {
   assert_output_not_contains "DOTENV"
 }
 
+# git C-quotes non-ASCII / tab / backslash paths in --name-status, so a quoted
+# .env source ended in a quote and slipped past dotenv_name. -z keeps the raw
+# NUL-delimited path, so the rename is blocked and names the source.
+@test "scan-staged-secrets: blocks a rename from a quoted dotenv source path" {
+  local repo src
+  repo="$(scan_repo)"
+  src="$(printf 'l\303\251gacy\tname.env')"
+  printf 'APP_PORT=9000\n' > "$repo/$src"
+  git -C "$repo" add -- "$src"
+  git -C "$repo" commit -q -m "track quoted dotenv"
+  mkdir -p "$repo/config"
+  git -C "$repo" mv -- "$src" config/safe.txt
+
+  run_scanner_in "$repo"
+
+  assert_status 1
+  assert_output_contains "DOTENV"
+  assert_output_contains "$src"
+}
+
+# scripts/lsp-versions.env is the single ALLOW_PATH exception; a rename away
+# from that path must not be blocked by the *.env source-side check.
+@test "scan-staged-secrets: allows renaming the tracked ALLOW_PATH pin file" {
+  local repo
+  repo="$(scan_repo)"
+  mkdir -p "$repo/scripts"
+  printf 'node=22\n' > "$repo/scripts/lsp-versions.env"
+  git -C "$repo" add scripts/lsp-versions.env
+  git -C "$repo" commit -q -m "track pin file"
+  git -C "$repo" mv scripts/lsp-versions.env scripts/versions.txt
+
+  run_scanner_in "$repo"
+
+  assert_status 0
+  assert_output_not_contains "DOTENV"
+}
+
 # ---------------------------------------------------------------------------
 # SECRET rule: added diff lines only, and never echoed back
 # ---------------------------------------------------------------------------
