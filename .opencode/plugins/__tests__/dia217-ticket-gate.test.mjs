@@ -329,6 +329,18 @@ test("DIA-260826-pjm F1: datetime ticket with lowercase suffix resolves regardle
   expect(registryRows.find((r) => r.event === "ticket_gate_blocked")).toBeUndefined()
   expect(registryRows.find((r) => r.event === "gate_blocked")).toBeUndefined()
   expect(registryRows.find((r) => r.event === "gate_warn")).toBeUndefined()
+
+  // Falsification control: same harness and coder lane, but no ticket_id and
+  // no governing marker must hard-block. This proves the allow above came from
+  // the live gate accepting the OPEN ticket_id, not from a hook that never ran.
+  const control = await runTaskDispatch(harness, ctx, {
+    agent: "coder",
+    prompt: "Implement one bounded slice.",
+    description: "Control without governing ticket",
+  })
+  expect(control.error).not.toBeNull()
+  expect(control.error.message).toContain("DIA-217 GATE:")
+  expect(control.error.message).toContain("requires an unambiguous governing DIA ticket ID")
 })
 
 // ---------------------------------------------------------------------------
