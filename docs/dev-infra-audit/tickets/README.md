@@ -430,7 +430,7 @@
 | DIA-261207-s29p | add lib/bash-write-gate.ts to the Gate A retained map in scripts/validate-plugin-structure.sh | scripts | Medium | CLOSED | [DIA-261207-s29p-add-lib-bash-write-gate-ts-to-the-gate-a-retained-map-in-scripts-validate-plugin-structure-sh.md](DIA-261207-s29p-add-lib-bash-write-gate-ts-to-the-gate-a-retained-map-in-scripts-validate-plugin-structure-sh.md) |
 | DIA-261210-8gwv | Phase 4B residual: prettier convergence on the 03hs evidence span, final gate suite and Phase 4B review | docs | Medium | CLOSED | [DIA-261210-8gwv-phase-4b-residual-prettier-convergence-on-the-03hs-evidence-span-final-gate-suite-and-phase-4b-review.md](DIA-261210-8gwv-phase-4b-residual-prettier-convergence-on-the-03hs-evidence-span-final-gate-suite-and-phase-4b-review.md) |
 | DIA-261210-t1f1 | Commit the Wave 4 Phase 4B memory persistence and validate the memory shelf | docs | Medium | CLOSED | [DIA-261210-t1f1-commit-the-wave-4-phase-4b-memory-persistence-and-validate-the-memory-shelf.md](DIA-261210-t1f1-commit-the-wave-4-phase-4b-memory-persistence-and-validate-the-memory-shelf.md) |
-| DIA-261216-lird | Agent-Consolidation Wave B fold ai-auditor into reviewer | scripts | Medium | OPEN | [DIA-261216-lird-agent-consolidation-wave-b-fold-ai-auditor-into-reviewer.md](DIA-261216-lird-agent-consolidation-wave-b-fold-ai-auditor-into-reviewer.md) |
+| DIA-261216-lird | Agent-Consolidation Wave B fold ai-auditor into reviewer | scripts | Medium | CLOSED | [DIA-261216-lird-agent-consolidation-wave-b-fold-ai-auditor-into-reviewer.md](DIA-261216-lird-agent-consolidation-wave-b-fold-ai-auditor-into-reviewer.md) |
 | DIA-261216-tcp2 | Agent-consolidation Wave A: merge analyzer and conspecter into analyst; keep researcher | scripts | Medium | CLOSED | [DIA-261216-tcp2-agent-consolidation-wave-a-merge-analyzer-and-conspecter-into-analyst-keep-researcher.md](DIA-261216-tcp2-agent-consolidation-wave-a-merge-analyzer-and-conspecter-into-analyst-keep-researcher.md) |
 | DIA-261216-ytca | scan-staged-secrets sk- prefix false positive on task- slugs | scripts | Medium | CLOSED | [DIA-261216-ytca-scan-staged-secrets-sk-prefix-false-positive-on-task-slugs.md](DIA-261216-ytca-scan-staged-secrets-sk-prefix-false-positive-on-task-slugs.md) |
 
@@ -449,7 +449,7 @@
 
 | Status      | Count |
 | ----------- | ----- |
-| OPEN        | 48    |
+| OPEN        | 47    |
 | DONE        | 0     |
 | VALIDATE    | 0     |
 | E2E         | 0     |
@@ -458,7 +458,7 @@
 | FIXED       | 2     |
 | IMPLEMENTED | 0     |
 | VERIFIED    | 29    |
-| CLOSED      | 330   |
+| CLOSED      | 331   |
 | BLOCKED     | 0     |
 | DISPATCHED  | 0     |
 | RUNNING     | 0     |

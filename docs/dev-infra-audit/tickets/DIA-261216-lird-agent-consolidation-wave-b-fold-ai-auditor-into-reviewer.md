@@ -6,7 +6,7 @@ id: DIA-261216-lird
 title: "Agent-Consolidation Wave B fold ai-auditor into reviewer"
 area: scripts
 severity: Medium
-status: OPEN
+status: CLOSED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: ""
 gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
@@ -111,3 +111,25 @@ tests pass. Campaign remains OPEN until reviewer re-review cycle 2/2.
 - DIA-260929-yanz resolved (explicit websearch deny, ai-auditor lane deleted,
   reviewer mcps empty, validator invariant added) and closed.
 - Campaign ticket remains OPEN pending independent review.
+
+## UPDATE (2026-12-16, CLOSED - reviewer re-review cycle 1/2 PASS)
+
+Final closure record:
+
+- Commits: implementation c9804ee0, fix-loop 694dd4e0, memory outcome
+  691af58 (gate record + lessons.md updates).
+- Review history: reviewer cycle 1/2 found 3 Major + 6 Minor + 1 Suggestion;
+  the developer accepted all 3 Major + 6 Minor and rejected the Suggestion.
+  Re-review cycle 1/2 PASS: all 9 accepted findings verified-closed.
+- Chosen EBDV Variant A: reviewer primary `opencode-go/step-5`, fallback
+  `opencode-go/minimax-m3.1-flash`, no variant key; ai-specialist remains the
+  separate Phases 1-5 gate lane.
+- DIA-260929-yanz closed by this consolidation (explicit websearch/network
+  denies, ai-auditor lane retired, reviewer preset mcps empty, root policies
+  layer network invariant).
+- Verification evidence to date: targeted plugin mode tests 37 pass;
+  targeted bats 44 ok; batch-d-infra 77 pass; full plugin suite 265 pass;
+  `make test-config` exit 0; `make test-shell` exit 0 (804 bats);
+  `pnpm verify:format` exit 0; `validate-memory-shelf.sh` exit 0;
+  `validate-changelog.sh` exit 0. Final full gates run after closure.
+- Ticket status set CLOSED; `scripts/tickets rollup --check` verified clean.
