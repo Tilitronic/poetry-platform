@@ -26,7 +26,7 @@ discovered: 2026-08-15
 source: developer-report
 date: 2026-08-15
 created: 2026-08-15
-updated: 2026-09-22
+updated: 2026-12-16
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -217,3 +217,11 @@ set; steps 1 and 3 are unchanged, and the long-run supervised-window
 confirmation is still the open item. Their `.slim/worktrees/*` references are the
 V1 worktree base - the live base is `.worktrees/` (see DIA-260927-vw0o), so read
 them as `.worktrees/*`.
+
+## UPDATE (2026-12-16 triage)
+
+Re-checked during the pre-freeze triage and deliberately left OPEN. The
+Re-verify section explicitly holds status OPEN until a human-supervised
+long-run overnight window confirms the exported deny baseline end to end; the
+automated S1/S2 bats proofs pass in-tree, and the supervised confirmation is
+still pending.

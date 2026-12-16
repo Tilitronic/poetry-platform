@@ -17,7 +17,7 @@ discovered: 2026-09-20
 source: inventory
 date: 2026-09-20
 created: 2026-09-20
-updated: 2026-09-22
+updated: 2026-12-16
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -122,3 +122,12 @@ Recovery evidence from ses_f42232feaffecbGGs5TesMQjWb (2026-09-20) and ses_20260
 
 Status: keep OPEN until merge-gate consumer confirms; merge phase unblocked.
 Recommended: keep OPEN (not CLOSED) - recurrence pattern needs monitoring.
+
+## UPDATE (2026-12-16 triage)
+
+Re-checked during the pre-freeze triage and deliberately left OPEN. The
+Re-verify section explicitly recommends keep OPEN (not CLOSED) because the
+recurrence pattern needs monitoring, and the remaining repo ACs are not met on
+disk: `scripts/dev-stack.sh` still only prints the unreachable-engine error and
+`docs/docker-dev.md` does not record the WSL launch command or the `docker info`
+readiness rule (it only says to start the engine by hand).
