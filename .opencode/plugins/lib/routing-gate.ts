@@ -224,8 +224,8 @@ export type RoutingGateResult = {
 
 /**
  * Full routing-order gate decision: implementation lane + config-work paths +
- * no prior @ai-specialist dispatch in this session => violation.
- * Mirrors the tool.execute.before control flow in delegation-observer.ts
+ * no on-disk ai-specialist gate record for the governing ticket => violation.
+ * Mirrors the ctx.tool.hook("execute.before") control flow in delegation-observer.ts
  * (fires BEFORE any ticket-gate early return).
  * DIA-261021-cs3v: a coder dispatch carrying the verification-only marker
  * is exempt (read/verify/report lanes naming a config path, e.g. running
