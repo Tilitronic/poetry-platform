@@ -139,7 +139,7 @@ test("DIA-260826-pjm: TICKET_ID_FIND_RE finds both FULL ids in free text (dateti
 
 test("DIA-260826-pjm: TICKET_ID_FIND_RE scans campaign marker with FULL datetime id (not truncated DIA-260825)", () => {
   const found =
-    "campaign ticket DIA-260826-pjm - LANE-0 CHECKSUM VERIFICATION ONLY.".match(
+    "campaign ticket DIA-260826-pjm - RELEASE REVIEW ONLY.".match(
       requireExport("TICKET_ID_FIND_RE")
     )
   expect(found).toEqual(["DIA-260826-pjm"])
@@ -158,7 +158,7 @@ test("DIA-260826-pjm F2: suffix length is deliberately unbounded [a-z0-9]+ (over
   // {4} ON PURPOSE - ledger reality is 53 four-char plus 2 three-char
   // suffixes (pjm, oyh), so {4} would reject the campaign's own ticket.
   // Bounded impact: loose FORMAT validation only routes onward to
-  // filename-existence checking (warn-and-allow on miss); it never bypasses
+  // filename-existence checking (fail-closed on miss); it never bypasses
   // a gate. The sequential branch \d+ was already unbounded pre-fix.
   const re = requireExport("TICKET_ID_RE")
   expect(re.test("DIA-260825-abcde123")).toBe(true)
@@ -189,7 +189,8 @@ test("DIA-260826-pjm F5a: filename scan of a poisoned id truncates at the first 
   ).toBe("DIA-260825-aapj")
 })
 
-// F5c: the Path-1 case-insensitive correlation contract is pinned by the
-// integration regression test "DIA-260826-pjm F1: datetime ticket correlates
-// through Path 1 regardless of citation case" in dia217-ticket-gate.test.mjs
-// (lowercase-suffix ticket file must correlate; not duplicated here).
+// F5c: the ticket-resolution contract is pinned by the integration
+// regression test "DIA-260826-pjm F1: datetime ticket with lowercase suffix
+// resolves regardless of citation case (no hard block)" in
+// dia217-ticket-gate.test.mjs (lowercase-suffix OPEN ticket must resolve; not
+// duplicated here).
