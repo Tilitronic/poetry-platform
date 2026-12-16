@@ -56,3 +56,17 @@ read-only). Phase 1 findings for campaign ticket DIA-261126-imm4.
 
 - Run `make test-config`.
 - Then ai-auditor review (AGENTS.md section 2.5).
+
+## Outcome
+
+- Landed in commit 5923b8d3 (branch chore/post-v2-wave2-stabilization);
+  DIA-261126-imm4 closed.
+- Policies validator is fail-closed on missing, non-array and empty policies,
+  and on an orphan allow rule (review Major fixed).
+- ai-auditor advisory accepted minors: hy4 active:false, docs Hy4->glm-5.3 in
+  opencode-infrastructure.md and NEXT-RUN.md. Rejected/deferred: runtime
+  glob-engine replication, smoke-text rewrite, secondary-fallback family
+  matrix.
+- Final gates green: make test-config, make test-shell 786 ok, bun test 246
+  pass, pnpm typecheck --force, two-pass pnpm verify:format, openspec validate
+  --all --strict 60 passed, STACK_READY.
