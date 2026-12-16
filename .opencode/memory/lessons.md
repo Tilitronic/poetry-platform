@@ -3834,3 +3834,10 @@ Review findings, each now backed by a test in `scripts/__tests__/scan-staged-sec
 - Static config validators must fail on missing, non-array and empty policy arrays and on an orphan allow rule (an allow that lifts no preceding deny), not only on malformed members - otherwise the gate passes vacuously when the block is absent or empty (DIA-261126-imm4 policies validator, review Major).
 - The provider-token regex in `scripts/scan-staged-secrets.sh` needs a left token boundary before `sk-` so `task-`/`ask-`/`risk-` slugs do not false-positive as keys (fixed in DIA-261216-ytca, commit 5923b8d3).
 - Cross-reference: L20261216-igip-001, external-patterns/2026-12-16-DIA-261126-imm4-glm53-reviewer-and-policies-gate.md.
+
+## L20261216-uwmi-002 - pre-freeze cleanup review lessons: anchor symbols, single evidence copy, honest triage (DIA-261203-uwmi, 2026-12-16)
+
+- Cite symbol names, not line numbers, for claims about artifacts a same-wave commit may still edit: a later commit in the same wave shifted line anchors so an otherwise correct citation went stale. Symbol anchors survive reorderings and edits above them.
+- Keep ONE canonical evidence copy per ticket instead of repeating the same evidence in both Fix and UPDATE sections; duplicates drift and a reviewer then cannot tell which copy is authoritative. Cross-reference the existing copy rather than restating it.
+- Ledger triage rationale must be committed and honest: re-checked candidates that remain at an older status stay OPEN with a concrete, dated reason in the ticket body; do not force-close on a stale rationale. This run left 3 candidates OPEN with reasons and rejected a stale close rationale, and closed one ticket only with deletion-SHA proof.
+- Extends the existing instruction-surface coherence rule (lessons.md ~505-521): a cleanup that claims a semantic correction in one artifact must sweep every artifact describing that semantic, or the half-fixed state contradicts itself.
