@@ -22,12 +22,12 @@
     //   opencode-go/deepseek-v4.1-flash (variant high) with opencode-go/glm-5.3-flash fallback
     //   (both support variant high; avoids mimo-v2.6-flash no-variant rejection on fallback).
     // - Volume lanes: memory-manager and conspecter on opencode-go/deepseek-v4.1-flash (variant low);
-    //   code-navigator, researcher and observer on opencode-go/hy4-flash with NO variant
+    //   code-navigator and researcher on opencode-go/hy4-flash with NO variant
     //   (hy4-flash declares none|high only, so a "low" rung would be rejected at dispatch);
     //   no secondary fallback on any volume lane.
     // - Cross-family review & architecture:
     //   architector on opencode-go/glm-5.4 (variant high, fallback deepseek-v4.1-flash);
-    //   reviewer on opencode-go/hy4 (variant high, fallback qwen4-max) - different family from coder;
+    //   reviewer on opencode-go/glm-5.3 (variant high, fallback qwen4-max) - different family from coder;
     //   ai-specialist on opencode-go/glm-5.3 (variant high, fallback deepseek-v4.1-flash);
     //   ai-auditor on opencode-go/step-5 (NO variant: step-5 declares no variants; fallback
     //   minimax-m3.1-flash) - different family from ai-specialist
@@ -105,7 +105,7 @@
       },
       "reviewer": {
         "model": [
-          "opencode-go/hy4",
+          "opencode-go/glm-5.3",
           "opencode-go/qwen4-max"
         ],
         "variant": "high",

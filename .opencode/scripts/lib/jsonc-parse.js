@@ -23,6 +23,10 @@
 //                                           a V1 root key (agent/permission/
 //                                           command), a per-agent `permission`
 //                                           map, or a V1 action name
+//   node jsonc-parse.js --policies <file>   validate the top-level `policies`
+//                                           array against the V2 closed schema
+//                                           and last-match-wins ordering; exit
+//                                           1 naming every offending statement
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -688,6 +692,145 @@ if (args[0] === '--v1-keys') {
     process.exit(1);
   }
   console.log(`ok: ${file}: no leftover V1 keys (root agent/permission/command, per-agent permission, V1 action names)`);
+  process.exit(0);
+}
+
+// --- V2 top-level `policies` static validator (DIA-261126-imm4) -------------
+// OpenCode 2.x silently drops an invalid policy statement at load time, so a
+// typo in the root `policies` array can silently disable a floor (the dotenv
+// deny in opencode.jsonc). Schema: closed action enum, allow|deny effect only
+// (`ask` is invalid here), no extra keys, and last-match-wins ordering means
+// an allow only lifts a PRECEDING deny - an allow shadowed by a later
+// matching same-action deny is a dead no-op.
+if (args[0] === '--policies') {
+  const file = args[1];
+  if (!file) {
+    console.error('usage: jsonc-parse.js --policies <file>');
+    process.exit(2);
+  }
+  let cfg;
+  try {
+    cfg = parseJsonc(file);
+  } catch (e) {
+    console.error(`FAIL  cannot parse ${file}: ${e.message}`);
+    process.exit(1);
+  }
+  const POLICIES_ACTIONS = [
+    'provider.use',
+    'tool.use',
+    'integration.connect',
+    'integration.use',
+    'mcp.use',
+    'skill.use',
+    'plugin.use',
+    'websearch.use',
+  ];
+  const POLICY_KEYS = ['action', 'resource', 'effect'];
+  // Iterative glob matcher (`*` any run, `?` one char) - no RegExp is built
+  // from config strings, so wildcard metacharacters cannot inject patterns.
+  const globMatch = (pattern, value) => {
+    let p = 0;
+    let v = 0;
+    let star = -1;
+    let mark = 0;
+    while (v < value.length) {
+      if (p < pattern.length && (pattern[p] === '?' || pattern[p] === value[v])) {
+        p += 1;
+        v += 1;
+      } else if (p < pattern.length && pattern[p] === '*') {
+        star = p;
+        p += 1;
+        mark = v;
+      } else if (star !== -1) {
+        p = star + 1;
+        mark += 1;
+        v = mark;
+      } else {
+        return false;
+      }
+    }
+    while (p < pattern.length && pattern[p] === '*') p += 1;
+    return p === pattern.length;
+  };
+  const policies = cfg.policies;
+  if (policies !== undefined && !Array.isArray(policies)) {
+    console.error(`FAIL  ${file}: top-level "policies" must be an array (got ${JSON.stringify(policies)})`);
+    process.exit(1);
+  }
+  const entries = Array.isArray(policies) ? policies : [];
+  const problems = [];
+  entries.forEach((entry, i) => {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+      problems.push(`policies[${i}]: entry must be an object (got ${JSON.stringify(entry)})`);
+      return;
+    }
+    for (const key of Object.keys(entry)) {
+      if (!POLICY_KEYS.includes(key)) {
+        problems.push(`policies[${i}]: unknown key "${key}"`);
+      }
+    }
+    for (const key of POLICY_KEYS) {
+      if (!Object.prototype.hasOwnProperty.call(entry, key)) {
+        problems.push(`policies[${i}]: missing required key "${key}"`);
+      }
+    }
+    if (entry.action !== undefined && !POLICIES_ACTIONS.includes(entry.action)) {
+      problems.push(`policies[${i}]: unknown action ${JSON.stringify(entry.action)} (allowed: ${POLICIES_ACTIONS.join(', ')})`);
+    }
+    if (entry.effect !== undefined && entry.effect !== 'allow' && entry.effect !== 'deny') {
+      problems.push(`policies[${i}]: invalid effect ${JSON.stringify(entry.effect)} (allowed: allow, deny)`);
+    }
+    if (typeof entry.resource !== 'string' || entry.resource.length === 0) {
+      problems.push(`policies[${i}]: resource must be a non-empty string (got ${JSON.stringify(entry.resource)})`);
+    } else if (entry.action === 'tool.use') {
+      const colon = entry.resource.indexOf(':');
+      if (colon <= 0 || colon === entry.resource.length - 1) {
+        problems.push(
+          `policies[${i}]: tool.use resource must be "<action>:<pattern>" with a non-empty pattern (got ${JSON.stringify(entry.resource)})`
+        );
+      }
+    }
+  });
+  // Ordering pass only over shape-valid allow entries; a malformed entry
+  // already failed above. Last match wins, so an allow shadowed by a later
+  // matching deny on the same action can never take effect.
+  entries.forEach((allow, i) => {
+    if (
+      !allow ||
+      typeof allow !== 'object' ||
+      Array.isArray(allow) ||
+      allow.effect !== 'allow' ||
+      typeof allow.resource !== 'string' ||
+      !POLICIES_ACTIONS.includes(allow.action)
+    ) {
+      return;
+    }
+    for (let j = i + 1; j < entries.length; j += 1) {
+      const deny = entries[j];
+      if (
+        !deny ||
+        typeof deny !== 'object' ||
+        Array.isArray(deny) ||
+        deny.effect !== 'deny' ||
+        deny.action !== allow.action ||
+        typeof deny.resource !== 'string'
+      ) {
+        continue;
+      }
+      if (globMatch(deny.resource, allow.resource)) {
+        problems.push(
+          `policies[${i}]: allow ${JSON.stringify(allow.resource)} is shadowed by later same-action deny policies[${j}] ${JSON.stringify(deny.resource)} (append allows after denies)`
+        );
+        break;
+      }
+    }
+  });
+  if (problems.length > 0) {
+    console.error(`FAIL  ${file}: ${problems.length} invalid policies array statement(s):`);
+    for (const p of problems) console.error(`  - ${p}`);
+    process.exit(1);
+  }
+  console.log(`ok: ${file}: top-level policies array valid (${entries.length} entries)`);
   process.exit(0);
 }
 

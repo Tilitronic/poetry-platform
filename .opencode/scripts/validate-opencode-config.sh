@@ -67,6 +67,13 @@ if ! node "$LIB" --v1-keys "$ROOT/.opencode/opencode.jsonc"; then
   failures=$((failures + 1))
 fi
 
+# --- V2 top-level policies static validation (DIA-261126-imm4) --------------
+# OpenCode 2.x silently drops an invalid policy statement at load time; a typo
+# or an allow shadowed by a later deny would silently weaken the dotenv floor.
+if ! node "$LIB" --policies "$ROOT/.opencode/opencode.jsonc"; then
+  failures=$((failures + 1))
+fi
+
 if [ "$failures" -gt 0 ]; then
   echo "error: $failures config file(s) failed validation." >&2
   exit 1
