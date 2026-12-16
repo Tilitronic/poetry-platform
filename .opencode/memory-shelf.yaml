@@ -573,6 +573,15 @@ shelf:
     path: "knowledge/res-261113-hi88-opencode-v2-native-capabilities/res-261113-hi88-opencode-v2-native-capabilities-conspect.md"
     created: 2026-11-13
     task_ref: DIA-261112-exon
+  - name: Union Alpha stealth model variants research (res-260917-6tnm)
+    description: 'Source archive for research into OpenRouter Union Alpha stealth model variants (8 archived sources + .source-urls.txt manifest). Primary listing is single model id stealth/union-alpha, 262K context, $0 preview; provider index shows exactly two stealth models (Union Alpha + Ox Alpha), no union-mini/preview/snapshot variants; Ox Alpha revealed as ZAI GLM-5.3-Flash. Source-only artifact, no conspect authored.'
+    path: "knowledge/res-260917-6tnm-union-alpha-variants/sources/.source-urls.txt"
+    created: 2026-09-17
+    task_ref: DIA-260917-s95f
+  - name: Repo-mapping alternatives research (res-260925-k27r)
+    description: 'Source manifest for research into repo-mapping alternatives (websearch/webfetch capture, no archived bodies). Tiered candidates: Tier 1 codebase-memory-mcp, codegraph, graphify, serena, repomix, lean-ctx, greppy; Tier 2 skeletree, Skyhook, repomap-mcp, dekko; Tier 3 gitingest, code2prompt; Tier 4 Sourcegraph MCP, sourcebot; rejected CodeGraphContext, Stacklit, agentmap, cymbal. Source-only artifact, no conspect authored.'
+    path: "knowledge/res-260925-k27r-repo-mapping-alternatives/sources/.source-urls.txt"
+    created: 2026-09-25
   analyses:
   - name: Agent Alignment Audit
     description: "MECE inventory of all agent definitions across OMO Slim, native\
@@ -1103,6 +1112,40 @@ shelf:
     path: knowledge/ana-261112-ibny-opencode-infra-keep-or-delete-matrix/ana-261112-ibny-opencode-infra-keep-or-delete-matrix-report.md
     created: 2026-11-12
     task_ref: DIA-261112-exon
+  - name: Full repository four-lane re-audit (ana-260831-6w4y)
+    description: 'Four independent read-only audits (tests, agents/plugins/permissions, overengineering/correctness, skills/MCP/plugins) on GPT-5.6 Sol High with manual Critical/High re-verification (campaign DIA-260827-wfcx). Verdict: strong base (585 shell tests, 1367 OMO tests, 157 plugin tests; deny-first permissions; valid config gate) but not yet safely isolated: plaintext Context7 credential in global config, process-global parentSessionId handoff race, runtime diverges from project config, ticket/permission boundaries bypassable, root gates give false completeness (OMO/plugin suites outside pnpm test, no CI, fail-open pre-push). Recommended order: credential + handoff identity, authorization/runtime boundary, honest aggregate CI, then application correctness/cleanup.'
+    path: knowledge/ana-260831-6w4y-full-repository-four-lane-reaudit/ana-260831-6w4y-full-repository-four-lane-reaudit-report.md
+    created: 2026-08-31
+    task_ref: DIA-260827-wfcx
+  - name: Scratch permission model safety (ana-260927-6bpp)
+    description: 'Policy-class analysis (campaign DIA-260926-5vin): are the four anchored rm/rmdir allows enough? Verdict: safe enough to rely on because coder deletion protection is already a convention, not a boundary (global catch-all allow plus python3/node/bun wildcard allows permit deleting any path). CHECK-ONLY option adds zero protection; validating wrapper re-arms the stall-death bug, so keep O1, decline O2/O3, and spend on the stall side (O4).'
+    path: knowledge/ana-260927-6bpp-scratch-permission-model-safety/ana-260927-6bpp-scratch-permission-model-safety-report.md
+    created: 2026-09-27
+    task_ref: DIA-260926-5vin
+  - name: Plugin harness failure triage (ana-260927-u0x5)
+    description: 'Triage of three plugin harness failure groups. Group A reviewer immutable-git-envelope: not a plugin defect or flakiness; deterministic cross-file test-state contamination from a leaked mock.module(node:child_process) in plugin-harness.mock-child-process.test.mjs (reproduces verbatim when run together; 12 pass alone). Group B capability token expiry; Group C handoff archive-on-overwrite.'
+    path: knowledge/ana-260927-u0x5-harness-failure-triage/ana-260927-u0x5-harness-failure-triage-report.md
+    created: 2026-09-27
+  - name: Repo-wide over-engineering audit (ana-261022-v0z7)
+    description: 'Ponytail-audit over the whole tracked tree (campaign DIA-261022-5n2v): over-engineering only, every delete/yagni finding verified caller-free with rg. Ranked removable cuts include the vendored OMO upstream checkout (keep only the 5 live prompt-override files) and the dead phonetic-atlas loader/codegen/bindings chain; includes an open-ticket execution map and three-lens independent verification.'
+    path: knowledge/ana-261022-v0z7-repo-overengineering-audit/ana-261022-v0z7-repo-overengineering-audit-report.md
+    created: 2026-10-22
+    task_ref: DIA-261022-5n2v
+  - name: OMO slim dead test surface (ana-261023-07sa)
+    description: 'Is the OMO test surface dead weight after the vendored-tree removal (campaign DIA-261023-60ol)? MECE inventory of the tracked test surface, before/after delta across removal commits, and a three-way disposal test (subject-deleted / vacuous-absence / alive-but-vestigial) per file; first pass with open questions.'
+    path: knowledge/ana-261023-07sa-omo-slim-dead-test-surface/ana-261023-07sa-omo-slim-dead-test-surface-report.md
+    created: 2026-10-23
+    task_ref: DIA-261023-60ol
+  - name: OpenCode V2 migration plan review (ana-261126-v35n)
+    description: 'Adjudication of 16 Gemini Neon V2 teardown claims against the audited OpenCode V1-to-V2 migration plan, two archived conspects, and a measured fact sheet (campaign DIA-261112-exon). Claim-by-claim detail, LOC arithmetic check, deletion risk register, handoff/phase/routing critique, and recommendation; unverified items name the probe that would settle them.'
+    path: knowledge/ana-261126-v35n-opencode-v2-migration-plan-review/ana-261126-v35n-opencode-v2-migration-plan-review-report.md
+    created: 2026-11-26
+    task_ref: DIA-261112-exon
+  - name: Prompt-injection vectors and plugin trust boundaries (ana001)
+    description: 'Static audit of delegation-observer.ts, needs-input-observer.ts, config permission contracts, and prompt surfaces (campaign DIA-260826-ft3q). Severity tally: 1 Blocker, 4 Critical, 8 Major, 2 Minor (15 vectors). Dominant classes: gate bypass via natural-language phrase injection and output-driven sentinel writes; shell-adjacent execution structurally sandboxed via argv arrays; residual path-directed operation risk.'
+    path: knowledge/ana001-prompt-injection-plugin-trust/ana001-prompt-injection-plugin-trust-report.md
+    created: 2026-08-31
+    task_ref: DIA-260826-ft3q
   adrs:
   - name: Memory Storage Strategy
     description: 'Evaluation of Claude-Mem, Honcho, and current hand-written memory
@@ -1538,10 +1581,10 @@ shelf:
     created: 2026-08-13
     status: Accepted
   - name: capability-authorization (DIA-260826-7qmt)
-    description: "Module architecture for capability-based authorization of multi-agent ticket gates: HMAC Stateless Capability (Pattern 1) + TTL Auto-Expiry (Pattern 8) formalizing log_decision + session handoff, per res035. Implemented and tested."
+    description: "Module architecture for capability-based authorization of multi-agent ticket gates: HMAC Stateless Capability (Pattern 1) + TTL Auto-Expiry (Pattern 8) formalizing log_decision + session handoff, per res035. Implemented and tested. Superseded / Retired in V2 (ADR 16): capability tokens, mint_capability and lib/capability.ts deleted"
     path: .sdd/capability-authorization/architecture.md
     created: 2026-08-26
-    status: Accepted
+    status: superseded
   - name: scratch-lifecycle
     description: "Module architecture for .scratch cleanup policy (anchored rm/rmdir allows as ask-suppression, O1-O5 option analysis, the stall-side invariant). ADR-001 status: superseded (partial) by .sdd/permission-stall-hardening/architecture.md on 2026-09-28 - its multi-argument-rm containment invariant was falsified by runtime probes (open ticket DIA-260928-rzty) and the stall-side invariant moved to the new module doc. Registered from a prior handoff."
     path: .sdd/scratch-lifecycle/architecture.md
