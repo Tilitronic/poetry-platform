@@ -172,8 +172,10 @@ grounded: `DIA-260917-bm5k` (which 2026-08-01 audit artifact is meant) and
    `docs/dev-infra-audit/tickets/README.md:243` still shows `DIA-260827-nza6`
    as OPEN while its frontmatter is CLOSED, and `README.md:321` shows
    `DIA-260918-czsi` as OPEN while its frontmatter is CLOSED; `rollup --check`
-   exits 0 regardless. Two pre-existing row-order inversions are reported as
-   warnings only - `rollup_sort_check` never affects the exit code.
+   exits 0 regardless. Those two CLOSED tickets also still carry stale
+   `updated:` dates (`DIA-260827-nza6`: 2026-08-27, `DIA-260918-czsi`:
+   2026-09-18). Two pre-existing row-order inversions are reported as warnings
+   only - `rollup_sort_check` never affects the exit code.
 3. The 73 remaining generator-placeholder bodies listed above still need
    owner-grounded content.
 

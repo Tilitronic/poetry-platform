@@ -80,17 +80,17 @@ passes the hook unchallenged.
       `config.env` (for example `git check-ignore -v .env.production` resolves
       to a gitignore rule) while `.env.example` stays visible to git
       (`git check-ignore .env.example` exits 1).
-      Evidence: `.gitignore:29-33` now carries `.env`, `.env.*` and `*.env`
-      with `!.env.example` and `!scripts/lsp-versions.env` as the only
-      exceptions.
+      Evidence: `.gitignore:30-40` now carries `.env`, `.env.*` and `*.env`
+      with `!.env.example`, `!.env.sample`, `!.env.template` and
+      `!scripts/lsp-versions.env` as the four tracked exceptions.
 - [x] A secret scanner runs in `scripts/verify-pre-commit.sh` (or the pre-push
       path) and a seeded fake secret in a staged file fails the hook.
       Evidence: `scripts/scan-staged-secrets.sh` is invoked at
-      `scripts/verify-pre-commit.sh:98`; the 32 cases in
+      `scripts/verify-pre-commit.sh:98`; the 38 cases in
       `scripts/__tests__/scan-staged-secrets.bats` seed real-shaped secrets and
       assert the block.
 - [x] `make test-shell` exits 0 (any hook change carries its bats coverage).
-      Evidence: `make test-shell` exit 0, 755 ok / 0 not-ok at `081bf267`.
+      Evidence: `make test-shell` exit 0, 761 ok / 0 not-ok at this head.
 - [x] Scanner dependency choice is recorded through its own gate before the
       dependency lands.
       Evidence: no dependency was added - the scanner is bash + git only, so
@@ -109,8 +109,10 @@ Test strategy - two layers:
   file is a deletion (`+++ /dev/null` blanking the parse state), a multi-file
   diff where the secret sits in the SECOND file (per-file state reset and path
   attribution), a rename that launders a dotenv source into an allowed template
-  destination, a failed `git diff` (fail closed instead of a silent pass), and
-  the guard blocking its own fixtures.
+  destination, a git-quoted rename source path (tab / non-ASCII, where C-quoting
+  used to hide the `.env` suffix), the tracked `ALLOW_PATH` pin file renamed to
+  an ordinary name (must pass), a failed `git diff` (fail closed instead of a
+  silent pass), and the guard blocking its own fixtures.
 - `scripts/__tests__/verify-pre-commit.bats` is the wiring layer: the scanner
   runs before the lint-staged step and a staged `.env` blocks before the DIA-094
   container gate (`:322`, `:337`).
@@ -145,7 +147,11 @@ Rollback plan:
   template allowlist (`.env.example` / `*.env.example` / `.env.sample` /
   `.env.template`) that stays committed. A rename or copy is checked on BOTH
   sides, so an allowed destination never launders a dotenv source, and the
-  `ALLOW_PATH` exception applies to the destination side only.
+  `ALLOW_PATH` exception applies to both source and destination. Paths come
+  from `--name-status -z -M` as NUL-delimited fields: git never C-quotes a
+  tab/non-ASCII path (which could hide its `.env` suffix), and `-M` forces
+  rename detection even when `diff.renames=false`; copy detection stays off so
+  a copy is reported `A` and its added lines are scanned.
 - SECRET rule: an ADDED diff line matching a high-confidence provider prefix
   (AWS key id, GitHub token / fine-grained PAT, Slack token, OpenAI /
   Anthropic style key, PRIVATE KEY header) or a generic `*_KEY` / secret /
@@ -158,15 +164,15 @@ Rollback plan:
 - Wired in `scripts/verify-pre-commit.sh` after `guard_no_home_qualt` (`:93`)
   and BEFORE the DIA-094 container gate (`:100`), so it blocks with the stack
   down.
-- `.gitignore` dotenv block (lines 29-33) covers `.env`, `.env.*` and `*.env`
+- `.gitignore` dotenv block (lines 30-40) covers `.env`, `.env.*` and `*.env`
   with `!.env.example`, `!.env.sample`, `!.env.template` and
   `!scripts/lsp-versions.env` as tracked exceptions; the bare `.env` line is
   kept for readers although `*.env` already matches it.
-- Coverage: `scripts/__tests__/scan-staged-secrets.bats` (36 tests) plus the
+- Coverage: `scripts/__tests__/scan-staged-secrets.bats` (38 tests) plus the
   hook suite `scripts/__tests__/verify-pre-commit.bats` (12 cases; `:322` the
   scanner wiring order, `:337` a staged `.env` blocked before the container
   gate).
-- `make test-shell` = 759 ok / 0 not-ok.
+- `make test-shell` = 761 ok / 0 not-ok.
 - Commits `1da86cba` (tests), `995cbbb3` (scanner, wiring, gitignore),
   `886d03bb` (documentation false-positive fix), `081bf267` (review fixes) and
   `1137697` (per-file parser reset, rename hole).
