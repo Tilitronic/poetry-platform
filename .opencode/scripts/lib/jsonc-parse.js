@@ -734,13 +734,13 @@ if (args[0] === '--policies') {
     let star = -1;
     let mark = 0;
     while (v < value.length) {
-      if (p < pattern.length && (pattern[p] === '?' || pattern[p] === value[v])) {
-        p += 1;
-        v += 1;
-      } else if (p < pattern.length && pattern[p] === '*') {
+      if (p < pattern.length && pattern[p] === '*') {
         star = p;
         p += 1;
         mark = v;
+      } else if (p < pattern.length && (pattern[p] === '?' || pattern[p] === value[v])) {
+        p += 1;
+        v += 1;
       } else if (star !== -1) {
         p = star + 1;
         mark += 1;
@@ -752,12 +752,24 @@ if (args[0] === '--policies') {
     while (p < pattern.length && pattern[p] === '*') p += 1;
     return p === pattern.length;
   };
+  if (!cfg || typeof cfg !== 'object' || Array.isArray(cfg)) {
+    console.error(`FAIL  ${file}: top-level JSON value must be an object carrying a "policies" array`);
+    process.exit(1);
+  }
+  if (!Object.prototype.hasOwnProperty.call(cfg, 'policies')) {
+    console.error(`FAIL  ${file}: missing top-level "policies" array`);
+    process.exit(1);
+  }
   const policies = cfg.policies;
-  if (policies !== undefined && !Array.isArray(policies)) {
+  if (!Array.isArray(policies)) {
     console.error(`FAIL  ${file}: top-level "policies" must be an array (got ${JSON.stringify(policies)})`);
     process.exit(1);
   }
-  const entries = Array.isArray(policies) ? policies : [];
+  if (policies.length === 0) {
+    console.error(`FAIL  ${file}: top-level "policies" array is empty (refusing to pass vacuously)`);
+    process.exit(1);
+  }
+  const entries = policies;
   const problems = [];
   entries.forEach((entry, i) => {
     if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
@@ -792,8 +804,10 @@ if (args[0] === '--policies') {
     }
   });
   // Ordering pass only over shape-valid allow entries; a malformed entry
-  // already failed above. Last match wins, so an allow shadowed by a later
-  // matching deny on the same action can never take effect.
+  // already failed above. Last match wins: an allow lifts only a PRECEDING
+  // matching same-action deny, and is dead if a later matching same-action
+  // deny shadows it. Both defects are hard failures so an allow cannot
+  // silently become a no-op.
   entries.forEach((allow, i) => {
     if (
       !allow ||
@@ -804,6 +818,29 @@ if (args[0] === '--policies') {
       !POLICIES_ACTIONS.includes(allow.action)
     ) {
       return;
+    }
+    let lifted = false;
+    for (let j = 0; j < i; j += 1) {
+      const deny = entries[j];
+      if (
+        !deny ||
+        typeof deny !== 'object' ||
+        Array.isArray(deny) ||
+        deny.effect !== 'deny' ||
+        deny.action !== allow.action ||
+        typeof deny.resource !== 'string'
+      ) {
+        continue;
+      }
+      if (globMatch(deny.resource, allow.resource)) {
+        lifted = true;
+        break;
+      }
+    }
+    if (!lifted) {
+      problems.push(
+        `policies[${i}]: allow ${JSON.stringify(allow.resource)} has no preceding matching same-action deny to lift (orphan allow; allow only lifts a preceding deny)`
+      );
     }
     for (let j = i + 1; j < entries.length; j += 1) {
       const deny = entries[j];

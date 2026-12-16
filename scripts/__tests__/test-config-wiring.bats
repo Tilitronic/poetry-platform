@@ -1526,6 +1526,94 @@ JSONC
   assert_output_not_contains "ENOENT"
 }
 
+@test "policies validator: a missing top-level policies key fails closed (DIA-261126-imm4)" {
+  [ -n "$NODE_BIN" ] || skip "node is required to run jsonc-parse.js"
+  local tree="$BATS_TEST_TMPDIR/policies-missing-key"
+  mkdir -p "$tree"
+  cat > "$tree/config.jsonc" <<'JSONC'
+{
+  "permissions": []
+}
+JSONC
+  run "$NODE_BIN" "$LIB" --policies "$tree/config.jsonc"
+  assert_status 1
+  assert_output_contains "FAIL"
+  assert_output_contains "policies"
+  assert_output_not_contains "ENOENT"
+}
+
+@test "policies validator: a non-array policies value fails closed (DIA-261126-imm4)" {
+  [ -n "$NODE_BIN" ] || skip "node is required to run jsonc-parse.js"
+  local tree="$BATS_TEST_TMPDIR/policies-non-array"
+  mkdir -p "$tree"
+  cat > "$tree/config.jsonc" <<'JSONC'
+{
+  "policies": { "action": "tool.use", "resource": "edit:*.env", "effect": "deny" }
+}
+JSONC
+  run "$NODE_BIN" "$LIB" --policies "$tree/config.jsonc"
+  assert_status 1
+  assert_output_contains "FAIL"
+  assert_output_contains "policies"
+  assert_output_not_contains "ENOENT"
+}
+
+@test "policies validator: an empty policies array fails closed (DIA-261126-imm4)" {
+  [ -n "$NODE_BIN" ] || skip "node is required to run jsonc-parse.js"
+  local tree="$BATS_TEST_TMPDIR/policies-empty"
+  mkdir -p "$tree"
+  cat > "$tree/config.jsonc" <<'JSONC'
+{
+  "policies": []
+}
+JSONC
+  run "$NODE_BIN" "$LIB" --policies "$tree/config.jsonc"
+  assert_status 1
+  assert_output_contains "FAIL"
+  assert_output_contains "policies"
+  assert_output_not_contains "ENOENT"
+}
+
+@test "policies validator: an orphan allow with no preceding deny is rejected (DIA-261126-imm4)" {
+  [ -n "$NODE_BIN" ] || skip "node is required to run jsonc-parse.js"
+  local tree="$BATS_TEST_TMPDIR/policies-orphan-allow"
+  mkdir -p "$tree"
+  # Last-match-wins: an allow lifts only a preceding matching deny, so an
+  # allow-only array is a dead no-op statement and must fail naming the allow.
+  cat > "$tree/config.jsonc" <<'JSONC'
+{
+  "policies": [
+    { "action": "tool.use", "resource": "edit:*.env.example", "effect": "allow" }
+  ]
+}
+JSONC
+  run "$NODE_BIN" "$LIB" --policies "$tree/config.jsonc"
+  assert_status 1
+  assert_output_contains "FAIL"
+  assert_output_contains "edit:*.env.example"
+  assert_output_not_contains "ENOENT"
+}
+
+@test "policies validator: valid deny-then-allow baseline still passes (DIA-261126-imm4)" {
+  [ -n "$NODE_BIN" ] || skip "node is required to run jsonc-parse.js"
+  local tree="$BATS_TEST_TMPDIR/policies-valid-baseline"
+  mkdir -p "$tree"
+  cat > "$tree/config.jsonc" <<'JSONC'
+{
+  "policies": [
+    { "action": "tool.use", "resource": "edit:*.env", "effect": "deny" },
+    { "action": "tool.use", "resource": "edit:*.env.*", "effect": "deny" },
+    { "action": "tool.use", "resource": "edit:*.env.example", "effect": "allow" }
+  ]
+}
+JSONC
+  run "$NODE_BIN" "$LIB" --policies "$tree/config.jsonc"
+  assert_status 0
+  assert_output_contains "ok:"
+  assert_output_contains "policies array"
+  assert_output_not_contains "ENOENT"
+}
+
 @test "policies wiring: validate-opencode-config.sh rejects a malformed policies statement in a staged fixture (DIA-261126-imm4)" {
   [ -n "$NODE_BIN" ] || skip "node is required to run validate-opencode-config.sh"
   local tree="$BATS_TEST_TMPDIR/staged-malformed"
