@@ -6,7 +6,7 @@ id: DIA-260910-2ztf
 title: "pre-commit formatting gap - commit a415c2d landed 5 unformatted ticket files repaired in 3bc5810"
 area: git-hooks
 severity: Medium
-status: OPEN
+status: DEFERRED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: ""
 gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
@@ -17,7 +17,7 @@ discovered: 2026-09-10
 source: inventory
 date: 2026-09-10
 created: 2026-09-10
-updated: 2026-09-10
+updated: 2026-12-16
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -72,3 +72,10 @@ Required forensics:
 ## Re-verify
 
 > To be filled at re-verify time.
+
+## UPDATE (2026-12-16 triage)
+
+Status set to DEFERRED: historical forensics on commit a415c2d7 and repair
+3bc5810a (both exist in git history); the ticket still has unfilled Fix and
+Re-verify sections and no active failure is recorded. Non-urgent forensics
+backlog.

@@ -183,8 +183,8 @@ fi
 
 # F3: exactly one whitelisted signal - no natural-language substrings, no
 # bookkeeping pair in the array. The bookkeeping + closed-ticket pair is
-# accepted by the meta-task carve-out itself (isMetaTaskBypass / fieldHasShape
-# in lib/ticket-gate.ts:261-264), never by a whitelist entry.
+# accepted by the meta-task carve-out itself (fieldHasShape, called from
+# isMetaTaskBypass in lib/ticket-gate.ts), never by a whitelist entry.
 if [ "$(grep -oE '"[^"]+"' <<<"$WLIT" | wc -l)" -eq 1 ]; then
   pass "P3 whitelist holds exactly one signal"
 else

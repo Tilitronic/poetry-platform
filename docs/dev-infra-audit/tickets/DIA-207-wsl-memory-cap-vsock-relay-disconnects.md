@@ -17,7 +17,7 @@ id: DIA-207
 title: "WSL memory/CPU cap exhaustion causes vsock relay stalls and remote disconnects"
 area: env
 severity: Major
-status: OPEN
+status: DEFERRED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: "" # optional DIA-NNN parent epic ticket (DIA-125 keep-local extension; scripts/tickets emits this field always)
 
@@ -33,7 +33,7 @@ discovered: baseline
 source: baseline
 date: 2026-08-17
 created: 2026-08-17
-updated: 2026-08-17
+updated: 2026-12-16
 
 # --- Session Attribution (v2 schema, optional - GRANDFATHERED for DIA-001..049) ---
 
@@ -108,3 +108,9 @@ Phase 5: verify per Verification section; `make up` after WSL restart.
 ## Re-verify
 
 > To be filled at re-verify time.
+
+## UPDATE (2026-12-16 triage)
+
+Status set to DEFERRED: root cause and phased host-side WSL config remedy are
+documented in the Fix section; no repo code change is requested and no current
+failure evidence is recorded. Non-urgent host-environment tuning backlog.

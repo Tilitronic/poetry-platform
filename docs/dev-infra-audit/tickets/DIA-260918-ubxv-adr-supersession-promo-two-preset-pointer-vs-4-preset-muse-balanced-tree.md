@@ -6,7 +6,7 @@ id: DIA-260918-ubxv
 title: "ADR supersession promo two-preset pointer vs 4-preset muse-balanced tree"
 area: config
 severity: Medium
-status: OPEN
+status: DEFERRED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: ""
 gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
@@ -17,7 +17,7 @@ discovered: 2026-09-18
 source: inventory
 date: 2026-09-18
 created: 2026-09-18
-updated: 2026-09-18
+updated: 2026-12-16
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -67,3 +67,11 @@ rename so future preset work reads the tree, not the stale ledger.
 ## Re-verify
 
 > To be filled at re-verify time.
+
+## UPDATE (2026-12-16 triage)
+
+Status set to DEFERRED: .opencode/memory/adr.md:2154-2182 still records the
+two-preset promo contract with no supersession note, so the documentation gap
+is real (docs-only). Current tree note: .opencode/oh-my-opencode-slim.jsonc now
+has a single preset mimo-balanced and the 4-preset premise is historical
+(openai-first retired, DIA-261119-yuv6). Non-urgent documentation backlog.

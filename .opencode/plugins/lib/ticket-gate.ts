@@ -11,9 +11,7 @@
  * production caller left once DIA-217 became the single ticket gate.
  *
  * Design: lib is pure/DI'd (inject readdirSync/readFileSync fakes), no ctx capture, no shell import.
- * DIA-261112-exon W3-C: the V1 Wy `.server` guards are removed - the V2 loader
- * validates only the default export. ONE shared TICKET_ID_FIND_RE instance
- * remains, match/matchAll-only (A3).
+ * ONE shared TICKET_ID_FIND_RE instance remains, match/matchAll-only (A3).
  */
 
 import {
@@ -80,7 +78,6 @@ export interface ScannedTicket {
   filename: string
 }
 
-
 // ---------------------------------------------------------------------------
 // 4. TICKET_ID_* regexes (datetime-first, no /i)
 // ---------------------------------------------------------------------------
@@ -90,7 +87,7 @@ export const TICKET_ID_FILENAME_RE = /^DIA-(\d{6}-[a-z0-9]+|\d+)/
 // F4: TICKET_ID_FIND_RE carries /g — consume ONLY via String.prototype.match/matchAll
 
 // ---------------------------------------------------------------------------
-// 4b. resolveGoverningTicketId - ONE owner of "which id governs this dispatch"
+// 5. resolveGoverningTicketId - ONE owner of "which id governs this dispatch"
 // ---------------------------------------------------------------------------
 // `Governing ticket: DIA-...` is the explicit governing marker: exactly one of
 // them decides, and every other id in the text is context (a brief may quote
@@ -140,7 +137,7 @@ export function resolveGoverningTicketId(
 }
 
 // ---------------------------------------------------------------------------
-// 5. scanTickets (verbatim logic, DI via deps)
+// 6. scanTickets (verbatim logic, DI via deps)
 // ---------------------------------------------------------------------------
 type FsDeps = {
   existsSync: typeof fsExistsSync
@@ -194,8 +191,6 @@ export function scanTickets(ticketsDir: string, depsOverride?: Partial<FsDeps>):
   return scanTicketsWithDeps(ticketsDir, deps)
 }
 
-// aliases for test probing
-
 // ---------------------------------------------------------------------------
 // 7. isMetaTaskBypass (checked BEFORE ticket-id resolution)
 // ---------------------------------------------------------------------------
@@ -213,8 +208,7 @@ export function scanTickets(ticketsDir: string, depsOverride?: Partial<FsDeps>):
 // tokens, every remaining word must be ordinary procedural framing. Prose
 // framing around the literal ("reference scripts/tickets new") does NOT
 // count as a command; a newline-separated second command hard-blocks. Any
-// remaining word must be ordinary procedural framing. Any extra
-// engineering text, other command, or config path fails the field and the
+// extra engineering text, other command, or config path fails the field and the
 // dispatch DIA-217 hard-blocks with no bypass row. The [META-TASK] marker
 // ALONE authorizes nothing. Implementation / build / plan / scout work
 // MUST carry an OPEN DIA ticket.
@@ -286,10 +280,8 @@ export function isMetaTaskBypass(prompt: string, description = ""): boolean {
   )
 }
 
-// aliases
-
 // ---------------------------------------------------------------------------
-// 9. DI factory
+// 8. DI factory
 // ---------------------------------------------------------------------------
 // DIA-261204-k6mf F5: the correlation/gate members are gone with the retired
 // section-10 rule. What remains is the DI surface for the LIVE seam: the single

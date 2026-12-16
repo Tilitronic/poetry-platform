@@ -6,7 +6,7 @@ id: DIA-260909-fkiy
 title: "extract repeated workspace-cleanup retry loops into helpers plugin-harness"
 area: opencode-config
 severity: Medium
-status: OPEN
+status: DEFERRED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: "DIA-260903-o7n0"
 gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
@@ -17,7 +17,7 @@ discovered: 2026-09-09
 source: inventory
 date: 2026-09-09
 created: 2026-09-09
-updated: 2026-09-09
+updated: 2026-12-16
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -80,3 +80,11 @@ Live remainder: the extraction itself, now against the live 18 Bun suites (the
 premise's "16 suites" was the V1 count) and the still-present
 `helpers/plugin-harness.mjs`; the 7 extracted production modules remain the
 do-not-delete set.
+
+## UPDATE (2026-12-16 triage)
+
+Status set to DEFERRED: helpers/plugin-harness.mjs already exports
+createTempWorkspace, but grep shows inline cleanup retry loops still in
+bash-write-tripwire.test.mjs and dia217-ticket-gate.test.mjs among the 18 live
+suites. Remaining work is test-helper extraction (refactor cleanup); non-urgent
+future backlog.

@@ -17,7 +17,7 @@ discovered: 2026-09-20
 source: inventory
 date: 2026-09-20
 created: 2026-09-20
-updated: 2026-09-20
+updated: 2026-12-16
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -99,3 +99,12 @@ grep -n "nothing to pull\|verdict" docs/dev-infra-audit/tickets/DIA-260920-2w0o-
 
 - `.opencode/memory/lessons.md:3101-3125` (L20260920-2w0o-001 verdict + cross-refs)
 - Commit history: origin/main ancestor of HEAD (1032 commits ahead at rewrite time)
+
+## UPDATE (2026-12-16 triage)
+
+Re-checked during the pre-freeze triage and deliberately left OPEN. The
+candidate rationale "nothing to pull" does not hold on disk:
+`git rev-list --left-right --count origin/omo-slim-changes...HEAD` now reports
+`3 146` (3 commits on the remote ref not local), and the ticket still requires
+a dated `git fetch origin --prune` output plus AC-2 (left side 0 on both refs),
+which was not run here (no network operation).

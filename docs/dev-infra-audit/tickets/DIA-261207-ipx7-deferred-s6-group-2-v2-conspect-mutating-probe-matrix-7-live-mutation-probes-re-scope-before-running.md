@@ -6,7 +6,7 @@ id: DIA-261207-ipx7
 title: "Deferred (S6 group 2): V2 conspect mutating probe matrix - 7 live-mutation probes, re-scope before running"
 area: opencode-config
 severity: Low
-status: OPEN
+status: DEFERRED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: DIA-261112-exon
 gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
@@ -17,7 +17,7 @@ discovered: 2026-12-07
 source: inventory
 date: 2026-12-07
 created: 2026-12-07
-updated: 2026-12-07
+updated: 2026-12-16
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -131,3 +131,12 @@ close it; gap 7 is answered - the host does not expire an ask, see
 ## Re-verify
 
 > To be filled at re-verify time.
+
+## UPDATE (2026-12-16 triage)
+
+Status set to DEFERRED: the ticket already records the developer deferral and
+is explicitly off the migration critical path; every remaining probe requires a
+mutating call and a re-scope after ADR 16 (ctx.storage KV and JSONL
+journal/durability surfaces are cancelled at .sdd/dev-infra/architecture.md:168,170;
+probe 3 is the clear drop candidate). Non-urgent future probe backlog; no
+blocked_by references.

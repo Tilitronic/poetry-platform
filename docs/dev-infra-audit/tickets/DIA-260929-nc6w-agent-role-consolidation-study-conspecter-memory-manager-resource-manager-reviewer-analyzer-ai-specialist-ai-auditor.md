@@ -6,7 +6,7 @@ id: DIA-260929-nc6w
 title: "agent-role consolidation study: conspecter+memory-manager, resource-manager, reviewer+analyzer, ai-specialist+ai-auditor"
 area: scripts
 severity: Medium
-status: OPEN
+status: DEFERRED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: ""
 gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
@@ -17,7 +17,7 @@ discovered: 2026-09-29
 source: inventory
 date: 2026-09-29
 created: 2026-09-29
-updated: 2026-10-06
+updated: 2026-12-16
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -156,3 +156,11 @@ CHANGELOG entry sees the ticket that owns it.
   exists (only kimi-k3). slim.jsonc mimo-balanced observer model array
   re-routed, line 14 volume-lane comment corrected; line 313
   openai-first-cost-balanced left untouched.
+
+## UPDATE (2026-12-16 triage)
+
+Status set to DEFERRED: seven study reports exist under knowledge/ana-260929-\*;
+the ticket still lacks a per-question disposition block and .opencode/CHANGELOG.yaml
+still carries the 2026-10-06 observer-vision entry under this ID. Remaining work
+is advisory decision transcription and ledger-pointer cleanup, not runtime work.
+Non-urgent study-disposition backlog.

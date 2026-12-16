@@ -6,7 +6,7 @@ id: DIA-261022-5fbg
 title: ".vscode chat.tools.terminal.autoApprove: repository-controlled script execution without a governing ticket"
 area: opencode-config
 severity: Medium
-status: OPEN
+status: DEFERRED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: ""
 gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
@@ -17,7 +17,7 @@ discovered: 2026-10-22
 source: inventory
 date: 2026-10-22
 created: 2026-10-22
-updated: 2026-10-22
+updated: 2026-12-16
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -75,3 +75,11 @@ run manually (safest, loses the convenience that aae39879 added).
 ## Re-verify
 
 > To be filled at re-verify time.
+
+## UPDATE (2026-12-16 triage)
+
+Status set to DEFERRED: the governing-record comment already exists in
+.vscode/settings.json:41-43 pointing at DIA-261022-5fbg; the ticket body still
+has unfilled decision/evidence checkboxes and describes the practical risk as
+low. Remaining work is recording the keep-with-governance decision and
+test-config evidence; non-urgent governance-record backlog.

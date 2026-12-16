@@ -6,7 +6,7 @@ id: DIA-260831-e5f6
 title: "Plugin cleanup test intentionally skipped"
 area: tests-infra
 severity: Medium
-status: OPEN
+status: CLOSED
 blocked_by: []
 parent_epic: DIA-260827-wfcx
 gate_state: "skipped"
@@ -17,7 +17,7 @@ discovered: 2026-08-31
 source: inventory
 date: 2026-08-31
 created: 2026-08-31
-updated: 2026-08-31
+updated: 2026-12-16
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -49,3 +49,23 @@ Replace the skipped cleanup test with a narrowed seam test or a behavioral reuse
 ## Re-verify
 
 > To be filled at re-verify time.
+
+## UPDATE (2026-12-16 triage)
+
+Status set to CLOSED - V1-dead/obsolete with concrete proof.
+
+- Subject test file .opencode/plugins/**tests**/empty-result-detection.test.mjs
+  is absent at HEAD (ls fails).
+- Deleted in commit 4b250404b37d5abd0a6756520a0e20b826f973c0
+  ("refactor(plugins): retire the JSONL journal, re-point the routing gate,
+  and land Group 6 (DIA-261112-exon)"); git log --diff-filter=D reports that
+  commit as the deletion. Its sibling harness scenario
+  .opencode/plugins/**tests**/harness-scenarios/empty-result-silent-failure.scenario.mjs
+  was deleted in 71a57d964cb7532efd208332470969f51cbfe2b3
+  (DIA-261112-exon) and is also absent at HEAD.
+- No live V2 remainder: the 18 live plugin **tests**/\*.test.mjs suites contain
+  no skipped cleanup test (grep for test.skip/it.skip/describe.skip returns no
+  test skip).
+- Checkbox disposition: this ticket carries no - [ ] checklist items; the
+  Verification and Fix sections concern the deleted V1 test seam and are
+  moot; Re-verify is not applicable to the deleted surface.

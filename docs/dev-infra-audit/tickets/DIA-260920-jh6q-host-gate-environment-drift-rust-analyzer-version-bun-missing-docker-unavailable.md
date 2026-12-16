@@ -6,7 +6,7 @@ id: DIA-260920-jh6q
 title: "host gate environment drift rust-analyzer version bun missing docker unavailable"
 area: scripts
 severity: Major
-status: OPEN
+status: DEFERRED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: ""
 gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
@@ -17,7 +17,7 @@ discovered: 2026-09-20
 source: inventory
 date: 2026-09-20
 created: 2026-09-20
-updated: 2026-09-20
+updated: 2026-12-16
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -104,3 +104,10 @@ make test-shell                         # exit 0 on host
 grep -n "rust-analyzer\|bun\|docker" docs/dev-infra-audit/tickets/DIA-260920-jh6q-*.md
                                         # dispositions recorded
 ```
+
+## UPDATE (2026-12-16 triage)
+
+Status set to DEFERRED: bun PATH and compose-overrides fixture fixes are
+recorded; the residue is host-side rust-analyzer/bun pin alignment only, with
+the container-first rust-analyzer probe (scripts/check-host-lsp.sh) accepted as
+mitigation. Non-urgent host-environment follow-up backlog.

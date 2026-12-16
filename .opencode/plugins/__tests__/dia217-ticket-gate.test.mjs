@@ -142,8 +142,8 @@ test("DIA-260824-p3hf: literal DIA ID is materialized when native task schema om
   )
   const taskArgs = {
     agent: "coder",
-    prompt: "DIA-260824-p3hf. Verify the lane-0 checksum only.",
-    description: "Lane-0 checksum verification",
+    prompt: "DIA-260824-p3hf. Implement one bounded slice.",
+    description: "Schema pass-through",
   }
 
   const { error, registryRows } = await runTaskDispatch(harness, ctx, taskArgs)
@@ -164,8 +164,8 @@ test("DIA-260824-p3hf: campaign ticket marker disambiguates reference DIA IDs", 
   const taskArgs = {
     agent: "coder",
     prompt:
-      "LANE-0 CHECKSUM VERIFICATION (DIA-093 / DIA-120 / DIA-061) - campaign ticket DIA-260824-p3hf.",
-    description: "Lane-0 checksum verification",
+      "RELEASE REVIEW (DIA-001 / DIA-002 / DIA-003) - campaign ticket DIA-260824-p3hf.",
+    description: "Campaign marker",
   }
 
   const { error } = await runTaskDispatch(harness, ctx, taskArgs)
@@ -270,7 +270,7 @@ test("DIA-260826-pjm: datetime-format ticket file is recognized by the gate with
 
   // Datetime-format ticket (DIA-234): DIA-YYMMDD-lowercase-suffix. The gate
   // must resolve the FULL id against this file - truncating to DIA-260825
-  // would miss the file and degrade to the weak-correlation warn path.
+  // would miss the file and fail closed (not found in the tickets directory).
   const ticketsDir = join(ctx.directory, "docs/dev-infra-audit/tickets")
   mkdirSync(ticketsDir, { recursive: true })
   writeFileSync(
@@ -293,44 +293,54 @@ test("DIA-260826-pjm: datetime-format ticket file is recognized by the gate with
   expect(registryRows.find((row) => row.event === "gate_warn")).toBeUndefined()
 })
 
-test("DIA-260826-pjm F1: datetime ticket correlates through section-10 Path 1 regardless of citation case (no hard block)", async () => {
+test("DIA-260826-pjm F1: datetime ticket with lowercase suffix resolves regardless of citation case (no hard block)", async () => {
   const { harness, ctx } = await makeHarness()
 
   // Lowercase-suffix datetime ticket file (generator emits lowercase).
   const ticketsDir = join(ctx.directory, "docs/dev-infra-audit/tickets")
   mkdirSync(ticketsDir, { recursive: true })
   writeFileSync(
-    join(ticketsDir, "DIA-260825-abcd-case-correlation.md"),
-    "---\nid: DIA-260825-abcd\ntitle: Case correlation\nstatus: OPEN\n---\n"
+    join(ticketsDir, "DIA-260825-abcd-case-handling.md"),
+    "---\nid: DIA-260825-abcd\ntitle: Case handling\nstatus: OPEN\n---\n"
   )
 
-  // The dispatch's agent field (live input key `agent`) arms the section-10
-  // scope gate; text avoids
-  // checksum phrases (exemption) and config paths (routing gate). The
-  // dispatch cites the ticket in BOTH cases: canonical lowercase, plus an
-  // uppercased variant (diaIds arrive UPPERCASED from the free-text scan at
-  // the correlation site). Pre-fix this hard-blocked: diaIds were uppercased
-  // while ScannedTicket.id kept raw filename case, so Path-1 includes()
-  // missed every letter-suffix datetime citation. The uppercase variant
-  // itself degrades to its digit prefix in extraction (pinned in
-  // dia-ticket-id-parser.test.mjs F5a) - correlation must succeed via the
-  // canonical lowercase citation either way.
+  // Live DIA-217 gate: this coder-lane dispatch carries an explicit ticket_id,
+  // so the gate validates its format and requires the referenced ticket to be
+  // OPEN. No retired checksum-phrase exemption or section-10 correlation path
+  // exists. The dispatch cites the ticket in BOTH cases: canonical lowercase,
+  // plus an uppercased variant (free-text id resolution uppercases matches;
+  // the parser pins that an uppercased suffix variant degrades to its digit
+  // prefix in dia-ticket-id-parser.test.mjs F5a). The explicit lowercase
+  // ticket_id must resolve regardless of the prompt's citation case.
   const taskArgs = {
-    agent: "ai-specialist",
+    agent: "coder",
     prompt:
-      "Research gate options. Canonical ref: campaign ticket DIA-260825-abcd (uppercased in ledgers as DIA-260825-ABCD).",
-    description: "Section-10 Path-1 case correlation",
+      "Implement one bounded slice. Canonical ref: campaign ticket DIA-260825-abcd (uppercased in ledgers as DIA-260825-ABCD).",
+    description: "Case-insensitive citation with OPEN ticket",
     ticket_id: "DIA-260825-abcd",
   }
 
   const { error, registryRows } = await runTaskDispatch(harness, ctx, taskArgs)
 
-  // Unfixed behavior was a hard throw ("§10 TICKET GATE: No correlating DIA
-  // ticket found") plus a ticket_gate_blocked row. Fixed: silent pass.
+  // Historical V1 regression: the retired section-10 correlation scan threw
+  // when citation case differed. The live gate accepts the explicit OPEN
+  // ticket_id silently.
   expect(error).toBeNull()
   expect(registryRows.find((r) => r.event === "ticket_gate_blocked")).toBeUndefined()
   expect(registryRows.find((r) => r.event === "gate_blocked")).toBeUndefined()
   expect(registryRows.find((r) => r.event === "gate_warn")).toBeUndefined()
+
+  // Falsification control: same harness and coder lane, but no ticket_id and
+  // no governing marker must hard-block. This proves the allow above came from
+  // the live gate accepting the OPEN ticket_id, not from a hook that never ran.
+  const control = await runTaskDispatch(harness, ctx, {
+    agent: "coder",
+    prompt: "Implement one bounded slice.",
+    description: "Control without governing ticket",
+  })
+  expect(control.error).not.toBeNull()
+  expect(control.error.message).toContain("DIA-217 GATE:")
+  expect(control.error.message).toContain("requires an unambiguous governing DIA ticket ID")
 })
 
 // ---------------------------------------------------------------------------
@@ -360,7 +370,7 @@ test("DIA-260826-pjm F1: datetime ticket correlates through section-10 Path 1 re
 // DISCRIMINATION HONESTY: a BLOCKED assertion discriminates the branch - the
 // thrown message names the failing check. An ALLOWED assertion (error null)
 // does NOT by itself: the same observation is produced by any allow path (the
-// intended carve-out, a valid resolved ticket, a weak-correlation allow) and
+// intended carve-out, a valid resolved ticket) and
 // by a hook that never ran. So every allow case below pairs its dispatch with
 // a CONTROL dispatch from the same harness that strips the one signal under
 // test and must then block. No case below rests on error === null alone; a
@@ -573,9 +583,9 @@ test("DIA-260831-h3i4 F3 cycle 2: verified closed-ticket bookkeeping pair bypass
   }
   const { error } = await runTaskDispatch(harness, ctx, taskArgs)
   expect(error).toBeNull()
-  // Competing allow paths: a resolved OPEN ticket, weak correlation, or no
-  // hook. The prompt cites a real DIA id but no ticket file exists in this
-  // workspace, so ticket resolution cannot be the cause; the control drops the
+  // Competing allow paths: a resolved OPEN ticket or no hook. The prompt cites
+  // a real DIA id but no ticket file exists in this workspace, so ticket
+  // resolution cannot be the cause; the control drops the
   // "bookkeeping" half of the pair (keeping the closed-ticket half and the DIA
   // id) and must block with the DIA-217 message.
   const control = await runTaskDispatch(harness, ctx, {

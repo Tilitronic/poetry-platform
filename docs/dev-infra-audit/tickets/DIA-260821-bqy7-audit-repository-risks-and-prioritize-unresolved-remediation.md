@@ -6,7 +6,7 @@ id: DIA-260821-bqy7
 title: "audit repository risks and prioritize unresolved remediation"
 area: dev-infra
 severity: Major
-status: OPEN
+status: DEFERRED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: ""
 gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
@@ -17,7 +17,7 @@ discovered: 2026-08-21
 source: inventory
 date: 2026-08-21
 created: 2026-08-21
-updated: 2026-08-21
+updated: 2026-12-16
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -87,3 +87,10 @@ make test-config                         # exit 0
 - `.opencode/memory-shelf.yaml:846,851,856` (ana031/ana032/ana033, task_ref DIA-260821-bqy7)
 - `knowledge/ana031-repository-risk-prioritization/ana031-repository-risk-prioritization-report.md` (ranked list)
 - `openspec/changes/dia-260821-bqy7-ticket-reconciliation/{proposal.md,tasks.md}`
+
+## UPDATE (2026-12-16 triage)
+
+Status set to DEFERRED: the audit reports exist and the linked openspec change
+openspec/changes/dia-260821-bqy7-ticket-reconciliation/tasks.md still has
+0 checked / 27 unchecked boxes. Remaining work is audit reconciliation and a
+disposition table; no implementation code. Non-urgent advisory backlog.

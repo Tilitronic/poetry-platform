@@ -17,7 +17,7 @@ discovered: 2026-11-26
 source: inventory
 date: 2026-11-26
 created: 2026-11-26
-updated: 2026-11-26
+updated: 2026-12-16
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -36,14 +36,26 @@ evidence: []
 
 ## Description
 
-<To be filled at creation time: what is wrong / what to build, with exact
-files and line references where known.>
+This ticket records the 2026-11-26 V2 policy amendment that superseded ADR 15
+core scope and produced ADR 16 in .sdd/dev-infra/architecture.md. The title
+retains the historical "5 developer decisions" wording, but the binding
+decision block below carries six developer decisions. Status as of 2026-12-16:
+decisions 1-4 are complete on disk; decision 5 is superseded by a later ruling
+and awaits developer disposition; decision 6 (baseline gate) remains open and
+developer-owned. The ticket stays OPEN.
 
 ## Verification
 
-<Acceptance criteria as checkboxes - how to prove the ticket is done.>
+- [x] Decision 1 HANDOFF: automatic handoff contract removed and manual slash commands present (commit 386b8f21; lib/handoff.ts and scripts/validate-handoff.sh absent; make-handoff.md and read-handoff.md present).
+- [x] Decision 2 WATCHDOG: permission-ask timeout watchdog present and other needs-input mechanisms deleted (commit 136734c2; later V2-contract updates 87e787b2 and 64b2a50a; needs-input-observer.ts and lib/permission-fast-resolve.ts absent).
+- [x] Decision 3 ROSTER: council lane deleted and 13 operational lanes remain (commit 44899422; no council lane in AGENTS.md or active config).
+- [x] Decision 4 FETCH-SOURCE: fetch-source-tool.ts and lib/destination-policy.ts present with the 4-tier capture chain retained (V2-tool registration commit 4c6b3b65).
+- [ ] Decision 5 SECOND PRESET: superseded on disk by the later DIA-261119-yuv6 preset retirement (W3-B commit e5b29287, ticket section "Preset + registry"; note the ticket's F-10 entry records the observer-seat ruling, not the preset retirement): openai-first-cost-balanced retired, single active preset mimo-balanced, shared orchestrator prompt hoisted at .opencode/oh-my-opencode-slim/orchestrator.md. Developer disposition pending; NOT closed here.
+- [ ] Decision 6 BASELINE GATE: developer-owned and OPEN. make test-config must exit 0 and the four-step policies smoke test must run in poetry-dev-v2 on OpenCode 2.3.2; no recorded four-step policies smoke-test pass on 2.3.2 exists (the 2026-12-03 policies-smoke-test learnings record defines the procedure only, not a destination run result), and the claimed 78 pass vs recorded exit 2 at the OMO version-sync step conflict is unresolved. DO NOT tick this box.
 
 ## Fix
+
+Canonical status and evidence are the Verification checklist above and the six binding developer decisions below; no separate evidence copy is kept here. No code changes by this lane. Status as of 2026-12-16: decisions 1-4 complete on disk; decision 5 awaits developer disposition after the later DIA-261119-yuv6 preset retirement; decision 6 baseline gate remains open and developer-owned. Ticket stays OPEN.
 
 ## DEVELOPER DECISIONS (binding, 2026-11-26)
 
@@ -56,4 +68,8 @@ files and line references where known.>
 
 ## Re-verify
 
-> To be filled at re-verify time.
+Re-verify pending. This ticket stays OPEN: decision 5 (second preset) awaits
+developer disposition after the later DIA-261119-yuv6 preset retirement, and
+decision 6 (baseline gate) remains open and developer-owned. See the
+Verification checklist above for the canonical evidence. Review/final closure
+gates are still pending.
