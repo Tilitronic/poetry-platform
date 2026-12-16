@@ -953,4 +953,44 @@ describe('S9 DIA-261216-tcp2 agent-consolidation Wave A (analyst merge)', () => 
       'routing table Analyzer rung must route the analyst lane',
     );
   });
+
+  it('orchestrator_append.md: analyst dispatch template carries exactly one pipe-joined mode marker line', () => {
+    const lines = orchAppend.split('\n');
+    const start = lines.findIndex((line) => /#\s*analyst dispatch/i.test(line));
+    assert.ok(start >= 0, 'orchestrator_append.md must carry the analyst dispatch template');
+    let end = start + 1;
+    while (end < lines.length && lines[end].trim() !== '') end += 1;
+    const blockLines = lines.slice(start, end);
+    const markerLines = blockLines.filter((line) => /\bROLE:\s*(?:analyze|conspect)\b/.test(line));
+    assert.equal(
+      markerLines.length,
+      1,
+      `analyst dispatch template must have exactly one mode marker line; found ${markerLines.length}: ${JSON.stringify(markerLines)}`,
+    );
+    const markerLine = markerLines[0];
+    assert.match(
+      markerLine,
+      /\bROLE:\s*analyze\s*\|\s*ROLE:\s*conspect\b|\bROLE:\s*conspect\s*\|\s*ROLE:\s*analyze\b/,
+      'analyst mode marker line must pipe-join both modes on one line',
+    );
+    assert.match(
+      markerLine,
+      /#.*\b(?:pick|choose|select)\s+(?:exactly\s+)?one\b/i,
+      'analyst mode marker line must carry a pick-exactly-one comment',
+    );
+  });
+
+  it('REFERENCE-ONLY.md: retired-lane wording names the former analyzer lane, not retired analyzer lanes', () => {
+    const refDoc = readRoot('.opencode/oh-my-opencode-slim/REFERENCE-ONLY.md');
+    assert.doesNotMatch(
+      refDoc,
+      /retired analyzer lanes/i,
+      'must not conflate Wave A analyzer merge with retired analyzer lanes',
+    );
+    assert.match(
+      refDoc,
+      /former analyzer(?:\s*\/\s*conspecter|\s+and\s+conspecter)?\s+lanes?/i,
+      'must use former analyzer lane wording',
+    );
+  });
 });

@@ -11,13 +11,16 @@
 #   - analyst.md is the single agent markdown carrying both output-contract
 #     blocks (ANALYZER-OUTPUT-CONTRACT and CONSPECTER-OUTPUT-CONTRACT) and
 #     both mode markers (ROLE: analyze and ROLE: conspect)
-#   - every knowledge/ana*/*-report.md must carry ANALYZER-OUTPUT-CONTRACT and
-#     must NOT carry CONSPECTER-OUTPUT-CONTRACT
-#   - every knowledge/res*/*-conspect.md must carry CONSPECTER-OUTPUT-CONTRACT
-#     and must NOT carry ANALYZER-OUTPUT-CONTRACT
+#   - knowledge artifacts with a datetime ID at or after 261216 must carry
+#     their mode's contract marker block; legacy artifacts before the cutoff
+#     (datetime ID < 261216 or legacy non-datetime ID) that omit both blocks
+#     are grandfathered with a non-fatal warning
+#   - cross-contamination (carrying the wrong contract marker block) is a HARD
+#     failure for every artifact regardless of ID age
 #
-# Exit status contract: valid staged tree -> 0; missing marker/contamination
-# -> 1 (HARD failure).
+# Exit status contract: valid staged tree -> 0; missing required marker /
+# contamination on a post-cutoff artifact -> 1 (HARD failure); legacy
+# pre-cutoff missing both markers -> 0 with a warn line.
 
 load test-helper
 
@@ -150,4 +153,120 @@ stage_valid_tree() {
   assert_status 1
   assert_output_contains "FAIL:"
   assert_output_contains "ANALYZER-OUTPUT-CONTRACT"
+}
+
+@test "validate-reviewer-sections: post-cutoff ana report missing both contract blocks hard fails" {
+  local tree
+  tree="$(stage_valid_tree)"
+  mkdir -p "$tree/knowledge/ana-261216-zzzz-sample"
+  cat > "$tree/knowledge/ana-261216-zzzz-sample/ana-261216-zzzz-sample-report.md" <<'MD'
+# Post-cutoff analysis report
+
+No contract marker block here.
+MD
+  run bash "$tree/scripts/validate-reviewer-sections.sh"
+  assert_status 1
+  assert_output_contains "FAIL:"
+  assert_output_contains "ana-261216-zzzz-sample-report.md"
+}
+
+@test "validate-reviewer-sections: post-cutoff res conspect missing both contract blocks hard fails" {
+  local tree
+  tree="$(stage_valid_tree)"
+  mkdir -p "$tree/knowledge/res-261216-zzzz-sample"
+  cat > "$tree/knowledge/res-261216-zzzz-sample/res-261216-zzzz-sample-conspect.md" <<'MD'
+# Post-cutoff conspect
+
+No contract marker block here.
+MD
+  run bash "$tree/scripts/validate-reviewer-sections.sh"
+  assert_status 1
+  assert_output_contains "FAIL:"
+  assert_output_contains "res-261216-zzzz-sample-conspect.md"
+}
+
+@test "validate-reviewer-sections: pre-cutoff datetime artifacts missing both blocks warn and pass" {
+  local tree
+  tree="$(stage_valid_tree)"
+  mkdir -p "$tree/knowledge/ana-261215-cccc-legacy"
+  cat > "$tree/knowledge/ana-261215-cccc-legacy/ana-261215-cccc-legacy-report.md" <<'MD'
+# Legacy analysis report
+
+No contract marker block here.
+MD
+  mkdir -p "$tree/knowledge/res-261215-dddd-legacy"
+  cat > "$tree/knowledge/res-261215-dddd-legacy/res-261215-dddd-legacy-conspect.md" <<'MD'
+# Legacy conspect
+
+No contract marker block here.
+MD
+  run bash "$tree/scripts/validate-reviewer-sections.sh"
+  assert_status 0
+  assert_output_contains "warn:"
+  assert_output_contains "ana-261215-cccc-legacy-report.md"
+  assert_output_contains "res-261215-dddd-legacy-conspect.md"
+  assert_output_not_contains "FAIL:"
+  assert_output_contains "0 failed"
+}
+
+@test "validate-reviewer-sections: legacy non-datetime artifacts missing both blocks warn and pass" {
+  local tree
+  tree="$(stage_valid_tree)"
+  mkdir -p "$tree/knowledge/ana007-legacy-sample"
+  cat > "$tree/knowledge/ana007-legacy-sample/ana007-legacy-sample-report.md" <<'MD'
+# Legacy non-datetime analysis report
+
+No contract marker block here.
+MD
+  mkdir -p "$tree/knowledge/res002-legacy-sample"
+  cat > "$tree/knowledge/res002-legacy-sample/res002-legacy-sample-conspect.md" <<'MD'
+# Legacy non-datetime conspect
+
+No contract marker block here.
+MD
+  run bash "$tree/scripts/validate-reviewer-sections.sh"
+  assert_status 0
+  assert_output_contains "warn:"
+  assert_output_contains "ana007-legacy-sample-report.md"
+  assert_output_contains "res002-legacy-sample-conspect.md"
+  assert_output_not_contains "FAIL:"
+  assert_output_contains "0 failed"
+}
+
+@test "validate-reviewer-sections: legacy pre-cutoff ana report with only wrong marker hard fails" {
+  local tree
+  tree="$(stage_valid_tree)"
+  mkdir -p "$tree/knowledge/ana-261215-eeee-contam"
+  cat > "$tree/knowledge/ana-261215-eeee-contam/ana-261215-eeee-contam-report.md" <<'MD'
+# Legacy analysis report with wrong marker only
+
+<!-- CONSPECTER-OUTPUT-CONTRACT
+schema-version: 1.0
+agent: conspecter
+-->
+MD
+  run bash "$tree/scripts/validate-reviewer-sections.sh"
+  assert_status 1
+  assert_output_contains "FAIL:"
+  assert_output_contains "CONSPECTER-OUTPUT-CONTRACT"
+  assert_output_contains "ana-261215-eeee-contam-report.md"
+}
+
+@test "validate-reviewer-sections: post-cutoff res conspect with only wrong marker hard fails" {
+  local tree
+  tree="$(stage_valid_tree)"
+  mkdir -p "$tree/knowledge/res-261216-ffff-contam"
+  cat > "$tree/knowledge/res-261216-ffff-contam/res-261216-ffff-contam-conspect.md" <<'MD'
+# Post-cutoff conspect with wrong marker only
+
+<!-- ANALYZER-OUTPUT-CONTRACT
+schema-version: 1.0
+agent: analyzer
+-->
+MD
+  run bash "$tree/scripts/validate-reviewer-sections.sh"
+  assert_status 1
+  assert_output_contains "FAIL:"
+  assert_output_contains "ANALYZER-OUTPUT-CONTRACT"
+  assert_output_contains "res-261216-ffff-contam-conspect.md"
 }
