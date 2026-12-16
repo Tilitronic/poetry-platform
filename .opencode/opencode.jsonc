@@ -369,11 +369,11 @@
     // DIA-261216-lird). Two mutually exclusive modes selected by ROLE marker:
     // ROLE: review (two-axis code review) and ROLE: audit (independent
     // advisory section 2.5 config audit). Permissions are deny-first least
-    // privilege: read/glob/grep only; no writes, no shell, no subagents, no
-    // network (webfetch/websearch/fetch-source/context7_*/gh_grep_* denied,
-    // resolving DIA-260929-yanz), and no envsitter_* surface. Model seat:
-    // step-5 + minimax-m3.1-flash fallback, distinct from coder and
-    // ai-specialist.
+    // privilege: read/glob/grep/ast_grep_search only (read-only tools); no
+    // writes, no shell, no subagents, no network
+    // (webfetch/websearch/fetch-source/context7_*/gh_grep_* denied, resolving
+    // DIA-260929-yanz), and no envsitter_* surface. Model seat: step-5 +
+    // minimax-m3.1-flash fallback, distinct from coder and ai-specialist.
     "reviewer": {
       "color": "#F59E0B",
       "permissions": [
@@ -389,7 +389,8 @@
         { "action": "envsitter_*", "resource": "*", "effect": "deny" },
         { "action": "read", "resource": "*", "effect": "allow" },
         { "action": "glob", "resource": "*", "effect": "allow" },
-        { "action": "grep", "resource": "*", "effect": "allow" }
+        { "action": "grep", "resource": "*", "effect": "allow" },
+        { "action": "ast_grep_search", "resource": "*", "effect": "allow" }
       ]
     },
     // coder deliberately has minimal permission restrictions (unlike architector/analyst/

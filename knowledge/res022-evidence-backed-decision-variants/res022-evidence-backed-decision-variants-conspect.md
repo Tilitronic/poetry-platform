@@ -123,6 +123,7 @@ The researcher findings cite gh_grep community patterns from Swift Evolution and
 ## 4. Section-10 interaction (layers on top; section 10 stays the routing gate)
 
 EBDV is layered ON TOP of the AI-Devtools Modernization Workflow (global AGENTS.md section 10) - it does not replace or weaken it:
+> Supersession (2026-12-16, DIA-261216-lird): ai-auditor retired; Phase-6 independent audit is now reviewer with ROLE: audit.
 
 - **Section 10 remains the routing gate**: section 10 decides WHICH changes must go through the ai-specialist gate -> owner decision -> design -> coder -> validate -> ai-auditor -> register chain (Phase 1 GATE through Phase 6 REGISTER). EBDV changes nothing about routing.
 - **EBDV is a presentation requirement inside Phase 2 (Review & Decide) for policy-class changes only**: when the specialist (or any agent) presents decision variants to the developer for a choice - the Phase 2 step - each variant must carry the EBDV field set (title, change-description, evidence-sources, pros/cons, effort, section-10-flag, Y-statement summary) with the T1/T2/T3 evidence rule and the >=2 + recommendation + abort/status-quo floor. This is precisely the DIA-115 scope ("If config/prompt changes result: route through section-10 chain", DIA-115 line 77) and the trigger story (a model-choice presentation happened without evidence, inside what is now recognized as a policy-class presentation).

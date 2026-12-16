@@ -323,11 +323,12 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
       // contract requires reviewing a fixed-point delta. The hook pins the
       // range HERE (setup completes before the reviewer dispatches) and
       // appends the evidence in-memory to the reviewer prompt.
-      // Contract: exactly one ROLE marker (review | audit) across
-      // description+prompt; missing/dual/unknown hard-blocks with a mode
-      // error before any envelope work. ROLE: review keeps the exactly-one
-      // FIXED_POINT marker contract; ROLE: audit is the advisory section 2.5
-      // audit mode and skips the envelope entirely (a FIXED_POINT is inert).
+      // Contract: exactly one standalone ROLE marker line (review | audit)
+      // across description+prompt; quoted/inline/fenced markers do not count.
+      // Missing/dual/unknown hard-blocks with a mode error before any envelope
+      // work. ROLE: review keeps the exactly-one FIXED_POINT marker contract;
+      // ROLE: audit is the advisory section 2.5 audit mode and skips the
+      // envelope entirely (a FIXED_POINT is inert).
       // For ROLE: review FIXED_POINT resolves via the lane worktree (rev-parse
       // base+HEAD, merge-base), captures three-dot diff + double-dot log, and
       // hard-blocks missing/multiple/unresolvable/empty leaving the prompt
@@ -340,25 +341,41 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
         // authored-envelope gate below: the description+prompt text the
         // dispatch author actually wrote (DIA-261023-d6b9 hoist).
         const authoredDispatchText = buildDispatchText(taskArgRecord)
-        const roleMarkers = [
-          ...authoredDispatchText.matchAll(/ROLE:\s*([A-Za-z0-9_-]+)/gi),
-        ].map((m) => m[1])
+        // Strict standalone-line marker scan: a marker only counts when it is
+        // an entire column-0 line outside fenced code, so quoted/inline prose,
+        // blockquotes, diff lines, and echoed prompt snippets cannot match.
+        const roleMarkers: string[] = []
+        let fenceChar: string | null = null
+        for (const rawLine of authoredDispatchText.split(/\r?\n/)) {
+          const line = rawLine.replace(/[ \t]+$/g, "")
+          const trimmed = line.trimStart()
+          if (trimmed.startsWith("```") || trimmed.startsWith("~~~")) {
+            const char = trimmed.startsWith("```") ? "`" : "~"
+            if (fenceChar === null) fenceChar = char
+            else if (fenceChar === char) fenceChar = null
+            continue
+          }
+          if (fenceChar !== null) continue
+          const marker = /^ROLE[ \t]*:[ \t]*([A-Za-z0-9_-]+)[ \t]*$/i.exec(line)
+          if (marker) roleMarkers.push(marker[1])
+        }
         const failMode = (detail: string): never => {
           throw new Error(
             `REVIEWER MODE: MODE_ERROR: ${detail}\n` +
-              "Action: include exactly one ROLE marker, either 'ROLE: review' " +
-              "(two-axis code review) or 'ROLE: audit' (independent section 2.5 " +
-              "config audit), in the reviewer dispatch description or prompt."
+              "Action: include exactly one standalone ROLE marker line, either " +
+              "'ROLE: review' (two-axis code review) or 'ROLE: audit' " +
+              "(independent section 2.5 config audit), on its own column-0 line " +
+              "in the reviewer dispatch description or prompt."
           )
         }
         if (roleMarkers.length === 0) {
           failMode(
-            "no ROLE marker found (missing ROLE: review or ROLE: audit)"
+            "no ROLE marker found (missing standalone ROLE: review or ROLE: audit line)"
           )
         }
         if (roleMarkers.length > 1) {
           failMode(
-            `multiple ROLE markers found (${roleMarkers.length}; expected exactly one of ROLE: review or ROLE: audit)`
+            `multiple ROLE markers found (${roleMarkers.length}; expected exactly one standalone ROLE: review or ROLE: audit line)`
           )
         }
         const role = roleMarkers[0].toLowerCase()
@@ -368,113 +385,113 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
           )
         }
         if (role === "review") {
-        const fixedPoints = [
-          ...authoredDispatchText.matchAll(/FIXED_POINT:\s*(\S+)/gi),
-        ]
-        const failEnvelope = (detail: string): never => {
-          throw new Error(
-            `REVIEWER ENVELOPE: ${detail}\n` +
-              "Action: include exactly one 'FIXED_POINT: <base-ref>' marker " +
-              "(branch, tag, or commit OID) in the reviewer dispatch so the " +
-              "range can be pinned before review starts."
-          )
-        }
-        // DIA-261023-d6b9 Variant A: zero authored envelope blocks. Counted
-        // PRE-injection - the one legitimate block is appended to
-        // taskArgRecord.prompt below, after this gate, so any line-anchored
-        // fence opener in the authored text is hand-written. Count==1 is the
-        // defect here, so it throws; no advisory path.
-        const authoredEnvelope = evaluateEnvelopeDuplication(authoredDispatchText)
-        if (authoredEnvelope.violation) {
-          failEnvelope(
-            `authored reviewer dispatch contains ${authoredEnvelope.count} hand-written IMMUTABLE_GIT_ENVELOPE fence block(s). Action: the payload must carry zero envelope text - author only the single bare 'FIXED_POINT: <base-ref>' marker line; the hook supplies the envelope`
-          )
-        }
-        if (fixedPoints.length === 0) {
-          failEnvelope("reviewer dispatch has no FIXED_POINT marker")
-        }
-        if (fixedPoints.length > 1) {
-          failEnvelope(
-            `reviewer dispatch has ${fixedPoints.length} FIXED_POINT markers (exactly one required)`
-          )
-        }
-        const baseRef = fixedPoints[0][1]
-        // Live 2.3.2: ctx.worktree is a SERVICE OBJECT ({list, create, ...}),
-        // not a path - the workspace path is ctx.location.directory. Feeding
-        // the object to spawnSync would make every reviewer dispatch
-        // unresolvable ("[object Object]").
-        const gitCwd = ctx.location.directory
-        const runGit = (args: string[]): string | null => {
-          try {
-            const res = spawnSync("git", args, {
-              cwd: gitCwd,
-              encoding: "utf-8",
-              timeout: 10_000,
-            })
-            if (res.error || res.status !== 0) return null
-            return (res.stdout ?? "").toString()
-          } catch {
-            return null
+          const fixedPoints = [
+            ...authoredDispatchText.matchAll(/FIXED_POINT:\s*(\S+)/gi),
+          ]
+          const failEnvelope = (detail: string): never => {
+            throw new Error(
+              `REVIEWER ENVELOPE: ${detail}\n` +
+                "Action: include exactly one 'FIXED_POINT: <base-ref>' marker " +
+                "(branch, tag, or commit OID) in the reviewer dispatch so the " +
+                "range can be pinned before review starts."
+            )
           }
-        }
-        const baseOid: string =
-          runGit(["rev-parse", "--verify", baseRef])?.trim() ?? ""
-        const headOid: string =
-          runGit(["rev-parse", "--verify", "HEAD"])?.trim() ?? ""
-        if (baseOid === "" || headOid === "") {
-          failEnvelope(
-            `cannot resolve range (base='${baseRef}'${baseOid ? "" : " unresolvable"}${headOid ? "" : ", HEAD unresolvable"} in '${gitCwd}': not a git worktree or bad ref?)`
-          )
-        }
-        const mergeBaseOid: string =
-          runGit(["merge-base", baseOid, headOid])?.trim() ?? ""
-        if (mergeBaseOid === "") {
-          failEnvelope(
-            `no merge-base between '${baseRef}' (${baseOid}) and HEAD (${headOid}) (unrelated histories?)`
-          )
-        }
-        // Tri-state: null = capture failed (block); "" = captured but empty
-        // (falls through to the empty-range check below). --no-ext-diff:
-        // external diff drivers (gitconfig diff.external) must not change
-        // reviewer evidence; the envelope always carries stock git output.
-        const diffOut = runGit(["diff", "--no-color", "--no-ext-diff", `${baseOid}...${headOid}`])
-        const logOut = runGit(["log", "--no-color", "--no-ext-diff", `${baseOid}..${headOid}`])
-        if (diffOut === null || logOut === null) {
-          failEnvelope(
-            `could not capture diff/log for range ${baseOid}..${headOid}`
-          )
-        }
-        const diff: string = diffOut ?? ""
-        const log: string = logOut ?? ""
-        if (diff.trim().length === 0 && log.trim().length === 0) {
-          failEnvelope(
-            `empty range: '${baseRef}' (${baseOid})..HEAD (${headOid}) has no commits and no changes (nothing to review)`
-          )
-        }
-        const envelope = [
-          "```IMMUTABLE_GIT_ENVELOPE",
-        // Provenance line: because the hook mutates task args in place, the
-        // injected block may be visible in the author's own prior dispatch if
-        // the transcript renders post-hook args (that render path is NOT
-        // verified - OpenCode core ships as a compiled binary), so the fence
-        // carries an unmistakable "not authored text" marker.
-        // Constraints: ASCII, no backticks, and only the colon-free spellings
-        // of the scan tokens (marker scan, WORKTREE extraction, ticket gate)
-        // - this diff rides into future reviewer envelopes, so a colon-form
-        // token here would compete with the post-injection extractors.
-        "# provenance: injected by the delegation-observer pre-spawn hook; not authored text; never reproduce this block",
-        `worktree: ${gitCwd}`,
-        `base_ref: ${baseRef}`,
-        `base_oid: ${baseOid}`,
-        `head_oid: ${headOid}`,
-        `merge_base_oid: ${mergeBaseOid}`,
-        "--- diff (three-dot) ---",
-        diff.trimEnd(),
-        "--- log (double-dot) ---",
-        log.trimEnd(),
-        "```",
-        ].join("\n")
-        envelopeInject = `${reviewPrompt}\n\n${envelope}\n`
+          // DIA-261023-d6b9 Variant A: zero authored envelope blocks. Counted
+          // PRE-injection - the one legitimate block is appended to
+          // taskArgRecord.prompt below, after this gate, so any line-anchored
+          // fence opener in the authored text is hand-written. Count==1 is the
+          // defect here, so it throws; no advisory path.
+          const authoredEnvelope = evaluateEnvelopeDuplication(authoredDispatchText)
+          if (authoredEnvelope.violation) {
+            failEnvelope(
+              `authored reviewer dispatch contains ${authoredEnvelope.count} hand-written IMMUTABLE_GIT_ENVELOPE fence block(s). Action: the payload must carry zero envelope text - author only the single bare 'FIXED_POINT: <base-ref>' marker line; the hook supplies the envelope`
+            )
+          }
+          if (fixedPoints.length === 0) {
+            failEnvelope("reviewer dispatch has no FIXED_POINT marker")
+          }
+          if (fixedPoints.length > 1) {
+            failEnvelope(
+              `reviewer dispatch has ${fixedPoints.length} FIXED_POINT markers (exactly one required)`
+            )
+          }
+          const baseRef = fixedPoints[0][1]
+          // Live 2.3.2: ctx.worktree is a SERVICE OBJECT ({list, create, ...}),
+          // not a path - the workspace path is ctx.location.directory. Feeding
+          // the object to spawnSync would make every reviewer dispatch
+          // unresolvable ("[object Object]").
+          const gitCwd = ctx.location.directory
+          const runGit = (args: string[]): string | null => {
+            try {
+              const res = spawnSync("git", args, {
+                cwd: gitCwd,
+                encoding: "utf-8",
+                timeout: 10_000,
+              })
+              if (res.error || res.status !== 0) return null
+              return (res.stdout ?? "").toString()
+            } catch {
+              return null
+            }
+          }
+          const baseOid: string =
+            runGit(["rev-parse", "--verify", baseRef])?.trim() ?? ""
+          const headOid: string =
+            runGit(["rev-parse", "--verify", "HEAD"])?.trim() ?? ""
+          if (baseOid === "" || headOid === "") {
+            failEnvelope(
+              `cannot resolve range (base='${baseRef}'${baseOid ? "" : " unresolvable"}${headOid ? "" : ", HEAD unresolvable"} in '${gitCwd}': not a git worktree or bad ref?)`
+            )
+          }
+          const mergeBaseOid: string =
+            runGit(["merge-base", baseOid, headOid])?.trim() ?? ""
+          if (mergeBaseOid === "") {
+            failEnvelope(
+              `no merge-base between '${baseRef}' (${baseOid}) and HEAD (${headOid}) (unrelated histories?)`
+            )
+          }
+          // Tri-state: null = capture failed (block); "" = captured but empty
+          // (falls through to the empty-range check below). --no-ext-diff:
+          // external diff drivers (gitconfig diff.external) must not change
+          // reviewer evidence; the envelope always carries stock git output.
+          const diffOut = runGit(["diff", "--no-color", "--no-ext-diff", `${baseOid}...${headOid}`])
+          const logOut = runGit(["log", "--no-color", "--no-ext-diff", `${baseOid}..${headOid}`])
+          if (diffOut === null || logOut === null) {
+            failEnvelope(
+              `could not capture diff/log for range ${baseOid}..${headOid}`
+            )
+          }
+          const diff: string = diffOut ?? ""
+          const log: string = logOut ?? ""
+          if (diff.trim().length === 0 && log.trim().length === 0) {
+            failEnvelope(
+              `empty range: '${baseRef}' (${baseOid})..HEAD (${headOid}) has no commits and no changes (nothing to review)`
+            )
+          }
+          const envelope = [
+            "```IMMUTABLE_GIT_ENVELOPE",
+          // Provenance line: because the hook mutates task args in place, the
+          // injected block may be visible in the author's own prior dispatch if
+          // the transcript renders post-hook args (that render path is NOT
+          // verified - OpenCode core ships as a compiled binary), so the fence
+          // carries an unmistakable "not authored text" marker.
+          // Constraints: ASCII, no backticks, and only the colon-free spellings
+          // of the scan tokens (marker scan, WORKTREE extraction, ticket gate)
+          // - this diff rides into future reviewer envelopes, so a colon-form
+          // token here would compete with the post-injection extractors.
+          "# provenance: injected by the delegation-observer pre-spawn hook; not authored text; never reproduce this block",
+          `worktree: ${gitCwd}`,
+          `base_ref: ${baseRef}`,
+          `base_oid: ${baseOid}`,
+          `head_oid: ${headOid}`,
+          `merge_base_oid: ${mergeBaseOid}`,
+          "--- diff (three-dot) ---",
+          diff.trimEnd(),
+          "--- log (double-dot) ---",
+          log.trimEnd(),
+          "```",
+          ].join("\n")
+          envelopeInject = `${reviewPrompt}\n\n${envelope}\n`
         }
       }
 

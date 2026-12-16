@@ -773,6 +773,19 @@ JSONC
   }
 }
 JSONC
+  cat > "$tree/oh-my-opencode-slim.jsonc" <<'JSONC'
+{
+  "presets": {
+    "mimo-balanced": {
+      "reviewer": {
+        "model": ["opencode-go/step-5"],
+        "skills": [],
+        "mcps": []
+      }
+    }
+  }
+}
+JSONC
 
   run_audit "$tree" config.jsonc
 
@@ -859,4 +872,77 @@ JSONC
 
   assert_status 0
   assert_output_contains "ok: reviewer network invariant"
+}
+
+@test "audit-tool-coverage: root policies allow re-granting network tools fails the reviewer invariant (exit 1)" {
+  local tree
+  tree="$(setup_tree reviewer-policies-bypass)"
+  write_census "$tree" read websearch
+  cat > "$tree/config.jsonc" <<'JSONC'
+{
+  "policies": [
+    { "action": "tool.use", "resource": "websearch:*", "effect": "allow" }
+  ],
+  "agents": {
+    "reviewer": {
+      "permissions": [
+        { "action": "webfetch", "resource": "*", "effect": "deny" },
+        { "action": "websearch", "resource": "*", "effect": "deny" },
+        { "action": "fetch-source", "resource": "*", "effect": "deny" },
+        { "action": "context7_*", "resource": "*", "effect": "deny" },
+        { "action": "gh_grep_*", "resource": "*", "effect": "deny" },
+        { "action": "read", "resource": "*", "effect": "allow" }
+      ]
+    }
+  }
+}
+JSONC
+  cat > "$tree/oh-my-opencode-slim.jsonc" <<'JSONC'
+{
+  "presets": {
+    "mimo-balanced": {
+      "reviewer": {
+        "model": ["opencode-go/step-5"],
+        "skills": [],
+        "mcps": []
+      }
+    }
+  }
+}
+JSONC
+
+  run_audit "$tree" config.jsonc
+
+  assert_status 1
+  assert_output_contains "reviewer network invariant"
+  assert_output_contains "root policies"
+  assert_output_contains "websearch"
+}
+
+@test "audit-tool-coverage: missing OMO config fails the reviewer invariant loudly (exit 1)" {
+  local tree
+  tree="$(setup_tree reviewer-slim-missing)"
+  write_census "$tree" read
+  cat > "$tree/config.jsonc" <<'JSONC'
+{
+  "agents": {
+    "reviewer": {
+      "permissions": [
+        { "action": "webfetch", "resource": "*", "effect": "deny" },
+        { "action": "websearch", "resource": "*", "effect": "deny" },
+        { "action": "fetch-source", "resource": "*", "effect": "deny" },
+        { "action": "context7_*", "resource": "*", "effect": "deny" },
+        { "action": "gh_grep_*", "resource": "*", "effect": "deny" },
+        { "action": "read", "resource": "*", "effect": "allow" }
+      ]
+    }
+  }
+}
+JSONC
+
+  run_audit "$tree" config.jsonc
+
+  assert_status 1
+  assert_output_contains "reviewer network invariant"
+  assert_output_contains "OMO config missing"
 }

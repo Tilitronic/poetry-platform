@@ -341,8 +341,10 @@ gates hard-throw on, and the orchestrator discipline that avoids the throws.
 ### GATE-ENFORCED (hard throw, no child spawned)
 
 - Reviewer mode gate (DIA-261216-lird): every reviewer dispatch carries
-  exactly one ROLE marker (`ROLE: review` or `ROLE: audit`) across
-  description + prompt combined. Zero, duplicate, or unknown markers throw
+  exactly one standalone column-0 ROLE marker line (`ROLE: review` or
+  `ROLE: audit`, unquoted and outside fenced code) across description + prompt
+  combined. Quoted, inline, blockquoted, diff-prefixed, or fenced markers do
+  not count. Zero, duplicate, or unknown standalone markers throw
   `REVIEWER MODE: MODE_ERROR:` before any envelope work. `ROLE: audit` skips
   the fixed-point envelope entirely (a FIXED_POINT in audit mode is inert).
 - Reviewer envelope (`ROLE: review` only): exactly one `FIXED_POINT: <ref>` line across
@@ -371,9 +373,10 @@ gates hard-throw on, and the orchestrator discipline that avoids the throws.
 
 ### ORCHESTRATOR DISCIPLINE (not enforced - these are how you avoid the throws)
 
-- Reviewer: put exactly one ROLE marker on its own line in the PROMPT
-  (`ROLE: review` or `ROLE: audit`) so description + prompt combined carry
-  exactly one. For `ROLE: review` also put `FIXED_POINT: <ref>` on its own
+- Reviewer: put exactly one standalone ROLE marker line at column 0 in the
+  PROMPT (`ROLE: review` or `ROLE: audit`; no indentation, quotes, or fencing)
+  so description + prompt combined carry exactly one. For `ROLE: review` also
+  put `FIXED_POINT: <ref>` on its own
   line in the PROMPT, exactly once, bare ref with no backticks, quotes, or
   trailing punctuation (the capture is (\S+): punctuation is absorbed into
   the ref and rev-parse then fails with a confusing range error, not a

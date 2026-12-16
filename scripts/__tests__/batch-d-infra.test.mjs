@@ -1274,14 +1274,14 @@ describe('S10 DIA-261216-lird agent-consolidation Wave B (ai-auditor -> reviewer
         `reviewer must effectively deny ${prefix}*`,
       );
     }
-    for (const tool of ['read', 'glob', 'grep']) {
+    for (const tool of ['read', 'glob', 'grep', 'ast_grep_search']) {
       assert.equal(effectiveEffect(rules, tool), 'allow', `reviewer must allow ${tool}`);
     }
     const allowActions = rules.filter((rule) => rule.effect === 'allow').map((rule) => rule.action);
     assert.deepEqual(
       [...new Set(allowActions)].sort(),
-      ['glob', 'grep', 'read'],
-      'reviewer allow surface must be read/glob/grep only (no network/write grants)',
+      ['ast_grep_search', 'glob', 'grep', 'read'],
+      'reviewer allow surface must be read/glob/grep/ast_grep_search only (no network/write grants)',
     );
   });
 

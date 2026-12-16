@@ -56,8 +56,9 @@ for status):
     creation dispatch or a read-only `ROLE: verifier` (`verification-only`) lane.
   - Keep active wave tickets `OPEN` through review, R5 fix loops, and memory
     validation; flip to `CLOSED` only after review has zero open Major+ findings.
-  - Every `reviewer` dispatch MUST carry exactly one ROLE marker (`ROLE: review`
-    or `ROLE: audit`) across description + prompt combined; only `ROLE: review`
+  - Every `reviewer` dispatch MUST carry exactly one standalone column-0 ROLE
+    marker line (`ROLE: review` or `ROLE: audit`, unquoted and outside fenced
+    code) across description + prompt combined; only `ROLE: review`
     also carries exactly one `FIXED_POINT: <ref>` line (no backticks), while
     `ROLE: audit` skips the fixed-point envelope.
 - **SELF-RERUN**: compaction (`compaction.auto: false`) and handoffs are strictly

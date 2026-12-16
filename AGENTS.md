@@ -218,8 +218,9 @@ Full setup docs: `docs/docker-dev.md`.
    completed). Refer to lanes descriptively or by internal name
    without the at-sign.
 5. **Dispatch payload contract (DIA-261021-cs3v):** every reviewer dispatch
-   carries exactly one ROLE marker (`ROLE: review` or `ROLE: audit`) across
-   description + prompt combined; only a `ROLE: review` dispatch carries
+   carries exactly one standalone column-0 ROLE marker line (`ROLE: review` or
+   `ROLE: audit`, unquoted and outside fenced code) across description +
+   prompt combined; only a `ROLE: review` dispatch carries
    exactly one `FIXED_POINT: <ref>` line (ROLE: audit skips the fixed-point
    envelope); a coder verification lane carries the verification-only marker
    (canonical contract: orchestrator_append.md dispatch payload contract).

@@ -36,20 +36,69 @@ evidence: []
 
 ## Description
 
-<To be filled at creation time: what is wrong / what to build, with exact
-files and line references where known.>
+Agent-Consolidation Wave B (DIA-261216-lird): fold the retired ai-auditor lane
+into reviewer as a strict two-mode lane selected by one standalone ROLE marker
+line in every reviewer dispatch:
+
+- `ROLE: review` selects the existing two-axis code review (Standards + Spec
+  fidelity reported separately, never merged; existing Falsification and
+  re-review semantics unchanged; FIXED_POINT git envelope required).
+- `ROLE: audit` selects the independent advisory AGENTS.md section 2.5
+  config/plugin/agent/model audit replacing standalone ai-auditor (repo-truth
+  only, structured PASS/FAIL findings with file+line evidence, advisory not
+  binding; no FIXED_POINT envelope).
+
+Lockstep surface: delete `.opencode/agents/ai-auditor.md`; extend
+`.opencode/oh-my-opencode-slim/reviewer.md`; remove ai-auditor from
+`.opencode/opencode.jsonc` and `.opencode/oh-my-opencode-slim.jsonc`; give
+reviewer a deny-first least-privilege read-only permission map
+(read/glob/grep/ast_grep_search only; explicit websearch deny resolves
+DIA-260929-yanz); update the plugin ROLE gate and lane lists, AGENTS.md
+sections 2.5 and 9, orchestrator prompts/skills/docs, model registry,
+validators, changelog, and tickets.
+
+Chosen EBDV Variant A model seat: reviewer primary `opencode-go/step-5`,
+fallback `opencode-go/minimax-m3.1-flash`, no variant key (step-5 declares no
+variants), temperature 0.1, existing reviewer skills, `mcps: []`. Reviewer
+stays distinct from coder (DeepSeek) and from ai-specialist (GLM), which
+retains Phases 1-5 research/gate authority as a separate lane.
+
+DIA-260929-yanz resolution: ai-auditor lane deleted, reviewer explicitly
+denies websearch (and webfetch/fetch-source/context7*\*/gh_grep*\*), reviewer
+preset mcps empty, and `scripts/audit-agent-tool-coverage.sh` enforces the
+invariant including the root policies layer.
 
 ## Verification
 
-<Acceptance criteria as checkboxes - how to prove the ticket is done.>
+- [x] RED tests from 7feb8324 pass (batch-d-infra 77 pass; plugin bun suite
+      265 pass; targeted plugin mode/envelope 37 pass; targeted bats 44 pass).
+- [x] `make test-config` exit 0 (validators + plugin typecheck;
+      validate-reviewer-sections 6 passed; audit 12 agents, 0 gaps, reviewer
+      network invariant ok).
+- [x] `make test-shell` exit 0 (804 bats tests).
+- [x] Targeted bats (audit-agent-tool-coverage, validate-reviewer-sections,
+      test-config-wiring) pass.
+- [x] `pnpm verify:format` exit 0.
+- [x] `bash scripts/validate-memory-shelf.sh` exit 0.
+- [x] `scripts/changelog-add` appended DIA-261216-lird entry; validation and
+      render succeeded.
+- [x] DIA-260929-yanz closed; campaign ticket stays OPEN pending independent
+      re-review.
 
 ## Fix
 
-> To be filled at fix time.
+Implemented on branch `refactor/consolidate-reviewer-auditor` in commit
+c9804ee0 (GREEN implementation) plus the reviewer fix-loop commit on the same
+branch: strict standalone-line ROLE marker parsing, policies-layer network
+invariant, OMO config resolution hardening, reviewer ast_grep_search allow,
+ticket fill-in, memory annotations, and lessons.md supersession included.
 
 ## Re-verify
 
-> To be filled at re-verify time.
+Run `make test-config`, `make test-shell`, `bun test .opencode/plugins/__tests__`,
+`pnpm verify:format`, and `bash scripts/validate-memory-shelf.sh`; confirm the
+targeted mode/envelope, network-invariant, reviewer-sections, and batch-d-infra
+tests pass. Campaign remains OPEN until reviewer re-review cycle 2/2.
 
 ## UPDATE (2026-12-16, GREEN implementation)
 

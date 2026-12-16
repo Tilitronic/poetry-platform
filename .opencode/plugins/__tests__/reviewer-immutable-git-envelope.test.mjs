@@ -970,3 +970,100 @@ test("lird mode unknown: reviewer with an unknown ROLE marker throws an actionab
   expect(error.message).toMatch(/unknown/i)
   expect(taskArgs.prompt).toBe(originalPrompt)
 })
+
+test("lird strict standalone: inline/quoted/diff/other-lane markers are ignored, one standalone ROLE: review works", async () => {
+  const { directory, baseOid } = initTwoCommitRepo()
+  writeOpenTicket(directory, TICKET_ID)
+  const harness = await createHarness(directory)
+  const { sessionID, callID } = freshSession()
+  const originalPrompt = [
+    "ROLE: review",
+    `Review the delta. FIXED_POINT: ${baseOid}`,
+    'Prose mentions "ROLE: audit" inline and `ROLE: review` in backticks.',
+    "> ROLE: audit",
+    "+ROLE: audit",
+    "-ROLE: review",
+    " ROLE: audit",
+  ].join("\n")
+  const taskArgs = {
+    agent: "reviewer",
+    description: "reviewer strict marker check",
+    prompt: originalPrompt,
+    ticket_id: TICKET_ID,
+  }
+
+  const { error } = await runTaskDispatch(
+    harness,
+    taskArgs,
+    sessionID,
+    callID
+  )
+
+  expect(error).toBeNull()
+  expect(taskArgs.prompt).toContain("```IMMUTABLE_GIT_ENVELOPE")
+  expect(taskArgs.prompt.startsWith(originalPrompt)).toBe(true)
+})
+
+test("lird strict standalone: fenced/quoted markers alone are not counted (missing mode error)", async () => {
+  const { directory, baseOid } = initTwoCommitRepo()
+  writeOpenTicket(directory, TICKET_ID)
+  const harness = await createHarness(directory)
+  const { sessionID, callID } = freshSession()
+  const originalPrompt = [
+    "Here is an echoed prompt from an earlier dispatch:",
+    "```",
+    "ROLE: review",
+    "```",
+    "Inline mention: ROLE: audit",
+    `FIXED_POINT: ${baseOid}`,
+  ].join("\n")
+  const taskArgs = {
+    agent: "reviewer",
+    description: "reviewer strict marker missing",
+    prompt: originalPrompt,
+    ticket_id: TICKET_ID,
+  }
+
+  const { error } = await runTaskDispatch(
+    harness,
+    taskArgs,
+    sessionID,
+    callID
+  )
+
+  assertReviewerModeError(error)
+  expect(error.message).toMatch(/no ROLE|missing ROLE|ROLE.*missing/i)
+  expect(taskArgs.prompt).toBe(originalPrompt)
+})
+
+test("lird strict standalone: standalone ROLE: audit ignores quoted/fenced ROLE: review and injects no envelope", async () => {
+  const { directory, cleanup } = createTempWorkspace("lird-audit-strict-")
+  workspaceCleanups.push(cleanup)
+  const harness = await createHarness(directory)
+  const { sessionID, callID } = freshSession()
+  const originalPrompt = [
+    "ROLE: audit",
+    "Audit the section 2.5 config change. Repo-truth only.",
+    'Quoted other-lane marker: "ROLE: review"',
+    "```",
+    "ROLE: review",
+    "```",
+  ].join("\n")
+  const taskArgs = {
+    agent: "reviewer",
+    description: "reviewer strict audit check",
+    prompt: originalPrompt,
+    ticket_id: TICKET_ID,
+  }
+
+  const { error } = await runTaskDispatch(
+    harness,
+    taskArgs,
+    sessionID,
+    callID
+  )
+
+  expect(error).toBeNull()
+  expect(taskArgs.prompt).toBe(originalPrompt)
+  expect(taskArgs.prompt).not.toContain("IMMUTABLE_GIT_ENVELOPE")
+})
