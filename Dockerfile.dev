@@ -156,7 +156,7 @@ RUN UV_ARCH=$(case "${TARGETARCH:-$(uname -m)}" in x86_64|amd64) echo "x86_64" ;
     rm -f /tmp/uv.tar.gz /tmp/uv.sha256 && \
     uv --version
 
-# === trafilatura — source-capture CLI for @conspecter Phase A (DIA-067) ===
+# === trafilatura - source-capture CLI for analyst conspect Phase A (DIA-067) ===
 # Version pinned via ARG for deterministic builds (same pattern as UV_VERSION,
 # RUST_VERSION, MISE_VERSION).
 # FALLBACK APPLIED (2026-08-08): Option C (`uv tool install` + ENV

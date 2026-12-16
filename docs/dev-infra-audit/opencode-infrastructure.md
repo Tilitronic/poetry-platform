@@ -63,7 +63,7 @@ flowchart TB
 - `.opencode/opencode.jsonc` declares native V2 `agents`, ordered `permissions`
   (`findLast` wins), and root `policies` (evaluated after agent permissions and
   saved approvals to enforce the dotenv floor).
-- `.opencode/oh-my-opencode-slim.jsonc` (`mimo-balanced`) routes all 14 active
+- `.opencode/oh-my-opencode-slim.jsonc` (`mimo-balanced`) routes all 13 active
   agents across `opencode-go/*` models.
 
 ## 2. Delegation and pre-dispatch containment
@@ -204,7 +204,7 @@ flowchart TB
 | `make test-harness`    | Runs Bun unit/integration tests under `.opencode/plugins/__tests__/`.                                                                                   |
 | `make test-infra`      | Host-side image/container smoke, Xvfb, `:9000` HTTP probe, shell + plugin harnesses, and Python tests.                                                  |
 
-## 5. Agent responsibilities (14 active lanes)
+## 5. Agent responsibilities (13 active lanes)
 
 ```mermaid
 flowchart LR
@@ -221,8 +221,7 @@ flowchart LR
   AIA["ai-auditor\nsec. 2.5 config audit"]
 
   Res["researcher\nfetch-source + curation"]
-  Con["conspecter\nair-gapped synthesis"]
-  Ana["analyzer\nstructured analysis"]
+  Ana["analyst\nROLE: analyze | conspect"]
   Nav["code-navigator\nfast local recon"]
   Mem["memory-manager\nsole shelf & memory writer"]
 
@@ -235,14 +234,13 @@ flowchart LR
   Orch --> AIS
   Orch --> AIA
   Orch --> Res
-  Orch --> Con
   Orch --> Ana
   Orch --> Nav
   Orch --> Mem
 
   AIS -.learnings gate-record.-> Code
   AIA -.advisory verdict.-> Orch
-  Res --> Con --> Mem
+  Res --> Ana --> Mem
   Plan --> Code
   Arch --> Code
   Code --> Review
@@ -253,7 +251,7 @@ flowchart LR
 - `orchestrator` controls workflow and never edits code or executes shell commands.
 - `reviewer` (`glm-5.3`) runs on a distinct model family from `coder` (`deepseek-v4.1-flash`); `ai-auditor` (`step-5`) runs on a distinct model family from `ai-specialist` (`glm-5.3`).
 - RED test writing and GREEN implementation use separate `coder` sessions; fix loops resume the original GREEN implementer session.
-- `conspecter` has zero network and zero shell access (D7 citation air gap); `memory-manager` is the sole writer of `.opencode/memory-shelf.yaml`.
+- `analyst` (ROLE: conspect) has zero network and zero shell access (D7 citation air gap); `memory-manager` is the sole writer of `.opencode/memory-shelf.yaml`.
 
 ## 6. Operational reading order
 

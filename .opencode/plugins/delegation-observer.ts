@@ -94,8 +94,7 @@ const NO_TICKET_REQUIRED_LANES = new Set([
   "architector",
   "designer",
   "memory-manager",
-  "conspecter",
-  "analyzer",
+  "analyst",
   "openspec-plan",
 ])
 
@@ -176,7 +175,7 @@ const TOOL_PATCH = "patch"
 
 async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
   // Child session id (task_id) -> agent name captured at dispatch. Used for
-  // lane attribution (researcher/conspecter gates, bash tripwire) after the
+  // lane attribution (researcher/analyst gates, bash tripwire) after the
   // child session reports back.
   const childSessionAgent = new Map<string, string>()
 

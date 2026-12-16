@@ -51,8 +51,7 @@ flowchart LR
 
   subgraph Knowledge["3. Air-Gapped Research & Memory"]
     Res["researcher\n(3-tier archival fetch)"]
-    Con["conspecter\n(offline MLA synthesis)"]
-    Ana["analyzer / code-navigator\n(analysis & fast recon)"]
+    Ana["analyst / code-navigator\n(ROLE: analyze | conspect / fast recon)"]
     Mem["memory-manager\n(sole memory-shelf writer)"]
   end
 
@@ -66,14 +65,14 @@ flowchart LR
   Orch --> Knowledge
   Orch --> Gov
   Plan --> Coder --> Rev
-  Res --> Con --> Mem
+  Res --> Ana --> Mem
   AIS -.gate record.-> Coder --> AIA
 ```
 
 ### Key Architectural Guarantees
 
 - **Zero Self-Certification:** `reviewer` runs on a different model family from `coder` and receives a pre-injected, tamper-proof three-dot `git diff` envelope from the `FIXED_POINT` commit.
-- **Citation Air Gap:** `researcher` captures external documentation via a typed `fetch-source` plugin tool (`context7`, `gh_grep`, `trafilatura`, `crawl4ai`), while `conspecter` synthesizes MLA-cited conspects with **zero network and zero shell access**.
+- **Citation Air Gap:** `researcher` captures external documentation via a typed `fetch-source` plugin tool (`context7`, `gh_grep`, `trafilatura`, `crawl4ai`), while `analyst` (ROLE: conspect) synthesizes MLA-cited conspects with **zero network and zero shell access**.
 - **Protected Config Governance:** Any edit to `.opencode/*.jsonc`, `.opencode/plugins/**`, or `.opencode/package.json` is mechanically blocked by `delegation-observer` unless a ticket-attributed `ai-specialist` research record exists on disk, followed by an independent `ai-auditor` pass.
 - **Parallel Worktree Ready:** Multiple `coder` instances can execute concurrently only when isolated in dedicated `.worktrees/` checkouts with disjoint file ownership.
 

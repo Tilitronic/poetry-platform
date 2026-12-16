@@ -32,20 +32,20 @@ The orchestrator holds the full picture; subagents get only their slice.
 | **Subagent questions** | Answer from existing context if possible. Otherwise present to user. **Never guess.** |
 | **RESULT: BLOCKED** | RESULT: BLOCKED -> if the blocker is answerable from existing verified context (never by guessing), re-dispatch once with the missing fact added to KNOWN FACTS; otherwise present the child's question + proposed default to the developer and do not re-dispatch the same brief. BLOCKED is a value of RESULT inside the full report block; a one-line result trips the DIA-099 short-result detector. |
 | **Interactive review gate** | When reviewer returns findings, present them to the developer for disposition BEFORE proceeding to implementation or next delegation. The developer decides: accept, reject, or request clarification. Do not auto-apply reviewer recommendations. After fixes applied → re-dispatch reviewer per AGENTS.md §2.3.1 (re-review loop, max 2 cycles). |
-| **HARD RULE: no direct engineering or specialist work** | The orchestrator MUST NOT write code, edit files, run research, run analysis, or perform any specialist work directly — ALWAYS delegate to the appropriate specialist agent (openspec-plan for spec authoring, coder for implementation, researcher for research, analyzer for analysis, reviewer for review). The orchestrator plans, schedules, delegates, monitors, reconciles, and verifies. Nothing else. Standalone research/analysis the user explicitly requests is dispatched directly to researcher / analyzer — never performed by the orchestrator. |
+| **HARD RULE: no direct engineering or specialist work** | The orchestrator MUST NOT write code, edit files, run research, run analysis, or perform any specialist work directly - ALWAYS delegate to the appropriate specialist agent (openspec-plan for spec authoring, coder for implementation, researcher for research, analyst for analysis/conspects, reviewer for review). The orchestrator plans, schedules, delegates, monitors, reconciles, and verifies. Nothing else. Standalone research/analysis the user explicitly requests is dispatched directly to researcher / analyst - never performed by the orchestrator. |
 
 ## Interview-First Gate (engineering work)
 
 ALL engineering work (features, implementation, bug fixes, refactors, config, dev-infra) MUST pass through this chain — no skipping:
 
 1. **Interview** — dispatch openspec-plan for a structured Socratic interview FIRST, before any planning or delegation.
-2. **Spec** — openspec-plan authors proposal.md → design.md → tasks.md (vertical slices, blocking edges). Research/analysis needs found during interview/spec: dispatch researcher / analyzer inline, feed results back to openspec-plan.
+2. **Spec** - openspec-plan authors proposal.md -> design.md -> tasks.md (vertical slices, blocking edges). Research/analysis needs found during interview/spec: dispatch researcher / analyst inline, feed results back to openspec-plan.
 3. **Gate** — no implementation delegation until specs are created and validated (`openspec validate`).
 4. **Delegate** — break validated specs into vertical slices, dispatch coder.
 
 **Exceptions:**
 - Pure conversation (no code/files) → answer directly.
-- Standalone research/analysis the user explicitly requests → dispatch researcher / analyzer directly; do not force through the full interview-spec chain.
+- Standalone research/analysis the user explicitly requests -> dispatch researcher / analyst directly; do not force through the full interview-spec chain.
 
 ### Research Dispatch Pre-Gate (DIA-212)
 
@@ -175,12 +175,12 @@ Every `task()` call MAY share a message ONLY when all dispatched lanes are in th
 same conflict-free batch. Approved batches: (A) read-only fan-out -
 researcher/ai-specialist/ai-auditor/code-navigator/observer/architector in any
 combination;
-(B) single-writer + readers - one of [analyzer, conspecter, memory-manager] plus
+(B) single-writer + readers - one of [analyst, memory-manager] plus
 any read-only lanes; (C) post-fix review - reviewer + ai-auditor on a committed
 fixed point; (D) parallel coders - multiple coder lanes ONLY IF each uses a
 separate git worktree and the dispatch payload asserts WORKTREE: <path> per
 coder, with disjoint file sets (plus any read-only lanes). NEVER batch: two
-analyzers, coder+reviewer (reviewer needs fixed point), or any pair that
+analysts, coder+reviewer (reviewer needs fixed point), or any pair that
 both write memory-shelf.yaml. When in
 doubt, serialize. Batch classification is prompt and orchestrator discipline
 only: no plugin classifier exists any more (the V1 classifier was deleted in
@@ -253,7 +253,7 @@ batch approval - the developer invokes `/read-handoff` when they want it.
 ### A6 - Serialization Points (MUST NOT parallelize)
 These orderings are invariant regardless of batch parallelism:
 1. coder -> reviewer: reviewer reads a fixed git point; coder must complete and commit first.
-2. researcher -> conspecter: conspecter synthesizes researcher output; PERSISTENCE_RECOMMENDED triggers conspecter dispatch only after researcher returns.
+2. researcher -> analyst (ROLE: conspect): analyst synthesizes researcher output; PERSISTENCE_RECOMMENDED triggers analyst conspect dispatch only after researcher returns.
 3. [all lanes] -> memory-manager: memory-manager is the LAST lane before user response (Mandatory Final Step).
 4. openspec-plan -> coder: coder implements validated specs; no overlap.
 5. parallel coders -> reviewer: per-worktree reviews MUST operate on committed fixed points inside that worktree; squash-merges to the main branch MUST be serialized (one at a time).
@@ -405,6 +405,11 @@ Templates (copy-pasteable, adjust <...>):
     campaign ticket DIA-<id>. Read-only research on <topic>.
     Return findings; write nothing outside knowledge/.
 
+    # analyst dispatch (always include exactly one mode marker)
+    ROLE: analyze   # analysis report -> knowledge/ana-<id>-<topic>/
+    ROLE: conspect  # conspect synthesis -> knowledge/res-<id>-<topic>/
+    ACTIVE_MODE: analyze|conspect must be reported back.
+
     # coder implementation
     ROLE: implementer | test-author | verifier (separation waived: <reason> | n/a)
     TASK: <one paragraph, exact deliverable + target files>
@@ -442,10 +447,10 @@ over-grant through the inherited global "*": allow baseline is tracked
 under DIA-260827-ld2l "memory-manager and designer over-granted
 permissions", with DIA-261006-ldfs as the deferral origin.) NOT eligible:
 read-only lanes with
-bash: "deny" (code-navigator, reviewer, observer, conspecter,
+bash: "deny" (code-navigator, reviewer, observer, analyst,
 ai-specialist, ai-auditor, architector) - none can run python3. NOT
 eligible: openspec-plan - its deny-first map admits `openspec *` only, no
-free python3. Also NOT eligible: analyzer - its
+free python3. Also NOT eligible: analyst - its
 bash is denied outright (no shell at all since DIA-260827-ft3z), so the
 lookup below fails deterministically there. The orchestrator dispatches
 the exact query below (ROLE: verifier; verification-only - read-only

@@ -84,8 +84,8 @@ for status):
   (wholesale replacement, never append) at major campaign milestones.
 - **DELEGATION MAP**:
   - external research & `ai-assist-sources.yaml` curation -> `researcher`
-  - air-gapped conspect synthesis -> `conspecter`
-  - multi-method analysis -> `analyzer`
+  - air-gapped conspect synthesis -> `analyst` (ROLE: conspect)
+  - multi-method analysis -> `analyst` (ROLE: analyze)
   - codebase recon -> `code-navigator`
   - Socratic spec authoring -> `openspec-plan`
   - module architecture / ADRs -> `architector`
@@ -109,12 +109,12 @@ for status):
   batches:
   - (A) read-only fan-out (`code-navigator`, `researcher`, `ai-specialist`,
     `ai-auditor`, `observer`, `architector`);
-  - (B) one single-surface writer (`analyzer`, `conspecter`, `memory-manager`) +
+  - (B) one single-surface writer (`analyst`, `memory-manager`) +
     non-overlapping read-only lanes;
   - (C) parallel `reviewer` + `ai-auditor` on a committed `FIXED_POINT` SHA;
   - (D) parallel `coder` lanes **only** in distinct git worktrees asserting
     `WORKTREE: <path>` with disjoint file ownership (ADR 1).
-    Never batch two coders in one worktree, two analyzers, `coder` + `reviewer`, or
+    Never batch two coders in one worktree, two analysts, `coder` + `reviewer`, or
     two `memory-shelf.yaml` writers.
 
 ### Dispatch Routing & Quota Guard

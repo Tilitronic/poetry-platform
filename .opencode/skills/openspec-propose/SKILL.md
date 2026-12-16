@@ -45,7 +45,7 @@ Propose a new change — interview-first, then synthesize. I will NOT generate s
      gate_override). Full gate definition: DIA-104 ticket.
    - Numerical-invariants battery when the feature involves phonetics / metrics / stress / scientific computation (IPA, stress, syllabification; meter, foot, caesura; intonation contours, tonal patterns; idempotence, conservation, monotonicity; numerical tolerance and reference implementation)
    - Depth mode selection: **Full** (default) / **Compressed** (≤5 questions) / **Skip** (requires explicit developer opt-in with a stated reason)
-   - Research/analysis needs found during the interview → dispatch researcher / analyzer inline and feed results back
+   - Research/analysis needs found during the interview -> dispatch researcher / analyst inline and feed results back
    - Practice-protected: the developer writes the substance; you structure, challenge, and synthesize but never draft on the developer's behalf.
 
    Output of this step: the interview transcript in conversation. Do NOT proceed to artifact synthesis without it.

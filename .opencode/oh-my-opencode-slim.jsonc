@@ -11,17 +11,18 @@
     // DIA-260827-8la4: the preset NAME ("mimo-balanced", renamed DIA-260927-s1gd)
     // is historical and intentionally unchanged. Verify OH_MY_OPENCODE_SLIM_PRESET
     // is unset before any smoke test.
-    // 14 active agents (orchestrator + 13 subagents; council removed in DIA-261126-q9r9,
-    // orchestrator prompt hoisted to .opencode/oh-my-opencode-slim/orchestrator.md; researcher
+    // 13 active agents (orchestrator + 12 subagents; council removed in DIA-261126-q9r9,
+    // analyzer + conspecter merged into analyst in DIA-261216-tcp2; orchestrator prompt
+    // hoisted to .opencode/oh-my-opencode-slim/orchestrator.md; researcher
     // orchestratorPrompt kept inline).
-    // Composition (updated 2026-12-09, wave-3 routing; prior swaps DIA-260927-s1gd,
+    // Composition (updated 2026-12-16, wave-A consolidation; prior swaps DIA-260927-s1gd,
     // DIA-261022-6vcz, dead-fallback repair DIA-261112-exon, variant fix DIA-261126-zrgj):
     // - Provider invariant: opencode-go-only (no openai/* per DIA-260916-7jek, no opencode/* Zen IDs).
     // - gemini-4-argon removed from architector and ai-auditor (cost/quota); no active Argon traffic.
-    // - DeepSeek primary lanes (orchestrator, openspec-plan, coder, analyzer, designer):
+    // - DeepSeek primary lanes (orchestrator, openspec-plan, coder, analyst, designer):
     //   opencode-go/deepseek-v4.1-flash (variant high) with opencode-go/glm-5.3-flash fallback
     //   (both support variant high; avoids mimo-v2.6-flash no-variant rejection on fallback).
-    // - Volume lanes: memory-manager and conspecter on opencode-go/deepseek-v4.1-flash (variant low);
+    // - Volume lanes: memory-manager on opencode-go/deepseek-v4.1-flash (variant low);
     //   code-navigator and researcher on opencode-go/hy4-flash with NO variant
     //   (hy4-flash declares none|high only, so a "low" rung would be rejected at dispatch);
     //   no secondary fallback on any volume lane.
@@ -116,18 +117,17 @@
         ],
         "mcps": []
       },
-      "analyzer": {
+      "analyst": {
         "model": [
           "opencode-go/deepseek-v4.1-flash",
           "opencode-go/glm-5.3-flash"
         ],
         "variant": "high",
+        "temperature": 0.1,
         "skills": [
           "mermaid-diagramming"
         ],
-        "mcps": [
-          "websearch"
-        ]
+        "mcps": []
       },
       "designer": {
         "model": [
@@ -139,14 +139,6 @@
           "playwright-browser"
         ],
         "mcps": []
-      },
-      "conspecter": {
-        "model": [
-          "opencode-go/deepseek-v4.1-flash"
-        ],
-        "variant": "low",
-        "mcps": [],
-        "temperature": 0.1
       },
       "observer": {
         "model": [
@@ -218,11 +210,8 @@
     "architector": {
       "orchestratorPrompt": "architector - architecture and technical strategy; authors .sdd/<module>/architecture.md (rare: new module or cross-cutting decision)."
     },
-    "conspecter": {
-      "orchestratorPrompt": "conspecter - pure-synthesis conspect authoring from an already-archived sources/ folder; never fetches the network."
-    },
-    "analyzer": {
-      "orchestratorPrompt": "analyzer - multi-method analysis and terminal visualization; writes its report to knowledge/<type><id>-<topic>/."
+    "analyst": {
+      "orchestratorPrompt": "analyst - two mutually exclusive modes via ROLE marker: analyze (multi-method analysis + terminal visualization) or conspect (pure-synthesis MLA conspect from archived sources/); writes only under knowledge/."
     },
     "openspec-plan": {
       "orchestratorPrompt": "openspec-plan - Socratic spec authoring: proposal/design/tasks under openspec/changes/<name>/."

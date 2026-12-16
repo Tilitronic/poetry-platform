@@ -1,6 +1,6 @@
 ---
 name: research-pipeline
-description: Use when orchestrator dispatches standalone research that should produce persistent knowledge artifacts — defines the full researcher → conspecter → memory shelf pipeline. Do not use for quick lookups that don't need persistence.
+description: "Use when orchestrator dispatches standalone research that should produce persistent knowledge artifacts - defines the full researcher -> analyst (ROLE: conspect) -> memory shelf pipeline. Do not use for quick lookups that don't need persistence."
 ---
 
 # Research-to-Persistence Pipeline
@@ -11,10 +11,10 @@ The orchestrator uses this skill when standalone research should produce persist
 ## Workflow Phases
 
 ### Phase 1: ID Pre-Allocation
-Before dispatching `researcher`, run `scripts/allocate-id res <slug>` to obtain a collision-resistant datetime ID (format: res-YYMMDD-<rand4>-<slug>). Pass the returned ID in the dispatch payload: "Write to knowledge/<returned-id>/sources/". Never let the researcher or conspecter self-allocate. Never scan knowledge/ for highest existing IDs — that pattern is retired (DIA-260831-9zq6).
+Before dispatching `researcher`, run `scripts/allocate-id res <slug>` to obtain a collision-resistant datetime ID (format: res-YYMMDD-<rand4>-<slug>). Pass the returned ID in the dispatch payload: "Write to knowledge/<returned-id>/sources/". Never let the researcher or analyst self-allocate. Never scan knowledge/ for highest existing IDs - that pattern is retired (DIA-260831-9zq6).
 
 ### Phase 2: Research + Phase A Source Capture (researcher-owned, D5/D6)
-Dispatch `researcher` with a specific question, scope, the pre-allocated `res<id>`, and output format requirements. The researcher OWNS Phase A source capture: it fetches every source URL ONCE into `knowledge/res<id>-<topic>/sources/` through the typed `fetch-source` tool (the lane has no shell - DIA-260827-ft3z; the tool owns the fallback chain), evaluates each source, and returns structured findings. This single-fetch ownership structurally eliminates the double-fetch defect (no second capture pass by a conspecter).
+Dispatch `researcher` with a specific question, scope, the pre-allocated `res<id>`, and output format requirements. The researcher OWNS Phase A source capture: it fetches every source URL ONCE into `knowledge/res<id>-<topic>/sources/` through the typed `fetch-source` tool (the lane has no shell - DIA-260827-ft3z; the tool owns the fallback chain), evaluates each source, and returns structured findings. This single-fetch ownership structurally eliminates the double-fetch defect (no second capture pass by the analyst in ROLE: conspect).
 
 **Fetch chain (executed inside `fetch-source`, tiers in implementation order):**
 - **Tier 1 - npm registry JSON API (registry.npmjs.org URLs only):** the tool serves the JSON response directly as the archive (richer than HTML, no trafilatura needed)
@@ -56,15 +56,15 @@ If NONE met OR researcher flagged `PERSISTENCE_RECOMMENDED: false` → conspect 
 
 There is no developer-facing KEEP/DELETE decision. Conspect creation is automatic after successful Phase 2.
 
-### Phase 4: Conspect Synthesis (conspecter = pure synthesis, D7)
-Dispatch `conspecter` with:
+### Phase 4: Conspect Synthesis (analyst ROLE: conspect = pure synthesis, D7)
+Dispatch `analyst` with `ROLE: conspect` and:
 1. **The pre-allocated ID + topic** — `knowledge/res<id>-<topic>/` (already created by the researcher's Phase A capture)
-2. **Naming** — the `<id>` was pre-allocated in Phase 1; the conspecter must NOT re-derive it
+2. **Naming** - the `<id>` was pre-allocated in Phase 1; the analyst must NOT re-derive it
 3. **ID verbatim guard** - `scripts/allocate-id` already returns the full ID including the slug (format: res-YYMMDD-XXXX-<slug>). Use the returned ID verbatim as `knowledge/<returned-id>/`. Do NOT append `-<topic>` again. The generic `res<id>-<topic>` form used in this file is a template placeholder only, not a double-suffix instruction.
 
-The conspecter is a PURE SYNTHESIS lane: it reads ONLY the archived sources under `sources/` (NO network fetch — curl/trafilatura/crwl/playwright are revoked), synthesizes the MLA-cited conspect, and reports artifact path; memory-manager registers in memory-shelf. It must cite ONLY sources that pass the researcher's evaluation; excluded sources are listed under Unarchived/Excluded with reason.
+In MODE conspect the analyst is a PURE SYNTHESIS lane: it reads ONLY the archived sources under `sources/` (NO network fetch - curl/trafilatura/crwl/playwright are revoked), synthesizes the MLA-cited conspect, and reports artifact path; memory-manager registers in memory-shelf. It must cite ONLY sources that pass the researcher's evaluation; excluded sources are listed under Unarchived/Excluded with reason.
 
-Wait for conspecter to complete. Verify:
+Wait for analyst (ROLE: conspect) to complete. Verify:
 - `knowledge/res<id>-<topic>/sources/` has .md files
 - `knowledge/res<id>-<topic>/res<id>-<topic>-conspect.md` exists
 - `.source-urls.txt` has all URLs with per-source ratings
@@ -74,12 +74,12 @@ Analysis is BLOCKED until the conspect is verified. There is no mechanical
 trigger on OpenCode 2.3.2: the old plugin-written
 `.opencode/session/analysis-pending.json` marker never fired and its detector
 was deleted (DIA-261204-b5we), so this gate is ORCHESTRATOR DISCIPLINE. Before
-dispatching `analyzer`:
+dispatching `analyst` with `ROLE: analyze`:
 1. Verify the conspect artifacts (sources/, the named conspect file, the
    memory-shelf `shelf.conspects` entry) BY READ - a delegated read lane is
    fine, but the verification result must be read back
-2. Only once those reads confirm the artifacts, dispatch `analyzer` - analysis
-   consumes the conspect, NOT raw findings
+2. Only once those reads confirm the artifacts, dispatch `analyst` with
+   `ROLE: analyze` - analysis consumes the conspect, NOT raw findings
 
 No `*-pending.json` file is written, edited or cleared on any path.
 
@@ -88,9 +88,9 @@ the session, there is no file to edit.
 
 ## Guard Gates
 - **Conspect is automatic** — Phase 3 is a quality gate (auto-proceed), not a developer decision
-- **No orphaned sources** — if conspecter fails, sources/ may exist but no conspect; flag to developer
+- **No orphaned sources** - if analyst (ROLE: conspect) fails, sources/ may exist but no conspect; flag to developer
 - **No duplicate IDs** — IDs are pre-allocated by the orchestrator in Phase 1; always check existing res* directories before assigning
-- **Analysis blocked until verified** - Phase 5 gate; never dispatch analyzer until the orchestrator has verified the conspect artifacts (sources/, named conspect file, shelf entry) BY READ; there is no flag file to wait on or clear
+- **Analysis blocked until verified** - Phase 5 gate; never dispatch analyst (ROLE: analyze) until the orchestrator has verified the conspect artifacts (sources/, named conspect file, shelf entry) BY READ; there is no flag file to wait on or clear
 - **Quick lookups skip this skill** — single-source fact checks, general programming questions, ephemeral findings do not trigger this pipeline
 
 ## Archive-Before-Claim Policy
@@ -104,5 +104,5 @@ the session, there is no file to edit.
 - Phase 1: Orchestrator (ID pre-allocation)
 - Phase 2: `researcher` (owns research + Phase A source capture; writes knowledge/<resid>-<topic>/sources/)
 - Phase 3: Orchestrator (quality check, auto-proceed — no developer decision)
-- Phase 4: `conspecter` (pure synthesis; writes conspect; reports artifact path; memory-manager registers in memory-shelf)
-- Phase 5: Orchestrator verification (delegated read lane if needed) + developer skip option
+- Phase 4: `analyst` with `ROLE: conspect` (pure synthesis; writes conspect; reports artifact path; memory-manager registers in memory-shelf)
+- Phase 5: Orchestrator verification (delegated read lane if needed) + `analyst` with `ROLE: analyze` after the gate + developer skip option

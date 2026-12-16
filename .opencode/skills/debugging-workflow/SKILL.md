@@ -43,7 +43,7 @@ Stage 2 — Isolate Root Cause      (coder + debugging-workflow skill)
   │  - Ranked hypotheses before testing
   │  - Output: narrowed scope (file/function/line)
   ▼
-Stage 3 — Analyze Causality       (analyzer)
+Stage 3 - Analyze Causality       (analyst)
   │  - Apply 5-Whys or Fishbone to findings
   │  - Trace cause-effect chain
   │  - Output: root cause analysis report
@@ -304,7 +304,7 @@ set(CMAKE_LINKER_FLAGS_DEBUG "${CMAKE_LINKER_FLAGS_DEBUG} -fsanitize=address -fs
 1. **Remove all debug code** — breakpoints, dbg!(), temporary logging, debugger statements
 2. **Write a regression test** — it should fail without the fix and pass with it
 3. **Document the root cause** — what was the bug, what was the fix, how was it found
-4. **Notify the analyzer** if the root cause reveals a systemic issue — RCA may prevent future bugs
+4. **Notify the analyst** if the root cause reveals a systemic issue - RCA may prevent future bugs
 
 ## Stage 5: Implement & Verify
 
@@ -321,4 +321,4 @@ Before declaring the fix done:
 1. **Original repro no longer reproduces** — run the Stage 1.5 feedback-loop command and confirm it is now green.
 2. **All `[DEBUG-*]` instrumentation removed** — every tagged log/breakpoint from Stage 2 is gone. Grep for `DEBUG-` to confirm.
 3. **Throwaway prototypes deleted** — harnesses, scratch scripts, and temp files created during debugging are removed (or moved to a clearly-labelled scratch area if genuinely reusable).
-4. **Post-mortem** — write down what would have prevented this bug: a missing test? a missing invariant? a tooling gap? If the root cause reveals a systemic issue, notify analyzer for RCA.
+4. **Post-mortem** - write down what would have prevented this bug: a missing test? a missing invariant? a tooling gap? If the root cause reveals a systemic issue, notify analyst for RCA.

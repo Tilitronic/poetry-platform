@@ -52,7 +52,7 @@
     { "action": "ast_grep_replace", "resource": "*", "effect": "deny" },
     // Read-only AST search (same plugin, same `sg` binary): allowed fleet-wide
     // EXPLICITLY rather than by inherited baseline default. Per-agent denies live
-    // on orchestrator (knows nothing about the codebase) and conspecter (pure synthesis).
+    // on orchestrator (knows nothing about the codebase) and analyst (pure synthesis mode).
     { "action": "ast_grep_search", "resource": "*", "effect": "allow" },
 
     { "action": "shell", "resource": "*", "effect": "allow" },
@@ -315,7 +315,7 @@
         { "action": "subagent", "resource": "*", "effect": "deny" },
         { "action": "subagent", "resource": "coder", "effect": "allow" },
         { "action": "subagent", "resource": "architector", "effect": "allow" },
-        { "action": "subagent", "resource": "analyzer", "effect": "allow" },
+        { "action": "subagent", "resource": "analyst", "effect": "allow" },
         { "action": "subagent", "resource": "reviewer", "effect": "allow" },
         { "action": "subagent", "resource": "designer", "effect": "allow" },
         { "action": "subagent", "resource": "code-navigator", "effect": "allow" },
@@ -324,7 +324,6 @@
         { "action": "subagent", "resource": "memory-manager", "effect": "allow" },
         { "action": "subagent", "resource": "ai-specialist", "effect": "allow" },
         { "action": "subagent", "resource": "ai-auditor", "effect": "allow" },
-        { "action": "subagent", "resource": "conspecter", "effect": "allow" },
         { "action": "subagent", "resource": "openspec-plan", "effect": "allow" },
         { "action": "question", "resource": "*", "effect": "allow" },
         { "action": "todowrite", "resource": "*", "effect": "allow" },
@@ -340,28 +339,29 @@
         { "action": "subagent", "resource": "*", "effect": "deny" }
       ]
     },
-    // analyzer — artifact-producer tier (DIA-057/F3 fix).
-    // Writes analysis reports to knowledge/<type><id>-<topic>/
-    // shelf registration delegated to memory-manager (DIA-143).
-    // shell: deny - this lane has NO shell at all (DIA-260827-ft3z). This is
-    // the closure of the write-scope class, not another narrowing: the
-    // deny-first enum (jq/rg/wc, data-reduce wrapper, fixed-path query_rag.py,
-    // four read-only openspec subcommands) was abandoned rather than extended,
-    // on measured grounds recorded in
-    // .opencode/learnings/external-patterns/2026-11-01-permission-pattern-semantics-and-three-analyzer-map-defects.md.
-    // edit scoped to output dirs only; subagent dispatch denied.
-    "analyzer": {
+    // analyst - merged analyzer + conspecter knowledge specialist (Wave A,
+    // DIA-261216-tcp2). Two mutually exclusive modes selected by ROLE marker:
+    // analyze (reports) and conspect (pure-synthesis MLA conspects). Writes
+    // only under knowledge/<type><id>-<topic>/; shelf registration delegated
+    // to memory-manager (DIA-143 sole-writer).
+    // Permissions are deny-first: edit denied globally then knowledge/* allowed;
+    // shell denied outright (DIA-260827-ft3z); every network/retrieval surface
+    // (webfetch, websearch, fetch-source, context7_*, gh_grep_*) and
+    // ast_grep_search/subagent denied mechanically.
+    "analyst": {
       "mode": "subagent",
       "color": "#14B8A6",
       "permissions": [
         { "action": "edit", "resource": "*", "effect": "deny" },
         { "action": "edit", "resource": "knowledge/*", "effect": "allow" },
-        // DIA-260827-ft3z: shell is denied OUTRIGHT - zero allow rules, so the
-        // lane cannot run jq, rg, wc, scripts/data-reduce.sh or
-        // any openspec subcommand. The old deny-first object and its ordering
-        // rules left with the allowlist.
         { "action": "shell", "resource": "*", "effect": "deny" },
-        { "action": "subagent", "resource": "*", "effect": "deny" }
+        { "action": "subagent", "resource": "*", "effect": "deny" },
+        { "action": "webfetch", "resource": "*", "effect": "deny" },
+        { "action": "websearch", "resource": "*", "effect": "deny" },
+        { "action": "fetch-source", "resource": "*", "effect": "deny" },
+        { "action": "ast_grep_search", "resource": "*", "effect": "deny" },
+        { "action": "context7_*", "resource": "*", "effect": "deny" },
+        { "action": "gh_grep_*", "resource": "*", "effect": "deny" }
       ]
     },
     "reviewer": {
@@ -372,7 +372,7 @@
         { "action": "subagent", "resource": "*", "effect": "deny" }
       ]
     },
-    // coder deliberately has minimal permission restrictions (unlike architector/analyzer/
+    // coder deliberately has minimal permission restrictions (unlike architector/analyst/
     // reviewer). It is the implementer: it must edit files and run shell (dev build, lint,
     // tests). Denying either breaks its core function.
     // coder does NOT dispatch: delegation is the orchestrator's monopoly (DIA-261006-ldfs).
@@ -541,7 +541,8 @@
         { "action": "edit", "resource": "knowledge/*", "effect": "allow" },
         { "action": "edit", "resource": ".opencode/oh-my-opencode-slim/knowledge/*", "effect": "allow" },
         { "action": "shell", "resource": "*", "effect": "deny" },
-        { "action": "subagent", "resource": "*", "effect": "deny" }
+        { "action": "subagent", "resource": "*", "effect": "deny" },
+        { "action": "webfetch", "resource": "*", "effect": "deny" }
       ]
     },
     // designer - DIA-261006-ldfs closed task; DIA-260827-ft3z design D6
@@ -593,29 +594,6 @@
         { "action": "shell", "resource": "git show *", "effect": "allow" },
         { "action": "shell", "resource": "git status *", "effect": "allow" },
         { "action": "shell", "resource": "bash scripts/validate-memory-shelf.sh *", "effect": "allow" },
-        { "action": "subagent", "resource": "*", "effect": "deny" }
-      ]
-    },
-    // conspecter - pure-synthesis conspect authoring (DIA-135 D7).
-    // Artifact-producer tier (practice-protected.md sec 6): reads ONLY the
-    // sources researcher archived under knowledge/ (D5), writes the MLA-cited
-    // conspect, and reports the artifact path. Shelf registration is DELEGATED
-    // to memory-manager - the SOLE memory-shelf writer (DIA-143 invariant);
-    // the conspecter never writes .opencode/memory-shelf.yaml (edit =
-    // knowledge/* only). All network fetch tooling revoked: shell flat deny (no
-    // curl/wget/trafilatura/crwl), webfetch deny. Never modifies source files
-    // beyond the conspect.
-    "conspecter": {
-      "mode": "subagent",
-      "color": "#8B5CF6",
-      "permissions": [
-        { "action": "edit", "resource": "*", "effect": "deny" },
-        { "action": "edit", "resource": "knowledge/*", "effect": "allow" },
-        { "action": "shell", "resource": "*", "effect": "deny" },
-        { "action": "webfetch", "resource": "*", "effect": "deny" },
-        // DIA-261006-ldfs: agent deny beats the global `ast_grep_search: allow` —
-        // pure synthesis of already-archived sources/, no search step in the workflow.
-        { "action": "ast_grep_search", "resource": "*", "effect": "deny" },
         { "action": "subagent", "resource": "*", "effect": "deny" }
       ]
     },

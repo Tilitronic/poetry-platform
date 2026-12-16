@@ -14,16 +14,28 @@
 # surviving filename is kept because the Makefile wiring, inventory and docs
 # address it by name.
 #
+# DIA-261216-tcp2 Wave A: analyzer and conspecter merged into the two-mode
+# analyst lane, so both contract blocks now live in .opencode/agents/analyst.md.
+# The contract payload fields keep their original agent labels (analyzer /
+# conspecter) as the stable schema ids. The validator also requires both mode
+# markers (ROLE: analyze and ROLE: conspect) and scans knowledge artifacts for
+# contract separation: every knowledge/ana*/*-report.md must carry
+# ANALYZER-OUTPUT-CONTRACT and must not carry CONSPECTER-OUTPUT-CONTRACT;
+# every knowledge/res*/*-conspect.md must carry CONSPECTER-OUTPUT-CONTRACT and
+# must not carry ANALYZER-OUTPUT-CONTRACT.
+#
 # Contract under test:
-#   .opencode/agents/analyzer.md MUST carry an <!-- ANALYZER-OUTPUT-CONTRACT
+#   .opencode/agents/analyst.md MUST carry an <!-- ANALYZER-OUTPUT-CONTRACT
 #     --> block with fields: schema-version: 1.0, agent: analyzer, claim-type,
 #     evidence-source, confidence (value one of High|Medium|Low),
 #     shelf-registration (references memory-shelf.yaml shelf.analyses).
-#   .opencode/agents/conspecter.md MUST carry an <!-- CONSPECTER-OUTPUT-CONTRACT
+#   .opencode/agents/analyst.md MUST carry an <!-- CONSPECTER-OUTPUT-CONTRACT
 #     --> block with fields: schema-version: 1.0, agent: conspecter,
 #     phase-a-source-count (non-negative integer), phase-a-failures
 #     (non-negative integer), shelf-registration (references memory-shelf.yaml
 #     shelf.conspects).
+#   .opencode/agents/analyst.md MUST contain both literal mode markers
+#     `ROLE: analyze` and `ROLE: conspect`.
 #   .opencode/oh-my-opencode-slim/reviewer.md MUST carry:
 #     1. A `## Falsification` heading.
 #     2. It appears AFTER `## Spec` and BEFORE `## Summary` (line-order).
@@ -35,13 +47,13 @@
 # stdout.
 #
 # Exit codes: 0 all checks pass, 1 HARD failure (missing field / invalid value
-# / missing or misplaced heading / missing body content), 2 INFRA error
-# (an agent or reviewer file is missing).
+# / missing or misplaced heading / missing body content / missing marker /
+# contaminated knowledge artifact), 2 INFRA error (an agent or reviewer file is
+# missing).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-ANALYZER_MD="$ROOT/.opencode/agents/analyzer.md"
-CONSPECTER_MD="$ROOT/.opencode/agents/conspecter.md"
+ANALYST_MD="$ROOT/.opencode/agents/analyst.md"
 REVIEWER_MD="$ROOT/.opencode/oh-my-opencode-slim/reviewer.md"
 
 passed=0
@@ -58,12 +70,10 @@ warnings=0
 # missing the FIRST diagnostic is still the agent-file one, as it was when the
 # two scripts were separate.
 # ---------------------------------------------------------------------------
-for src in "$ANALYZER_MD" "$CONSPECTER_MD"; do
-  if [ ! -f "$src" ]; then
-    echo "FAIL: missing agent file $src" >&2
-    exit 2
-  fi
-done
+if [ ! -f "$ANALYST_MD" ]; then
+  echo "FAIL: missing agent file $ANALYST_MD" >&2
+  exit 2
+fi
 if [ ! -f "$REVIEWER_MD" ]; then
   echo "FAIL: missing reviewer config file $REVIEWER_MD" >&2
   exit 2
@@ -163,31 +173,31 @@ fi
 # ---------------------------------------------------------------------------
 # M1: analyzer output contract.
 # ---------------------------------------------------------------------------
-m1_block="$(extract_block "$ANALYZER_MD" '<!-- ANALYZER-OUTPUT-CONTRACT')"
+m1_block="$(extract_block "$ANALYST_MD" '<!-- ANALYZER-OUTPUT-CONTRACT')"
 if [ -z "$m1_block" ]; then
-  echo "FAIL: M1: no <!-- ANALYZER-OUTPUT-CONTRACT ... --> block found in $ANALYZER_MD" >&2
+  echo "FAIL: M1: no <!-- ANALYZER-OUTPUT-CONTRACT ... --> block found in $ANALYST_MD" >&2
   failed=$((failed + 1))
 else
   m1_failed=0
   for field in schema-version agent claim-type evidence-source confidence shelf-registration; do
     if [ -z "$(field_value "$m1_block" "$field")" ]; then
-      echo "FAIL: M1: missing field '$field' in ANALYZER-OUTPUT-CONTRACT block ($ANALYZER_MD)" >&2
+      echo "FAIL: M1: missing field '$field' in ANALYZER-OUTPUT-CONTRACT block ($ANALYST_MD)" >&2
       m1_failed=1
     fi
   done
   if [ -n "$(field_value "$m1_block" 'schema-version')" ] && [ "$(field_value "$m1_block" 'schema-version')" != "1.0" ]; then
-    echo "FAIL: M1: schema-version must be 1.0, got '$(field_value "$m1_block" 'schema-version')' ($ANALYZER_MD)" >&2
+    echo "FAIL: M1: schema-version must be 1.0, got '$(field_value "$m1_block" 'schema-version')' ($ANALYST_MD)" >&2
     m1_failed=1
   fi
   if [ -n "$(field_value "$m1_block" 'agent')" ] && [ "$(field_value "$m1_block" 'agent')" != "analyzer" ]; then
-    echo "FAIL: M1: agent must be 'analyzer', got '$(field_value "$m1_block" 'agent')' ($ANALYZER_MD)" >&2
+    echo "FAIL: M1: agent must be 'analyzer', got '$(field_value "$m1_block" 'agent')' ($ANALYST_MD)" >&2
     m1_failed=1
   fi
   m1_conf="$(field_value "$m1_block" 'confidence')"
   case "$m1_conf" in
     High | Medium | Low) : ;;
     *)
-      echo "FAIL: M1: confidence must be one of High|Medium|Low, got '${m1_conf:-<missing>}' ($ANALYZER_MD)" >&2
+      echo "FAIL: M1: confidence must be one of High|Medium|Low, got '${m1_conf:-<missing>}' ($ANALYST_MD)" >&2
       m1_failed=1
       ;;
   esac
@@ -195,16 +205,16 @@ else
   if [ -z "$m1_shelf" ]; then
     : # field already reported missing above
   elif ! printf '%s\n' "$m1_shelf" | grep -q 'memory-shelf.yaml'; then
-    echo "FAIL: M1: shelf-registration must reference .opencode/memory-shelf.yaml, got '$m1_shelf' ($ANALYZER_MD)" >&2
+    echo "FAIL: M1: shelf-registration must reference .opencode/memory-shelf.yaml, got '$m1_shelf' ($ANALYST_MD)" >&2
     m1_failed=1
   elif ! printf '%s\n' "$m1_shelf" | grep -q 'shelf.analyses'; then
-    echo "FAIL: M1: shelf-registration must reference shelf.analyses, got '$m1_shelf' ($ANALYZER_MD)" >&2
+    echo "FAIL: M1: shelf-registration must reference shelf.analyses, got '$m1_shelf' ($ANALYST_MD)" >&2
     m1_failed=1
   fi
   if [ "$m1_failed" -eq 1 ]; then
     failed=$((failed + 1))
   else
-    echo "ok: M1 analyzer output-contract block valid ($ANALYZER_MD)"
+    echo "ok: M1 analyzer output-contract block valid ($ANALYST_MD)"
     passed=$((passed + 1))
   fi
 fi
@@ -212,30 +222,30 @@ fi
 # ---------------------------------------------------------------------------
 # M2: conspecter output contract.
 # ---------------------------------------------------------------------------
-m2_block="$(extract_block "$CONSPECTER_MD" '<!-- CONSPECTER-OUTPUT-CONTRACT')"
+m2_block="$(extract_block "$ANALYST_MD" '<!-- CONSPECTER-OUTPUT-CONTRACT')"
 if [ -z "$m2_block" ]; then
-  echo "FAIL: M2: no <!-- CONSPECTER-OUTPUT-CONTRACT ... --> block found in $CONSPECTER_MD" >&2
+  echo "FAIL: M2: no <!-- CONSPECTER-OUTPUT-CONTRACT ... --> block found in $ANALYST_MD" >&2
   failed=$((failed + 1))
 else
   m2_failed=0
   for field in schema-version agent phase-a-source-count phase-a-failures shelf-registration; do
     if [ -z "$(field_value "$m2_block" "$field")" ]; then
-      echo "FAIL: M2: missing field '$field' in CONSPECTER-OUTPUT-CONTRACT block ($CONSPECTER_MD)" >&2
+      echo "FAIL: M2: missing field '$field' in CONSPECTER-OUTPUT-CONTRACT block ($ANALYST_MD)" >&2
       m2_failed=1
     fi
   done
   if [ -n "$(field_value "$m2_block" 'schema-version')" ] && [ "$(field_value "$m2_block" 'schema-version')" != "1.0" ]; then
-    echo "FAIL: M2: schema-version must be 1.0, got '$(field_value "$m2_block" 'schema-version')' ($CONSPECTER_MD)" >&2
+    echo "FAIL: M2: schema-version must be 1.0, got '$(field_value "$m2_block" 'schema-version')' ($ANALYST_MD)" >&2
     m2_failed=1
   fi
   if [ -n "$(field_value "$m2_block" 'agent')" ] && [ "$(field_value "$m2_block" 'agent')" != "conspecter" ]; then
-    echo "FAIL: M2: agent must be 'conspecter', got '$(field_value "$m2_block" 'agent')' ($CONSPECTER_MD)" >&2
+    echo "FAIL: M2: agent must be 'conspecter', got '$(field_value "$m2_block" 'agent')' ($ANALYST_MD)" >&2
     m2_failed=1
   fi
   for field in phase-a-source-count phase-a-failures; do
     m2_val="$(field_value "$m2_block" "$field")"
     if [ -n "$m2_val" ] && ! is_nonneg_int "$m2_val"; then
-      echo "FAIL: M2: $field must be a non-negative integer, got '$m2_val' ($CONSPECTER_MD)" >&2
+      echo "FAIL: M2: $field must be a non-negative integer, got '$m2_val' ($ANALYST_MD)" >&2
       m2_failed=1
     fi
   done
@@ -243,18 +253,80 @@ else
   if [ -z "$m2_shelf" ]; then
     : # field already reported missing above
   elif ! printf '%s\n' "$m2_shelf" | grep -q 'memory-shelf.yaml'; then
-    echo "FAIL: M2: shelf-registration must reference .opencode/memory-shelf.yaml, got '$m2_shelf' ($CONSPECTER_MD)" >&2
+    echo "FAIL: M2: shelf-registration must reference .opencode/memory-shelf.yaml, got '$m2_shelf' ($ANALYST_MD)" >&2
     m2_failed=1
   elif ! printf '%s\n' "$m2_shelf" | grep -q 'shelf.conspects'; then
-    echo "FAIL: M2: shelf-registration must reference shelf.conspects, got '$m2_shelf' ($CONSPECTER_MD)" >&2
+    echo "FAIL: M2: shelf-registration must reference shelf.conspects, got '$m2_shelf' ($ANALYST_MD)" >&2
     m2_failed=1
   fi
   if [ "$m2_failed" -eq 1 ]; then
     failed=$((failed + 1))
   else
-    echo "ok: M2 conspecter output-contract block valid ($CONSPECTER_MD)"
+    echo "ok: M2 conspecter output-contract block valid ($ANALYST_MD)"
     passed=$((passed + 1))
   fi
+fi
+
+# ---------------------------------------------------------------------------
+# Mode markers in the merged analyst document (DIA-261216-tcp2): both literal
+# markers must be present so a dispatch can select analyze or conspect mode.
+# ---------------------------------------------------------------------------
+mode_failed=0
+if ! grep -qF -- 'ROLE: analyze' "$ANALYST_MD"; then
+  echo "FAIL: analyst document must contain the literal mode marker ROLE: analyze ($ANALYST_MD)" >&2
+  mode_failed=1
+fi
+if ! grep -qF -- 'ROLE: conspect' "$ANALYST_MD"; then
+  echo "FAIL: analyst document must contain the literal mode marker ROLE: conspect ($ANALYST_MD)" >&2
+  mode_failed=1
+fi
+if [ "$mode_failed" -eq 1 ]; then
+  failed=$((failed + 1))
+else
+  echo "ok: analyst mode markers ROLE: analyze and ROLE: conspect present ($ANALYST_MD)"
+  passed=$((passed + 1))
+fi
+
+# ---------------------------------------------------------------------------
+# Strict knowledge-artifact contract separation scan (DIA-261216-tcp2):
+#   - every knowledge/ana*/*-report.md carries ANALYZER-OUTPUT-CONTRACT and
+#     must NOT carry CONSPECTER-OUTPUT-CONTRACT
+#   - every knowledge/res*/*-conspect.md carries CONSPECTER-OUTPUT-CONTRACT
+#     and must NOT carry ANALYZER-OUTPUT-CONTRACT
+# A missing marker or cross-contamination is a HARD failure.
+# ---------------------------------------------------------------------------
+shopt -s nullglob
+artifact_failed=0
+artifact_count=0
+for report in "$ROOT"/knowledge/ana*/*-report.md; do
+  artifact_count=$((artifact_count + 1))
+  rel="${report#"$ROOT"/}"
+  if ! grep -qF -- 'ANALYZER-OUTPUT-CONTRACT' "$report"; then
+    echo "FAIL: analysis report missing ANALYZER-OUTPUT-CONTRACT: $rel" >&2
+    artifact_failed=1
+  fi
+  if grep -qF -- 'CONSPECTER-OUTPUT-CONTRACT' "$report"; then
+    echo "FAIL: analysis report contaminated with CONSPECTER-OUTPUT-CONTRACT: $rel" >&2
+    artifact_failed=1
+  fi
+done
+for conspect in "$ROOT"/knowledge/res*/*-conspect.md; do
+  artifact_count=$((artifact_count + 1))
+  rel="${conspect#"$ROOT"/}"
+  if ! grep -qF -- 'CONSPECTER-OUTPUT-CONTRACT' "$conspect"; then
+    echo "FAIL: conspect missing CONSPECTER-OUTPUT-CONTRACT: $rel" >&2
+    artifact_failed=1
+  fi
+  if grep -qF -- 'ANALYZER-OUTPUT-CONTRACT' "$conspect"; then
+    echo "FAIL: conspect contaminated with ANALYZER-OUTPUT-CONTRACT: $rel" >&2
+    artifact_failed=1
+  fi
+done
+if [ "$artifact_failed" -eq 1 ]; then
+  failed=$((failed + 1))
+else
+  echo "ok: knowledge artifact contract separation scan ($artifact_count artifacts)"
+  passed=$((passed + 1))
 fi
 
 echo "$passed passed, $failed failed, $warnings warnings"

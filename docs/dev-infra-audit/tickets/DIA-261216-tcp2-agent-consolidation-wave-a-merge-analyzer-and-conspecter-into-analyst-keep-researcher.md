@@ -36,16 +36,121 @@ evidence: []
 
 ## Description
 
-<To be filled at creation time: what is wrong / what to build, with exact
-files and line references where known.>
+Agent-Consolidation Wave A (branch refactor/consolidate-research-analyst):
+merge the retired analyzer and conspecter lanes into one two-mode analyst lane.
+
+- `.opencode/agents/analyst.md` carries mutually exclusive modes via literal
+  `ROLE: analyze` (MODE 1 reports + terminal visualization, M1 contract
+  `agent: analyzer`, shelf.analyses) and `ROLE: conspect` (MODE 2 pure
+  synthesis, guard gate on sources/ + .source-urls.txt, M2 contract
+  `agent: conspecter`, shelf.conspects), mode error handling, ACTIVE_MODE
+  reporting, deny-first tool/permission ground truth, naming/shelf invariants.
+- `.opencode/agents/analyzer.md` and `.opencode/agents/conspecter.md` deleted.
+- `.opencode/agents/researcher.md` updated to the Wave A contract (external
+  lookup via context7/gh_grep/websearch, ai-assist-sources.yaml curation,
+  Phase A single-fetch capture through fetch-source into
+  knowledge/res<id>-<topic>/sources/ + .source-urls.txt, ACTIVE_MODE: research,
+  PERSISTENCE_RECOMMENDED, boundaries).
+- `.opencode/opencode.jsonc`: single `analyst` agent with deny-first edit
+  (`*` deny then `knowledge/*` allow) and mechanical denies for shell,
+  subagent, webfetch, websearch, fetch-source, ast*grep_search, context7*_,
+  gh*grep*_; orchestrator subagent allow list swaps to analyst; researcher
+  gains webfetch deny while keeping fetch-source allow and edit allows.
+- `.opencode/oh-my-opencode-slim.jsonc`: one `analyst` seat per EBDV V1
+  (deepseek-v4.1-flash variant high + glm-5.3-flash fallback, temperature 0.1,
+  mermaid-diagramming, mcps: []); active agent count 14 -> 13; one short
+  analyst routing string; researcher seat/MCPs unchanged.
+- Lockstep surfaces updated: AGENTS.md section 9, orchestrator.md,
+  orchestrator_append.md, research-pipeline skill, other live skills/docs,
+  knowledge/model-registry.yaml, delegation-observer NO_TICKET_REQUIRED_LANES,
+  jsonc-parse G3.6 positive invariant, validate-reviewer-sections.sh retarget +
+  mode-marker check + strict knowledge artifact separation scan.
 
 ## Verification
 
-<Acceptance criteria as checkboxes - how to prove the ticket is done.>
+- [x] `.opencode/agents/analyst.md` exists with both mode markers and both
+      output-contract blocks; old agent definitions removed; researcher remains.
+- [x] Runtime config: analyst mechanical network denial and knowledge-only edit
+      scope; orchestrator subagent allows analyst + researcher only; researcher
+      denies edit/shell/subagent/webfetch catch-alls and keeps fetch-source allow.
+- [x] OMO preset: analyst seat with mcps: []; analyzer/conspecter seats and
+      routing entries removed; researcher MCP seat unchanged.
+- [x] AGENTS.md section 9 lockstep; validate-agent-names green (22 passed).
+- [x] Plugin lane-gating tests green (analyst exempt; retired names fail
+      closed); full bun plugin suite 256 pass / 0 fail.
+- [x] scripts/**tests**/validate-reviewer-sections.bats 4/4 green;
+      batch-d-infra.test.mjs 63/63 green; test-config-wiring.bats 65/65 green.
+- [x] openspec validate --all --strict 60 passed / 0 failed.
+- [x] pnpm typecheck --force 6/6 successful; pnpm verify:format clean.
+- [x] scripts/tickets rollup --check exit 0.
+- [ ] Full `make test-config` green is blocked by the strict knowledge
+      artifact scan finding 8 pre-existing historical artifacts (see Fix / UPDATE
+      block); all other test-config recipe steps pass.
 
 ## Fix
 
-> To be filled at fix time.
+UPDATE block (2026-12-16, DIA-261216-tcp2):
+
+EBDV decision - OMO analyst seat (Wave A):
+
+- Chosen V1 (recommended): single `analyst` seat inheriting the analyzer
+  primary `opencode-go/deepseek-v4.1-flash` at variant high with
+  `opencode-go/glm-5.3-flash` fallback, temperature 0.1 (from the conspecter
+  seat), skill `mermaid-diagramming`, and `mcps: []`. Because analyze mode
+  needs variant-high reasoning and the Mermaid skill, while conspect mode
+  pays a negligible delta on the same seat; no new model IDs.
+- Rejected V2: single seat on variant low with temperature 0.1 and no Mermaid
+  skill; weaker analysis output on the analyze mode.
+- Rejected V0: keep three lanes (analyzer + conspecter + researcher); fails
+  the consolidation campaign goal and duplicates the no-network synthesis
+  surface.
+
+Other decisions:
+
+- Strict artifact validation chosen because the Wave A brief requires an
+  explicit cross-contamination check: each knowledge/ana*/*-report.md must
+  carry only ANALYZER-OUTPUT-CONTRACT and each knowledge/res*/*-conspect.md
+  must carry only CONSPECTER-OUTPUT-CONTRACT.
+- Websearch capability narrowing on analyst ratified per brief: analyst has
+  no network retrieval (websearch MCP dropped, all network tools denied);
+  researcher remains the sole external-lookup lane and keeps its
+  websearch/context7/gh_grep MCP seat.
+
+Implementation evidence:
+
+- make test-config: FAIL at scripts/validate-reviewer-sections.sh exit 1
+  after 4 passed / 1 failed; all earlier steps (test-interview, test-skills
+  22/0, validate-opencode-config 12 in-scope agents, check-omo-version-sync,
+  validate-agent-names 22/0) passed. Failure output lists 8 pre-existing
+  knowledge artifacts:
+  - missing ANALYZER-OUTPUT-CONTRACT (3):
+    knowledge/ana-260831-6w4y-full-repository-four-lane-reaudit/ana-260831-6w4y-full-repository-four-lane-reaudit-report.md
+    knowledge/ana007-session-log-silencing/ana007-session-log-silencing-report.md
+    knowledge/ana011-parallel-sessions-coordination/ana011-parallel-sessions-coordination-report.md
+  - contaminated with CONSPECTER-OUTPUT-CONTRACT (1):
+    knowledge/ana-260929-lw7b-knowledge-lane-trio-argument-c/ana-260929-lw7b-knowledge-lane-trio-argument-c-report.md
+    (prose mention in a list of contracts, no actual conspect contract block)
+  - missing CONSPECTER-OUTPUT-CONTRACT (4):
+    knowledge/res002-silent-session-logging/res002-silent-session-logging-conspect.md
+    knowledge/res004-tool-enumeration/res004-tool-enumeration-conspect.md
+    knowledge/res008-source-archival-fallbacks/res008-source-archival-fallbacks-conspect.md
+    knowledge/res012-scientific-methodology/res012-scientific-methodology-conspect.md
+    Recommendation: do NOT weaken the strict scan and do not mass-edit history
+    silently; developer decision needed on whether to backfill contract headers
+    into the 7 historical artifacts and reword the 1 prose mention, or add an
+    explicit grandfathering policy. (Brief allows minimal fix only when <=3
+    artifacts; 8 > 3 so this is escalated as a BLOCKER.)
+- Other gates: batch-d-infra.test.mjs 63 pass / 0 fail; plugin bun suite 256
+  pass / 0 fail; validate-reviewer-sections.bats 4/4; test-config-wiring.bats
+  65/65; openspec validate --all --strict 60 passed / 0 failed; pnpm
+  typecheck --force 6/6; pnpm verify:format clean; tickets rollup --check
+  exit 0.
+- Live probes: `opencode debug agents` lists 13 active custom agents
+  (analyst/researcher present; analyzer/conspecter absent); effective
+  permissions resolve analyst webfetch/websearch/fetch-source/shell/subagent/
+  ast_grep_search/context7_x/gh_grep_x = deny; researcher keeps fetch-source
+  and MCP retrieval allows; `opencode debug config` resolves the merged
+  project config with analyst only.
 
 ## Re-verify
 
