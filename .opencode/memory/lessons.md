@@ -3807,3 +3807,24 @@ Two independent lanes of the agent-role consolidation study hit the same methodo
 - Facts at the end of this cutover: after the disabled-agent skip the audit reports 340 -> 245 WARN lines, 14 agents audited, 0 HARD. The remaining 245 are per-tool `default=allow` rows for LIVE agents (tools covered only by the base policy); the five disabled built-ins accounted for exactly 95 rows (19 each).
 - Rule: a future "make the warnings go away" task must not blanket-deny live agents to silence them. A WARN here is a statement about default-allow coverage, not a defect count, and blanket denies would change real runtime behaviour to move a number.
 - Cross-reference: scripts/audit-agent-tool-coverage.sh, L20261210-exon-001.
+
+## L20261216-igip-001 - scan-staged-secrets guard design lessons (DIA-261126-igip, 2026-12-16)
+
+Review findings, each now backed by a test in `scripts/__tests__/scan-staged-secrets.bats`:
+
+- The diff parser must reset per-file state on `diff --git` OUTSIDE any hunk guard. Otherwise a deletion-first multi-file diff (its `+++ /dev/null` blanks the path) swallows the state and silences every later file's added lines (scripts/scan-staged-secrets.sh:210-226).
+- `git diff` inside process substitution swallows its exit status under `set -euo pipefail`; capture the output with an explicit status check (`patch="$(git diff ...)" || fail`) so a failed read fails closed instead of passing.
+- `git diff --name-status` C-quotes exotic paths; use `-z` NUL-delimited fields instead of parsing quoted text.
+- The guard must not block its own test fixtures (construct literal payloads at runtime inside the test) and must not block documentation prose that contains a key name plus `=` plus a backticked path.
+- The template allowlist must agree with `.gitignore` negations (`!.env.example`/`.env.sample`/`.env.template`), and a tracked non-secret `*.env` file (scripts/lsp-versions.env) needs an explicit allow-path honoured on BOTH sides of a rename.
+
+## L20261216-igip-002 - ledger closing discipline: repo-verifiable evidence and honest residuals (DIA-261126-igip, 2026-12-16)
+
+- Closing evidence must be repo-verifiable: a commit SHA, a `path:line` pointer, or an ADR/ticket pointer. Claims that only exist in a closed session record do not close a ticket.
+- A ticket that looks obsolete can still carry honest residuals (CI absent, ADR note missing, fetch output unrecorded). Keep it OPEN with a dated re-audit block recording what was verified and what remains, rather than force-closing it.
+- `scripts/tickets update` is the sanctioned mutation path for ticket frontmatter; do not hand-edit status/evidence.
+- `scripts/tickets rollup --check` exits 0 even when per-ticket README rows are stale; see the existing repo.md entry (2026-12-10, DIA-261112-exon) for the rollup fact itself.
+
+## L20261216-igip-003 - escalate at the 2-cycle re-review cap (DIA-261126-igip, 2026-12-16)
+
+- When a re-review hits the 2-cycle cap with an open Major, escalate to the developer with concrete options instead of looping silently. The developer may authorise one extra targeted cycle; that authorisation is a decision, not a default.
