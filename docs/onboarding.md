@@ -264,3 +264,5 @@ poetry-platform/
 ---
 
 _Last updated: December 2026_
+
+Operational map: [OpenCode infrastructure](dev-infra-audit/opencode-infrastructure.md).

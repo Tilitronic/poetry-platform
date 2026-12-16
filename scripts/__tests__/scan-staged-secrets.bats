@@ -290,6 +290,49 @@ run_scanner_in() {
   assert_output_not_contains "$anthropic"
 }
 
+@test "scan-staged-secrets: blocks sk- provider tokens after ERE-safe left boundaries" {
+  local repo payload
+  repo="$(scan_repo)"
+  payload="sk-$(printf 'c%.0s' {1..24})"
+  mkdir -p "$repo/sk-boundary"
+  printf '%s\n' "$payload" > "$repo/sk-boundary/start.txt"
+  printf 'OPENAI=%s\n' "$payload" > "$repo/sk-boundary/equals.txt"
+  printf 'OPENAI="%s"\n' "$payload" > "$repo/sk-boundary/double-quote.txt"
+  printf "OPENAI='%s'\n" "$payload" > "$repo/sk-boundary/single-quote.txt"
+  printf 'Authorization: Bearer %s\n' "$payload" > "$repo/sk-boundary/bearer.txt"
+  git -C "$repo" add sk-boundary
+
+  run_scanner_in "$repo"
+
+  assert_status 1
+  assert_output_contains "SECRET"
+  assert_output_contains "sk-boundary/start.txt:1"
+  assert_output_contains "sk-boundary/equals.txt:1"
+  assert_output_contains "sk-boundary/double-quote.txt:1"
+  assert_output_contains "sk-boundary/single-quote.txt:1"
+  assert_output_contains "sk-boundary/bearer.txt:1"
+  assert_output_not_contains "$payload"
+}
+
+@test "scan-staged-secrets: ignores sk- inside task-/ask-/risk- and -sk- kebab slugs" {
+  local repo
+  repo="$(scan_repo)"
+  mkdir -p "$repo/docs"
+  cat > "$repo/docs/slugs.md" <<'SLUGS'
+task-idempotency-reservation-after-failed-dispatch
+ask-resolve-non-fatally-empty-envelope
+risk-assessment-documentation-bundle
+scope-sk-abcdefghijklmnopqrstuvwxyz
+| DIA-260825-lro1 | Release task idempotency reservation | [DIA-260825-lro1-release-task-idempotency-reservation-after-failed-dispatch.md](DIA-260825-lro1-release-task-idempotency-reservation-after-failed-dispatch.md) |
+SLUGS
+  git -C "$repo" add docs/slugs.md
+
+  run_scanner_in "$repo"
+
+  assert_status 0
+  assert_output_not_contains "SECRET"
+}
+
 @test "scan-staged-secrets: blocks a private key header without echoing it" {
   local repo payload
   repo="$(scan_repo)"

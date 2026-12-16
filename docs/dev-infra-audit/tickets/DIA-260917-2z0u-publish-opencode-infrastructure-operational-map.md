@@ -6,7 +6,7 @@ id: DIA-260917-2z0u
 title: "publish opencode infrastructure operational map"
 area: scripts
 severity: Medium
-status: OPEN
+status: CLOSED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: ""
 gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
@@ -17,7 +17,7 @@ discovered: 2026-09-17
 source: inventory
 date: 2026-09-17
 created: 2026-09-17
-updated: 2026-09-17
+updated: 2026-12-16
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -30,7 +30,9 @@ attempts: 0
 lease_expires_at: "" # ISO-8601; set on DISPATCHED, cleared on COMPLETE
 files_touched: []
 artifacts: []
-evidence: []
+evidence:
+
+- docs/onboarding.md links docs/dev-infra-audit/opencode-infrastructure.md; V2 map update commit 90006f5f; freshness header Updated 2026-12-14; make test-config exit 0
 
 ---
 

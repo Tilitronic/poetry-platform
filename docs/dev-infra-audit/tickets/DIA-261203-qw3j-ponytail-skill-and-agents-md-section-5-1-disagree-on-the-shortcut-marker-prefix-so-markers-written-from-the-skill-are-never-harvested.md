@@ -6,7 +6,7 @@ id: DIA-261203-qw3j
 title: "Ponytail skill and AGENTS.md section 5.1 disagree on the shortcut-marker prefix, so markers written from the skill are never harvested"
 area: scripts
 severity: Medium
-status: OPEN
+status: CLOSED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: ""
 gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
@@ -17,7 +17,7 @@ discovered: 2026-12-03
 source: inventory
 date: 2026-12-03
 created: 2026-12-03
-updated: 2026-12-03
+updated: 2026-12-16
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -30,7 +30,9 @@ attempts: 0
 lease_expires_at: "" # ISO-8601; set on DISPATCHED, cleared on COMPLETE
 files_touched: []
 artifacts: []
-evidence: []
+evidence:
+
+- commits 56d24696 2db1b6dc 214c3dd2; scripts/tickets evidence/rollup fixes; budget-gate merge fail-closed fix; PONYTAIL-DEBT refresh; tickets and budget-gate bats pass; make test-config exit 0
 
 ---
 

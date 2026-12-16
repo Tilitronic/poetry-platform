@@ -377,6 +377,65 @@ setup_prehistory_repo() {
   assert_output_contains "scope refactor backed"
 }
 
+@test "range: merge commit diff against first parent is evaluated, not fast-pathed" {
+  tree="$(setup_budget_repo)"
+  git -C "$tree" checkout -q -b side
+  seq 1 15 > "$tree/plug/lib/util.ts"
+  git -C "$tree" add plug/lib/util.ts
+  git -C "$tree" commit -q -m "side growth" -m "Budget-Scope: feature"
+  git -C "$tree" checkout -q main
+  git -C "$tree" merge --no-ff -q -m "merge side" -m "Budget-Scope: refactor" side
+  budget_run_range "$tree" "$(git -C "$tree" rev-list --max-parents=0 HEAD)..HEAD"
+  assert_status 1
+  assert_output_contains "exceeds prod ceiling"
+  assert_output_not_contains "no scoped paths touched"
+}
+
+@test "range: unscoped merge commit still passes as no scoped paths touched" {
+  tree="$(setup_budget_repo)"
+  git -C "$tree" checkout -q -b side
+  printf 'docs\n' > "$tree/README.md"
+  git -C "$tree" add README.md
+  git -C "$tree" commit -q -m "side docs"
+  git -C "$tree" checkout -q main
+  git -C "$tree" merge --no-ff -q -m "merge docs" side
+  budget_run_range "$tree" "$(git -C "$tree" rev-list --max-parents=0 HEAD)..HEAD"
+  assert_status 0
+  assert_output_contains "no scoped paths touched"
+}
+
+@test "range: merge-commit git diff failure fails closed, never fast-paths" {
+  tree="$(setup_budget_repo)"
+  git -C "$tree" checkout -q -b side
+  printf 'docs\n' > "$tree/README.md"
+  git -C "$tree" add README.md
+  git -C "$tree" commit -q -m "side docs"
+  git -C "$tree" checkout -q main
+  git -C "$tree" merge --no-ff -q -m "merge docs" side
+  # Fail only the first-parent diff used for the merge commit.
+  local bindir="$BATS_TEST_TMPDIR/fakebin"
+  mkdir -p "$bindir"
+  REAL_GIT="$(command -v git)"
+  cat > "$bindir/git" <<FAKEGIT
+#!/usr/bin/env bash
+prev=""
+for a in "\$@"; do
+  if [ "\$prev" = "diff" ] && [ "\$a" = "--name-only" ]; then
+    echo "fatal: simulated diff failure" >&2
+    exit 128
+  fi
+  prev="\$a"
+done
+exec "$REAL_GIT" "\$@"
+FAKEGIT
+  chmod +x "$bindir/git"
+  budget_run_range "$tree" "$(git -C "$tree" rev-list --max-parents=0 HEAD)..HEAD" "PATH=$bindir:$PATH"
+  assert_status 1
+  assert_output_contains "git diff failed"
+  assert_output_contains "failing closed"
+  assert_output_not_contains "no scoped paths touched"
+}
+
 # ---------------------------------------------------------------------------
 # Kill-switch and wiring
 # ---------------------------------------------------------------------------

@@ -288,8 +288,8 @@ RUN npm install -g @opencode/cli@${OPENCODE_VERSION} && \
 # (~/.cache/opencode/node_modules) so the image starts offline-capable: OpenCode
 # resolves npm plugins from this cache at startup (Bun installs any missing
 # entry at runtime, but pre-populating removes the network dependency). The
-# OMO package exact-pins @opencode-ai/plugin@1.18.13 + @opencode-ai/sdk@1.18.13,
-# which resolve as transitive deps into the same tree. Must run BEFORE the USER
+# OMO resolves its plugin/sdk transitive deps into the same tree.
+# Must run BEFORE the USER
 # switch so the whole cache can be chowned to the dev user. npm's own cache is
 # redirected to /tmp and discarded: running as root with HOME=/home/dev would
 # otherwise leave a root-owned ~/.npm that blocks the dev user's later npm

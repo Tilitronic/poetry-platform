@@ -72,6 +72,40 @@ resolve_migration_tasks_md() {
   printf '%s\n' "$tasks_md"
 }
 
+# stage_validator_tree: build a hermetic tree containing a COPY of the real
+# validator + jsonc-parse lib plus fixture configs, so wiring assertions run
+# validate-opencode-config.sh end-to-end without ever touching the real repo
+# config. $2 is a JSON array injected as the top-level "policies" value.
+# The analyzer scaffold keeps --doc-drift and --v1-keys quiet so only the
+# policies check can decide pass/fail.
+stage_validator_tree() {
+  local tree="$1" policies="$2"
+  mkdir -p "$tree/.opencode/scripts/lib" "$tree/.opencode/agents"
+  cp "$VALIDATOR" "$tree/.opencode/scripts/validate-opencode-config.sh"
+  cp "$LIB" "$tree/.opencode/scripts/lib/jsonc-parse.js"
+  cat > "$tree/.opencode/agents/analyzer.md" <<'MD'
+# analyzer
+deny-first bash contract.
+MD
+  printf '{}\n' > "$tree/.opencode/oh-my-opencode-slim.jsonc"
+  cat > "$tree/.opencode/opencode.jsonc" <<JSONC
+{
+  "permissions": [
+    { "action": "edit", "resource": "*", "effect": "allow" }
+  ],
+  "policies": $policies,
+  "agents": {
+    "analyzer": {
+      "permissions": [
+        { "action": "shell", "resource": "*", "effect": "deny" },
+        { "action": "subagent", "resource": "*", "effect": "deny" }
+      ]
+    }
+  }
+}
+JSONC
+}
+
 @test "test-config wiring: Makefile references the new agent-name validator and not the deleted handoff validator" {
   # Each new validator must appear in the test-config target body. The recipe
   # line form is `bash scripts/<name>.sh` (same shape as validate-opencode-config.sh).
@@ -1346,4 +1380,260 @@ JSONC
   printf '{ "agents": { "build": }\n' > "$tree/broken.jsonc"
   run env BUILTIN_CONTAINMENT_CONFIG="$tree/broken.jsonc" bash "$REPO_ROOT/scripts/test-builtin-containment.sh"
   [ "$status" -ne 0 ]
+}
+
+# ---------------------------------------------------------------------------
+# DIA-261126-imm4: V2 top-level `policies` static validator (--policies mode)
+# and its validate-opencode-config.sh / make test-config wiring. OpenCode 2.x
+# silently DROPS an invalid policy statement at load time, which can silently
+# disable the dotenv floor; every malformed shape below must fail non-zero
+# instead of warning, and the valid baseline (including the real config) must
+# pass. The --policies success line contains "policies array" (not just the
+# file path, which may itself contain "policies") so the shell wiring is
+# observable in validator output.
+# ---------------------------------------------------------------------------
+
+@test "policies validator: a valid top-level policies array passes --policies (DIA-261126-imm4)" {
+  [ -n "$NODE_BIN" ] || skip "node is required to run jsonc-parse.js"
+  local tree="$BATS_TEST_TMPDIR/policies-ok"
+  mkdir -p "$tree"
+  # Comment-bearing fixture: the validator must inspect the comment-stripped
+  # parse, and the valid ordering is denies first, allows after.
+  cat > "$tree/config.jsonc" <<'JSONC'
+{
+  // Enforced dotenv floor: denies first, allows after.
+  "policies": [
+    { "action": "tool.use", "resource": "edit:*.env", "effect": "deny" },
+    { "action": "tool.use", "resource": "edit:*.env.*", "effect": "deny" },
+    { "action": "tool.use", "resource": "edit:*.env.example", "effect": "allow" },
+    { "action": "tool.use", "resource": "edit:*.env.sample", "effect": "allow" },
+    { "action": "tool.use", "resource": "edit:*.env.template", "effect": "allow" }
+  ]
+}
+JSONC
+  run "$NODE_BIN" "$LIB" --policies "$tree/config.jsonc"
+  assert_status 0
+  assert_output_contains "ok:"
+  assert_output_contains "policies array"
+  assert_output_not_contains "ENOENT"
+}
+
+@test "policies validator: a valid policies array passes validate-opencode-config.sh in a staged tree (DIA-261126-imm4)" {
+  [ -n "$NODE_BIN" ] || skip "node is required to run validate-opencode-config.sh"
+  local tree="$BATS_TEST_TMPDIR/staged-valid"
+  stage_validator_tree "$tree" '[{"action":"tool.use","resource":"edit:*.env","effect":"deny"},{"action":"tool.use","resource":"edit:*.env.*","effect":"deny"},{"action":"tool.use","resource":"edit:*.env.example","effect":"allow"},{"action":"tool.use","resource":"edit:*.env.sample","effect":"allow"},{"action":"tool.use","resource":"edit:*.env.template","effect":"allow"}]'
+  run bash "$tree/.opencode/scripts/validate-opencode-config.sh"
+  assert_status 0
+  # Proves the validator actually ran the policies check, not just JSONC.
+  assert_output_contains "policies array"
+}
+
+@test "policies validator: an unknown action value is rejected (DIA-261126-imm4)" {
+  [ -n "$NODE_BIN" ] || skip "node is required to run jsonc-parse.js"
+  local tree="$BATS_TEST_TMPDIR/policies-bad-action"
+  mkdir -p "$tree"
+  # "tool_use" is the exact typo OpenCode silently drops instead of tool.use.
+  cat > "$tree/config.jsonc" <<'JSONC'
+{
+  "policies": [
+    { "action": "tool_use", "resource": "edit:*.env", "effect": "deny" }
+  ]
+}
+JSONC
+  run "$NODE_BIN" "$LIB" --policies "$tree/config.jsonc"
+  assert_status 1
+  assert_output_contains "FAIL"
+  assert_output_contains "tool_use"
+  assert_output_not_contains "ENOENT"
+}
+
+@test "policies validator: an invalid effect is rejected (DIA-261126-imm4)" {
+  [ -n "$NODE_BIN" ] || skip "node is required to run jsonc-parse.js"
+  local tree="$BATS_TEST_TMPDIR/policies-bad-effect"
+  mkdir -p "$tree"
+  # effect is a closed enum: exactly allow or deny.
+  local bad
+  for bad in ask block; do
+    cat > "$tree/config.jsonc" <<JSONC
+{
+  "policies": [
+    { "action": "tool.use", "resource": "edit:*.env", "effect": "$bad" }
+  ]
+}
+JSONC
+    run "$NODE_BIN" "$LIB" --policies "$tree/config.jsonc"
+    assert_status 1
+    assert_output_contains "FAIL"
+    assert_output_contains "$bad"
+    assert_output_not_contains "ENOENT"
+  done
+}
+
+@test "policies validator: an unknown key in a policy entry is rejected (DIA-261126-imm4)" {
+  [ -n "$NODE_BIN" ] || skip "node is required to run jsonc-parse.js"
+  local tree="$BATS_TEST_TMPDIR/policies-unknown-key"
+  mkdir -p "$tree"
+  cat > "$tree/config.jsonc" <<'JSONC'
+{
+  "policies": [
+    { "action": "tool.use", "resource": "edit:*.env", "effect": "deny", "priority": 10 }
+  ]
+}
+JSONC
+  run "$NODE_BIN" "$LIB" --policies "$tree/config.jsonc"
+  assert_status 1
+  assert_output_contains "FAIL"
+  assert_output_contains "priority"
+  assert_output_not_contains "ENOENT"
+}
+
+@test "policies validator: empty or malformed tool.use resource is rejected (DIA-261126-imm4)" {
+  [ -n "$NODE_BIN" ] || skip "node is required to run jsonc-parse.js"
+  local tree="$BATS_TEST_TMPDIR/policies-bad-resource"
+  mkdir -p "$tree"
+  # tool.use needs a non-empty <action>:<pattern> resource: empty string,
+  # missing colon, and empty glob after the colon are all invalid.
+  local badres
+  for badres in "" "edit" "edit:"; do
+    printf '{ "policies": [ { "action": "tool.use", "resource": "%s", "effect": "deny" } ] }\n' "$badres" > "$tree/config.jsonc"
+    run "$NODE_BIN" "$LIB" --policies "$tree/config.jsonc"
+    assert_status 1
+    assert_output_contains "FAIL"
+    assert_output_contains "resource"
+    assert_output_not_contains "ENOENT"
+  done
+}
+
+@test "policies validator: allow-before-deny ordering defect is rejected (DIA-261126-imm4)" {
+  [ -n "$NODE_BIN" ] || skip "node is required to run jsonc-parse.js"
+  local tree="$BATS_TEST_TMPDIR/policies-bad-order"
+  mkdir -p "$tree"
+  # Last-match-wins: an allow lifts only a PRECEDING deny. An allow shadowed
+  # by a later matching same-action deny is a dead no-op statement and must be
+  # rejected; the failure names the shadowed allow resource.
+  cat > "$tree/config.jsonc" <<'JSONC'
+{
+  "policies": [
+    { "action": "tool.use", "resource": "edit:*.env.sample", "effect": "allow" },
+    { "action": "tool.use", "resource": "edit:*.env.*", "effect": "deny" }
+  ]
+}
+JSONC
+  run "$NODE_BIN" "$LIB" --policies "$tree/config.jsonc"
+  assert_status 1
+  assert_output_contains "FAIL"
+  assert_output_contains "edit:*.env.sample"
+  assert_output_not_contains "ENOENT"
+}
+
+@test "policies validator: a missing top-level policies key fails closed (DIA-261126-imm4)" {
+  [ -n "$NODE_BIN" ] || skip "node is required to run jsonc-parse.js"
+  local tree="$BATS_TEST_TMPDIR/policies-missing-key"
+  mkdir -p "$tree"
+  cat > "$tree/config.jsonc" <<'JSONC'
+{
+  "permissions": []
+}
+JSONC
+  run "$NODE_BIN" "$LIB" --policies "$tree/config.jsonc"
+  assert_status 1
+  assert_output_contains "FAIL"
+  assert_output_contains "policies"
+  assert_output_not_contains "ENOENT"
+}
+
+@test "policies validator: a non-array policies value fails closed (DIA-261126-imm4)" {
+  [ -n "$NODE_BIN" ] || skip "node is required to run jsonc-parse.js"
+  local tree="$BATS_TEST_TMPDIR/policies-non-array"
+  mkdir -p "$tree"
+  cat > "$tree/config.jsonc" <<'JSONC'
+{
+  "policies": { "action": "tool.use", "resource": "edit:*.env", "effect": "deny" }
+}
+JSONC
+  run "$NODE_BIN" "$LIB" --policies "$tree/config.jsonc"
+  assert_status 1
+  assert_output_contains "FAIL"
+  assert_output_contains "policies"
+  assert_output_not_contains "ENOENT"
+}
+
+@test "policies validator: an empty policies array fails closed (DIA-261126-imm4)" {
+  [ -n "$NODE_BIN" ] || skip "node is required to run jsonc-parse.js"
+  local tree="$BATS_TEST_TMPDIR/policies-empty"
+  mkdir -p "$tree"
+  cat > "$tree/config.jsonc" <<'JSONC'
+{
+  "policies": []
+}
+JSONC
+  run "$NODE_BIN" "$LIB" --policies "$tree/config.jsonc"
+  assert_status 1
+  assert_output_contains "FAIL"
+  assert_output_contains "policies"
+  assert_output_not_contains "ENOENT"
+}
+
+@test "policies validator: an orphan allow with no preceding deny is rejected (DIA-261126-imm4)" {
+  [ -n "$NODE_BIN" ] || skip "node is required to run jsonc-parse.js"
+  local tree="$BATS_TEST_TMPDIR/policies-orphan-allow"
+  mkdir -p "$tree"
+  # Last-match-wins: an allow lifts only a preceding matching deny, so an
+  # allow-only array is a dead no-op statement and must fail naming the allow.
+  cat > "$tree/config.jsonc" <<'JSONC'
+{
+  "policies": [
+    { "action": "tool.use", "resource": "edit:*.env.example", "effect": "allow" }
+  ]
+}
+JSONC
+  run "$NODE_BIN" "$LIB" --policies "$tree/config.jsonc"
+  assert_status 1
+  assert_output_contains "FAIL"
+  assert_output_contains "edit:*.env.example"
+  assert_output_not_contains "ENOENT"
+}
+
+@test "policies validator: valid deny-then-allow baseline still passes (DIA-261126-imm4)" {
+  [ -n "$NODE_BIN" ] || skip "node is required to run jsonc-parse.js"
+  local tree="$BATS_TEST_TMPDIR/policies-valid-baseline"
+  mkdir -p "$tree"
+  cat > "$tree/config.jsonc" <<'JSONC'
+{
+  "policies": [
+    { "action": "tool.use", "resource": "edit:*.env", "effect": "deny" },
+    { "action": "tool.use", "resource": "edit:*.env.*", "effect": "deny" },
+    { "action": "tool.use", "resource": "edit:*.env.example", "effect": "allow" }
+  ]
+}
+JSONC
+  run "$NODE_BIN" "$LIB" --policies "$tree/config.jsonc"
+  assert_status 0
+  assert_output_contains "ok:"
+  assert_output_contains "policies array"
+  assert_output_not_contains "ENOENT"
+}
+
+@test "policies wiring: validate-opencode-config.sh rejects a malformed policies statement in a staged fixture (DIA-261126-imm4)" {
+  [ -n "$NODE_BIN" ] || skip "node is required to run validate-opencode-config.sh"
+  local tree="$BATS_TEST_TMPDIR/staged-malformed"
+  # A copy of the real config with one malformed policy statement (the
+  # action typo OpenCode would silently drop); the real config is untouched.
+  stage_validator_tree "$tree" '[{"action":"tool_use","resource":"edit:*.env","effect":"deny"}]'
+  run bash "$tree/.opencode/scripts/validate-opencode-config.sh"
+  assert_status 1
+  assert_output_contains "tool_use"
+  assert_output_not_contains "ENOENT"
+}
+
+@test "policies wiring: make test-config includes the policies check (DIA-261126-imm4)" {
+  [ -n "$NODE_BIN" ] || skip "node is required to run validate-opencode-config.sh"
+  # The test-config recipe body must keep invoking the validator that carries
+  # the policies check (scoped to the recipe, not a whole-file grep).
+  run grep -qF -- "bash .opencode/scripts/validate-opencode-config.sh" <<<"$(test_config_recipe)"
+  [ "$status" -eq 0 ]
+  # And the real config passes with the policies check visibly reported.
+  run bash "$VALIDATOR"
+  assert_status 0
+  assert_output_contains "policies array"
 }

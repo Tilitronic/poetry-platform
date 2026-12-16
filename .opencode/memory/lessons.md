@@ -3828,3 +3828,9 @@ Review findings, each now backed by a test in `scripts/__tests__/scan-staged-sec
 ## L20261216-igip-003 - escalate at the 2-cycle re-review cap (DIA-261126-igip, 2026-12-16)
 
 - When a re-review hits the 2-cycle cap with an open Major, escalate to the developer with concrete options instead of looping silently. The developer may authorise one extra targeted cycle; that authorisation is a decision, not a default.
+
+## L20261216-uwmi-001 - two reusable static-gate traps from the post-V2 Wave-2 stabilization (DIA-261203-uwmi, 2026-12-16)
+
+- Static config validators must fail on missing, non-array and empty policy arrays and on an orphan allow rule (an allow that lifts no preceding deny), not only on malformed members - otherwise the gate passes vacuously when the block is absent or empty (DIA-261126-imm4 policies validator, review Major).
+- The provider-token regex in `scripts/scan-staged-secrets.sh` needs a left token boundary before `sk-` so `task-`/`ask-`/`risk-` slugs do not false-positive as keys (fixed in DIA-261216-ytca, commit 5923b8d3).
+- Cross-reference: L20261216-igip-001, external-patterns/2026-12-16-DIA-261126-imm4-glm53-reviewer-and-policies-gate.md.

@@ -337,16 +337,51 @@ FAKEHOST
   # layer (the runtime mints service.json there and a recreate would lose it).
   grep -qF 'dev_v2_config:/home/dev/.config/opencode' <<<"$block" || {
     echo "dev must mount dev_v2_config over /home/dev/.config/opencode:" >&2; echo "$block" >&2; return 1; }
-  # Top-level volumes: all keys stay declared - the three V1 keys as the
-  # unmounted rollback snapshot (ADR 17 decision 4).
+  # Top-level volumes: pgdata + the four V2 volumes. The V1 rollback snapshot
+  # volumes are gone; Docker rejects/creates dead volumes from them.
   top_volumes="$(awk '/^volumes:/{f=1;next} /^[A-Za-z]/{f=0} f' "$compose")"
-  for src in pgdata pnpm_store dev_state dev_cache pnpm_store_v2 dev_v2_cache dev_v2_state dev_v2_config; do
+  for src in pgdata pnpm_store_v2 dev_v2_cache dev_v2_state dev_v2_config; do
     grep -qE "^  ${src}:" <<<"$top_volumes" || {
       echo "top-level volumes: missing named volume '$src'" >&2; return 1; }
   done
+  for src in pnpm_store dev_state dev_cache; do
+    if grep -qE "^  ${src}:[[:space:]]*$" <<<"$top_volumes"; then
+      echo "top-level volumes: V1 rollback volume '$src' must be gone" >&2
+      return 1
+    fi
+  done
 }
 
-@test "W4-A: the canonical dev service publishes 9000/8000/3000 through the canonical env names" {
+@test "base compose declares no userns_mode keep-id; Podman overlay keeps it; rootless-Docker uses user 0:0" {
+  local base="$REPO_ROOT/docker-compose.yml"
+  local podman="$REPO_ROOT/docker-compose.podman.yml"
+  local rootless="$REPO_ROOT/docker-compose.rootless-docker.yml"
+  # Docker hosts inherit the base file and reject keep-id, so userns_mode must
+  # live only in the Podman overlay.
+  if grep -qE '^[[:space:]]*userns_mode:' "$base"; then
+    echo "base docker-compose.yml must not declare userns_mode (Docker rejects keep-id):" >&2
+    grep -nE '^[[:space:]]*userns_mode:' "$base" >&2
+    return 1
+  fi
+  if grep -q 'keep-id' "$base"; then
+    echo "base docker-compose.yml must not reference keep-id:" >&2
+    return 1
+  fi
+  grep -qE '^[[:space:]]*userns_mode:[[:space:]]*keep-id[[:space:]]*$' "$podman" || {
+    echo "docker-compose.podman.yml must declare userns_mode: keep-id" >&2
+    return 1
+  }
+  grep -qE "^[[:space:]]*user:[[:space:]]*['\"]?0:0['\"]?[[:space:]]*$" "$rootless" || {
+    echo "docker-compose.rootless-docker.yml must declare user: '0:0'" >&2
+    return 1
+  }
+  if grep -q 'keep-id' "$rootless"; then
+    echo "docker-compose.rootless-docker.yml must not reinstate keep-id:" >&2
+    return 1
+  fi
+}
+
+@test "W4-A: the canonical dev service publishes 9000/8000 through the canonical env names" {
   local compose="$REPO_ROOT/docker-compose.yml"
   local block pairs host_set container_set
   block="$(compose_service_block dev)"
@@ -357,8 +392,10 @@ FAKEHOST
     echo "dev must publish host port 9000 env-overridable:" >&2; echo "$block" >&2; return 1; }
   grep -qF ':-8000}:8000' <<<"$block" || {
     echo "dev must publish host port 8000 env-overridable:" >&2; echo "$block" >&2; return 1; }
-  grep -qF ':-3000}:3000' <<<"$block" || {
-    echo "dev must publish host port 3000 env-overridable:" >&2; echo "$block" >&2; return 1; }
+  # The dead :3000 mapping (PUBLISHING_PORT) must not come back.
+  if grep -qF ':3000' <<<"$block"; then
+    echo "dev must not publish or reference the dead port 3000:" >&2; echo "$block" >&2; return 1
+  fi
   if grep -qE '_PORT_V2' <<<"$block"; then
     echo "dev must not carry a _PORT_V2 interpolation hook:" >&2; echo "$block" >&2; return 1
   fi
@@ -374,12 +411,12 @@ FAKEHOST
   }
   host_set="$(awk '{print $1}' <<<"$pairs" | sort -nu | paste -sd' ' -)"
   container_set="$(awk '{print $2}' <<<"$pairs" | sort -nu | paste -sd' ' -)"
-  [ "$host_set" = "3000 8000 9000" ] || {
-    echo "dev host ports must be exactly {9000,8000,3000}; parsed: {$host_set}" >&2
+  [ "$host_set" = "8000 9000" ] || {
+    echo "dev host ports must be exactly {9000,8000}; parsed: {$host_set}" >&2
     return 1
   }
-  [ "$container_set" = "3000 8000 9000" ] || {
-    echo "dev container ports must be exactly {9000,8000,3000}; parsed: {$container_set}" >&2
+  [ "$container_set" = "8000 9000" ] || {
+    echo "dev container ports must be exactly {9000,8000}; parsed: {$container_set}" >&2
     return 1
   }
 }

@@ -6,7 +6,7 @@ id: DIA-261126-imm4
 title: "policies array shape is unvalidated - OpenCode 2.x silently drops invalid statements, disabling the dotenv floor"
 area: opencode-config
 severity: Major
-status: OPEN
+status: CLOSED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: ""
 gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
@@ -17,7 +17,7 @@ discovered: 2026-11-26
 source: fix-lane
 date: 2026-11-26
 created: 2026-11-26
-updated: 2026-11-26
+updated: 2026-12-16
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -30,7 +30,9 @@ attempts: 0
 lease_expires_at: "" # ISO-8601; set on DISPATCHED, cleared on COMPLETE
 files_touched: []
 artifacts: []
-evidence: []
+evidence:
+
+- commits 9e0fabc2 0f5ae9f9 aa891cae; V2 policies shape validator in jsonc-parse.js and validate-opencode-config.sh; reviewer primary opencode-go/glm-5.3; hy4 retired active false; make test-config exit 0
 
 ---
 

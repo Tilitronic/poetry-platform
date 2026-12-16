@@ -514,6 +514,53 @@ TICKET
   assert_output_contains "rollup: counts already match - README unchanged"
 }
 
+@test "tickets rollup: reconciles README row status to frontmatter status and counts" {
+  tree="$(setup_tree)"
+  readme="$tree/docs/dev-infra-audit/tickets/README.md"
+  f="$tree/docs/dev-infra-audit/tickets/DIA-130-alpha.md"
+  # frontmatter says CLOSED while the README row still says OPEN
+  sed -i 's/^status: OPEN/status: CLOSED/' "$f"
+  sed -i 's/^updated: 2026-08-13/updated: 2026-01-01/' "$f"
+
+  run bash "$tree/scripts/tickets" rollup --check
+  assert_status 1
+
+  run bash "$tree/scripts/tickets" rollup
+  assert_status 0
+  run grep -E '\| DIA-130 \| alpha ticket \| docs \| Major +\| CLOSED' "$readme"
+  assert_status 0
+  assert_file_contains "$readme" "| OPEN        | 2     |"
+  assert_file_contains "$readme" "| CLOSED      | 2     |"
+  # rollup reconciles the row/counts, never silently bumping frontmatter dates
+  assert_file_contains "$f" "updated: 2026-01-01"
+
+  run bash "$tree/scripts/tickets" rollup --check
+  assert_status 0
+}
+
+@test "tickets rollup --check: row/frontmatter status drift alone exits 1 and rollup converges it" {
+  tree="$(setup_tree)"
+  readme="$tree/docs/dev-infra-audit/tickets/README.md"
+
+  # converge the fixture first, then corrupt ONLY the README row status
+  run bash "$tree/scripts/tickets" rollup
+  assert_status 0
+  sed -i '/^| DIA-130 /s/OPEN/CLOSED/' "$readme"
+
+  run bash "$tree/scripts/tickets" rollup --check
+  assert_status 1
+
+  run bash "$tree/scripts/tickets" rollup
+  assert_status 0
+  run grep -E '\| DIA-130 \| alpha ticket \| docs \| Major +\| OPEN' "$readme"
+  assert_status 0
+  assert_file_contains "$readme" "| OPEN        | 3     |"
+  assert_file_contains "$readme" "| CLOSED      | 1     |"
+
+  run bash "$tree/scripts/tickets" rollup --check
+  assert_status 0
+}
+
 # ---------------------------------------------------------------------------
 # frontier
 # ---------------------------------------------------------------------------
@@ -1455,6 +1502,20 @@ FAKEMV
   [ "$n" -eq 1 ]
 }
 
+@test "tickets update: --evidence preserves flow-style blank line before closing frontmatter" {
+  tree="$(setup_update_tree)"
+  f="$tree/docs/dev-infra-audit/tickets/DIA-130-alpha.md"
+  run_update "$tree" DIA-130 --evidence "commit:abc123"
+  assert_status 0
+  local item_line next_line closing_line
+  item_line="$(grep -n '^  - commit:abc123$' "$f" | cut -d: -f1)"
+  [ -n "$item_line" ]
+  next_line="$(sed -n "$((item_line + 1))p" "$f")"
+  [ -z "$next_line" ]
+  closing_line="$(sed -n "$((item_line + 2))p" "$f")"
+  [ "$closing_line" = "---" ]
+}
+
 @test "tickets update: duplicate --evidence is deduplicated" {
   tree="$(setup_update_tree)"
   f="$tree/docs/dev-infra-audit/tickets/DIA-130-alpha.md"
@@ -1513,6 +1574,54 @@ TICKET
   assert_status 0
   assert_file_contains "$f" "evidence:"
   assert_file_contains "$f" "  - commit:legacy1"
+}
+
+# seed_prettier_evidence <file>: rewrite the empty evidence: [] field into a
+# Prettier-style block (blank line after the key + column-0 list items).
+seed_prettier_evidence() {
+  local f="$1"
+  awk '
+    /^evidence: \[\]$/ {
+      print "evidence:"
+      print ""
+      print "- prior one"
+      print "- prior two"
+      next
+    }
+    { print }
+  ' "$f" > "$f.evseed" && mv "$f.evseed" "$f"
+}
+
+@test "tickets update: --evidence preserves Prettier column-0 items across sequential updates" {
+  tree="$(setup_update_tree)"
+  f="$tree/docs/dev-infra-audit/tickets/DIA-130-alpha.md"
+  seed_prettier_evidence "$f"
+  run_update "$tree" DIA-130 --evidence "new-item"
+  assert_status 0
+  assert_file_contains "$f" "  - prior one"
+  assert_file_contains "$f" "  - prior two"
+  assert_file_contains "$f" "  - new-item"
+  run_update "$tree" DIA-130 --evidence "another-item"
+  assert_status 0
+  assert_file_contains "$f" "  - prior one"
+  assert_file_contains "$f" "  - prior two"
+  assert_file_contains "$f" "  - new-item"
+  assert_file_contains "$f" "  - another-item"
+}
+
+@test "tickets update: dedup catches prior column-0 evidence items across updates" {
+  tree="$(setup_update_tree)"
+  f="$tree/docs/dev-infra-audit/tickets/DIA-130-alpha.md"
+  seed_prettier_evidence "$f"
+  run_update "$tree" DIA-130 --evidence "new-item"
+  assert_status 0
+  run_update "$tree" DIA-130 --evidence "prior one"
+  assert_status 0
+  local n
+  n="$(grep -cF -- "prior one" "$f")"
+  [ "$n" -eq 1 ]
+  n="$(grep -cF -- "new-item" "$f")"
+  [ "$n" -eq 1 ]
 }
 
 # ---------------------------------------------------------------------------

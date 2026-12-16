@@ -128,7 +128,7 @@ by per-model monthly dollar caps):
    `hy4-flash` use `$100`; `glm-5.3` uses `$200`).
 2. Always confirm deterministic gates (`make test-config`, `make test-shell`,
    `bun test`, `pnpm typecheck`, `pnpm verify:format`) via `coder` **before**
-   spawning `reviewer` (`hy4`) or `ai-auditor` (`step-5`).
+   spawning `reviewer` (`glm-5.3`) or `ai-auditor` (`step-5`).
 3. Scope targeted re-reviews strictly to delta commits and prior findings
    (`AGENTS.md` sec. 2.3.1).
 4. On repeated empty/failed returns, check disk state via a verifier first; after

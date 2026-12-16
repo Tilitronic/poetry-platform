@@ -1487,3 +1487,9 @@
 - **Change:** W3-D2 (fb0d43fe) plus the W3-D3 closure commit: drop the stale overnight-profile reference and dead plugin fallbacks, resolve the destructive baseline PER ACTIVE AGENT in the launcher preflight (R-01), and land the Wave 3 doc/process residuals (register table shape, changelog provenance, learnings outcome row)
 - **Files:** .opencode/plugins/lib/formatter.ts - .opencode/plugins/lib/routing-gate.ts - .opencode/scripts/lib/jsonc-parse.js - scripts/overnight.sh - scripts/__tests__/overnight.bats - docs/opencode-v2-migration-audit-register.md - .opencode/learnings/index.md
 - **Verification:** manual
+
+## 2026-12-16 - DIA-261126-imm4: config
+
+- **Change:** V2 policies static validator, dotenv template allows, reviewer swap to glm-5.3
+- **Files:** .opencode/oh-my-opencode-slim.jsonc - .opencode/opencode.jsonc - .opencode/scripts/lib/jsonc-parse.js - .opencode/scripts/validate-opencode-config.sh - knowledge/model-registry.yaml - scripts/__tests__/test-config-wiring.bats - docs/dev-infra-audit/opencode-infrastructure.md - docs/dev-infra-audit/NEXT-RUN.md - .env.example - docs/onboarding.md
+- **Verification:** manual

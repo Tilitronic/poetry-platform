@@ -6,7 +6,7 @@ id: DIA-260917-bm5k
 title: "2026-08-01 audit verification"
 area: scripts
 severity: Medium
-status: OPEN
+status: CLOSED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: ""
 gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
@@ -17,7 +17,7 @@ discovered: 2026-09-17
 source: inventory
 date: 2026-09-17
 created: 2026-09-17
-updated: 2026-09-17
+updated: 2026-12-16
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -33,6 +33,7 @@ artifacts: []
 evidence:
 
 - DIA-261104-rhez
+- scope b; docs/dev-infra-audit-plan.md retired/absent from live tree (removed in 90006f5f); stale audit-verification title closed; make test-config exit 0
 
 ---
 
