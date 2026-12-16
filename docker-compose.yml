@@ -15,8 +15,7 @@
 #   docker compose exec dev bash # shell into the workstation
 #   docker compose exec dev pnpm dev   # start all app services (turbo)
 #   docker compose down          # stop
-#   docker compose down -v       # stop + wipe ALL project volumes (destructive:
-#                                # also removes the V1 rollback snapshot)
+#   docker compose down -v       # stop + wipe ALL project volumes (destructive)
 
 # Explicit project name (DIA-121): compose otherwise derives the project from
 # the compose file's directory. On the host the repo dir is 'poetry-platform',
@@ -48,15 +47,12 @@ services:
     image: poetry-platform-dev:2.3.2
     container_name: poetry-dev
     hostname: poetry-dev
-    # podman-specific key; container uid maps to the host user so file
-    # ownership and git refs stay writable; Docker does not accept keep-id, so
-    # Docker hosts must drop these two lines (DIA-261125-z4ij, 2026-11-25).
-    userns_mode: keep-id
-    # Author-studio (Quasar/Vite), api-server (FastAPI), publishing-platform (Nuxt)
+    # UID/GID mapping for Podman lives in docker-compose.podman.yml; Docker
+    # hosts use the base file as-is.
+    # Author-studio (Quasar/Vite) and api-server (FastAPI)
     ports:
       - '${AUTHOR_STUDIO_PORT:-9000}:9000'
       - '${API_SERVER_PORT:-8000}:8000'
-      - '${PUBLISHING_PORT:-3000}:3000'
     # Optional: expose postgres from host for psql tooling (disable if unwanted)
     # - "${POSTGRES_PORT:-5432}:5432"
     volumes:
@@ -143,16 +139,11 @@ secrets:
 
 volumes:
   pgdata:
-  # Rollback snapshot (ADR 17 decision 4, Group 12 retention rule): declared
-  # but UNMOUNTED since the cutover; removed only after the migration branch
-  # merges. `make clean` refuses to run without CLEAN_CONFIRM=1; the confirmed
-  # form runs `down -v` and destroys ALL project volumes - these keys, the V2
-  # state/cache/config volumes and the postgres data. To stop containers
-  # without destroying anything, use `make down` (plain `compose down`, no
-  # volume flag).
-  pnpm_store:
-  dev_state:
-  dev_cache:
+  # Named volumes for the canonical `dev` service and postgres. `make clean`
+  # refuses to run without CLEAN_CONFIRM=1; the confirmed form runs `down -v`
+  # and destroys ALL project volumes - the state/cache/config volumes and the
+  # postgres data. To stop containers without destroying anything, use
+  # `make down` (plain `compose down`, no volume flag).
   # Mounted by the canonical `dev` service (keys kept from the promoted V2
   # service so the host volumes resolve unchanged; ADR 17 decision 3).
   pnpm_store_v2:

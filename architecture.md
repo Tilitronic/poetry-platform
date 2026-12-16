@@ -1,8 +1,9 @@
 # Architecture
 
-> **CONTEXT.md role:** This file serves as the project's CONTEXT.md — the domain
-> vocabulary, ADRs, and seam map. Test names and interface design should use the
-> vocabulary defined here; test at the seams (public boundaries) described by it.
+> **Scope:** This file is the authoritative system architecture and ADR record.
+> Test names and interface design should use the vocabulary defined here; test at
+> the seams (public boundaries) described by it. CONTEXT.md is a separate domain
+> glossary (see AGENTS.md section 3).
 
 ```
 flowchart TB
@@ -357,23 +358,32 @@ Now all local packages use a clear `@poetry/` prefix:
 
 ### Build pipeline configuration (`turbo.json`)
 
-This config tells Turborepo in which sequence to compile and test code. For example, we cannot build apps until Lezer grammar is compiled in the editor package.
+This config tells Turborepo in which sequence to generate, compile and test code. Packages build in dependency order via `^build`.
 
 ```json
 {
   "$schema": "https://turbo.build/schema.json",
   "tasks": {
-    "compile:lezer": {
-      "inputs": ["src/markup-dsl/*.grammar"],
-      "outputs": ["src/markup-dsl/*.js"]
+    "generate:phonetic-atlas": {
+      "inputs": [
+        "src/atlas/phonetic_atlas.fbs",
+        "scripts/generate_phonetic_atlas.py",
+        "scripts/generated/**"
+      ],
+      "outputs": ["src/atlas/phonetic_atlas.bin", "dist/phonetic_atlas.bin"]
+    },
+    "codegen": {
+      "dependsOn": ["generate:phonetic-atlas"],
+      "inputs": ["src/atlas/phonetic_atlas.fbs"],
+      "outputs": ["dist/ts/**", "dist/python/**", "dist/rust/**", "dist/cpp/**"]
     },
     "build": {
-      "dependsOn": ["compile:lezer", "^build"],
+      "dependsOn": ["^build"],
       "outputs": ["dist/**", ".quasar/**", "dist/spa/**"]
     },
     "test": {
-      "dependsOn": ["build"],
-      "inputs": ["src/**/*.test.ts", "src/**/*.spec.ts", "src/**/*.test.py"],
+      "dependsOn": [],
+      "inputs": ["src/**", "vitest.config.ts", "tsconfig*.json", "package.json"],
       "outputs": []
     },
     "dev": {
@@ -389,7 +399,7 @@ This config tells Turborepo in which sequence to compile and test code. For exam
 }
 ```
 
-> **Note:** Tasks like `lint`, `typecheck`, and `format` are intentionally empty — Turborepo skips them for packages that don't define a corresponding script. There is no `generate:contracts` task yet; codegen for protobuf and FlatBuffers is not automated in the pipeline (see Open Questions below).
+> **Note:** Tasks like `lint`, `typecheck`, and `format` are intentionally empty - Turborepo skips them for packages that don't define a corresponding script. `codegen` depends on `generate:phonetic-atlas`. Base `test` has empty `dependsOn` so packages get fast tests by default; packages whose tests consume build output must opt in with their own `dependsOn: ["build"]`.
 
 # Poetry Platform — System Architecture
 
