@@ -248,7 +248,7 @@ hook_mode() { # check-budget-gate.sh <message-file> (commit-msg hook)
   exit 1
 }
 range_mode() { # check-budget-gate.sh --range <rev> (pre-push/CI; always blocking)
-  local rev="${1:-}" rev_list any_failed=0 sha tmp_msg line rc first_parent
+  local rev="${1:-}" rev_list any_failed=0 sha tmp_msg line rc first_parent parents_line
   if [ -z "$rev" ]; then
     fail "budget gate usage: check-budget-gate.sh --range <rev>"
     exit 2
@@ -267,11 +267,26 @@ range_mode() { # check-budget-gate.sh --range <rev> (pre-push/CI; always blockin
     # diff-tree emits nothing for a merge commit, which would fast-path the
     # scoped changes a merge/squash-style merge introduces. Diff merges
     # against their first parent; linear history keeps --root behavior.
-    first_parent="$(git -C "$ROOT" rev-list --parents -n 1 "$sha" 2>/dev/null | awk 'NF > 2 { print $2 }')"
+    # Any git failure fails closed: an empty CHANGED on error would otherwise
+    # be fast-pathed as "no scoped paths touched".
+    if ! parents_line="$(git -C "$ROOT" rev-list --parents -n 1 "$sha" 2>/dev/null)"; then
+      fail "budget gate: git rev-list failed for commit $sha; failing closed"
+      rm -f "$tmp_msg"
+      exit 1
+    fi
+    first_parent="$(awk 'NF > 2 { print $2 }' <<<"$parents_line")"
     if [ -n "$first_parent" ]; then
-      CHANGED="$(git -C "$ROOT" diff --name-only "$first_parent" "$sha" 2>/dev/null)"
+      if ! CHANGED="$(git -C "$ROOT" diff --name-only "$first_parent" "$sha" 2>/dev/null)"; then
+        fail "budget gate: git diff failed for merge commit $sha (first parent $first_parent); failing closed"
+        rm -f "$tmp_msg"
+        exit 1
+      fi
     else
-      CHANGED="$(git -C "$ROOT" diff-tree --no-commit-id --name-only -r --root "$sha" 2>/dev/null)"
+      if ! CHANGED="$(git -C "$ROOT" diff-tree --no-commit-id --name-only -r --root "$sha" 2>/dev/null)"; then
+        fail "budget gate: git diff-tree failed for commit $sha; failing closed"
+        rm -f "$tmp_msg"
+        exit 1
+      fi
     fi
     eval_commit
     rc=$?

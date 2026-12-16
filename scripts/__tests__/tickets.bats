@@ -1502,6 +1502,20 @@ FAKEMV
   [ "$n" -eq 1 ]
 }
 
+@test "tickets update: --evidence preserves flow-style blank line before closing frontmatter" {
+  tree="$(setup_update_tree)"
+  f="$tree/docs/dev-infra-audit/tickets/DIA-130-alpha.md"
+  run_update "$tree" DIA-130 --evidence "commit:abc123"
+  assert_status 0
+  local item_line next_line closing_line
+  item_line="$(grep -n '^  - commit:abc123$' "$f" | cut -d: -f1)"
+  [ -n "$item_line" ]
+  next_line="$(sed -n "$((item_line + 1))p" "$f")"
+  [ -z "$next_line" ]
+  closing_line="$(sed -n "$((item_line + 2))p" "$f")"
+  [ "$closing_line" = "---" ]
+}
+
 @test "tickets update: duplicate --evidence is deduplicated" {
   tree="$(setup_update_tree)"
   f="$tree/docs/dev-infra-audit/tickets/DIA-130-alpha.md"

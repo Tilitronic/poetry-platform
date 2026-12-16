@@ -1810,7 +1810,13 @@ apply_evidence() {
         'evidence:'*)
           printf 'evidence:\n' >> "$out"
           for vv in "${final[@]}"; do printf '  - %s\n' "$vv" >> "$out"; done
-          in_block=1
+          # Flow-style evidence: [] is a single line with no item lines to
+          # consume; end the block so its separating blank line is preserved.
+          # Block-style evidence: continues into the old item/blank lines.
+          case "$line" in
+            'evidence:') in_block=1 ;;
+            *) in_block=0 ;;
+          esac
           ;;
         *)
           if [ "$in_block" = 1 ]; then
