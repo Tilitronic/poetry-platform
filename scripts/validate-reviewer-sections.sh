@@ -19,14 +19,22 @@
 # The contract payload fields keep their original agent labels (analyzer /
 # conspecter) as the stable schema ids. The validator also requires both mode
 # markers (ROLE: analyze and ROLE: conspect) and scans knowledge artifacts for
-# contract separation: a knowledge/ana*/*-report.md that carries either actual
-# contract marker block (`<!-- ANALYZER-OUTPUT-CONTRACT` or
-# `<!-- CONSPECTER-OUTPUT-CONTRACT`) must carry the ANALYZER one and must not
-# carry the CONSPECTER one; a knowledge/res*/*-conspect.md that carries either
-# actual marker block must carry the CONSPECTER one and must not carry the
-# ANALYZER one. Files with neither actual marker block are legacy
-# pre-contract artifacts: grandfathered with a non-fatal warn, never failed.
-# Bare prose mentions of a marker name are not contract blocks.
+# contract separation with a cutoff-scoped legacy grandfather policy:
+#   - The artifact datetime ID is parsed from the path (ana-<id> / res-<id>):
+#     a datetime ID >= 261216 is post-cutoff; a datetime ID < 261216 or a
+#     legacy non-datetime ID is pre-cutoff legacy.
+#   - Actual marker blocks are detected ONLY by their HTML comment openers
+#     (`<!-- ANALYZER-OUTPUT-CONTRACT` / `<!-- CONSPECTER-OUTPUT-CONTRACT`);
+#     bare prose mentions of a marker name are not contract blocks.
+#   - Post-cutoff artifact with BOTH marker blocks absent: HARD failure
+#     (missing required marker).
+#   - Pre-cutoff or legacy non-datetime artifact with BOTH marker blocks
+#     absent: non-fatal warn and pass.
+#   - Any artifact carrying either marker block (any ID age) must carry its
+#     own mode's marker and must NOT carry the opposite marker: missing
+#     required marker or cross-contamination is a HARD failure.
+#   - knowledge/ana*/*-report.md requires ANALYZER-OUTPUT-CONTRACT;
+#     knowledge/res*/*-conspect.md requires CONSPECTER-OUTPUT-CONTRACT.
 #
 # Contract under test:
 #   .opencode/agents/analyst.md MUST carry an <!-- ANALYZER-OUTPUT-CONTRACT
@@ -293,16 +301,36 @@ fi
 
 # ---------------------------------------------------------------------------
 # Knowledge-artifact contract separation scan (DIA-261216-tcp2):
-#   - a knowledge/ana*/*-report.md carrying either actual contract marker
-#     block must carry <!-- ANALYZER-OUTPUT-CONTRACT and must NOT carry
-#     <!-- CONSPECTER-OUTPUT-CONTRACT
-#   - a knowledge/res*/*-conspect.md carrying either actual contract marker
-#     block must carry <!-- CONSPECTER-OUTPUT-CONTRACT and must NOT carry
-#     <!-- ANALYZER-OUTPUT-CONTRACT
-# A missing required marker or cross-contamination is a HARD failure. A file
-# with neither actual marker block is a legacy pre-contract artifact and is
-# grandfathered with a non-fatal warn (never backfilled).
+#   - knowledge/ana*/*-report.md must carry <!-- ANALYZER-OUTPUT-CONTRACT and
+#     must NOT carry <!-- CONSPECTER-OUTPUT-CONTRACT
+#   - knowledge/res*/*-conspect.md must carry <!-- CONSPECTER-OUTPUT-CONTRACT
+#     and must NOT carry <!-- ANALYZER-OUTPUT-CONTRACT
+# Cutoff-scoped legacy grandfather policy (reviewer round-1 accepted fix):
+#   - parse the artifact datetime ID from the path (ana-<id> / res-<id>);
+#     datetime ID >= 261216 is post-cutoff, datetime ID < 261216 or a legacy
+#     non-datetime ID is pre-cutoff legacy.
+#   - post-cutoff artifact with BOTH actual marker blocks absent: HARD fail.
+#   - pre-cutoff or legacy non-datetime artifact with BOTH actual marker
+#     blocks absent: non-fatal warn + pass.
+#   - wrong-marker cross-contamination is a HARD fail for any artifact
+#     regardless of ID age; contract-bearing artifacts must keep correct-marker
+#     exclusivity.
 # ---------------------------------------------------------------------------
+# artifact_is_post_cutoff <rel-path>: 0 iff the artifact path carries a
+# datetime ID of 261216 or later (ana-YYMMDD-... / res-YYMMDD-...).
+artifact_is_post_cutoff() {
+  local rel="$1"
+  local base id
+  base="$(basename "$rel")"
+  if [[ "$base" =~ ^(ana|res)-([0-9]{6})- ]]; then
+    id="${BASH_REMATCH[2]}"
+    if [ "$((10#$id))" -ge 261216 ]; then
+      return 0
+    fi
+  fi
+  return 1
+}
+
 shopt -s nullglob
 artifact_failed=0
 artifact_count=0
@@ -316,8 +344,13 @@ for report in "$ROOT"/knowledge/ana*/*-report.md; do
   if grep -qF -- "$ana_opener" "$report"; then has_ana=1; fi
   if grep -qF -- "$con_opener" "$report"; then has_con=1; fi
   if [ "$has_ana" -eq 0 ] && [ "$has_con" -eq 0 ]; then
-    echo "warn: legacy pre-contract analysis report grandfathered (no contract marker block): $rel" >&2
-    warnings=$((warnings + 1))
+    if artifact_is_post_cutoff "$rel"; then
+      echo "FAIL: post-cutoff analysis report missing ANALYZER-OUTPUT-CONTRACT (both contract marker blocks absent): $rel" >&2
+      artifact_failed=1
+    else
+      echo "warn: legacy pre-cutoff analysis report grandfathered (no contract marker block): $rel" >&2
+      warnings=$((warnings + 1))
+    fi
     continue
   fi
   if [ "$has_ana" -eq 0 ]; then
@@ -337,8 +370,13 @@ for conspect in "$ROOT"/knowledge/res*/*-conspect.md; do
   if grep -qF -- "$ana_opener" "$conspect"; then has_ana=1; fi
   if grep -qF -- "$con_opener" "$conspect"; then has_con=1; fi
   if [ "$has_ana" -eq 0 ] && [ "$has_con" -eq 0 ]; then
-    echo "warn: legacy pre-contract conspect grandfathered (no contract marker block): $rel" >&2
-    warnings=$((warnings + 1))
+    if artifact_is_post_cutoff "$rel"; then
+      echo "FAIL: post-cutoff conspect missing CONSPECTER-OUTPUT-CONTRACT (both contract marker blocks absent): $rel" >&2
+      artifact_failed=1
+    else
+      echo "warn: legacy pre-cutoff conspect grandfathered (no contract marker block): $rel" >&2
+      warnings=$((warnings + 1))
+    fi
     continue
   fi
   if [ "$has_con" -eq 0 ]; then

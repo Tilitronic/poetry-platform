@@ -207,3 +207,42 @@ researcher`: NOT supported by this CLI (exit 1, 'Unknown subcommand
   analyst/researcher effective permissions.
 
 Status stays OPEN pending Wave B (researcher consolidation follow-ups).
+
+## UPDATE (2026-12-16, reviewer round-1 disposition)
+
+Reviewer round-1 findings disposition (ticket remains OPEN):
+
+- MAJOR fixed: sec-2.5 changelog entry registered with scripts/changelog-add
+  for DIA-261216-tcp2. Summary covers the Wave A analyst consolidation; the
+  files list names the three gated surfaces touched by this wave: runtime
+  OpenCode config (.opencode/opencode.jsonc), OMO preset config
+  (.opencode/oh-my-opencode-slim.jsonc), and the plugin delegation observer
+  module (.opencode/plugins/delegation-observer.ts). scripts/validate-changelog.sh
+  and changelog-render pass.
+- MAJOR fixed: orchestrator_append.md analyst dispatch template collapsed to
+  exactly one pipe-joined mode marker line carrying a pick-exactly-one
+  comment (`ROLE: analyze | ROLE: conspect   # pick exactly one: analyze ->
+knowledge/ana-<id>-<topic>/ | conspect -> knowledge/res-<id>-<topic>/`).
+  The two separate literal ROLE lines were removed; all other template content
+  and drift-gate constraints are intact.
+- MAJOR scheduled next: independent ai-auditor review of the section-2.5
+  config/plugin surface is scheduled as the next chain step after this fix
+  commit; verdict remains advisory-not-binding.
+- MINOR accepted and fixed: REFERENCE-ONLY.md historical wording now says the
+  inline prompts for coder and the former analyzer lane were removed, without
+  conflating this wave's lane retirement with the earlier inline-prompt
+  removal.
+- MINOR accepted as deliberate decision: the knowledge/model-registry.yaml
+  historical lane-list rewrite is recorded as a deliberate registry-hygiene
+  decision (live lane lists and routing table aligned to analyst) and is not
+  reverted.
+- Reviewer cutoff policy implemented in scripts/validate-reviewer-sections.sh:
+  parse the artifact datetime ID from the path (ana-<id> / res-<id>);
+  post-cutoff datetime ID >= 261216 with both contract marker blocks absent is
+  a HARD failure; datetime ID < 261216 or legacy non-datetime ID with both
+  marker blocks absent gets a non-fatal warn and passes; wrong-marker
+  cross-contamination remains a HARD failure for any artifact regardless of ID
+  age; correct-marker exclusivity stays enforced for contract-bearing
+  artifacts. Bare prose mentions are not marker blocks.
+- New RED tests pass: validate-reviewer-sections.bats 10/10;
+  batch-d-infra.test.mjs 65/65.
