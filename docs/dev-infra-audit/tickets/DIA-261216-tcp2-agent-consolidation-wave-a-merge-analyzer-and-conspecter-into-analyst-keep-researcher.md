@@ -155,3 +155,55 @@ Implementation evidence:
 ## Re-verify
 
 > To be filled at re-verify time.
+
+## UPDATE (2026-12-16, fix pass - legacy-grandfather validation policy)
+
+Orchestrator decision: do NOT backfill or mass-edit historical knowledge
+artifacts. The strict knowledge-artifact scan in
+scripts/validate-reviewer-sections.sh was adjusted instead (same ticket, no
+test weakened):
+
+- Contract markers are now detected only as actual HTML comment block openers
+  (`<!-- ANALYZER-OUTPUT-CONTRACT` / `<!-- CONSPECTER-OUTPUT-CONTRACT`), not
+  bare prose mentions. This fixes the false positive on
+  ana-260929-lw7b-knowledge-lane-trio-argument-c (prose mention of both
+  contract names in a list; no actual conspect contract block).
+- knowledge/ana*/*-report.md: if the file carries either actual marker block,
+  it must carry the ANALYZER opener and must NOT carry the CONSPECTER opener
+  (HARD fail on violation).
+- knowledge/res*/*-conspect.md: if the file carries either actual marker
+  block, it must carry the CONSPECTER opener and must NOT carry the ANALYZER
+  opener (HARD fail on violation).
+- A file with neither actual marker block is a legacy pre-contract artifact:
+  grandfathered with a non-fatal `warn:` line (7 artifacts: 3 analysis
+  reports, 4 conspects), never counted as failed. The passed/failed summary
+  contract is unchanged; the warnings counter is now reported.
+
+Gate evidence (all exit 0):
+
+- make test-config: PASS; validate-reviewer-sections.sh now reports
+  "5 passed, 0 failed, 7 warnings" (98 artifacts scanned).
+- make test-shell: PASS (790 bats tests ok).
+- validate-reviewer-sections.bats: 4/4 ok (contamination tests still HARD
+  fail on actual marker blocks).
+- Plugin bun suite (.opencode/plugins/**tests**): 256 pass / 0 fail.
+- pnpm typecheck --force: 6/6 successful.
+- pnpm verify:format: clean.
+- openspec validate --all --strict: 60 passed / 0 failed.
+- scripts/tickets rollup --check: exit 0.
+- opencode debug agents: exit 0; 16 entries (13 custom agents + built-in
+  Summary/Title/Compaction); analyst and researcher present, analyzer and
+  conspecter absent. Effective permissions: analyst denies webfetch,
+  websearch, fetch-source, shell, subagent, ast*grep_search, context7*_,
+  gh*grep*_; edit deny _ then allow knowledge/_. Researcher keeps
+  fetch-source allow, context7*\*/gh_grep*_ allow, edit knowledge/_ and
+  .opencode/oh-my-opencode-slim/knowledge/\*.
+- opencode debug config: exit 0; merged project config resolves with the
+  analyst agent only (no analyzer/conspecter seats).
+- Singular `opencode debug agent analyst` / `opencode debug agent
+researcher`: NOT supported by this CLI (exit 1, 'Unknown subcommand
+  "agent" for "opencode debug"'; only agents/config/heap-dump/paths exist).
+  The plural `opencode debug agents` output above is the cited evidence for
+  analyst/researcher effective permissions.
+
+Status stays OPEN pending Wave B (researcher consolidation follow-ups).

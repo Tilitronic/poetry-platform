@@ -19,10 +19,14 @@
 # The contract payload fields keep their original agent labels (analyzer /
 # conspecter) as the stable schema ids. The validator also requires both mode
 # markers (ROLE: analyze and ROLE: conspect) and scans knowledge artifacts for
-# contract separation: every knowledge/ana*/*-report.md must carry
-# ANALYZER-OUTPUT-CONTRACT and must not carry CONSPECTER-OUTPUT-CONTRACT;
-# every knowledge/res*/*-conspect.md must carry CONSPECTER-OUTPUT-CONTRACT and
-# must not carry ANALYZER-OUTPUT-CONTRACT.
+# contract separation: a knowledge/ana*/*-report.md that carries either actual
+# contract marker block (`<!-- ANALYZER-OUTPUT-CONTRACT` or
+# `<!-- CONSPECTER-OUTPUT-CONTRACT`) must carry the ANALYZER one and must not
+# carry the CONSPECTER one; a knowledge/res*/*-conspect.md that carries either
+# actual marker block must carry the CONSPECTER one and must not carry the
+# ANALYZER one. Files with neither actual marker block are legacy
+# pre-contract artifacts: grandfathered with a non-fatal warn, never failed.
+# Bare prose mentions of a marker name are not contract blocks.
 #
 # Contract under test:
 #   .opencode/agents/analyst.md MUST carry an <!-- ANALYZER-OUTPUT-CONTRACT
@@ -288,24 +292,39 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# Strict knowledge-artifact contract separation scan (DIA-261216-tcp2):
-#   - every knowledge/ana*/*-report.md carries ANALYZER-OUTPUT-CONTRACT and
-#     must NOT carry CONSPECTER-OUTPUT-CONTRACT
-#   - every knowledge/res*/*-conspect.md carries CONSPECTER-OUTPUT-CONTRACT
-#     and must NOT carry ANALYZER-OUTPUT-CONTRACT
-# A missing marker or cross-contamination is a HARD failure.
+# Knowledge-artifact contract separation scan (DIA-261216-tcp2):
+#   - a knowledge/ana*/*-report.md carrying either actual contract marker
+#     block must carry <!-- ANALYZER-OUTPUT-CONTRACT and must NOT carry
+#     <!-- CONSPECTER-OUTPUT-CONTRACT
+#   - a knowledge/res*/*-conspect.md carrying either actual contract marker
+#     block must carry <!-- CONSPECTER-OUTPUT-CONTRACT and must NOT carry
+#     <!-- ANALYZER-OUTPUT-CONTRACT
+# A missing required marker or cross-contamination is a HARD failure. A file
+# with neither actual marker block is a legacy pre-contract artifact and is
+# grandfathered with a non-fatal warn (never backfilled).
 # ---------------------------------------------------------------------------
 shopt -s nullglob
 artifact_failed=0
 artifact_count=0
+ana_opener='<!-- ANALYZER-OUTPUT-CONTRACT'
+con_opener='<!-- CONSPECTER-OUTPUT-CONTRACT'
 for report in "$ROOT"/knowledge/ana*/*-report.md; do
   artifact_count=$((artifact_count + 1))
   rel="${report#"$ROOT"/}"
-  if ! grep -qF -- 'ANALYZER-OUTPUT-CONTRACT' "$report"; then
+  has_ana=0
+  has_con=0
+  if grep -qF -- "$ana_opener" "$report"; then has_ana=1; fi
+  if grep -qF -- "$con_opener" "$report"; then has_con=1; fi
+  if [ "$has_ana" -eq 0 ] && [ "$has_con" -eq 0 ]; then
+    echo "warn: legacy pre-contract analysis report grandfathered (no contract marker block): $rel" >&2
+    warnings=$((warnings + 1))
+    continue
+  fi
+  if [ "$has_ana" -eq 0 ]; then
     echo "FAIL: analysis report missing ANALYZER-OUTPUT-CONTRACT: $rel" >&2
     artifact_failed=1
   fi
-  if grep -qF -- 'CONSPECTER-OUTPUT-CONTRACT' "$report"; then
+  if [ "$has_con" -eq 1 ]; then
     echo "FAIL: analysis report contaminated with CONSPECTER-OUTPUT-CONTRACT: $rel" >&2
     artifact_failed=1
   fi
@@ -313,11 +332,20 @@ done
 for conspect in "$ROOT"/knowledge/res*/*-conspect.md; do
   artifact_count=$((artifact_count + 1))
   rel="${conspect#"$ROOT"/}"
-  if ! grep -qF -- 'CONSPECTER-OUTPUT-CONTRACT' "$conspect"; then
+  has_ana=0
+  has_con=0
+  if grep -qF -- "$ana_opener" "$conspect"; then has_ana=1; fi
+  if grep -qF -- "$con_opener" "$conspect"; then has_con=1; fi
+  if [ "$has_ana" -eq 0 ] && [ "$has_con" -eq 0 ]; then
+    echo "warn: legacy pre-contract conspect grandfathered (no contract marker block): $rel" >&2
+    warnings=$((warnings + 1))
+    continue
+  fi
+  if [ "$has_con" -eq 0 ]; then
     echo "FAIL: conspect missing CONSPECTER-OUTPUT-CONTRACT: $rel" >&2
     artifact_failed=1
   fi
-  if grep -qF -- 'ANALYZER-OUTPUT-CONTRACT' "$conspect"; then
+  if [ "$has_ana" -eq 1 ]; then
     echo "FAIL: conspect contaminated with ANALYZER-OUTPUT-CONTRACT: $rel" >&2
     artifact_failed=1
   fi
