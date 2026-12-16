@@ -333,7 +333,7 @@ models:
     lane: []  # DIA-261126-imm4 2026-12-16: reviewer seat moved to opencode-go/glm-5.3 - no lane users remain.
     fallback: ["opencode-go/qwen4-max"]
     quota_notes: "$0.834/$2.501 per 1M, 1,048,576 ctx, released 2026-11-04; variant high. Different family from coder (DeepSeek) - the reviewer independence invariant holds. DIA-261126-imm4: reviewer primary seat retired in favor of opencode-go/glm-5.3; entry retained for history."
-    active: true
+    active: false
 
   - model_id: "opencode-go/hy4-flash"
     role: "volume lane (code-navigator, researcher)"

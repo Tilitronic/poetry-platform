@@ -57,7 +57,7 @@ ALLOW_PATH="scripts/lsp-versions.env"
 
 # High-confidence provider prefixes as one ERE. grep -P is unavailable on BSD
 # and macOS, so bash's own =~ is used - no external tool, no PCRE.
-PROVIDER_RE='AKIA[0-9A-Z]{16}|ASIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{22,}|xox[baprs]-[A-Za-z0-9-]{10,}|sk-(ant-)?[A-Za-z0-9_-]{20,}|sk_(live|test)_[A-Za-z0-9]{16,}|-----BEGIN [A-Z ]*PRIVATE KEY-----'
+PROVIDER_RE='AKIA[0-9A-Z]{16}|ASIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{22,}|xox[baprs]-[A-Za-z0-9-]{10,}|(^|[^[:alnum:]_-])sk-(ant-)?[A-Za-z0-9_-]{20,}|sk_(live|test)_[A-Za-z0-9]{16,}|-----BEGIN [A-Z ]*PRIVATE KEY-----'
 
 # Key names matched as whole segments: start, "_" or end bound them, so
 # SIGNING_KEY and aws_secret_access_key count while "monkey" does not.

@@ -251,7 +251,7 @@ flowchart LR
 ### Separation rules that matter
 
 - `orchestrator` controls workflow and never edits code or executes shell commands.
-- `reviewer` (`hy4`) runs on a distinct model family from `coder` (`deepseek-v4.1-flash`); `ai-auditor` (`step-5`) runs on a distinct model family from `ai-specialist` (`glm-5.3`).
+- `reviewer` (`glm-5.3`) runs on a distinct model family from `coder` (`deepseek-v4.1-flash`); `ai-auditor` (`step-5`) runs on a distinct model family from `ai-specialist` (`glm-5.3`).
 - RED test writing and GREEN implementation use separate `coder` sessions; fix loops resume the original GREEN implementer session.
 - `conspecter` has zero network and zero shell access (D7 citation air gap); `memory-manager` is the sole writer of `.opencode/memory-shelf.yaml`.
 

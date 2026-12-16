@@ -5916,3 +5916,21 @@
     (register table shape, changelog provenance, learnings outcome row)'
   verification: manual
   area: opencode
+- date: '2026-12-16'
+  ticket: DIA-261126-imm4
+  scope: config
+  files:
+  - .opencode/oh-my-opencode-slim.jsonc
+  - .opencode/opencode.jsonc
+  - .opencode/scripts/lib/jsonc-parse.js
+  - .opencode/scripts/validate-opencode-config.sh
+  - knowledge/model-registry.yaml
+  - scripts/__tests__/test-config-wiring.bats
+  - docs/dev-infra-audit/opencode-infrastructure.md
+  - docs/dev-infra-audit/NEXT-RUN.md
+  - .env.example
+  - docs/onboarding.md
+  summary: V2 policies static validator, dotenv template allows, reviewer swap to
+    glm-5.3
+  verification: manual
+  area: opencode

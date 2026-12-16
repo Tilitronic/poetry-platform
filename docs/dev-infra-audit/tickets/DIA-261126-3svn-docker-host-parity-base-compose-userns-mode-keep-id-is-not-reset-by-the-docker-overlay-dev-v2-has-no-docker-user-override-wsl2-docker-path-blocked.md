@@ -6,7 +6,7 @@ id: DIA-261126-3svn
 title: "docker-host-parity: base compose userns_mode keep-id is not reset by the docker overlay, dev-v2 has no docker user override, WSL2 docker path blocked"
 area: docker
 severity: Major
-status: OPEN
+status: CLOSED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: ""
 gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
@@ -17,7 +17,7 @@ discovered: 2026-11-26
 source: inventory
 date: 2026-11-26
 created: 2026-11-26
-updated: 2026-11-26
+updated: 2026-12-16
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -30,7 +30,9 @@ attempts: 0
 lease_expires_at: "" # ISO-8601; set on DISPATCHED, cleared on COMPLETE
 files_touched: []
 artifacts: []
-evidence: []
+evidence:
+
+- commits 350ba9c6 afa032d3 0cb0744f; compose Docker parity; dead PUBLISHING_PORT removed; down -v comment clarity; V1 prose residue cleanup; check-compose-config bats pass; make test-config exit 0
 
 ---
 
