@@ -406,7 +406,7 @@ Templates (copy-pasteable, adjust <...>):
     Return findings; write nothing outside knowledge/.
 
     # analyst dispatch (always include exactly one mode marker)
-    ROLE: analyze | ROLE: conspect   # pick exactly one: analyze -> knowledge/ana-<id>-<topic>/ | conspect -> knowledge/res-<id>-<topic>/
+    ROLE: <analyze|conspect>   # pick exactly one: analyze -> knowledge/ana-<id>-<topic>/ | conspect -> knowledge/res-<id>-<topic>/
     ACTIVE_MODE: analyze|conspect must be reported back.
 
     # coder implementation

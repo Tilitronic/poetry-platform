@@ -22,12 +22,13 @@ ROLE: conspect
 
 Run ONLY the mode named by the marker. The two modes are mutually exclusive.
 
-### Mode error handling
+### MODE_ERROR stop behavior (missing / unknown / dual ROLE markers)
 
-- If NO mode marker is present, or BOTH `ROLE: analyze` and `ROLE: conspect`
-  are present, or the marker is unknown: do NOT guess a mode and do NOT write
-  any artifact. Stop immediately and return an error report naming the missing
-  or conflicting marker, requesting a re-dispatch with exactly one marker.
+- MODE_ERROR: if NO mode marker is present, or BOTH `ROLE: analyze` and
+  `ROLE: conspect` are present (dual marker), or the marker is unknown:
+  stop immediately, write nothing, and do NOT write any artifact. Do NOT
+  guess a mode; return an error report naming the missing or conflicting
+  marker and requesting a re-dispatch with exactly one marker.
 - Never silently default to either mode.
 
 ### ACTIVE_MODE reporting

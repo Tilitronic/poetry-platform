@@ -246,3 +246,61 @@ knowledge/ana-<id>-<topic>/ | conspect -> knowledge/res-<id>-<topic>/`).
   artifacts. Bare prose mentions are not marker blocks.
 - New RED tests pass: validate-reviewer-sections.bats 10/10;
   batch-d-infra.test.mjs 65/65.
+
+## UPDATE (2026-12-16, ai-auditor round disposition)
+
+ai-auditor verdict on the Wave A config/plugin surface: advisory FAIL with
+one Major, one Minor, and one INFO observation (verdict remains
+advisory-not-binding). Ticket remains OPEN.
+
+Findings and disposition:
+
+- MAJOR (template defect): the orchestrator_append.md analyst dispatch
+  template carried two literal mode marker forms on the dispatch line, which
+  is not a valid single-dispatch placeholder and risks ambiguity.
+  FIXED: the template now uses one placeholder mode marker line,
+  `ROLE: <analyze|conspect>   # pick exactly one: analyze ->
+knowledge/ana-<id>-<topic>/ | conspect -> knowledge/res-<id>-<topic>/`.
+  The template block contains no literal `ROLE: analyze` or `ROLE: conspect`
+  markers; drift-gate constraints stay intact. analyst.md also pins the
+  MODE_ERROR contract: on a missing, unknown, or dual marker (both
+  `ROLE: analyze` and `ROLE: conspect`), stop immediately, write nothing,
+  create no artifact, and return an error report requesting a single-marker
+  re-dispatch.
+- MINOR (seat-pin gap): no test pinned the approved EBDV V1 analyst seat
+  shape. FIXED: the new seat-pin coverage passes against the existing OMO
+  preset (model deepseek-v4.1-flash primary with glm-5.3-flash fallback,
+  variant high, temperature 0.1, mermaid-diagramming skill, mcps: []); no
+  seat change was needed and no ticket/config mismatch exists.
+- INFO (envsitter residual): analyst inherited the envsitter mutator family
+  as default-allow because the global ruleset does not deny envsitter tools.
+  FIXED with explicit envsitter disposition: runtime OpenCode config now
+  carries one wildcard deny `envsitter_*` on analyst (resource `*`, effect
+  deny), placed after the existing denies in the deny-first map. All existing
+  analyst denies remain intact and the mechanical offline knowledge-only
+  boundary is closed; opencode debug agents confirms envsitter_set,
+  envsitter_delete, envsitter_format, envsitter_reorder, envsitter_unset,
+  envsitter_add, and envsitter_copy all resolve to deny for analyst.
+
+OBS-1 closure - captured gate evidence covering fix commits 81ac6d10,
+c48af8a5, and this ai-auditor fix commit (exact new-run codes and summary
+lines):
+
+- validate-reviewer-sections.bats: exit 0, 10/10 ok (1..10).
+- test-config-wiring.bats: exit 0, 65/65 ok (final ok 65 policies wiring).
+- batch-d-infra.test.mjs (run via make test-config): exit 0, tests 67,
+  pass 67, fail 0.
+- pnpm typecheck --force: exit 0, Tasks: 6 successful, 6 total.
+- pnpm verify:format: exit 0, All matched files use Prettier code style.
+- make test-config: exit 0 (validate-reviewer-sections 5 passed, 0 failed,
+  7 warnings; changelog 1 passed, 0 failed; agent-name lockstep 22 passed,
+  0 failed).
+- make test-shell: exit 0 (bats suite completed through ok 796).
+- plugin bun test suite: exit 0, 256 pass, 0 fail (18 files).
+- openspec validate --all --strict: exit 0, 60 passed, 0 failed (60 items).
+- scripts/tickets rollup --check: exit 0 (counts match, README rows
+  ascending).
+- opencode debug agents: exit 0 (16 entries; analyst/researcher present,
+  analyzer/conspecter absent; analyst network/envsitter probes all deny).
+- opencode debug config: exit 0 (4 entries; merged project config source
+  /workspace/.opencode/opencode.jsonc resolved).

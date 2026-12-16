@@ -347,7 +347,8 @@
     // Permissions are deny-first: edit denied globally then knowledge/* allowed;
     // shell denied outright (DIA-260827-ft3z); every network/retrieval surface
     // (webfetch, websearch, fetch-source, context7_*, gh_grep_*) and
-    // ast_grep_search/subagent denied mechanically.
+    // ast_grep_search/subagent/envsitter mutators (envsitter_*) denied
+    // mechanically.
     "analyst": {
       "mode": "subagent",
       "color": "#14B8A6",
@@ -361,7 +362,8 @@
         { "action": "fetch-source", "resource": "*", "effect": "deny" },
         { "action": "ast_grep_search", "resource": "*", "effect": "deny" },
         { "action": "context7_*", "resource": "*", "effect": "deny" },
-        { "action": "gh_grep_*", "resource": "*", "effect": "deny" }
+        { "action": "gh_grep_*", "resource": "*", "effect": "deny" },
+        { "action": "envsitter_*", "resource": "*", "effect": "deny" }
       ]
     },
     "reviewer": {
