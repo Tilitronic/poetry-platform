@@ -390,7 +390,7 @@
 | DIA-261104-78tl | check B does not scan per-preset prompt-override subdirectories | scripts | Major | OPEN | [DIA-261104-78tl-check-b-does-not-scan-per-preset-prompt-override-subdirectories.md](DIA-261104-78tl-check-b-does-not-scan-per-preset-prompt-override-subdirectories.md) |
 | DIA-261104-dexw | Coder lane contract hardening: bounded investigation, role-scoped checklist, explicit BLOCKED path | opencode-config | Major | CLOSED | [DIA-261104-dexw-coder-lane-contract-hardening-bounded-investigation-role-scoped-checklist-explicit-blocked-path.md](DIA-261104-dexw-coder-lane-contract-hardening-bounded-investigation-role-scoped-checklist-explicit-blocked-path.md) |
 | DIA-261104-gabx | orchestrator prompt: read-only coder dispatches lack verifier role and verification-only marker | opencode-config | Major | CLOSED | [DIA-261104-gabx-orchestrator-prompt-read-only-coder-dispatches-lack-verifier-role-and-verification-only-marker.md](DIA-261104-gabx-orchestrator-prompt-read-only-coder-dispatches-lack-verifier-role-and-verification-only-marker.md) |
-| DIA-261104-rhez | Ticket ledger hygiene: close done-but-open and obsolete tickets, rewrite template bodies | scripts | Medium | OPEN | [DIA-261104-rhez-ticket-ledger-hygiene-close-done-but-open-and-obsolete-tickets-rewrite-template-bodies.md](DIA-261104-rhez-ticket-ledger-hygiene-close-done-but-open-and-obsolete-tickets-rewrite-template-bodies.md) |
+| DIA-261104-rhez | Ticket ledger hygiene: close done-but-open and obsolete tickets, rewrite template bodies | scripts | Medium | CLOSED | [DIA-261104-rhez-ticket-ledger-hygiene-close-done-but-open-and-obsolete-tickets-rewrite-template-bodies.md](DIA-261104-rhez-ticket-ledger-hygiene-close-done-but-open-and-obsolete-tickets-rewrite-template-bodies.md) |
 | DIA-261104-xw9y | Check B doc-drift gate misses the OMO prompt-override directory | opencode-config | Major | CLOSED | [DIA-261104-xw9y-check-b-doc-drift-gate-misses-the-omo-prompt-override-directory.md](DIA-261104-xw9y-check-b-doc-drift-gate-misses-the-omo-prompt-override-directory.md) |
 | DIA-261110-03hs | Update Docker image to OpenCode 2.x and OmO slim 3.x | docker | Major | OPEN | [DIA-261110-03hs-update-docker-image-to-opencode-2-x-and-omo-slim-3-x.md](DIA-261110-03hs-update-docker-image-to-opencode-2-x-and-omo-slim-3-x.md) |
 | DIA-261112-exon | OpenCode version migration: breaking-change inventory, blockers, and remove-or-adapt rating | scripts | Medium | OPEN | [DIA-261112-exon-opencode-version-migration-breaking-change-inventory-blockers-and-remove-or-adapt-rating.md](DIA-261112-exon-opencode-version-migration-breaking-change-inventory-blockers-and-remove-or-adapt-rating.md) |
@@ -414,7 +414,7 @@
 | DIA-261125-p1kd | P2 split-brain - dev-v2 builds from the main build context while the pin gate reads the worktree | docker | Major | CLOSED | [DIA-261125-p1kd-p2-split-brain-dev-v2-builds-from-the-main-build-context-while-the-pin-gate-reads-the-worktree.md](DIA-261125-p1kd-p2-split-brain-dev-v2-builds-from-the-main-build-context-while-the-pin-gate-reads-the-worktree.md) |
 | DIA-261125-z4ij | divergent uid maps between poetry-dev and poetry-dev-v2 make /workspace/.git unwritable after container recreation | docker | Critical | CLOSED | [DIA-261125-z4ij-divergent-uid-maps-between-poetry-dev-and-poetry-dev-v2-make-workspace-git-unwritable-after-container-recreation.md](DIA-261125-z4ij-divergent-uid-maps-between-poetry-dev-and-poetry-dev-v2-make-workspace-git-unwritable-after-container-recreation.md) |
 | DIA-261126-3svn | docker-host-parity: base compose userns_mode keep-id is not reset by the docker overlay, dev-v2 has no docker user override, WSL2 docker path blocked | docker | Major | OPEN | [DIA-261126-3svn-docker-host-parity-base-compose-userns-mode-keep-id-is-not-reset-by-the-docker-overlay-dev-v2-has-no-docker-user-override-wsl2-docker-path-blocked.md](DIA-261126-3svn-docker-host-parity-base-compose-userns-mode-keep-id-is-not-reset-by-the-docker-overlay-dev-v2-has-no-docker-user-override-wsl2-docker-path-blocked.md) |
-| DIA-261126-igip | gitignore dotenv gaps and pre-commit secret scanning | secrets | Critical | OPEN | [DIA-261126-igip-gitignore-dotenv-gaps-and-pre-commit-secret-scanning.md](DIA-261126-igip-gitignore-dotenv-gaps-and-pre-commit-secret-scanning.md) |
+| DIA-261126-igip | gitignore dotenv gaps and pre-commit secret scanning | secrets | Critical | CLOSED | [DIA-261126-igip-gitignore-dotenv-gaps-and-pre-commit-secret-scanning.md](DIA-261126-igip-gitignore-dotenv-gaps-and-pre-commit-secret-scanning.md) |
 | DIA-261126-imm4 | policies array shape is unvalidated - OpenCode 2.x silently drops invalid statements, disabling the dotenv floor | opencode-config | Major | OPEN | [DIA-261126-imm4-policies-array-shape-is-unvalidated-opencode-2-x-silently-drops-invalid-statements-disabling-the-dotenv-floor.md](DIA-261126-imm4-policies-array-shape-is-unvalidated-opencode-2-x-silently-drops-invalid-statements-disabling-the-dotenv-floor.md) |
 | DIA-261126-q9r9 | V2 policy amendment - supersede ADR15 core scope (5 developer decisions) | opencode-config | Major | OPEN | [DIA-261126-q9r9-v2-policy-amendment-supersede-adr15-core-scope-5-developer-decisions.md](DIA-261126-q9r9-v2-policy-amendment-supersede-adr15-core-scope-5-developer-decisions.md) |
 | DIA-261126-zrgj | 4 lanes dead: variant medium on opencode-go/mimo-v2.6-flash rejects dispatch (code-navigator, researcher, conspecter, memory-manager) | opencode-config | Critical | CLOSED | [DIA-261126-zrgj-4-lanes-dead-variant-medium-on-opencode-go-mimo-v2-6-flash-rejects-dispatch-code-navigator-researcher-conspecter-memory-manager.md](DIA-261126-zrgj-4-lanes-dead-variant-medium-on-opencode-go-mimo-v2-6-flash-rejects-dispatch-code-navigator-researcher-conspecter-memory-manager.md) |
@@ -446,7 +446,7 @@
 
 | Status      | Count |
 | ----------- | ----- |
-| OPEN        | 77    |
+| OPEN        | 75    |
 | DONE        | 0     |
 | VALIDATE    | 0     |
 | E2E         | 0     |
@@ -455,7 +455,7 @@
 | FIXED       | 2     |
 | IMPLEMENTED | 0     |
 | VERIFIED    | 29    |
-| CLOSED      | 318   |
+| CLOSED      | 320   |
 | BLOCKED     | 0     |
 | DISPATCHED  | 0     |
 | RUNNING     | 0     |

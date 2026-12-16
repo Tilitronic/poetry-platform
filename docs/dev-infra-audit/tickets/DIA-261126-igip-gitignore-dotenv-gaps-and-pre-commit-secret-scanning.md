@@ -6,7 +6,7 @@ id: DIA-261126-igip
 title: "gitignore dotenv gaps and pre-commit secret scanning"
 area: secrets
 severity: Critical
-status: OPEN
+status: CLOSED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: DIA-261112-exon
 gate_state: "waived" # grilled | waived | bypassed | partial | skipped
@@ -17,7 +17,7 @@ discovered: 2026-11-26
 source: inventory
 date: 2026-11-26
 created: 2026-11-26
-updated: 2026-12-13
+updated: 2026-12-16
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -30,7 +30,11 @@ attempts: 0
 lease_expires_at: "" # ISO-8601; set on DISPATCHED, cleared on COMPLETE
 files_touched: []
 artifacts: []
-evidence: [".opencode/learnings/external-patterns/2026-11-26-dia-261112-exon-envsitter-guard-v2-capability-gaps.md"]
+evidence:
+
+- .opencode/learnings/external-patterns/2026-11-26-dia-261112-exon-envsitter-guard-v2-capability-gaps.md
+- scripts/scan-staged-secrets.sh
+- d6aac429
 
 ---
 
@@ -126,9 +130,9 @@ Rollback plan:
 
 - The guard is additive: no persisted state, no migration, no dependency, no
   schema. Reverting the wave commits (`1da86cba`, `995cbbb3`, `886d03bb`,
-  `081bf267`) restores the previous hook and the previous `.gitignore`;
-  `git revert` is sufficient and safe because nothing else depends on the new
-  files.
+  `081bf267`, `11376971`, `f238f428`, `4599c864`, `d6aac429`) restores the
+  previous hook and the previous `.gitignore`; `git revert` is sufficient and
+  safe because nothing else depends on the new files.
 - Incident escape hatch: `git commit --no-verify` bypasses the hook for one
   commit without reverting the wave.
 - Failure mode if the guard is wrong: a blocked commit - loud and recoverable,
@@ -145,13 +149,14 @@ Rollback plan:
   implementation.
 - DOTENV rule: a staged `.env`, `.env.*` or `*.env` file blocks, with a
   template allowlist (`.env.example` / `*.env.example` / `.env.sample` /
-  `.env.template`) that stays committed. A rename or copy is checked on BOTH
-  sides, so an allowed destination never launders a dotenv source, and the
+  `.env.template`) that stays committed. A rename is checked on BOTH sides,
+  so an allowed destination never launders a dotenv source, and the
   `ALLOW_PATH` exception applies to both source and destination. Paths come
   from `--name-status -z -M` as NUL-delimited fields: git never C-quotes a
   tab/non-ASCII path (which could hide its `.env` suffix), and `-M` forces
-  rename detection even when `diff.renames=false`; copy detection stays off so
-  a copy is reported `A` and its added lines are scanned.
+  rename detection even when `diff.renames=false`; copy detection stays off
+  (`-C` absent), so a copy is reported `A` and its added lines are scanned by
+  the SECRET rule.
 - SECRET rule: an ADDED diff line matching a high-confidence provider prefix
   (AWS key id, GitHub token / fine-grained PAT, Slack token, OpenAI /
   Anthropic style key, PRIVATE KEY header) or a generic `*_KEY` / secret /
@@ -189,4 +194,18 @@ Rollback plan:
 
 ## Re-verify
 
-> To be filled at re-verify time.
+### 2026-12-16 - closure re-verify (HEAD `d6aac429`)
+
+- Review: CLEAN, 0 open Blocker/Major/High findings after 3
+  developer-authorised re-review cycles.
+- Scanner suite `scripts/__tests__/scan-staged-secrets.bats`: 38 cases green.
+  Hook suite `scripts/__tests__/verify-pre-commit.bats`: 12 cases green.
+- `make test-shell`: exit 0, 761 ok / 0 not-ok.
+- `make test-config`: exit 0.
+- `pnpm typecheck --force`: exit 0, 6/6 packages, 0 cached.
+- `bun test`: pass.
+- `pnpm verify:format`: exit 0 on two consecutive runs.
+- `scripts/tickets rollup --check`: exit 0.
+- `openspec validate --all --strict`: 60 passed / 0 failed.
+- Design waiver recorded: `gate_state: "waived"` in frontmatter and the
+  `## Design` section on this ticket (EBDV-4 variant A).

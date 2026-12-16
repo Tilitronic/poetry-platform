@@ -6,7 +6,7 @@ id: DIA-261104-rhez
 title: "Ticket ledger hygiene: close done-but-open and obsolete tickets, rewrite template bodies"
 area: scripts
 severity: Medium
-status: OPEN
+status: CLOSED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: ""
 gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
@@ -17,7 +17,7 @@ discovered: 2026-11-04
 source: inventory
 date: 2026-11-04
 created: 2026-11-04
-updated: 2026-12-13
+updated: 2026-12-16
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -30,7 +30,11 @@ attempts: 0
 lease_expires_at: "" # ISO-8601; set on DISPATCHED, cleared on COMPLETE
 files_touched: []
 artifacts: []
-evidence: []
+evidence:
+
+- docs/dev-infra-audit/tickets/DIA-261104-rhez-ticket-ledger-hygiene-close-done-but-open-and-obsolete-tickets-rewrite-template-bodies.md
+- DIA-261126-igip
+- scripts/tickets
 
 ---
 
@@ -181,4 +185,25 @@ grounded: `DIA-260917-bm5k` (which 2026-08-01 audit artifact is meant) and
 
 ## Re-verify
 
-> To be filled at re-verify time.
+### 2026-12-16 - closure re-verify (HEAD `d6aac429`)
+
+- Review: CLEAN, 0 open Blocker/Major/High findings after 3
+  developer-authorised re-review cycles.
+- Scanner suite `scripts/__tests__/scan-staged-secrets.bats`: 38 cases green.
+  Hook suite `scripts/__tests__/verify-pre-commit.bats`: 12 cases green.
+- `make test-shell`: exit 0, 761 ok / 0 not-ok.
+- `make test-config`: exit 0.
+- `pnpm typecheck --force`: exit 0, 6/6 packages, 0 cached.
+- `bun test`: pass.
+- `pnpm verify:format`: exit 0 on two consecutive runs.
+- `scripts/tickets rollup --check`: exit 0.
+- `openspec validate --all --strict`: 60 passed / 0 failed.
+- Closure/normalization outcome: OPEN 79 -> 77, CLOSED 331 -> 354 before this
+  closure; DONE/COMPLETE/IMPLEMENTED now 0; FIXED 2 and VERIFIED 28 retained.
+- Two evidence-backed closures recorded: `DIA-260827-txq2` and
+  `DIA-261119-85dy`. 8 re-audited tickets recorded with dated blocks and
+  remain OPEN: `DIA-260824-iirx`, `DIA-260922-cp0m`, `DIA-260918-ubxv`,
+  `DIA-260920-2w0o`, `DIA-260827-gt8l`, `DIA-260827-6g6r`,
+  `DIA-260917-bm5k`, `DIA-260827-glya`.
+- This closure closes `DIA-261126-igip` and `DIA-261104-rhez`: OPEN 77 -> 75,
+  CLOSED 354 -> 356.
