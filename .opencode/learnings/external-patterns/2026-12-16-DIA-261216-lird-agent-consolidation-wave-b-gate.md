@@ -46,3 +46,24 @@ CHANGELOG, DIA-260929-yanz resolution, tests.
 
 Explicit websearch deny in merged reviewer map, OMO ai-auditor seat removed,
 reviewer mcps empty, validator invariant added.
+
+## Outcome
+
+- Implementation commit: c9804ee0
+- Fix commit: 694dd4e0
+- Review: reviewer cycle 1/2 found 3 Major + 6 Minor + 1 Suggestion.
+  Developer accepted all 3 Major + 6 Minor and rejected the Suggestion.
+  Re-review cycle 1/2 verified all 9 accepted findings closed.
+- Chosen EBDV Variant A model seat: reviewer primary step-5, fallback
+  minimax-m3.1-flash, no variant key; independence from coder (DeepSeek) and
+  ai-specialist (GLM).
+- ai-specialist remains the separate Phases 1-5 gate lane.
+- DIA-260929-yanz closed by this consolidation: explicit websearch/network
+  denies, ai-auditor lane retired, reviewer preset mcps empty, network
+  invariant now also checks root policies layer.
+- Durable lessons:
+  - Role markers must be parsed as standalone column-0 lines, unquoted and
+    outside fenced code.
+  - Least-privilege network invariants must inspect the post-agent root
+    policies layer.
+  - Reviewer mode contract needs MODE_ERROR/ACTIVE_MODE guardrails.

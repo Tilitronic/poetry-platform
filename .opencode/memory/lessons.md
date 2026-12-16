@@ -3852,3 +3852,11 @@ Review findings, each now backed by a test in `scripts/__tests__/scan-staged-sec
 - Mechanical per-agent network denial in OpenCode V2 requires explicit deny rules because undeclared actions resolve to allow; wildcard MCP action denies plus empty preset MCP seats provide defense in depth.
 
 - SUPERSEDED (2026-12-16, DIA-261216-lird): all historical Phase-6 independent-review routing entries naming ai-auditor (lessons.md L41, the 2026-08-10 Phase-6 lane entry, L20260810-001, L20260825-004, L20260826-002) are superseded. New rule: Phase-6 independent review routes to reviewer with ROLE: audit; ai-specialist remains the separate Phases 1-5 gate lane; ai-auditor is retired. Historical entries are retained and annotated, not deleted.
+
+## L20261216-lird-001 - agent-consolidation Wave B lessons (DIA-261216-lird, 2026-12-16)
+
+- Outcome: folded ai-auditor into reviewer as ROLE: review | audit; implementation commit c9804ee0, fix commit 694dd4e0; reviewer cycle 1/2 reported 3 Major + 6 Minor + 1 Suggestion, developer accepted all 9 Major/Minor findings and rejected the Suggestion, re-review cycle 1/2 verified all 9 accepted findings closed. Chosen EBDV Variant A seat: reviewer primary step-5, fallback minimax-m3.1-flash, no variant key; independence from coder (DeepSeek) and ai-specialist (GLM); ai-specialist remains the separate Phases 1-5 gate lane. Closes DIA-260929-yanz (explicit websearch/network denies, ai-auditor lane retired, reviewer preset mcps empty, root policies layer network invariant).
+- Role markers must be parsed as standalone column-0 lines, unquoted and outside fenced code; inline or quoted mentions must not satisfy the mode contract.
+- Least-privilege network invariants must inspect the post-agent root policies layer, not only the per-agent permission map.
+- Reviewer mode contract needs MODE_ERROR/ACTIVE_MODE guardrails: missing/dual/unknown markers stop the lane and every report names the active mode.
+- Cross-reference: external-patterns/2026-12-16-DIA-261216-lird-agent-consolidation-wave-b-gate.md, L20261216-tcp2-001.
