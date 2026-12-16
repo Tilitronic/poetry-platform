@@ -1070,3 +1070,278 @@ describe('S9 DIA-261216-tcp2 agent-consolidation Wave A (analyst merge)', () => 
     );
   });
 });
+
+// ============================================================================
+// S10 DIA-261216-lird: agent-consolidation Wave B (ai-auditor folded into
+// reviewer as ROLE: review | audit). Tests the live roster lockstep,
+// least-privilege read-only reviewer permissions, the new reviewer model seat,
+// the DIA-260929-yanz websearch drift invariant, and the two-mode prompt
+// contract. Historical tickets, archived learnings and old CHANGELOG entries
+// are deliberately not scanned.
+// ============================================================================
+describe('S10 DIA-261216-lird agent-consolidation Wave B (ai-auditor -> reviewer)', () => {
+  const agents = opencodeConfig.agents ?? {};
+  const preset = omoConfig.presets?.['mimo-balanced'] ?? {};
+  const omoAgents = omoConfig.agents ?? {};
+  const reviewerMd = readRoot('.opencode/oh-my-opencode-slim/reviewer.md');
+  const orchestratorMd = readRoot('.opencode/oh-my-opencode-slim/orchestrator.md');
+  const orchestratorAppendMd = readRoot('.opencode/oh-my-opencode-slim/orchestrator_append.md');
+  const registry = readRoot('knowledge/model-registry.yaml');
+
+  function wildcardMatcher(pattern, value) {
+    const escaped = String(pattern)
+      .replace(/[.+^${}()|[\]\\]/g, '\\$&')
+      .replace(/\*/g, '.*')
+      .replace(/\?/g, '.');
+    return new RegExp(`^${escaped}$`).test(String(value));
+  }
+
+  function effectiveEffect(agentRuleset, tool) {
+    let effect = 'allow';
+    for (const rule of agentRuleset) {
+      if (wildcardMatcher(rule.action, tool) && wildcardMatcher(rule.resource, '*')) {
+        effect = rule.effect;
+      }
+    }
+    return effect;
+  }
+
+  function sectionOf(text, heading) {
+    const start = text.indexOf(heading);
+    assert.ok(start >= 0, `missing heading: ${heading}`);
+    const rest = text.slice(start);
+    const next = rest.slice(1).search(/\n## /);
+    return next === -1 ? rest : rest.slice(0, next + 1);
+  }
+
+  it('runtime config: ai-auditor agent and orchestrator subagent allow are removed', () => {
+    assert.ok(agents.reviewer, '.opencode/opencode.jsonc must keep the reviewer agent');
+    assert.equal(
+      agents['ai-auditor'],
+      undefined,
+      '.opencode/opencode.jsonc must drop the ai-auditor agent block',
+    );
+    const orchestratorRules = agents.orchestrator?.permissions ?? [];
+    const subagentAllows = orchestratorRules
+      .filter((rule) => rule.action === 'subagent' && rule.effect === 'allow')
+      .map((rule) => rule.resource);
+    assert.ok(subagentAllows.includes('reviewer'), 'orchestrator must allow subagent reviewer');
+    assert.ok(
+      !subagentAllows.includes('ai-auditor'),
+      'orchestrator must drop the ai-auditor subagent allow',
+    );
+  });
+
+  it('OMO config: ai-auditor preset/routing seats are removed and reviewer moves to step-5 with minimax fallback', () => {
+    assert.equal(
+      preset['ai-auditor'],
+      undefined,
+      'mimo-balanced preset must drop the ai-auditor seat',
+    );
+    assert.equal(
+      omoAgents['ai-auditor'],
+      undefined,
+      'OMO agents routing block must drop the ai-auditor entry',
+    );
+    assert.ok(preset.reviewer, 'mimo-balanced preset must keep the reviewer seat');
+    assert.deepEqual(
+      preset.reviewer.model,
+      ['opencode-go/step-5', 'opencode-go/minimax-m3.1-flash'],
+      'reviewer seat must use step-5 primary with minimax-m3.1-flash fallback',
+    );
+    assert.equal(
+      Object.prototype.hasOwnProperty.call(preset.reviewer, 'variant'),
+      false,
+      'reviewer seat must omit the variant key because step-5 declares no variants',
+    );
+    assert.deepEqual(preset.reviewer.mcps, [], 'reviewer seat must declare mcps: []');
+    assert.ok(
+      omoAgents.reviewer && typeof omoAgents.reviewer.orchestratorPrompt === 'string',
+      'OMO agents routing block must keep the reviewer orchestratorPrompt',
+    );
+    for (const [lane, entry] of Object.entries(omoAgents)) {
+      assert.ok(
+        !String(entry?.orchestratorPrompt ?? '').includes('ai-auditor'),
+        `OMO orchestratorPrompt for ${lane} must not mention retired ai-auditor`,
+      );
+    }
+  });
+
+  it('agent definitions directory: ai-auditor.md is removed while reviewer prompt remains', () => {
+    assert.ok(
+      !existsSync(join(TEST_ROOT, '.opencode/agents/ai-auditor.md')),
+      '.opencode/agents/ai-auditor.md must be removed',
+    );
+    assert.ok(
+      existsSync(join(TEST_ROOT, '.opencode/oh-my-opencode-slim/reviewer.md')),
+      '.opencode/oh-my-opencode-slim/reviewer.md must remain the reviewer prompt',
+    );
+  });
+
+  it('AGENTS.md sections 2.5 and 9 drop ai-auditor', () => {
+    const section25 = sectionOf(agentsMd, '### 2.5 ');
+    assert.doesNotMatch(
+      section25,
+      /ai-auditor/i,
+      'AGENTS.md section 2.5 must drop ai-auditor from the config-change workflow',
+    );
+    const section9 = sectionOf(agentsMd, '## 9. Agent Naming Convention');
+    const names = section9
+      .split('\n')
+      .filter((line) => line.trim().startsWith('|'))
+      .map((line) => (line.split('|')[2] ?? '').replace(/`/g, '').trim());
+    assert.ok(names.includes('reviewer'), 'section 9 must keep the reviewer internal name');
+    assert.ok(!names.includes('ai-auditor'), 'section 9 must drop the ai-auditor row');
+  });
+
+  it('orchestrator prompts and delegation directory drop ai-auditor', () => {
+    for (const [label, text] of [
+      ['orchestrator.md', orchestratorMd],
+      ['orchestrator_append.md', orchestratorAppendMd],
+    ]) {
+      assert.doesNotMatch(
+        text,
+        /ai-auditor/i,
+        `${label} must not mention the retired ai-auditor lane`,
+      );
+    }
+    const directoryStart = orchestratorMd.indexOf('## DELEGATION DIRECTORY');
+    assert.ok(directoryStart >= 0, 'orchestrator.md must carry DELEGATION DIRECTORY');
+    const directory = orchestratorMd.slice(directoryStart);
+    assert.doesNotMatch(directory, /ai-auditor/i, 'DELEGATION DIRECTORY must drop ai-auditor');
+    assert.match(directory, /\breviewer\s*:/i, 'DELEGATION DIRECTORY must keep the reviewer lane');
+  });
+
+  it('model registry: active lane fields drop ai-auditor and step-5 carries the reviewer seat', () => {
+    const laneValues = registry
+      .split('\n')
+      .map((line) => {
+        const match = line.match(/^\s+lane:\s*(.*)$/);
+        if (!match) return null;
+        return match[1].split('#')[0].trim();
+      })
+      .filter((value) => value !== null);
+    assert.ok(laneValues.length > 0, 'model registry must carry lane entries');
+    for (const value of laneValues) {
+      assert.doesNotMatch(
+        value,
+        /"ai-auditor"|'ai-auditor'|\bai-auditor\b/,
+        `stale ai-auditor lane: ${value}`,
+      );
+    }
+    assert.ok(
+      laneValues.some((value) => /["']reviewer["']/.test(value)),
+      'at least one live lane list must name reviewer',
+    );
+    const step5Start = registry.indexOf('model_id: "opencode-go/step-5"');
+    assert.ok(step5Start >= 0, 'model registry must keep the step-5 model entry');
+    const step5Rest = registry.slice(step5Start);
+    const nextModel = step5Rest.slice(1).search(/\n {2}- model_id:/);
+    const step5 = nextModel === -1 ? step5Rest : step5Rest.slice(0, nextModel + 1);
+    assert.match(
+      step5,
+      /^\s+lane:\s*\[[^\]]*["']reviewer["'][^\]]*\]/m,
+      'step-5 lane list must include reviewer',
+    );
+    assert.match(
+      step5,
+      /^\s+fallback:\s*\[[^\]]*["']opencode-go\/minimax-m3\.1-flash["'][^\]]*\]/m,
+      'step-5 fallback must include opencode-go/minimax-m3.1-flash',
+    );
+  });
+
+  it('reviewer permissions: least-privilege read-only map with wildcard network/env denies', () => {
+    const rules = agents.reviewer?.permissions ?? [];
+    for (const tool of ['edit', 'shell', 'subagent', 'ast_grep_replace', 'webfetch', 'websearch']) {
+      assert.ok(
+        rules.some(
+          (rule) => rule.action === tool && rule.resource === '*' && rule.effect === 'deny',
+        ),
+        `reviewer must deny ${tool} catch-all`,
+      );
+      assert.equal(effectiveEffect(rules, tool), 'deny', `reviewer must effectively deny ${tool}`);
+    }
+    for (const prefix of ['context7_', 'gh_grep_', 'envsitter_']) {
+      assert.ok(
+        rules.some(
+          (rule) => rule.action === `${prefix}*` && rule.resource === '*' && rule.effect === 'deny',
+        ),
+        `reviewer must deny ${prefix}* wildcard`,
+      );
+      assert.equal(
+        effectiveEffect(rules, `${prefix}probe`),
+        'deny',
+        `reviewer must effectively deny ${prefix}*`,
+      );
+    }
+    for (const tool of ['read', 'glob', 'grep']) {
+      assert.equal(effectiveEffect(rules, tool), 'allow', `reviewer must allow ${tool}`);
+    }
+    const allowActions = rules.filter((rule) => rule.effect === 'allow').map((rule) => rule.action);
+    assert.deepEqual(
+      [...new Set(allowActions)].sort(),
+      ['glob', 'grep', 'read'],
+      'reviewer allow surface must be read/glob/grep only (no network/write grants)',
+    );
+  });
+
+  it('DIA-260929-yanz invariant: reviewer has explicit websearch deny, no ai-auditor seat, empty mcps', () => {
+    const rules = agents.reviewer?.permissions ?? [];
+    assert.ok(
+      rules.some(
+        (rule) => rule.action === 'websearch' && rule.resource === '*' && rule.effect === 'deny',
+      ),
+      'reviewer must explicitly deny websearch (DIA-260929-yanz)',
+    );
+    assert.equal(
+      preset['ai-auditor'],
+      undefined,
+      'the ai-auditor seat must be removed from the preset',
+    );
+    assert.deepEqual(preset.reviewer?.mcps, [], 'reviewer mcps must stay empty');
+  });
+
+  it('reviewer.md: both ROLE modes plus strict MODE_ERROR contract', () => {
+    assert.match(reviewerMd, /ROLE:\s*review/, 'reviewer.md must expose ROLE: review');
+    assert.match(reviewerMd, /ROLE:\s*audit/, 'reviewer.md must expose ROLE: audit');
+    const modeErrorStart = reviewerMd.indexOf('MODE_ERROR');
+    assert.ok(modeErrorStart >= 0, 'reviewer.md must name the MODE_ERROR stop contract');
+    const modeErrorSection = reviewerMd.slice(
+      Math.max(0, modeErrorStart - 400),
+      modeErrorStart + 1200,
+    );
+    assert.match(modeErrorSection, /missing/i, 'MODE_ERROR must cover a missing ROLE marker');
+    assert.match(modeErrorSection, /unknown/i, 'MODE_ERROR must cover an unknown ROLE marker');
+    assert.match(
+      modeErrorSection,
+      /dual|both/i,
+      'MODE_ERROR must cover dual/conflicting ROLE markers',
+    );
+    assert.match(modeErrorSection, /stop/i, 'MODE_ERROR must require stopping');
+    assert.match(modeErrorSection, /ROLE:\s*review/, 'MODE_ERROR must name ROLE: review');
+    assert.match(modeErrorSection, /ROLE:\s*audit/, 'MODE_ERROR must name ROLE: audit');
+  });
+
+  it('reviewer.md: ACTIVE_MODE reporting, two-axis review, audit section 2.5 advisory, ai-specialist separation', () => {
+    assert.match(reviewerMd, /ACTIVE_MODE/, 'reviewer.md must require ACTIVE_MODE reporting');
+    assert.match(
+      reviewerMd,
+      /two\s+(?:INDEPENDENT\s+)?axes/i,
+      'ROLE: review must keep the two-axis review contract',
+    );
+    assert.match(reviewerMd, /Standards/, 'ROLE: review must keep the Standards axis');
+    assert.match(reviewerMd, /Spec fidelity|## Spec\b/i, 'ROLE: review must keep the Spec axis');
+    assert.match(
+      reviewerMd,
+      /section\s+2\.5/i,
+      'ROLE: audit must expose the AGENTS.md section 2.5 audit mode',
+    );
+    assert.match(reviewerMd, /advisory/i, 'ROLE: audit must be advisory-not-binding');
+    assert.match(reviewerMd, /ai-specialist/i, 'reviewer.md must name ai-specialist');
+    assert.match(
+      reviewerMd,
+      /ai-specialist[\s\S]{0,400}(?:separate|distinct|retains|remains|Phases?|research)|(?:separate|distinct|retains|remains|Phases?|research)[\s\S]{0,400}ai-specialist/i,
+      'reviewer.md must keep ai-specialist separate from the audit role',
+    );
+  });
+});

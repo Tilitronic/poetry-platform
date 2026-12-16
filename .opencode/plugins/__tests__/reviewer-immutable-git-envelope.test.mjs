@@ -203,7 +203,7 @@ test("4q3h valid: reviewer + one FIXED_POINT marker receives the fenced envelope
   const harness = await createHarness(directory)
 
   const { sessionID, callID } = freshSession()
-  const originalPrompt = `Review the delta. FIXED_POINT: ${baseOid}`
+  const originalPrompt = `ROLE: review\nReview the delta. FIXED_POINT: ${baseOid}`
   const taskArgs = {
     agent: "reviewer",
     description: "reviewer delta check",
@@ -252,7 +252,7 @@ test("4q3h missing: reviewer without FIXED_POINT hard-blocks, prompt unchanged",
   const taskArgs = {
     agent: "reviewer",
     description: "reviewer delta check",
-    prompt: "Review the delta.",
+    prompt: "ROLE: review\nReview the delta.",
     ticket_id: TICKET_ID,
   }
 
@@ -266,7 +266,7 @@ test("4q3h missing: reviewer without FIXED_POINT hard-blocks, prompt unchanged",
   expect(error).not.toBeNull()
   expect(error.message).toContain("REVIEWER ENVELOPE:")
   expect(error.message).toContain("FIXED_POINT")
-  expect(taskArgs.prompt).toBe("Review the delta.")
+  expect(taskArgs.prompt).toBe("ROLE: review\nReview the delta.")
 })
 
 test("4q3h multiple: reviewer with two FIXED_POINT markers hard-blocks, prompt unchanged", async () => {
@@ -275,7 +275,7 @@ test("4q3h multiple: reviewer with two FIXED_POINT markers hard-blocks, prompt u
   const harness = await createHarness(directory)
 
   const { sessionID, callID } = freshSession()
-  const originalPrompt = `Review. FIXED_POINT: ${baseOid} plus FIXED_POINT: HEAD`
+  const originalPrompt = `ROLE: review\nReview. FIXED_POINT: ${baseOid} plus FIXED_POINT: HEAD`
   const taskArgs = {
     agent: "reviewer",
     description: "reviewer delta check",
@@ -302,7 +302,7 @@ test("4q3h unresolvable: bad base ref hard-blocks, prompt unchanged", async () =
   const harness = await createHarness(directory)
 
   const { sessionID, callID } = freshSession()
-  const originalPrompt = "Review. FIXED_POINT: nope-not-a-ref"
+  const originalPrompt = "ROLE: review\nReview. FIXED_POINT: nope-not-a-ref"
   const taskArgs = {
     agent: "reviewer",
     description: "reviewer delta check",
@@ -329,7 +329,7 @@ test("4q3h empty: base == HEAD hard-blocks (nothing to review), prompt unchanged
   const harness = await createHarness(directory)
 
   const { sessionID, callID } = freshSession()
-  const originalPrompt = `Review. FIXED_POINT: ${headOid}`
+  const originalPrompt = `ROLE: review\nReview. FIXED_POINT: ${headOid}`
   const taskArgs = {
     agent: "reviewer",
     description: "reviewer delta check",
@@ -356,7 +356,7 @@ test("4q3h non-git: ctx.directory outside any repo hard-blocks (unresolvable)", 
   const harness = await createHarness(directory)
 
   const { sessionID, callID } = freshSession()
-  const originalPrompt = "Review. FIXED_POINT: main"
+  const originalPrompt = "ROLE: review\nReview. FIXED_POINT: main"
   const taskArgs = {
     agent: "reviewer",
     description: "reviewer delta check",
@@ -395,7 +395,7 @@ test("4q3h unrelated: refs resolve but share no merge-base -> hard-block, prompt
   const harness = await createHarness(directory)
 
   const { sessionID, callID } = freshSession()
-  const originalPrompt = `Review. FIXED_POINT: ${rootOid}`
+  const originalPrompt = `ROLE: review\nReview. FIXED_POINT: ${rootOid}`
   const taskArgs = {
     agent: "reviewer",
     description: "reviewer delta check",
@@ -422,7 +422,7 @@ test("4q3h capture-fail: refs resolve but diff/log capture fails -> hard-block, 
   const harness = await createHarness(directory)
 
   const { sessionID, callID } = freshSession()
-  const originalPrompt = `Review. FIXED_POINT: ${baseOid}`
+  const originalPrompt = `ROLE: review\nReview. FIXED_POINT: ${baseOid}`
   const taskArgs = {
     agent: "reviewer",
     description: "reviewer delta check",
@@ -475,7 +475,7 @@ test("4q3h live ctx.worktree object: envelope resolves cwd from location.directo
     worktree: liveWorktreeService(),
   })
   const { sessionID, callID } = freshSession()
-  const originalPrompt = `Review the delta. FIXED_POINT: ${baseOid}`
+  const originalPrompt = `ROLE: review\nReview the delta. FIXED_POINT: ${baseOid}`
   const taskArgs = {
     agent: "reviewer",
     description: "reviewer delta check",
@@ -513,7 +513,7 @@ test("d6b9 authored fence: hard-block with count, prompt unchanged", async () =>
     "base_oid: 0000000000000000000000000000000000000000",
     "```",
   ].join("\n")
-  const originalPrompt = `Review the delta. FIXED_POINT: ${baseOid}\n\n${authoredFence}`
+  const originalPrompt = `ROLE: review\nReview the delta. FIXED_POINT: ${baseOid}\n\n${authoredFence}`
   const taskArgs = {
     agent: "reviewer",
     description: "reviewer delta check",
@@ -543,7 +543,7 @@ test("d6b9 control: clean authored payload (one bare marker) still passes", asyn
   const harness = await createHarness(directory)
 
   const { sessionID, callID } = freshSession()
-  const originalPrompt = `Review the delta. FIXED_POINT: ${baseOid}`
+  const originalPrompt = `ROLE: review\nReview the delta. FIXED_POINT: ${baseOid}`
   const taskArgs = {
     agent: "reviewer",
     description: "reviewer delta check",
@@ -611,7 +611,7 @@ test("4q3h immutability: envelope keeps original OIDs after the branch moves", a
   const taskArgs = {
     agent: "reviewer",
     description: "reviewer delta check",
-    prompt: `Review the delta. FIXED_POINT: ${baseOid}`,
+    prompt: `ROLE: review\nReview the delta. FIXED_POINT: ${baseOid}`,
     ticket_id: TICKET_ID,
   }
 
@@ -664,7 +664,7 @@ test("DIA-261119-ui01 B4: V1 'task'+subagent_type does NOT inject; live 'subagen
   const { directory, baseOid } = initTwoCommitRepo()
   writeOpenTicket(directory, TICKET_ID)
   const harness = await createHarness(directory)
-  const originalPrompt = `Review the delta. FIXED_POINT: ${baseOid}`
+  const originalPrompt = `ROLE: review\nReview the delta. FIXED_POINT: ${baseOid}`
 
   // Negative: the V1 identifier pair must not reach the envelope branch.
   const v1Args = {
@@ -731,7 +731,7 @@ test("DIA-261119-ui01 A: injected range markers must not false-reject the author
   const harness = await createHarness(directory)
   const { sessionID, callID } = freshSession()
   const originalPrompt =
-    `Review the delta. ${markedLine(GOVERNING_TICKET_ID)}\n` +
+    `ROLE: review\nReview the delta. ${markedLine(GOVERNING_TICKET_ID)}\n` +
     `FIXED_POINT: ${baseOid}`
   // NO ticket_id field: the gate must infer the single authored marker. That
   // inference is what the pre-gate injection breaks.
@@ -773,7 +773,7 @@ test("DIA-261204-k6mf: reviewer with no authored id is ALLOWED - the ticketing r
   const taskArgs = {
     agent: "reviewer",
     description: "reviewer delta check",
-    prompt: `Review the delta.\nFIXED_POINT: ${baseOid}`,
+    prompt: `ROLE: review\nReview the delta.\nFIXED_POINT: ${baseOid}`,
   }
 
   const { error } = await runTaskDispatch(
@@ -823,4 +823,150 @@ test("DIA-261119-ui01 D: coder config-work is rejected by the routing gate, not 
   expect(error).not.toBeNull()
   expect(error.message).toContain("ROUTING GATE:")
   expect(error.message).not.toContain("DIA-217 GATE:")
+})
+
+// ---------------------------------------------------------------------------
+// DIA-261216-lird: reviewer mode contract (ROLE: review | audit).
+// Every reviewer dispatch must carry exactly one ROLE marker. ROLE: review
+// keeps the fixed-point envelope contract; ROLE: audit is the advisory
+// section-2.5 audit mode and must not be blocked by FIXED_POINT (or inject an
+// envelope). Missing / duplicate / unknown markers fail with an actionable
+// mode error before the envelope gate runs.
+// ---------------------------------------------------------------------------
+function assertReviewerModeError(error) {
+  expect(error).not.toBeNull()
+  expect(error.message).toMatch(/REVIEWER MODE:|MODE_ERROR/)
+  expect(error.message).toContain("ROLE")
+  expect(error.message).toContain("Action:")
+}
+
+test("lird audit no marker: ROLE: audit skips the fixed-point requirement and injects no envelope", async () => {
+  // Non-git workspace proves audit mode skips the envelope path entirely.
+  const { directory, cleanup } = createTempWorkspace("lird-audit-")
+  workspaceCleanups.push(cleanup)
+  const harness = await createHarness(directory)
+  const { sessionID, callID } = freshSession()
+  const originalPrompt = "ROLE: audit\nAudit the section 2.5 config change."
+  const taskArgs = {
+    agent: "reviewer",
+    description: "reviewer audit check",
+    prompt: originalPrompt,
+    ticket_id: TICKET_ID,
+  }
+
+  const { error } = await runTaskDispatch(
+    harness,
+    taskArgs,
+    sessionID,
+    callID
+  )
+
+  expect(error).toBeNull()
+  expect(taskArgs.prompt).toBe(originalPrompt)
+  expect(taskArgs.prompt).not.toContain("IMMUTABLE_GIT_ENVELOPE")
+})
+
+test("lird audit with marker: ROLE: audit accepts a FIXED_POINT without injecting an envelope", async () => {
+  const { directory, baseOid } = initTwoCommitRepo()
+  writeOpenTicket(directory, TICKET_ID)
+  const harness = await createHarness(directory)
+  const { sessionID, callID } = freshSession()
+  const originalPrompt =
+    `ROLE: audit\nAudit the config change. FIXED_POINT: ${baseOid}`
+  const taskArgs = {
+    agent: "reviewer",
+    description: "reviewer audit check",
+    prompt: originalPrompt,
+    ticket_id: TICKET_ID,
+  }
+
+  const { error } = await runTaskDispatch(
+    harness,
+    taskArgs,
+    sessionID,
+    callID
+  )
+
+  expect(error).toBeNull()
+  expect(taskArgs.prompt).toBe(originalPrompt)
+  expect(taskArgs.prompt).not.toContain("IMMUTABLE_GIT_ENVELOPE")
+})
+
+test("lird mode missing: reviewer without a ROLE marker throws an actionable mode error", async () => {
+  const { directory, baseOid } = initTwoCommitRepo()
+  writeOpenTicket(directory, TICKET_ID)
+  const harness = await createHarness(directory)
+  const { sessionID, callID } = freshSession()
+  const originalPrompt = `Review the delta. FIXED_POINT: ${baseOid}`
+  const taskArgs = {
+    agent: "reviewer",
+    description: "reviewer delta check",
+    prompt: originalPrompt,
+    ticket_id: TICKET_ID,
+  }
+
+  const { error } = await runTaskDispatch(
+    harness,
+    taskArgs,
+    sessionID,
+    callID
+  )
+
+  assertReviewerModeError(error)
+  expect(error.message).toMatch(/no ROLE|missing ROLE|ROLE.*missing/i)
+  expect(taskArgs.prompt).toBe(originalPrompt)
+})
+
+test("lird mode duplicate: reviewer with two ROLE markers throws an actionable mode error", async () => {
+  const { directory, baseOid } = initTwoCommitRepo()
+  writeOpenTicket(directory, TICKET_ID)
+  const harness = await createHarness(directory)
+  const { sessionID, callID } = freshSession()
+  const originalPrompt =
+    `ROLE: review\nROLE: audit\nReview the delta. FIXED_POINT: ${baseOid}`
+  const taskArgs = {
+    agent: "reviewer",
+    description: "reviewer delta check",
+    prompt: originalPrompt,
+    ticket_id: TICKET_ID,
+  }
+
+  const { error } = await runTaskDispatch(
+    harness,
+    taskArgs,
+    sessionID,
+    callID
+  )
+
+  assertReviewerModeError(error)
+  expect(error.message).toMatch(
+    /(?:multiple|2|two|dual|both).*ROLE|ROLE.*(?:multiple|2|two|dual|both)/i
+  )
+  expect(taskArgs.prompt).toBe(originalPrompt)
+})
+
+test("lird mode unknown: reviewer with an unknown ROLE marker throws an actionable mode error", async () => {
+  const { directory, baseOid } = initTwoCommitRepo()
+  writeOpenTicket(directory, TICKET_ID)
+  const harness = await createHarness(directory)
+  const { sessionID, callID } = freshSession()
+  const originalPrompt =
+    `ROLE: bogus\nReview the delta. FIXED_POINT: ${baseOid}`
+  const taskArgs = {
+    agent: "reviewer",
+    description: "reviewer delta check",
+    prompt: originalPrompt,
+    ticket_id: TICKET_ID,
+  }
+
+  const { error } = await runTaskDispatch(
+    harness,
+    taskArgs,
+    sessionID,
+    callID
+  )
+
+  assertReviewerModeError(error)
+  expect(error.message).toMatch(/unknown/i)
+  expect(taskArgs.prompt).toBe(originalPrompt)
 })
