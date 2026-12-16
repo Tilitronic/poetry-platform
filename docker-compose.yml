@@ -15,7 +15,9 @@
 #   docker compose exec dev bash # shell into the workstation
 #   docker compose exec dev pnpm dev   # start all app services (turbo)
 #   docker compose down          # stop
-#   docker compose down -v       # stop + wipe ALL project volumes (destructive)
+#   docker compose down -v       # stop + remove declared V2 named volumes (destructive:
+#                                # legacy V1 named volumes pnpm_store, dev_state, dev_cache
+#                                # may remain on hosts and need manual removal)
 
 # Explicit project name (DIA-121): compose otherwise derives the project from
 # the compose file's directory. On the host the repo dir is 'poetry-platform',
