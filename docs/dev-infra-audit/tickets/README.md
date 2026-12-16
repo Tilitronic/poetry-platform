@@ -420,7 +420,7 @@
 | DIA-261126-zrgj | 4 lanes dead: variant medium on opencode-go/mimo-v2.6-flash rejects dispatch (code-navigator, researcher, conspecter, memory-manager) | opencode-config | Critical | CLOSED | [DIA-261126-zrgj-4-lanes-dead-variant-medium-on-opencode-go-mimo-v2-6-flash-rejects-dispatch-code-navigator-researcher-conspecter-memory-manager.md](DIA-261126-zrgj-4-lanes-dead-variant-medium-on-opencode-go-mimo-v2-6-flash-rejects-dispatch-code-navigator-researcher-conspecter-memory-manager.md) |
 | DIA-261203-j8zz | OMO-Slim prompt surface: reviewer desync, missing per-agent body files, and 56 KB orchestrator routing duplication | scripts | Medium | CLOSED | [DIA-261203-j8zz-omo-slim-prompt-surface-reviewer-desync-missing-per-agent-body-files-and-56-kb-orchestrator-routing-duplication.md](DIA-261203-j8zz-omo-slim-prompt-surface-reviewer-desync-missing-per-agent-body-files-and-56-kb-orchestrator-routing-duplication.md) |
 | DIA-261203-qw3j | Ponytail skill and AGENTS.md section 5.1 disagree on the shortcut-marker prefix, so markers written from the skill are never harvested | scripts | Medium | CLOSED | [DIA-261203-qw3j-ponytail-skill-and-agents-md-section-5-1-disagree-on-the-shortcut-marker-prefix-so-markers-written-from-the-skill-are-never-harvested.md](DIA-261203-qw3j-ponytail-skill-and-agents-md-section-5-1-disagree-on-the-shortcut-marker-prefix-so-markers-written-from-the-skill-are-never-harvested.md) |
-| DIA-261203-uwmi | ADR 16 lines 166-167 cancelled surfaces remain implemented and untracked: capability.ts, mint_capability, isMetaTaskBypass, lane-0 checksum exemption, weak/keyword correlation, and the routing gate's tickets-directory half | scripts | Medium | OPEN | [DIA-261203-uwmi-adr-16-lines-166-167-cancelled-surfaces-remain-implemented-and-untracked-capability-ts-mint-capability-ismetataskbypass-lane-0-checksum-exemption-weak-keyword-correlation-and-the-routing-gate-s-tickets-directory-half.md](DIA-261203-uwmi-adr-16-lines-166-167-cancelled-surfaces-remain-implemented-and-untracked-capability-ts-mint-capability-ismetataskbypass-lane-0-checksum-exemption-weak-keyword-correlation-and-the-routing-gate-s-tickets-directory-half.md) |
+| DIA-261203-uwmi | ADR 16 lines 166-167 cancelled surfaces remain implemented and untracked: capability.ts, mint_capability, isMetaTaskBypass, lane-0 checksum exemption, weak/keyword correlation, and the routing gate's tickets-directory half | scripts | Medium | CLOSED | [DIA-261203-uwmi-adr-16-lines-166-167-cancelled-surfaces-remain-implemented-and-untracked-capability-ts-mint-capability-ismetataskbypass-lane-0-checksum-exemption-weak-keyword-correlation-and-the-routing-gate-s-tickets-directory-half.md](DIA-261203-uwmi-adr-16-lines-166-167-cancelled-surfaces-remain-implemented-and-untracked-capability-ts-mint-capability-ismetataskbypass-lane-0-checksum-exemption-weak-keyword-correlation-and-the-routing-gate-s-tickets-directory-half.md) |
 | DIA-261204-b5we | V2 pending-marker detectors are dead: conspect-pending and analysis-pending never arm on 2.3.2 | plugins | Major | CLOSED | [DIA-261204-b5we-v2-pending-marker-detectors-are-dead-conspect-pending-and-analysis-pending-never-arm-on-2-3-2.md](DIA-261204-b5we-v2-pending-marker-detectors-are-dead-conspect-pending-and-analysis-pending-never-arm-on-2-3-2.md) |
 | DIA-261204-bnr2 | headless permission: bash ask resolves to allow under the unattended ruleset - convert ask rules to explicit deny/allow | plugins | Critical | CLOSED | [DIA-261204-bnr2-headless-permission-bash-ask-resolves-to-allow-under-the-unattended-ruleset-convert-ask-rules-to-explicit-deny-allow.md](DIA-261204-bnr2-headless-permission-bash-ask-resolves-to-allow-under-the-unattended-ruleset-convert-ask-rules-to-explicit-deny-allow.md) |
 | DIA-261204-k6mf | gate ergonomics: DIA-217 coder-only gating, deterministic governing-ID resolution, deterministic handoff discovery, ToolCircuitBreaker false positives | opencode-config | Medium | CLOSED | [DIA-261204-k6mf-gate-ergonomics-dia-217-coder-only-gating-deterministic-governing-id-resolution-deterministic-handoff-discovery-toolcircuitbreaker-false-positives.md](DIA-261204-k6mf-gate-ergonomics-dia-217-coder-only-gating-deterministic-governing-id-resolution-deterministic-handoff-discovery-toolcircuitbreaker-false-positives.md) |
@@ -447,7 +447,7 @@
 
 | Status      | Count |
 | ----------- | ----- |
-| OPEN        | 49    |
+| OPEN        | 48    |
 | DONE        | 0     |
 | VALIDATE    | 0     |
 | E2E         | 0     |
@@ -456,7 +456,7 @@
 | FIXED       | 2     |
 | IMPLEMENTED | 0     |
 | VERIFIED    | 29    |
-| CLOSED      | 327   |
+| CLOSED      | 328   |
 | BLOCKED     | 0     |
 | DISPATCHED  | 0     |
 | RUNNING     | 0     |

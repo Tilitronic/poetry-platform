@@ -6,7 +6,7 @@ id: DIA-261203-uwmi
 title: "ADR 16 lines 166-167 cancelled surfaces remain implemented and untracked: capability.ts, mint_capability, isMetaTaskBypass, lane-0 checksum exemption, weak/keyword correlation, and the routing gate's tickets-directory half"
 area: scripts
 severity: Medium
-status: OPEN
+status: CLOSED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: ""
 gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
@@ -78,14 +78,18 @@ Items 1-7 describe narrower, simpler governance code than what runs today. Leavi
 
 See the 2026-12-16 UPDATE below for the canonical record: ADR 16
 reconciliation, gate-module comment cleanup, source-anchor fixes, accurate
-test-author commit description, and reviewer round-1 corrections. Status
-remains OPEN; reviewer and final closure gates are pending.
+test-author commit description, and reviewer round-1 corrections. Status was
+CLOSED on 2026-12-16 after reviewer targeted re-review passed (see Re-verify
+and closure UPDATE below).
 
 ## Re-verify
 
-Re-verify pending. Reviewer and final closure gates are still to run; this
-ticket stays OPEN until review and final closure complete. On-disk state and
-local gate evidence are recorded in the 2026-12-16 UPDATE below.
+Reviewer targeted re-review cycle 1/2 passed all 11/11 prior findings
+verified-closed with no regressions. Coder gate evidence: make test-config
+exit 0; make test-shell exit 0; plugin bun test 255 pass / 0 fail / 473
+expects / 18 files; pnpm typecheck --force exit 0; pnpm verify:format exit 0;
+scripts/tickets rollup --check exit 0; validate-memory-shelf exit 0. ADR 16
+reconciliation and structural pins green.
 
 ## Updates
 
@@ -352,3 +356,10 @@ Current on-disk state at this update:
   Traceability Table anchor, AGENTS.md both-range escape anchors, ticket
   evidence de-duplication, and the db50d22f commit description correction.
 - Review and final closure gates are still pending; status stays OPEN.
+
+## UPDATE 2026-12-16 (closure)
+
+Reviewer targeted re-review cycle 1/2 verdict: all 11/11 prior findings
+verified-closed, no regressions. Final coder gates recorded in Re-verify above
+are green; the three Verification checkboxes are ticked with on-disk evidence.
+Status set to CLOSED via scripts/tickets update.
