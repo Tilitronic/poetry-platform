@@ -1511,3 +1511,9 @@
 - **Change:** Prompt audit fixes: analyst/reviewer two-mode and ID/path contracts, research-pipeline paths, model-registry reviewer-seat comments; strict fail-closed standalone column-0 FIXED_POINT parser with edge tests; remove AIHero audit baseline wording from AGENTS.md section 2.5
 - **Files:** .opencode/agents/analyst.md - .opencode/agents/researcher.md - .opencode/memory/lessons.md - .opencode/oh-my-opencode-slim/orchestrator.md - .opencode/oh-my-opencode-slim/orchestrator_append.md - .opencode/oh-my-opencode-slim/reviewer.md - .opencode/skills/research-pipeline/SKILL.md - .opencode/skills/review-re-verify/SKILL.md - knowledge/model-registry.yaml - scripts/__tests__/batch-d-infra.test.mjs - .opencode/plugins/delegation-observer.ts - .opencode/plugins/__tests__/reviewer-immutable-git-envelope.test.mjs - AGENTS.md - .opencode/learnings/external-patterns/2026-12-17-fixed-point-parser-gate-DIA-261217-k0io.md
 - **Verification:** manual
+
+## 2026-12-17 - DIA-261217-1xvb: scripts
+
+- **Change:** Merge orchestrator and coder append prompts into single unified prompt files; sync validators, tests, and docs
+- **Files:** .opencode/oh-my-opencode-slim/orchestrator.md - .opencode/oh-my-opencode-slim/coder.md - scripts/check-omo-version-sync.sh - scripts/check-orchestrator-prompt-drift.sh - scripts/test-interview-enforcement.sh - AGENTS.md
+- **Verification:** manual

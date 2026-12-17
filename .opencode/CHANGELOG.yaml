@@ -5995,3 +5995,16 @@
     AGENTS.md section 2.5'
   verification: manual
   area: opencode
+- date: '2026-12-17'
+  ticket: DIA-261217-1xvb
+  scope: scripts
+  files:
+  - .opencode/oh-my-opencode-slim/orchestrator.md
+  - .opencode/oh-my-opencode-slim/coder.md
+  - scripts/check-omo-version-sync.sh
+  - scripts/check-orchestrator-prompt-drift.sh
+  - scripts/test-interview-enforcement.sh
+  - AGENTS.md
+  summary: Merge orchestrator and coder append prompts into single unified prompt
+    files; sync validators, tests, and docs
+  verification: manual
