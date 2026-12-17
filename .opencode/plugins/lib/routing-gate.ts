@@ -31,7 +31,7 @@ import { resolveGoverningTicketId } from "./ticket-gate.ts"
 //   2. the plugin surface       -> .opencode/plugins/** (every file) plus
 //                                  .opencode/package.json (its manifest)
 // Markdown prompts and docs (.opencode/agents/*.md, skills/**, commands/**,
-// AGENTS.md, practice-protected.md, orchestrator_append.md) are NOT
+// AGENTS.md, practice-protected.md, orchestrator.md) are NOT
 // matched: they follow the standard coder -> reviewer route. A bare
 // "opencode.jsonc" without the .opencode/ prefix is likewise not matched -
 // the gate keys on paths, and the two kinds are paths.

@@ -568,3 +568,33 @@ Note: These are navigational facts to help future humans find the infra/test art
   Deliberate out-of-scope residual: comment/doc mentions of the old append
   filenames inside gated config/plugin files were left untouched; historical
   CHANGELOG/knowledge references remain as history, not live contracts.
+
+- OMO built-in designer retired (DIA-261217-2fgk Wave C, 2026-12-17):
+  `.opencode/oh-my-opencode-slim.jsonc` `disabled_agents` now lists
+  `designer` with `oracle`, `fixer`, `explorer`, `librarian`; `observer`
+  stays active. The OMO plugin re-materializes built-in agents such as
+  `designer` from `SUBAGENT_FACTORIES` on every load, so deleting the
+  `.opencode/opencode.jsonc` agent block does NOT retire one; the
+  `disabled_agents` entry is the mechanical kill switch (factory filter
+  `!disabled.has(name)`). The project `disabled_agents` array REPLACES the
+  OMO default `["observer"]`, so never add `observer` there to keep or
+  restore it. A disabled built-in stays in AGENTS.md section 9 marked
+  disabled for validate-agent-names S3 lockstep. UI craft for coder now
+  lives in `.opencode/skills/ui-craft/SKILL.md`; the Quasar 2 + Vue 3
+  design system is authoritative over Tailwind defaults, and visual
+  verification documents the working container `playwright cli` fallback
+  with the DIA-260827-jtvl caveat (do not mandate the nonexistent
+  `playwright-cli` binary). DIA-260827-ld2l is CLOSED: memory-manager
+  deny-first maps were verified on disk under DIA-260827-ft3z D6 and the
+  designer edit over-grant was resolved by this retirement.
+
+- Version premise (DIA-261217-2fgk, 2026-12-17): this repo pins
+  oh-my-opencode-slim@3.0.7 on OpenCode 2.3.2. oh-my-opencode-slim 3.0.9
+  requires OpenCode >= 2.4.3 (MINIMUM_OPENCODE_VERSION guard), so do not
+  assume 3.0.9 is installed or cite its dist as the running runtime here.
+
+- Ticket frontmatter parser constraint (DIA-261217-2fgk, 2026-12-17):
+  `scripts/tickets` `fm_field` extracts a field with `grep -m1 "^field:"`,
+  so ticket frontmatter KEYS must stay at column 0. Separate existing rule
+  for evidence list ITEMS: keep them indented per the scripts/tickets
+  evidence parser entry above.

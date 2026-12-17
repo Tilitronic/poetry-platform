@@ -6008,3 +6008,40 @@
   summary: Merge orchestrator and coder append prompts into single unified prompt
     files; sync validators, tests, and docs
   verification: manual
+- date: '2026-12-17'
+  ticket: DIA-261217-2fgk
+  scope: config
+  files:
+  - .opencode/oh-my-opencode-slim.jsonc
+  - .opencode/opencode.jsonc
+  - .opencode/plugins/lib/routing-gate.ts
+  - .opencode/plugins/delegation-observer.ts
+  - .opencode/scripts/lib/jsonc-parse.js
+  - .opencode/oh-my-opencode-slim/orchestrator.md
+  - .opencode/oh-my-opencode-slim/knowledge/ai-assist-sources.yaml
+  - .opencode/skills/ui-craft/SKILL.md
+  - .opencode/skills/README.md
+  - README.md
+  - .opencode/practice-protected.md
+  - AGENTS.md
+  - knowledge/model-registry.yaml
+  - scripts/check-orchestrator-prompt-drift.sh
+  - scripts/__tests__/check-orchestrator-prompt-drift.bats
+  - scripts/__tests__/test-config-wiring.bats
+  - scripts/__tests__/dia261217-2fgk-retire-designer.test.mjs
+  - .opencode/plugins/__tests__/dia261204-k6mf-lane-gating.test.mjs
+  - Makefile
+  - docs/onboarding.md
+  - docs/dev-infra-audit/NEXT-RUN.md
+  - docs/dev-infra-audit/opencode-infrastructure.md
+  - docs/dev-infra-audit/tickets/DIA-260827-ld2l-medium-memory-manager-and-designer-over-granted-permissions.md
+  - .opencode/learnings/external-patterns/2026-12-17-dia261217-2fgk-retire-designer-ui-craft.md
+  summary: 'Wave C: retire designer subagent (disabled_agents, remove opencode.jsonc
+    agent block and orchestrator subagent allow, delete mimo-balanced designer preset)
+    and distill UI craft into coder ui-craft skill; lockstep sweep of orchestrator/md
+    prompts, model registry, docs, tests, DIA-260827-ld2l closure, and stale orchestrator_append
+    comment cleanup; review fixes add Quasar design-system lead and playwright cli
+    container fallback with DIA-260827-jtvl caveat, README fleet/skills counts, structural
+    absence regression guards, and evidence-backed ticket/changelog closure records'
+  verification: 'node scripts/__tests__/dia261217-2fgk-retire-designer.test.mjs exit 0 (16 pass, 0 fail); make test-config exit 0; bun test root exit 0 (285 pass, 0 fail); plugin bun test exit 0 (276 pass, 0 fail); make test-shell exit 0 (804 ok, 0 not ok); check-stack-ready STACK_READY exit 0; validate-changelog exit 0 (1 passed, 0 failed); tickets rollup --check exit 0; opencode debug agents exit 0 (14 entries, designer absent, observer present qwen3.8-flash); opencode debug config exit 0 (16 effective agents, designer absent, observer present)'
+  area: opencode

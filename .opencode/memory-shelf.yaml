@@ -1175,6 +1175,12 @@ shelf:
     created: 2026-10-06
     task_ref: DIA-260929-3ydp
     status: accepted
+  - name: Retire built-in OMO designer, distill UI craft into coder ui-craft skill (DIA-261217-2fgk Wave C)
+    description: 'Accepted 2026-12-17. Wave C retires the built-in OMO designer lane: disabled_agents includes designer while observer stays active (the project array replaces the OMO default ["observer"], so observer must never be added there); the opencode.jsonc designer block/allow and mimo-balanced designer preset are deleted; AGENTS.md section 9 keeps designer marked disabled for validate-agent-names S3 lockstep. UI craft is single-homed in .opencode/skills/ui-craft/SKILL.md for coder (Quasar 2 + Vue 3 design system authoritative over Tailwind; container playwright cli fallback with DIA-260827-jtvl caveat; retired prompt copy and observer dispatch instructions excluded). Version premise: repo pins oh-my-opencode-slim@3.0.7 on OpenCode 2.3.2; OMO 3.0.9 requires OpenCode >= 2.4.3. Closes DIA-260827-ld2l: memory-manager deny-first maps verified on disk under DIA-260827-ft3z D6; designer edit over-grant resolved by retirement. Live TUI restart plus functional smoke is manual post-merge.'
+    path: ".opencode/memory/adr.md"
+    created: 2026-12-17
+    task_ref: DIA-261217-2fgk
+    status: accepted
   specs:
   - name: workspace-preset-selection
     description: 'Superseded-archived 2026-09-18: durable workspace-keyed preset selection replaced by single-path contract (DIA-260918-vsq8). Prior DIA-260916-gv9i stale 0/6 tasks will-not-do; stale gv9i SHALLs contradicted single-path. Archived to openspec/changes/archive/2026-09-18-workspace-preset-selection/; source of truth docs/dev-infra/preset-single-path.md; archive holds proposal/design/tasks/specs plus ARCHIVE-NOTE.md.'

@@ -237,7 +237,7 @@
 | DIA-260827-gt8l | No enforced CI and pre-push gate fails open | config | High | OPEN | [DIA-260827-gt8l-no-enforced-ci-and-pre-push-gate-fails-open.md](DIA-260827-gt8l-no-enforced-ci-and-pre-push-gate-fails-open.md) |
 | DIA-260827-ic3r | [MEDIUM] Resource-manager can delegate any lane (task allow unrestricted) | opencode-config | Medium | CLOSED | [DIA-260827-ic3r-medium-resource-manager-can-delegate-any-lane-task-allow-unrestricted.md](DIA-260827-ic3r-medium-resource-manager-can-delegate-any-lane-task-allow-unrestricted.md) |
 | DIA-260827-jtvl | Reviewer and playwright-browser skill contracts broken | opencode-config | High | OPEN | [DIA-260827-jtvl-reviewer-and-playwright-browser-skill-contracts-broken.md](DIA-260827-jtvl-reviewer-and-playwright-browser-skill-contracts-broken.md) |
-| DIA-260827-ld2l | [MEDIUM] Memory-manager and designer over-granted permissions | opencode-config | Medium | OPEN | [DIA-260827-ld2l-medium-memory-manager-and-designer-over-granted-permissions.md](DIA-260827-ld2l-medium-memory-manager-and-designer-over-granted-permissions.md) |
+| DIA-260827-ld2l | [MEDIUM] Memory-manager and designer over-granted permissions | opencode-config | Medium | CLOSED | [DIA-260827-ld2l-medium-memory-manager-and-designer-over-granted-permissions.md](DIA-260827-ld2l-medium-memory-manager-and-designer-over-granted-permissions.md) |
 | DIA-260827-mgfv | [HIGH] Universal ticket gate allows nonexistent and closed tickets | opencode-config | High | CLOSED | [DIA-260827-mgfv-high-universal-ticket-gate-allows-nonexistent-and-closed-tickets.md](DIA-260827-mgfv-high-universal-ticket-gate-allows-nonexistent-and-closed-tickets.md) |
 | DIA-260827-nkvf | Exposed MCP credential in OpenCode config plaintext | secrets | Critical | CLOSED | [DIA-260827-nkvf-exposed-mcp-credential-in-opencode-config-plaintext.md](DIA-260827-nkvf-exposed-mcp-credential-in-opencode-config-plaintext.md) |
 | DIA-260827-nza6 | OpenCode query-script tests outside every gate with weak assertions | tests | Medium | CLOSED | [DIA-260827-nza6-opencode-query-script-tests-outside-every-gate-with-weak-assertions.md](DIA-260827-nza6-opencode-query-script-tests-outside-every-gate-with-weak-assertions.md) |
@@ -435,6 +435,7 @@
 | DIA-261216-tcp2 | Agent-consolidation Wave A: merge analyzer and conspecter into analyst; keep researcher | scripts | Medium | CLOSED | [DIA-261216-tcp2-agent-consolidation-wave-a-merge-analyzer-and-conspecter-into-analyst-keep-researcher.md](DIA-261216-tcp2-agent-consolidation-wave-a-merge-analyzer-and-conspecter-into-analyst-keep-researcher.md) |
 | DIA-261216-ytca | scan-staged-secrets sk- prefix false positive on task- slugs | scripts | Medium | CLOSED | [DIA-261216-ytca-scan-staged-secrets-sk-prefix-false-positive-on-task-slugs.md](DIA-261216-ytca-scan-staged-secrets-sk-prefix-false-positive-on-task-slugs.md) |
 | DIA-261217-1xvb | Merge orchestrator and coder append prompts into single files | scripts | Medium | CLOSED | [DIA-261217-1xvb-merge-orchestrator-and-coder-append-prompts-into-single-files.md](DIA-261217-1xvb-merge-orchestrator-and-coder-append-prompts-into-single-files.md) |
+| DIA-261217-2fgk | Retire designer subagent and distill UI craft into coder skill (Wave C) | opencode-config | Medium | CLOSED | [DIA-261217-2fgk-retire-designer-subagent-and-distill-ui-craft-into-coder-skill-wave-c.md](DIA-261217-2fgk-retire-designer-subagent-and-distill-ui-craft-into-coder-skill-wave-c.md) |
 | DIA-261217-k0io | Fix analyst and reviewer prompt audit findings | scripts | Medium | CLOSED | [DIA-261217-k0io-fix-analyst-and-reviewer-prompt-audit-findings.md](DIA-261217-k0io-fix-analyst-and-reviewer-prompt-audit-findings.md) |
 
 ## Status summary
@@ -444,7 +445,7 @@
 | Blocker  | 9     |
 | Critical | 21    |
 | Major    | 105   |
-| Medium   | 235   |
+| Medium   | 236   |
 | Minor    | 2     |
 | Low      | 40    |
 | Info     | 2     |
@@ -452,7 +453,7 @@
 
 | Status      | Count |
 | ----------- | ----- |
-| OPEN        | 47    |
+| OPEN        | 46    |
 | DONE        | 0     |
 | VALIDATE    | 0     |
 | E2E         | 0     |
@@ -461,7 +462,7 @@
 | FIXED       | 2     |
 | IMPLEMENTED | 0     |
 | VERIFIED    | 29    |
-| CLOSED      | 334   |
+| CLOSED      | 336   |
 | BLOCKED     | 0     |
 | DISPATCHED  | 0     |
 | RUNNING     | 0     |

@@ -27,7 +27,7 @@
 #      (preset switching then silently drops it).
 #   A3 body-less lanes - a lane listed in DELEGATION DIRECTORY has no
 #      non-blank <lane>.md in OMO_PROMPTS_DIR or AGENTS_DIR (a whitespace-only
-#      body is not a body); designer / observer / code-navigator are exempt
+#      body is not a body); observer / code-navigator are exempt
 #      (OMO ships their bodies).
 #   A3f one body directory per lane - a listed lane has a body file in AT MOST
 #      ONE of the two body directories. Two non-blank copies co-exist as a
@@ -481,7 +481,7 @@ for preset_name, block in presets.items():
             bad += 1
 
 # A3: a routed lane with no body file runs on the generic fallback sentence.
-EXEMPT = {"designer", "observer", "code-navigator"}
+EXEMPT = {"observer", "code-navigator"}
 if directory and body_dirs:
     for lane in directory:
         if lane in EXEMPT:

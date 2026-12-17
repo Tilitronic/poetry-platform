@@ -30,9 +30,9 @@ Unconstrained AI coding assistants drift from architecture, bypass tests, leak s
 
 ---
 
-## Multi-Agent Fleet (`orchestrator` + 13 Specialized Subagents)
+## Multi-Agent Fleet (`orchestrator` + 10 Specialized Subagents)
 
-The default session starts in **`orchestrator`** mode — a strictly delegation-only coordinator (`shell` and source-tree reads are mechanically denied). All engineering work is routed across **13 specialized subagents** with least-privilege V2 permissions and cross-family model routing:
+The default session starts in **`orchestrator`** mode - a strictly delegation-only coordinator (`shell` and source-tree reads are mechanically denied). All engineering work is routed across **10 specialized subagents** with least-privilege V2 permissions and cross-family model routing:
 
 ```mermaid
 flowchart LR
@@ -45,19 +45,19 @@ flowchart LR
 
   subgraph Build["2. Isolated TDD & Cross-Family Review"]
     Coder["coder\n(separate RED / GREEN / verifier)"]
-    Rev["reviewer\n(Standards + Spec + Falsification)"]
-    Des["designer / observer\n(UI & multimodal checks)"]
+    Rev["reviewer\nROLE: review (Standards + Spec + Falsification)\nROLE: audit (sec. 2.5 config audit, advisory)"]
+    Obs["observer\n(multimodal visual checks)"]
   end
 
   subgraph Knowledge["3. Air-Gapped Research & Memory"]
     Res["researcher\n(3-tier archival fetch)"]
-    Ana["analyst / code-navigator\n(ROLE: analyze | conspect / fast recon)"]
+    Ana["analyst\nROLE: analyze | conspect"]
+    Nav["code-navigator\n(fast local recon)"]
     Mem["memory-manager\n(sole memory-shelf writer)"]
   end
 
   subgraph Gov["4. Runtime Governance"]
-    AIS["ai-specialist\n(pre-change config research)"]
-    AIA["ai-auditor\n(independent config audit)"]
+    AIS["ai-specialist\n(sec. 2.5 Phase 1-5 config research)"]
   end
 
   Orch --> Design
@@ -65,15 +65,16 @@ flowchart LR
   Orch --> Knowledge
   Orch --> Gov
   Plan --> Coder --> Rev
+  AIS -.gate record.-> Coder
+  Rev -.ROLE: audit advisory.-> Orch
   Res --> Ana --> Mem
-  AIS -.gate record.-> Coder --> AIA
 ```
 
 ### Key Architectural Guarantees
 
-- **Zero Self-Certification:** `reviewer` runs on a different model family from `coder` and receives a pre-injected, tamper-proof three-dot `git diff` envelope from the `FIXED_POINT` commit.
+- **Zero Self-Certification:** `reviewer` runs on a different model family from `coder`; `ROLE: review` produces two-axis code review (Standards + Spec fidelity) with a pre-injected, tamper-proof three-dot `git diff` envelope from the `FIXED_POINT` commit, while `ROLE: audit` provides the independent advisory section 2.5 config/plugin audit.
 - **Citation Air Gap:** `researcher` captures external documentation via a typed `fetch-source` plugin tool (`context7`, `gh_grep`, `trafilatura`, `crawl4ai`), while `analyst` (ROLE: conspect) synthesizes MLA-cited conspects with **zero network and zero shell access**.
-- **Protected Config Governance:** Any edit to `.opencode/*.jsonc`, `.opencode/plugins/**`, or `.opencode/package.json` is mechanically blocked by `delegation-observer` unless a ticket-attributed `ai-specialist` research record exists on disk, followed by an independent `ai-auditor` pass.
+- **Protected Config Governance:** Any edit to `.opencode/*.jsonc`, `.opencode/plugins/**`, or `.opencode/package.json` is mechanically blocked by `delegation-observer` unless a ticket-attributed `ai-specialist` research record exists on disk, followed by an independent `reviewer` `ROLE: audit` pass (advisory, repo-truth only; `ai-specialist` remains the separate Phases 1-5 gate).
 - **Parallel Worktree Ready:** Multiple `coder` instances can execute concurrently only when isolated in dedicated `.worktrees/` checkouts with disjoint file ownership.
 
 ---

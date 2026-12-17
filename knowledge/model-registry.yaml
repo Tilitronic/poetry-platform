@@ -22,9 +22,9 @@ models:
     req_per_month: 130000  # ESTIMATE under 4x promo ($60 bucket, ends 2026-09-27)
     swe_bench_verified: null  # no archived benchmark yet - benchmark conspect pending (separate ticket)
     source_ref: "DIA-260827-bry9 gate 2026-09-17 (Go-exclusive); promo verified 2026-09-20 from https://opencode.ai/docs/go/"
-    lane: ["orchestrator", "openspec-plan", "coder", "analyst", "designer", "memory-manager"]  # DIA-261119-yuv6 2026-12-09: lanes read from the live mimo-balanced preset (ai-specialist moved to glm-5.3); architector/ai-auditor carry no seat on this model. DIA-261216-tcp2: two-mode analyst merge. DIA-261216-lird: ai-auditor folded into reviewer, so no audit lane seat remains; reviewer seat is opencode-go/step-5 with opencode-go/minimax-m3.1-flash fallback.
+    lane: ["orchestrator", "openspec-plan", "coder", "analyst", "memory-manager"]  # DIA-261119-yuv6 2026-12-09: lanes read from the live mimo-balanced preset (ai-specialist moved to glm-5.3); architector/ai-auditor carry no seat on this model. DIA-261216-tcp2: two-mode analyst merge. DIA-261216-lird: ai-auditor folded into reviewer, so no audit lane seat remains; reviewer seat is opencode-go/step-5 with opencode-go/minimax-m3.1-flash fallback. DIA-261217-2fgk: designer retired (UI craft in coder ui-craft skill).
     fallback: ["opencode-go/glm-5.3-flash"]  # live fallback of every lane above (mimo-v2.5 / deepseek-v4-flash fallbacks were dead IDs)
-    quota_notes: "4x promo: $60/130,000 req/mo, ends 2026-09-27 (verified from opencode.ai/docs/go/ 2026-09-20); post-promo: $15/32,500 req/mo ($0.15/$0.60). Current mimo-balanced reasoning lanes: orchestration/openspec-plan/coder/analyst/designer/memory-manager; reviewer moved to opencode-go/step-5 and ai-specialist to opencode-go/glm-5.3 (DIA-261216-lird; historical architector/ai-auditor moves superseded). Fallback chain: mimo-v2.5 (volume) + deepseek-v4-flash (non-promo reasoning)."
+    quota_notes: "4x promo: $60/130,000 req/mo, ends 2026-09-27 (verified from opencode.ai/docs/go/ 2026-09-20); post-promo: $15/32,500 req/mo ($0.15/$0.60). Current mimo-balanced reasoning lanes: orchestration/openspec-plan/coder/analyst/memory-manager; reviewer moved to opencode-go/step-5 and ai-specialist to opencode-go/glm-5.3 (DIA-261216-lird; historical architector/ai-auditor moves superseded); designer retired DIA-261217-2fgk. Fallback chain: mimo-v2.5 (volume) + deepseek-v4-flash (non-promo reasoning)."
     active: true
 
   - model_id: "mimo-v2.5"
@@ -98,9 +98,9 @@ models:
     req_per_month: 27000
     swe_bench_verified: null  # no archived benchmark yet - benchmark conspect pending (separate ticket)
     source_ref: "res016"
-    lane: ["observer"]  # DIA-261119-yuv6 F-10 2026-12-09 (developer ruling): the observer vision seat is this model - the proven route (DIA-260929-nc6w live PNG probe 6/6), no fallback. designer is deepseek-v4.1-flash.
+    lane: ["observer"]  # DIA-261119-yuv6 F-10 2026-12-09 (developer ruling): observer sole vision lane - the proven route (DIA-260929-nc6w live PNG probe 6/6), no fallback.
     fallback: []
-    quota_notes: "$30 bucket, 27K req/mo, pricing $0.15/$0.47 per 1M; benchmark conspect pending (separate ticket). RETAINED for council seat + designer lane after Variant A DIA-260909-18f4 - no longer primary in muse-qwen-balanced; its inactive presets promo/free were deleted DIA-260929-5c6m (2026-09-29)."
+    quota_notes: "$30 bucket, 27K req/mo, pricing $0.15/$0.47 per 1M; benchmark conspect pending (separate ticket). RETAINED as the observer sole vision lane (DIA-261119-yuv6 F-10; DIA-261217-2fgk retired designer); no longer primary in muse-qwen-balanced; its inactive presets promo/free were deleted DIA-260929-5c6m (2026-09-29)."
     active: true
 
   - model_id: "opencode-go/deepseek-v4-flash"
@@ -122,9 +122,9 @@ models:
     req_per_month: 31580
     swe_bench_verified: null
     source_ref: "DIA-260827-8la4 design 2026-09-20 (Tier-2 https://opencode.ai/docs/go/)"
-    lane: []  # no primary seat; DIA-261119-yuv6 2026-12-09: it is the live SECOND fallback of orchestrator/openspec-plan/coder/analyst/designer in mimo-balanced
+    lane: []  # no primary seat; DIA-261119-yuv6 2026-12-09: it is the live SECOND fallback of orchestrator/openspec-plan/coder/analyst in mimo-balanced (designer retired DIA-261217-2fgk)
     fallback: ["opencode-go/deepseek-v4-flash"]
-    quota_notes: "$60 bucket, 31,580 req/mo, $0.15/$0.50 pricing (Go-proxied GLM 5.3 Flash); second fallback of orchestrator/openspec-plan/coder/analyst/designer in mimo-balanced. Historical ai-auditor independence note superseded by DIA-261216-lird (audit folded into reviewer)."
+    quota_notes: "$60 bucket, 31,580 req/mo, $0.15/$0.50 pricing (Go-proxied GLM 5.3 Flash); second fallback of orchestrator/openspec-plan/coder/analyst in mimo-balanced (designer retired DIA-261217-2fgk). Historical ai-auditor independence note superseded by DIA-261216-lird (audit folded into reviewer)."
     active: true
 
   - model_id: "openai/gpt-5.6-terra"

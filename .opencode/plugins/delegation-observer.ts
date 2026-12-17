@@ -91,7 +91,6 @@ const NO_TICKET_REQUIRED_LANES = new Set([
   "reviewer",
   "observer",
   "architector",
-  "designer",
   "memory-manager",
   "analyst",
   "openspec-plan",

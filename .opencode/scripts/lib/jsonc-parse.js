@@ -527,13 +527,11 @@ if (args[0] === '--doc-drift') {
   // the deny-scoped-edit / unrestricted-bash state now fails loudly, which is
   // the intended behaviour of an empty set.
   const EXEMPT_EDIT_BASH = new Set([]);
-  // Same tracked debt, deliberately NOT exempt: designer. Its config block
-  // (designer in .opencode/opencode.jsonc) cites DIA-261006-ldfs for the
-  // original task closure and DIA-260827-ft3z design D6 for the bash deny.
-  // designer's edit key is undeclared too, so edit inherits the global allow
-  // and the invariant does not reach it today; leaving it covered means the
-  // gate fires the day its edit becomes deny-scoped without a deny-scoped
-  // bash.
+  // DIA-261217-2fgk: the former designer tracked debt is retired. The
+  // designer lane is mechanically disabled in disabled_agents, its config
+  // block and preset entry are deleted, and UI craft moved to coder's
+  // ui-craft skill. No exempt entries remain; keep this set empty and the
+  // invariant strict for every active agent.
   const invariantFailures = [];
   for (const name of agentNames) {
     if (EXEMPT_EDIT_BASH.has(name)) continue;

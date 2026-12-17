@@ -47,7 +47,6 @@
   `ai-assist-sources.yaml` curation
 - ai-specialist: read-only OpenCode harness research & section 2.5 Phase 1-5 design gate
 - memory-manager: sole writer for `.opencode/memory-shelf.yaml`, lessons, ADRs, repo facts
-- designer: UI/UX design and review
 - observer: read-only visual/PDF/screenshot extraction
 - code-navigator: fast read-only codebase recon
 

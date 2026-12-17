@@ -2,7 +2,7 @@
   "$schema": "https://unpkg.com/oh-my-opencode-slim@latest/oh-my-opencode-slim.schema.json",
   "preset": "mimo-balanced",
   "compactSidebar": false,
-  "disabled_agents": ["oracle", "fixer", "explorer", "librarian"],
+  "disabled_agents": ["oracle", "fixer", "explorer", "librarian", "designer"],
   "presets": {
     // DIA-260909-csds: active project default. The pointer is persistent across
     // OpenCode process restarts; /preset's user-config write loses to this
@@ -11,17 +11,18 @@
     // DIA-260827-8la4: the preset NAME ("mimo-balanced", renamed DIA-260927-s1gd)
     // is historical and intentionally unchanged. Verify OH_MY_OPENCODE_SLIM_PRESET
     // is unset before any smoke test.
-    // 12 active agents (orchestrator + 11 subagents; council removed in DIA-261126-q9r9,
+    // 11 active agents (orchestrator + 10 subagents; council removed in DIA-261126-q9r9,
     // analyzer + conspecter merged into analyst in DIA-261216-tcp2; ai-auditor folded
-    // into reviewer as ROLE: review | audit in DIA-261216-lird; orchestrator prompt
-    // hoisted to .opencode/oh-my-opencode-slim/orchestrator.md; researcher
-    // orchestratorPrompt kept inline).
+    // into reviewer as ROLE: review | audit in DIA-261216-lird; designer retired
+    // in DIA-261217-2fgk with UI craft distilled into coder's ui-craft skill;
+    // orchestrator prompt hoisted to .opencode/oh-my-opencode-slim/orchestrator.md;
+    // researcher orchestratorPrompt kept inline).
     // Composition (updated 2026-12-16, wave-A + wave-B consolidation; prior swaps
     // DIA-260927-s1gd, DIA-261022-6vcz, dead-fallback repair DIA-261112-exon,
     // variant fix DIA-261126-zrgj):
     // - Provider invariant: opencode-go-only (no openai/* per DIA-260916-7jek, no opencode/* Zen IDs).
     // - gemini-4-argon removed from architector (cost/quota); no active Argon traffic.
-    // - DeepSeek primary lanes (orchestrator, openspec-plan, coder, analyst, designer):
+    // - DeepSeek primary lanes (orchestrator, openspec-plan, coder, analyst):
     //   opencode-go/deepseek-v4.1-flash (variant high) with opencode-go/glm-5.3-flash fallback
     //   (both support variant high; avoids mimo-v2.6-flash no-variant rejection on fallback).
     // - Volume lanes: memory-manager on opencode-go/deepseek-v4.1-flash (variant low);
@@ -101,7 +102,8 @@
           "to-tickets",
           "resolving-merge-conflicts",
           "openspec-apply-change",
-          "data-reducer"
+          "data-reducer",
+          "ui-craft"
         ],
         "mcps": [],
         "temperature": 0.1
@@ -127,17 +129,6 @@
         "temperature": 0.1,
         "skills": [
           "mermaid-diagramming"
-        ],
-        "mcps": []
-      },
-      "designer": {
-        "model": [
-          "opencode-go/deepseek-v4.1-flash",
-          "opencode-go/glm-5.3-flash"
-        ],
-        "variant": "high",
-        "skills": [
-          "playwright-browser"
         ],
         "mcps": []
       },

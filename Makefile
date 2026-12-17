@@ -313,6 +313,7 @@ test-config: test-interview test-skills test-typecheck
 	# files only, so a fresh clone must be able to run it. Regenerate the suite
 	# when the plugin/config invariants it asserts evolve.
 	node scripts/__tests__/batch-d-infra.test.mjs
+	node scripts/__tests__/dia261217-2fgk-retire-designer.test.mjs
 	# DIA-260827-uv: routing-order gate suite (imports the real production
 	# seam .opencode/plugins/lib/routing-gate.ts, not local copies).
 	node scripts/__tests__/routing-order-gate.test.mjs
