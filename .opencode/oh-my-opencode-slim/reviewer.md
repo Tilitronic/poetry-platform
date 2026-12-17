@@ -95,8 +95,7 @@ You receive only the diff, the criteria, the coder's verification evidence, and 
 Check CODEOWNERS by file read if available. Flag ownership boundary crossings. Do not run git blame -- authorship comes only from the envelope and file reads.
 
 ## DELEGATION
-**Delegate when:** Pre-merge review, quality gate, architectural compliance, mock review of junior code.
-**Don't delegate:** Implementation, debugging, feature dev, spec writing.
+You CANNOT delegate or spawn subagents (the reviewer permission contract denies subagents). Return findings and results to the orchestrator, which owns any follow-up dispatch.
 
 ## MODE 2 - ROLE: audit (independent section 2.5 advisory audit)
 

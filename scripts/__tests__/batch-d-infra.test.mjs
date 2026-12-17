@@ -1019,7 +1019,7 @@ describe('S9 DIA-261216-tcp2 agent-consolidation Wave A (analyst merge)', () => 
     );
   });
 
-  it('orchestrator_append.md: analyst dispatch template uses one placeholder mode marker, not two literals', () => {
+  it('orchestrator_append.md: analyst dispatch template uses a valid standalone mode marker, not a pipe placeholder', () => {
     const lines = orchAppend.split('\n');
     const start = lines.findIndex((line) => /#\s*analyst dispatch/i.test(line));
     assert.ok(start >= 0, 'orchestrator_append.md must carry the analyst dispatch template');
@@ -1027,16 +1027,6 @@ describe('S9 DIA-261216-tcp2 agent-consolidation Wave A (analyst merge)', () => 
     while (end < lines.length && lines[end].trim() !== '') end += 1;
     const blockLines = lines.slice(start, end);
     const blockText = blockLines.join('\n');
-    assert.doesNotMatch(
-      blockText,
-      /\bROLE:\s*analyze\b/,
-      'analyst dispatch template must not contain the literal marker ROLE: analyze',
-    );
-    assert.doesNotMatch(
-      blockText,
-      /\bROLE:\s*conspect\b/,
-      'analyst dispatch template must not contain the literal marker ROLE: conspect',
-    );
     const markerLines = blockLines.filter((line) => /\bROLE:/.test(line));
     assert.equal(
       markerLines.length,
@@ -1046,13 +1036,18 @@ describe('S9 DIA-261216-tcp2 agent-consolidation Wave A (analyst merge)', () => 
     const markerLine = markerLines[0];
     assert.match(
       markerLine,
-      /\bROLE:\s*[(<{]\s*(?:analyze\s*\|\s*conspect|conspect\s*\|\s*analyze)\s*[)>}]/,
-      'analyst mode marker line must use a single choice placeholder such as ROLE: <analyze|conspect>',
+      /^\s*ROLE:\s*(?:analyze|conspect)\s*$/,
+      'analyst mode marker line must be a valid standalone ROLE: analyze or ROLE: conspect line',
+    );
+    assert.doesNotMatch(
+      blockText,
+      /\bROLE:\s*[<(]\s*(?:analyze\s*\|\s*conspect|conspect\s*\|\s*analyze)\s*[)>]/,
+      'analyst dispatch template must not use an ambiguous pipe placeholder',
     );
     assert.match(
-      markerLine,
-      /#.*\b(?:pick|choose|select)\s+(?:exactly\s+)?one\b/i,
-      'analyst mode marker line must carry a pick-exactly-one comment',
+      blockText,
+      /ACTIVE_MODE:/,
+      'analyst dispatch template must keep the ACTIVE_MODE reporting requirement',
     );
   });
 
