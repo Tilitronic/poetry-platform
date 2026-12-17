@@ -28,43 +28,9 @@ model: ""
 parent_session_id: ""
 attempts: 0
 lease_expires_at: "" # ISO-8601; set on DISPATCHED, cleared on COMPLETE
-files_touched:
-
-- .opencode/oh-my-opencode-slim.jsonc
-- .opencode/opencode.jsonc
-- .opencode/plugins/lib/routing-gate.ts
-- .opencode/plugins/delegation-observer.ts
-- .opencode/scripts/lib/jsonc-parse.js
-- .opencode/oh-my-opencode-slim/orchestrator.md
-- .opencode/oh-my-opencode-slim/knowledge/ai-assist-sources.yaml
-- .opencode/skills/ui-craft/SKILL.md
-- .opencode/skills/README.md
-- .opencode/practice-protected.md
-- AGENTS.md
-- knowledge/model-registry.yaml
-- scripts/check-orchestrator-prompt-drift.sh
-- scripts/**tests**/check-orchestrator-prompt-drift.bats
-- scripts/**tests**/test-config-wiring.bats
-- scripts/**tests**/dia261217-2fgk-retire-designer.test.mjs
-- Makefile
-- README.md
-- docs/onboarding.md
-- docs/dev-infra-audit/NEXT-RUN.md
-- docs/dev-infra-audit/opencode-infrastructure.md
-- docs/dev-infra-audit/tickets/DIA-260827-ld2l-medium-memory-manager-and-designer-over-granted-permissions.md
-- .opencode/learnings/external-patterns/2026-12-17-dia261217-2fgk-retire-designer-ui-craft.md
-- .opencode/CHANGELOG.yaml
-  artifacts:
-- .opencode/learnings/external-patterns/2026-12-17-dia261217-2fgk-retire-designer-ui-craft.md
-- .opencode/skills/ui-craft/SKILL.md
-- scripts/**tests**/dia261217-2fgk-retire-designer.test.mjs
-- .opencode/plugins/**tests**/dia261204-k6mf-lane-gating.test.mjs
-- .opencode/CHANGELOG.yaml
-  evidence:
-- RED commit 0f807e3101ec7774fcedb1a245c7455e4311dfe2
-- GREEN commit f55dac5f444c7fb54308a5659a200a724faaaca8
-- opencode debug agents: 14 entries, designer absent, observer present
-- opencode debug config: 16 effective agents, designer absent, observer present
+files_touched: [".opencode/oh-my-opencode-slim.jsonc", ".opencode/opencode.jsonc", ".opencode/plugins/lib/routing-gate.ts", ".opencode/plugins/delegation-observer.ts", ".opencode/scripts/lib/jsonc-parse.js", ".opencode/oh-my-opencode-slim/orchestrator.md", ".opencode/oh-my-opencode-slim/knowledge/ai-assist-sources.yaml", ".opencode/skills/ui-craft/SKILL.md", ".opencode/skills/README.md", ".opencode/practice-protected.md", "AGENTS.md", "knowledge/model-registry.yaml", "scripts/check-orchestrator-prompt-drift.sh", "scripts/__tests__/check-orchestrator-prompt-drift.bats", "scripts/__tests__/test-config-wiring.bats", "scripts/__tests__/dia261217-2fgk-retire-designer.test.mjs", "Makefile", "README.md", "docs/onboarding.md", "docs/dev-infra-audit/NEXT-RUN.md", "docs/dev-infra-audit/opencode-infrastructure.md", "docs/dev-infra-audit/tickets/DIA-260827-ld2l-medium-memory-manager-and-designer-over-granted-permissions.md", ".opencode/learnings/external-patterns/2026-12-17-dia261217-2fgk-retire-designer-ui-craft.md", ".opencode/CHANGELOG.yaml"]
+artifacts: [".opencode/learnings/external-patterns/2026-12-17-dia261217-2fgk-retire-designer-ui-craft.md", ".opencode/skills/ui-craft/SKILL.md", "scripts/__tests__/dia261217-2fgk-retire-designer.test.mjs", ".opencode/plugins/__tests__/dia261204-k6mf-lane-gating.test.mjs", ".opencode/CHANGELOG.yaml"]
+evidence: ["RED commit 0f807e3101ec7774fcedb1a245c7455e4311dfe2", "GREEN commit f55dac5f444c7fb54308a5659a200a724faaaca8", "fix commit 34c38bf781492de9685dae8fc156728588d5ce76", "opencode debug agents: 14 entries, designer absent, observer present", "opencode debug config: 16 effective agents, designer absent, observer present"]
 
 ---
 
@@ -264,7 +230,9 @@ researcher, reviewer, scout`); `designer` absent; `observer` present with 3
 
 ## Re-verify
 
-> Independent reviewer re-review cycle 1/2 at the fix commit; ticket remains
-> OPEN pending that gate. Live TUI restart / `opencode debug` re-check after
-> merge is a manual post-merge verification step; the current live session was
-> not restarted or killed.
+> Re-review cycle 2/2 at the fix commit; ticket remains OPEN pending that gate.
+> Live TUI restart and a functional smoke test after merge are a manual
+> post-merge step per the developer guardrail (AUDIT-13 rejected); the current
+> live session was not restarted or killed, and the `opencode debug agents` /
+> `opencode debug config` CLI evidence above came from an independent CLI
+> invocation.
