@@ -345,6 +345,8 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
         // an entire column-0 line outside fenced code, so quoted/inline prose,
         // blockquotes, diff lines, and echoed prompt snippets cannot match.
         const roleMarkers: string[] = []
+        const fixedPoints: string[] = []
+        let malformedFixedPoint = false
         let fenceChar: string | null = null
         for (const rawLine of authoredDispatchText.split(/\r?\n/)) {
           const line = rawLine.replace(/[ \t]+$/g, "")
@@ -358,6 +360,12 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
           if (fenceChar !== null) continue
           const marker = /^ROLE[ \t]*:[ \t]*([A-Za-z0-9_-]+)[ \t]*$/i.exec(line)
           if (marker) roleMarkers.push(marker[1])
+          // DIA-261217-k0io: strict standalone FIXED_POINT line in the same
+          // loop (column-0, outside fences). A column-0 FIXED_POINT line that
+          // fails the bare-ref charset is malformed, not silently absorbed.
+          const fixedPoint = /^FIXED_POINT[ \t]*:[ \t]*([A-Za-z0-9._/~^-]+)$/i.exec(line)
+          if (fixedPoint) fixedPoints.push(fixedPoint[1])
+          else if (/^FIXED_POINT\b/i.test(line)) malformedFixedPoint = true
         }
         const failMode = (detail: string): never => {
           throw new Error(
@@ -385,15 +393,14 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
           )
         }
         if (role === "review") {
-          const fixedPoints = [
-            ...authoredDispatchText.matchAll(/FIXED_POINT:\s*(\S+)/gi),
-          ]
           const failEnvelope = (detail: string): never => {
             throw new Error(
               `REVIEWER ENVELOPE: ${detail}\n` +
-                "Action: include exactly one 'FIXED_POINT: <base-ref>' marker " +
-                "(branch, tag, or commit OID) in the reviewer dispatch so the " +
-                "range can be pinned before review starts."
+                "Action: include exactly one standalone column-0 " +
+                "'FIXED_POINT: <base-ref>' line (branch, tag, or commit OID; " +
+                "no backticks, quotes, or trailing punctuation) in the " +
+                "reviewer dispatch so the range can be pinned before review " +
+                "starts."
             )
           }
           // DIA-261023-d6b9 Variant A: zero authored envelope blocks. Counted
@@ -408,14 +415,22 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
             )
           }
           if (fixedPoints.length === 0) {
-            failEnvelope("reviewer dispatch has no FIXED_POINT marker")
+            if (malformedFixedPoint) {
+              failEnvelope(
+                "malformed FIXED_POINT line; author a standalone column-0 " +
+                  "'FIXED_POINT: <bare-ref>' line with no backticks, quotes, " +
+                  "or trailing punctuation"
+              )
+            }
+            failEnvelope("reviewer dispatch has no standalone FIXED_POINT marker line")
           }
           if (fixedPoints.length > 1) {
             failEnvelope(
-              `reviewer dispatch has ${fixedPoints.length} FIXED_POINT markers (exactly one required)`
+              `reviewer dispatch has ${fixedPoints.length} FIXED_POINT markers ` +
+                "(exactly one standalone column-0 line required)"
             )
           }
-          const baseRef = fixedPoints[0][1]
+          const baseRef = fixedPoints[0]
           // Live 2.3.2: ctx.worktree is a SERVICE OBJECT ({list, create, ...}),
           // not a path - the workspace path is ctx.location.directory. Feeding
           // the object to spawnSync would make every reviewer dispatch
