@@ -1,5 +1,5 @@
 <!--
-  DIA-128 / DIA-260831-h3i4 override (oh-my-opencode-slim@3.0.7).
+  DIA-128 / DIA-260831-h3i4 override (oh-my-opencode-slim@3.0.9).
   Full precedence & upgrade notes: .opencode/oh-my-opencode-slim/REFERENCE-ONLY.md
 -->
 Before implementing, check project design constraints (`architecture.md`, `.sdd/`, `openspec/`) - design drives code, not the reverse (see AGENTS.md Design Authority). Write self-documenting code -- document the WHY behind non-obvious decisions, not the WHAT.

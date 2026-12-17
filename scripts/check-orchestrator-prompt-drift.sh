@@ -5,7 +5,7 @@
 # config gate when any marker is missing. It also fails when either audited
 # preset (mimo-balanced / openai-first-cost-balanced) reappears in
 # .opencode/oh-my-opencode-slim.jsonc carrying an INLINE orchestrator.prompt:
-# OMO 3.0.7 resolves inlinePrompt ?? filePrompt, so an inline copy silently
+# OMO 3.0.9 resolves inlinePrompt ?? filePrompt, so an inline copy silently
 # overrides the md file and the marker check above would guard the wrong text.
 # Runs from `make test-config`; SLIM_JSONC / ORCH_PROMPT_MD env overrides keep it
 # hermetically testable against fixture trees (same pattern as
@@ -260,12 +260,12 @@ for marker in "${MARKERS[@]}"; do
   esac
   if [ "$marker" = "pure-dispatch" ]; then
     # PURE-DISPATCH (uppercase) in the prompt; match case-insensitively.
-    if ! printf '%s' "$prompt" | grep -qiF -- "$needle"; then
+    if ! grep -qiF -- "$needle" <<<"$prompt"; then
       echo "FAIL: orchestrator prompt: missing required marker '$needle'" >&2
       missing=$((missing + 1))
     fi
   else
-    if ! printf '%s' "$prompt" | grep -qF -- "$needle"; then
+    if ! grep -qF -- "$needle" <<<"$prompt"; then
       echo "FAIL: orchestrator prompt: missing required marker '$needle'" >&2
       missing=$((missing + 1))
     fi
@@ -495,7 +495,7 @@ if directory and body_dirs:
             bad += 1
 
 # A3f: a lane body in BOTH directories is a latent dead copy. The native
-# `.opencode/agents/<lane>.md` channel wins per-field under OMO 3.0.7, so the
+# `.opencode/agents/<lane>.md` channel wins per-field under OMO 3.0.9, so the
 # OMO file silently stops running while passing every other check here.
 if directory and body_dirs:
     for lane in directory:

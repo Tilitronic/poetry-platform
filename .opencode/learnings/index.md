@@ -56,6 +56,8 @@ Last updated: 2026-12-09
 
 - [2026-10-21](external-patterns/2026-10-21-cs3v-dispatch-gate-contract.md): Dispatch gate contract (DIA-261021-cs3v) - both dispatch warnings are THROWN Errors from tool.execute.before, not advisories: emitter 1 (reviewer FIXED_POINT envelope, delegation-observer.ts:1895-2006) and emitter 2 (config-work routing gate, lib/routing-gate.ts); the zvu4 verification-only set could not reach evaluateRoutingGate; the FIXED_POINT rule lived only in memory/lessons.md (not read at boot) and the jsonc reviewer card contradicted it. Fix: prompt/contract surfaces (jsonc reviewer card, both orchestrator prompts, orchestrator_append.md dispatch payload contract, AGENTS.md) plus a narrow routing-gate verification-only exemption (VERIFICATION_ONLY_PATTERN shared with the empty-result detector). See `external-patterns/2026-10-21-cs3v-dispatch-gate-contract.md`.
 
+- [2026-12-17](external-patterns/2026-12-17-dia261217-j2xj-container-toolchain-upgrade-gate.md): section 2.5 ai-specialist gate record for DIA-261217-j2xj lockstep version bumps (OpenCode CLI and plugin SDK 2.3.2 -> 2.6.1, OMO slim 3.0.7 -> 3.0.9, Bun 1.4.2 -> 1.4.5, GNU parallel); EBDV Variant B recommended; pre-rebuild checks pending.
+
 See `external-patterns/` for findings from external research (Anthropic blog,
 OpenCode docs, oh-my-opencode-slim best practices).
 

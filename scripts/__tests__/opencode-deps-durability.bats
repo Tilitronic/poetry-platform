@@ -2,7 +2,7 @@
 # DIA-261204-l2kw: durability of the .opencode dependency tree.
 #
 # .opencode is its OWN dependency tree (npm, not the root pnpm workspace) and
-# the 2.3.2 plugin loader resolves @opencode/plugin from it. Before this ticket
+# the 2.6.1 plugin loader resolves @opencode/plugin from it. Before this ticket
 # its manifest was git-ignored, so a fresh clone or linked worktree had no
 # manifest and no install step: plugins failed to resolve their authoring SDK
 # (lesson L20260825-007 - the untracked .opencode/.gitignore was the root
@@ -44,13 +44,13 @@ IGNORE="$REPO_ROOT/.opencode/.gitignore"
 }
 
 @test "opencode deps: the manifest pins the V2 SDK and drops the V1 one (DIA-261204-l2kw)" {
-  # PARSED, not text-matched: the invariant is "the 2.3.2 authoring SDK is
+  # PARSED, not text-matched: the invariant is "the 2.6.1 authoring SDK is
   # pinned and the V1 compat bridge is gone", so a reformat or an added
   # dependency does not break it.
   run python3 -c '
 import json, sys
 deps = json.load(open(sys.argv[1])).get("dependencies", {})
-assert deps.get("@opencode/plugin") == "2.3.2", "missing @opencode/plugin 2.3.2: %r" % deps
+assert deps.get("@opencode/plugin") == "2.6.1", "missing @opencode/plugin 2.6.1: %r" % deps
 assert "@opencode-ai/plugin" not in deps, "V1 SDK still declared: %r" % deps
 print("ok: dependency manifest is V2-clean")
 ' "$PKG"

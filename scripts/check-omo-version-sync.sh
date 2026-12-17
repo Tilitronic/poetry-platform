@@ -83,7 +83,7 @@ check_drift() {
 # the resolved `dev` tree.
 check_override_layer() {
   local omo="$1" display="$2" name base file extras=""
-  # orchestrator.md is the empty-suffix prompt override the 3.0.7 loader
+  # orchestrator.md is the empty-suffix prompt override the 3.0.9 loader
   # resolves from this ROOT directory (the preset subdir is only an overlay
   # that is tried first); it is a required override, not a tolerated extra.
   local required_overrides=(architector.md coder.md openspec-plan.md orchestrator.md reviewer.md)

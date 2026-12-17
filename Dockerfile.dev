@@ -25,14 +25,14 @@ ARG USER_GID=1000
 ARG NODE_VERSION=24.18.0
 # DIA-261119-vioa: the opencode CLI installs from the vendor npm channel at
 # this pinned version (see the OpenCode CLI layer below).
-# Bun stays 1.4.2 -- embedded Bun 1.3.14 segfault + illegal instruction in
-# sub-agent process NOT fixed in v1.18.32. OMO 3.0.7 SDK pin compatible;
+# Bun stays 1.4.5 -- embedded Bun 1.3.14 segfault + illegal instruction in
+# sub-agent process NOT fixed in v1.18.32. OMO 3.0.9 SDK pin compatible;
 # post-rebuild runtime smoke still required.
-ARG OPENCODE_VERSION=2.3.2
+ARG OPENCODE_VERSION=2.6.1
 # DIA-188 (DD3): OMO pin for the bake step.
-ARG OMO_VERSION=3.0.7
+ARG OMO_VERSION=3.0.9
 ARG PNPM_VERSION=10.33.0
-ARG BUN_VERSION=1.4.2
+ARG BUN_VERSION=1.4.5
 ARG OPENSPEC_VERSION=1.7.0
 ARG UV_VERSION=0.11.29
 ARG RUST_VERSION=1.83.0
@@ -74,6 +74,7 @@ RUN apt-get update && apt-get install --no-install-recommends -y \
     ripgrep \
     jq \
     make \
+    parallel \
     dbus \
     gosu \
     libatomic1 \

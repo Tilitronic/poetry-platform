@@ -14,7 +14,7 @@
 #   T9  CRLF line endings                       -> exit 0 after stripping
 #   T10 whitespace variations                   -> exit 0 after stripping
 #   T11a retired .mise.toml opencode key        -> ignored, no influence
-#   T11b canonical dev service, ARG 2.3.2       -> exit 0, ARG used
+#   T11b canonical dev service, ARG 2.6.1       -> exit 0, ARG used
 #   T11c declared-vs-runtime mismatch            -> exit 1 + fail line
 #   T12 single bun mismatch (Dockerfile.dev)       -> exit 1 + fail line
 #   T13 duplicate opencode key in .mise.toml    -> not a source, never INFRA
@@ -107,7 +107,7 @@ plant_hostname() {
 # verdict must be a skip: line and must NOT be counted (summary 3 ok). Inside
 # the container the same condition FAILS closed - see the dedicated case below.
 @test "check-pin-sync: T1 three static pairs match -> exit 0 + host skip line + summary: 3 ok, 0 fail, 1 skip" {
-  tree="$(setup_pin_sync_tree 1 1 "24.18.0" "10.33.0" "24.18.0" "10.33.0" "" "1.18.32" "1.4.2" "1.18.32" "1.4.2")"
+  tree="$(setup_pin_sync_tree 1 1 "24.18.0" "10.33.0" "24.18.0" "10.33.0" "" "1.18.32" "1.4.5" "1.18.32" "1.4.5")"
   export STUB_OPENCODE_VERSION=""
   plant_hostname "$BATS_TEST_TMPDIR/hostctx" "bare-host"
 
@@ -116,7 +116,7 @@ plant_hostname() {
   assert_status 0
   assert_output_contains "ok: node 24.18.0 (parity @ Dockerfile.dev)"
   assert_output_contains "ok: pnpm 10.33.0 (parity @ Dockerfile.dev)"
-  assert_output_contains "ok: bun 1.4.2 (parity @ Dockerfile.dev)"
+  assert_output_contains "ok: bun 1.4.5 (parity @ Dockerfile.dev)"
   # S2: skip line, never a counted ok: line. Names the canonical service, the
   # ARG it resolved, and that this is the host context.
   assert_output_contains "skip: opencode dev declared from Dockerfile.dev ARG=1.18.32 (declared-vs-runtime assertion skipped: opencode --version unavailable on the host)"
@@ -127,7 +127,7 @@ plant_hostname() {
 # The image ships the pinned CLI, so inside the container a missing/unparseable
 # binary is a broken image: the gate must fail, never skip.
 @test "check-pin-sync: P-04 in-container unavailable runtime fails closed (no skip)" {
-  tree="$(setup_pin_sync_tree 1 1 "24.18.0" "10.33.0" "24.18.0" "10.33.0" "" "1.18.32" "1.4.2" "1.18.32" "1.4.2")"
+  tree="$(setup_pin_sync_tree 1 1 "24.18.0" "10.33.0" "24.18.0" "10.33.0" "" "1.18.32" "1.4.5" "1.18.32" "1.4.5")"
   export STUB_OPENCODE_VERSION=""
   plant_hostname "$BATS_TEST_TMPDIR/containerctx" "poetry-dev"
 
@@ -145,7 +145,7 @@ plant_hostname() {
 
 # ---- T2: single node mismatch ---------------------------------------------
 @test "check-pin-sync: T2 single pin mismatch (node, Dockerfile.dev) -> exit 1 + fail line + summary: 3 ok, 1 fail, 0 skip" {
-  tree="$(setup_pin_sync_tree 1 1 "24.18.0" "10.33.0" "24.19.0" "10.33.0" "" "1.18.32" "1.4.2" "1.18.32" "1.4.2")"
+  tree="$(setup_pin_sync_tree 1 1 "24.18.0" "10.33.0" "24.19.0" "10.33.0" "" "1.18.32" "1.4.5" "1.18.32" "1.4.5")"
   # The fixtures below declare opencode 1.18.32, so the runtime stub must
   # answer that version -- never whatever binary the host ships (its mismatch
   # would turn the fourth verdict into an unrelated fail).
@@ -160,7 +160,7 @@ plant_hostname() {
 
 # ---- T3: multiple pin mismatches (report-ALL) -----------------------------
 @test "check-pin-sync: T3 multiple pin mismatches (report-ALL) -> exit 1 + all fail lines" {
-  tree="$(setup_pin_sync_tree 1 1 "24.18.0" "10.33.0" "24.19.0" "10.34.0" "" "1.18.32" "1.4.2" "1.18.32" "1.4.2")"
+  tree="$(setup_pin_sync_tree 1 1 "24.18.0" "10.33.0" "24.19.0" "10.34.0" "" "1.18.32" "1.4.5" "1.18.32" "1.4.5")"
   export STUB_OPENCODE_VERSION=1.18.32
 
   run --separate-stderr bash "$tree/scripts/check-pin-sync.sh"
@@ -217,7 +217,7 @@ plant_hostname() {
 
 # ---- T8: quote variations -------------------------------------------------
 @test "check-pin-sync: T8 quote variations (single/double/unquoted) -> exit 0 after stripping" {
-  tree="$(setup_pin_sync_tree 1 1 "24.18.0" "10.33.0" "24.18.0" "10.33.0" "quotes" "1.18.32" "1.4.2" "1.18.32" "1.4.2")"
+  tree="$(setup_pin_sync_tree 1 1 "24.18.0" "10.33.0" "24.18.0" "10.33.0" "quotes" "1.18.32" "1.4.5" "1.18.32" "1.4.5")"
   export STUB_OPENCODE_VERSION=1.18.32
 
   run bash "$tree/scripts/check-pin-sync.sh"
@@ -226,13 +226,13 @@ plant_hostname() {
   assert_output_contains "ok: node 24.18.0 (parity @ Dockerfile.dev)"
   assert_output_contains "ok: pnpm 10.33.0 (parity @ Dockerfile.dev)"
   assert_output_contains "ok: opencode dev declared from Dockerfile.dev ARG=1.18.32 runtime=1.18.32 matches declared"
-  assert_output_contains "ok: bun 1.4.2 (parity @ Dockerfile.dev)"
+  assert_output_contains "ok: bun 1.4.5 (parity @ Dockerfile.dev)"
   assert_output_contains "summary: 4 ok, 0 fail, 0 skip"
 }
 
 # ---- T9: CRLF line endings ------------------------------------------------
 @test "check-pin-sync: T9 CRLF line endings -> exit 0 after stripping" {
-  tree="$(setup_pin_sync_tree 1 1 "24.18.0" "10.33.0" "24.18.0" "10.33.0" "crlf" "1.18.32" "1.4.2" "1.18.32" "1.4.2")"
+  tree="$(setup_pin_sync_tree 1 1 "24.18.0" "10.33.0" "24.18.0" "10.33.0" "crlf" "1.18.32" "1.4.5" "1.18.32" "1.4.5")"
   export STUB_OPENCODE_VERSION=1.18.32
 
   run bash "$tree/scripts/check-pin-sync.sh"
@@ -241,13 +241,13 @@ plant_hostname() {
   assert_output_contains "ok: node 24.18.0 (parity @ Dockerfile.dev)"
   assert_output_contains "ok: pnpm 10.33.0 (parity @ Dockerfile.dev)"
   assert_output_contains "ok: opencode dev declared from Dockerfile.dev ARG=1.18.32 runtime=1.18.32 matches declared"
-  assert_output_contains "ok: bun 1.4.2 (parity @ Dockerfile.dev)"
+  assert_output_contains "ok: bun 1.4.5 (parity @ Dockerfile.dev)"
   assert_output_contains "summary: 4 ok, 0 fail, 0 skip"
 }
 
 # ---- T10: whitespace variations -------------------------------------------
 @test "check-pin-sync: T10 whitespace variations (extra spaces around =) -> exit 0 after stripping" {
-  tree="$(setup_pin_sync_tree 1 1 "24.18.0" "10.33.0" "24.18.0" "10.33.0" "whitespace" "1.18.32" "1.4.2" "1.18.32" "1.4.2")"
+  tree="$(setup_pin_sync_tree 1 1 "24.18.0" "10.33.0" "24.18.0" "10.33.0" "whitespace" "1.18.32" "1.4.5" "1.18.32" "1.4.5")"
   export STUB_OPENCODE_VERSION=1.18.32
 
   run bash "$tree/scripts/check-pin-sync.sh"
@@ -256,22 +256,22 @@ plant_hostname() {
   assert_output_contains "ok: node 24.18.0 (parity @ Dockerfile.dev)"
   assert_output_contains "ok: pnpm 10.33.0 (parity @ Dockerfile.dev)"
   assert_output_contains "ok: opencode dev declared from Dockerfile.dev ARG=1.18.32 runtime=1.18.32 matches declared"
-  assert_output_contains "ok: bun 1.4.2 (parity @ Dockerfile.dev)"
+  assert_output_contains "ok: bun 1.4.5 (parity @ Dockerfile.dev)"
   assert_output_contains "summary: 4 ok, 0 fail, 0 skip"
 }
 
 # ---- T11a: the retired .mise.toml opencode key is never consulted ---------
 # ADR 17 / DIA-261119-cbjr: the ARG owns the OpenCode pin. A stray toolchain
 # key (1.18.32) must not leak into the verdict when the ARG/runtime agree on
-# 2.3.2 - otherwise a retired source could silently decide the gate again.
+# 2.6.1 - otherwise a retired source could silently decide the gate again.
 @test "check-pin-sync: T11a a stray .mise.toml opencode key cannot influence the verdict" {
-  tree="$(setup_pin_sync_tree 1 1 "24.18.0" "10.33.0" "24.18.0" "10.33.0" "" "1.18.32" "1.4.2" "2.3.2" "1.4.2")"
-  export STUB_OPENCODE_VERSION=2.3.2
+  tree="$(setup_pin_sync_tree 1 1 "24.18.0" "10.33.0" "24.18.0" "10.33.0" "" "1.18.32" "1.4.5" "2.6.1" "1.4.5")"
+  export STUB_OPENCODE_VERSION=2.6.1
 
   run --separate-stderr bash "$tree/scripts/check-pin-sync.sh"
 
   assert_status 0
-  assert_output_contains "ok: opencode dev declared from Dockerfile.dev ARG=2.3.2 runtime=2.3.2 matches declared"
+  assert_output_contains "ok: opencode dev declared from Dockerfile.dev ARG=2.6.1 runtime=2.6.1 matches declared"
   assert_output_contains "summary: 4 ok, 0 fail, 0 skip"
   [[ "$output$stderr" != *"1.18.32"* ]] || {
     echo "the retired .mise.toml opencode key (1.18.32) leaked into the report:" >&2
@@ -282,38 +282,38 @@ plant_hostname() {
 }
 
 # ---- T11b: canonical dev service -> the image ARG is the declared value ---
-@test "check-pin-sync: T11b canonical dev service resolves the image ARG -> exit 0 + line names 2.3.2" {
-  tree="$(setup_pin_sync_tree 1 1 "24.18.0" "10.33.0" "24.18.0" "10.33.0" "" "1.18.32" "1.4.2" "2.3.2" "1.4.2")"
-  export STUB_OPENCODE_VERSION=2.3.2
+@test "check-pin-sync: T11b canonical dev service resolves the image ARG -> exit 0 + line names 2.6.1" {
+  tree="$(setup_pin_sync_tree 1 1 "24.18.0" "10.33.0" "24.18.0" "10.33.0" "" "1.18.32" "1.4.5" "2.6.1" "1.4.5")"
+  export STUB_OPENCODE_VERSION=2.6.1
 
   run --separate-stderr bash "$tree/scripts/check-pin-sync.sh"
 
   assert_status 0
-  assert_output_contains "ok: opencode dev declared from Dockerfile.dev ARG=2.3.2 runtime=2.3.2 matches declared"
+  assert_output_contains "ok: opencode dev declared from Dockerfile.dev ARG=2.6.1 runtime=2.6.1 matches declared"
   assert_output_contains "summary: 4 ok, 0 fail, 0 skip"
 }
 
 # ---- T11c: declared-vs-runtime mismatch -> exit 1 --------------------------
 @test "check-pin-sync: T11c declared-vs-runtime mismatch exits 1" {
-  tree="$(setup_pin_sync_tree 1 1 "24.18.0" "10.33.0" "24.18.0" "10.33.0" "" "1.18.32" "1.4.2" "2.3.2" "1.4.2")"
+  tree="$(setup_pin_sync_tree 1 1 "24.18.0" "10.33.0" "24.18.0" "10.33.0" "" "1.18.32" "1.4.5" "2.6.1" "1.4.5")"
   export STUB_OPENCODE_VERSION=1.99.0
 
   run --separate-stderr bash "$tree/scripts/check-pin-sync.sh"
 
   assert_status 1
-  assert_stderr_contains "fail: opencode dev runtime mismatch: declared from Dockerfile.dev ARG=2.3.2 runtime=1.99.0"
+  assert_stderr_contains "fail: opencode dev runtime mismatch: declared from Dockerfile.dev ARG=2.6.1 runtime=1.99.0"
   assert_output_contains "summary: 3 ok, 1 fail, 0 skip"
 }
 
 # ---- T12: single bun mismatch ---------------------------------------------
 @test "check-pin-sync: T12 single bun mismatch (Dockerfile.dev) -> exit 1 + fail line + summary: 3 ok, 1 fail, 0 skip" {
-  tree="$(setup_pin_sync_tree 1 1 "24.18.0" "10.33.0" "24.18.0" "10.33.0" "" "1.18.32" "1.4.2" "1.18.32" "1.99.0")"
+  tree="$(setup_pin_sync_tree 1 1 "24.18.0" "10.33.0" "24.18.0" "10.33.0" "" "1.18.32" "1.4.5" "1.18.32" "1.99.0")"
   export STUB_OPENCODE_VERSION=1.18.32
 
   run --separate-stderr bash "$tree/scripts/check-pin-sync.sh"
 
   assert_status 1
-  assert_stderr_contains "fail: bun — .mise.toml=1.4.2 Dockerfile.dev=1.99.0"
+  assert_stderr_contains "fail: bun — .mise.toml=1.4.5 Dockerfile.dev=1.99.0"
   assert_output_contains "summary: 3 ok, 1 fail, 0 skip"
 }
 
@@ -357,13 +357,13 @@ plant_hostname() {
 [tools]
 node = "24.18.0"
 pnpm = "10.33.0"
-bun = "1.4.2"
+bun = "1.4.5"
 EOF
   cat > "$tree/Dockerfile.dev" <<'EOF'
 ARG NODE_VERSION=24.18.0
 ARG PNPM_VERSION=10.33.0
 ARG OPENCODE_VERSION=1.18.32
-ARG BUN_VERSION=1.4.2
+ARG BUN_VERSION=1.4.5
 EOF
 
   run --separate-stderr bash "$tree/scripts/check-pin-sync.sh"
@@ -387,7 +387,7 @@ EOF
   }
   # The three static pairs still render a verdict.
   assert_output_contains "ok: node 24.18.0 (parity @ Dockerfile.dev)"
-  assert_output_contains "ok: bun 1.4.2 (parity @ Dockerfile.dev)"
+  assert_output_contains "ok: bun 1.4.5 (parity @ Dockerfile.dev)"
 }
 
 # ---- T16: missing OPENCODE_VERSION ARG (INFRA) ----------------------------
@@ -404,12 +404,12 @@ EOF
 node = "24.18.0"
 pnpm = "10.33.0"
 opencode = "1.18.32"
-bun = "1.4.2"
+bun = "1.4.5"
 EOF
   cat > "$tree/Dockerfile.dev" <<'EOF'
 ARG NODE_VERSION=24.18.0
 ARG PNPM_VERSION=10.33.0
-ARG BUN_VERSION=1.4.2
+ARG BUN_VERSION=1.4.5
 EOF
 
   run --separate-stderr bash "$tree/scripts/check-pin-sync.sh"
@@ -433,7 +433,7 @@ EOF
 node = "24.18.0"
 pnpm = "10.33.0"
 opencode = "1.18.32"
-bun = "1.4.2"
+bun = "1.4.5"
 EOF
   cat > "$tree/Dockerfile.dev" <<'EOF'
 ARG NODE_VERSION=24.18.0
@@ -450,7 +450,7 @@ EOF
 
 # ---- T18: static pins drift (report-ALL); opencode pair differs silently ---
 @test "check-pin-sync: T18 static pins drift (report-ALL) + differing opencode pair is not a fail -> exit 1 + three fail lines + summary: 0 ok, 3 fail, 1 skip" {
-  tree="$(setup_pin_sync_tree 1 1 "24.18.0" "10.33.0" "24.19.0" "10.34.0" "" "1.18.32" "1.4.2" "1.18.99" "1.99.0")"
+  tree="$(setup_pin_sync_tree 1 1 "24.18.0" "10.33.0" "24.19.0" "10.34.0" "" "1.18.32" "1.4.5" "1.18.99" "1.99.0")"
   export STUB_OPENCODE_VERSION=""
   # Host context: an absent runtime is a counted skip here (P-04).
   plant_hostname "$BATS_TEST_TMPDIR/hostctx" "bare-host"
@@ -460,7 +460,7 @@ EOF
   assert_status 1
   assert_stderr_contains "fail: node — .mise.toml=24.18.0 Dockerfile.dev=24.19.0"
   assert_stderr_contains "fail: pnpm — .mise.toml=10.33.0 Dockerfile.dev=10.34.0"
-  assert_stderr_contains "fail: bun — .mise.toml=1.4.2 Dockerfile.dev=1.99.0"
+  assert_stderr_contains "fail: bun — .mise.toml=1.4.5 Dockerfile.dev=1.99.0"
   # The .mise.toml opencode key (1.18.32) is NOT a source any more: the ARG
   # (1.18.99) owns the pin, and with the runtime stub answering nothing the
   # fourth verdict is a skip (S2), never a counted ok.
@@ -481,7 +481,7 @@ EOF
   assert_file_contains "$REPO_ROOT/.mise.toml" 'node = "24.18.0"'
   assert_file_contains "$REPO_ROOT/.mise.toml" 'pnpm = "10.33.0"'
   assert_file_contains "$REPO_ROOT/.mise.toml" "derived from Dockerfile.dev ARGs"
-  assert_file_contains "$REPO_ROOT/.mise.toml" 'bun = "1.4.2"'
+  assert_file_contains "$REPO_ROOT/.mise.toml" 'bun = "1.4.5"'
   # Slice 1.2 retired the opencode pin: .mise.toml must NOT declare it - the
   # Dockerfile.dev OPENCODE_VERSION ARG owns it (ADR 17), so a reappearing key
   # would be a second, unaudited declaration.
@@ -503,20 +503,20 @@ EOF
 [tools]
 node = "24.18.0"
 pnpm = "10.33.0"
-bun = "1.4.2"
+bun = "1.4.5"
 EOF
   cat > "$tree/Dockerfile.dev" <<'EOF'
 ARG NODE_VERSION=24.18.0
 ARG PNPM_VERSION=10.33.0
-ARG OPENCODE_VERSION=2.3.2
-ARG BUN_VERSION=1.4.2
+ARG OPENCODE_VERSION=2.6.1
+ARG BUN_VERSION=1.4.5
 EOF
-  export STUB_OPENCODE_VERSION=2.3.2
+  export STUB_OPENCODE_VERSION=2.6.1
 
   run --separate-stderr bash "$tree/scripts/check-pin-sync.sh"
 
   assert_status 0
-  assert_output_contains "ok: opencode dev declared from Dockerfile.dev ARG=2.3.2 runtime=2.3.2 matches declared"
+  assert_output_contains "ok: opencode dev declared from Dockerfile.dev ARG=2.6.1 runtime=2.6.1 matches declared"
   assert_output_contains "summary: 4 ok, 0 fail, 0 skip"
 }
 
@@ -530,7 +530,7 @@ EOF
 # different version.
 
 @test "check-pin-sync: declared vs runtime OpenCode mismatch fails the gate (task 1.3)" {
-  tree="$(setup_pin_sync_tree 1 1 "24.18.0" "10.33.0" "24.18.0" "10.33.0" "" "1.18.32" "1.4.2" "1.18.32" "1.4.2")"
+  tree="$(setup_pin_sync_tree 1 1 "24.18.0" "10.33.0" "24.18.0" "10.33.0" "" "1.18.32" "1.4.5" "1.18.32" "1.4.5")"
   export STUB_OPENCODE_VERSION=1.99.0
 
   run --separate-stderr bash "$tree/scripts/check-pin-sync.sh"
@@ -545,7 +545,7 @@ EOF
 }
 
 @test "check-pin-sync: matching declared-vs-runtime passes with three static pairs kept and a fourth runtime comparison (task 1.3)" {
-  tree="$(setup_pin_sync_tree 1 1 "24.18.0" "10.33.0" "24.18.0" "10.33.0" "" "1.18.32" "1.4.2" "1.18.32" "1.4.2")"
+  tree="$(setup_pin_sync_tree 1 1 "24.18.0" "10.33.0" "24.18.0" "10.33.0" "" "1.18.32" "1.4.5" "1.18.32" "1.4.5")"
   export STUB_OPENCODE_VERSION=1.18.32
 
   run --separate-stderr bash "$tree/scripts/check-pin-sync.sh"
@@ -554,7 +554,7 @@ EOF
   # The three static toolchain pairs must survive (not a tautology).
   assert_output_contains "ok: node 24.18.0 (parity @ Dockerfile.dev)"
   assert_output_contains "ok: pnpm 10.33.0 (parity @ Dockerfile.dev)"
-  assert_output_contains "ok: bun 1.4.2 (parity @ Dockerfile.dev)"
+  assert_output_contains "ok: bun 1.4.5 (parity @ Dockerfile.dev)"
   # Not shrunk to three pins: four comparisons must still be reported.
   local ok_lines
   ok_lines="$(printf '%s\n' "$output" | grep -c '^ok:' || true)"
@@ -572,7 +572,7 @@ EOF
 # ---- T19: no V1 skip branch survives: 2.x ARG + 1.x runtime fails ----------
 # DIA-261119-cbjr deletes the V1 skip branch so the gate can never go
 # vacuously green. The exact tree shape that used to skip (no .mise.toml
-# opencode key, ARG 2.3.2) and a 1.18.33 runtime must now report a mismatch.
+# opencode key, ARG 2.6.1) and a 1.18.33 runtime must now report a mismatch.
 @test "check-pin-sync: T19 2.x ARG with a 1.x runtime fails, never skips" {
   local tree="$BATS_TEST_TMPDIR/pin-sync-v2-only"
   mkdir -p "$tree/scripts"
@@ -584,20 +584,20 @@ EOF
 [tools]
 node = "24.18.0"
 pnpm = "10.33.0"
-bun = "1.4.2"
+bun = "1.4.5"
 EOF
   cat > "$tree/Dockerfile.dev" <<'EOF'
 ARG NODE_VERSION=24.18.0
 ARG PNPM_VERSION=10.33.0
-ARG OPENCODE_VERSION=2.3.2
-ARG BUN_VERSION=1.4.2
+ARG OPENCODE_VERSION=2.6.1
+ARG BUN_VERSION=1.4.5
 EOF
   export STUB_OPENCODE_VERSION=1.18.33
 
   run --separate-stderr bash "$tree/scripts/check-pin-sync.sh"
 
   assert_status 1
-  assert_stderr_contains "fail: opencode dev runtime mismatch: declared from Dockerfile.dev ARG=2.3.2 runtime=1.18.33"
+  assert_stderr_contains "fail: opencode dev runtime mismatch: declared from Dockerfile.dev ARG=2.6.1 runtime=1.18.33"
   assert_output_contains "summary: 3 ok, 1 fail, 0 skip"
   [[ "$output$stderr" != *"skip: opencode"* ]] || {
     echo "T19: the deleted V1 skip branch is back:" >&2
@@ -610,14 +610,14 @@ EOF
 # ---- T20: a stray .mise.toml opencode key cannot resurrect a V1 verdict ----
 # Regression guard for the retired source: the ARG owns the pin, so the
 # fixture's toolchain key (1.18.32) must not appear in the verdict - the
-# mismatch is reported against the 2.3.2 ARG and the 1.18.33 runtime.
-@test "check-pin-sync: T20 stray mise opencode key, ARG 2.3.2 -> mismatch still exits 1 on the ARG" {
-  tree="$(setup_pin_sync_tree 1 1 "24.18.0" "10.33.0" "24.18.0" "10.33.0" "" "1.18.32" "1.4.2" "2.3.2" "1.4.2")"
+# mismatch is reported against the 2.6.1 ARG and the 1.18.33 runtime.
+@test "check-pin-sync: T20 stray mise opencode key, ARG 2.6.1 -> mismatch still exits 1 on the ARG" {
+  tree="$(setup_pin_sync_tree 1 1 "24.18.0" "10.33.0" "24.18.0" "10.33.0" "" "1.18.32" "1.4.5" "2.6.1" "1.4.5")"
   export STUB_OPENCODE_VERSION=1.18.33
 
   run --separate-stderr bash "$tree/scripts/check-pin-sync.sh"
 
   assert_status 1
-  assert_stderr_contains "fail: opencode dev runtime mismatch: declared from Dockerfile.dev ARG=2.3.2 runtime=1.18.33"
+  assert_stderr_contains "fail: opencode dev runtime mismatch: declared from Dockerfile.dev ARG=2.6.1 runtime=1.18.33"
   assert_output_contains "summary: 3 ok, 1 fail, 0 skip"
 }

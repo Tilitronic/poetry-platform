@@ -40,6 +40,14 @@ Phase 1 prepares lockstep version bumps for OpenCode, plugin SDK,
 oh-my-opencode-slim, and Bun, plus GNU parallel in the dev image. This phase
 pauses at the host rebuild boundary before any runtime verification.
 
+## Alternatives considered (EBDV)
+
+- Variant A (OpenCode CLI and plugin SDK 2.5.1 lockstep): Pros: one-week-old stable line with lower behavior delta. Cons: misses 2.6.1 fixes and likely requires a second lockstep bump soon.
+- Variant B (OpenCode CLI and plugin SDK 2.6.1 lockstep, chosen): Pros: 2.6.1 is npm latest and lockstep with plugin SDK 2.6.1; gate record confirms compatibility insulation for this repo's plugin surfaces. Cons: same-day release maturity requiring Phase 2 runtime verification.
+- Variant C (abort/status quo): Pros: zero change. Cons: OMO 3.0.9 cannot load on OpenCode 2.3.2 and known stale fixes remain missing.
+
+Chosen: Variant B because 2.6.1 is npm latest and the section 2.5 gate record at `.opencode/learnings/external-patterns/2026-12-17-dia261217-j2xj-container-toolchain-upgrade-gate.md` confirms compatibility insulation for this repo's plugin surfaces, with Phase 2 runtime checks covering residual risks.
+
 ## Verification
 
 - [ ] Pre-rebuild checks pass
