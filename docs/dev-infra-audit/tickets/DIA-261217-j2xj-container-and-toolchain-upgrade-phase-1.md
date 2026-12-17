@@ -55,7 +55,21 @@ Chosen: Variant B because 2.6.1 is npm latest and the section 2.5 gate record at
 
 ## Fix
 
-> To be filled at fix time.
+Phase 2 step 1 (rebuilt container verification) and trafilatura rebuild fix.
+
+- Rebuild fix: `TRAFILATURA_VERSION` 2.2.0 -> 2.4.0 in `Dockerfile.dev`
+  and in the version assertion in `scripts/test-docker-smoke.sh`.
+- Root cause: upstream `justext` 5.1.0 fails at import with
+  `ImportError: cannot import name 'define_stoplist'`; trafilatura 2.4.0
+  removes the justext dependency.
+- Rebuilt container verification (2026-12-17): OpenCode 2.6.1,
+  oh-my-opencode-slim 3.0.9 (cache already pinned, no sync needed),
+  Bun 1.4.5, GNU parallel 20240222, trafilatura 2.4.0, STACK_READY.
+- Gates: `scripts/audit-agent-tool-coverage.sh` exit 0 (11 agents,
+  0 gaps); `make test-config` exit 0; `make test-shell` exit 0;
+  plugin `bun test` 276 pass / 0 fail (18 files).
+- Host-side evidence from user: `COMPOSE_ENGINE=podman make test-infra`
+  passed on the rebuilt `poetry-platform-dev:2.6.1` image.
 
 ## Re-verify
 

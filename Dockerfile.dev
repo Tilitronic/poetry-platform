@@ -170,7 +170,7 @@ RUN UV_ARCH=$(case "${TARGETARCH:-$(uname -m)}" in x86_64|amd64) echo "x86_64" ;
 # `uv pip install --system --break-system-packages` — the playwright/crawl4ai
 # pattern — installs the console script to /usr/local/bin and packages into
 # system site-packages, both readable/executable by all users.
-ARG TRAFILATURA_VERSION=2.2.0
+ARG TRAFILATURA_VERSION=2.4.0
 RUN uv pip install --system --break-system-packages trafilatura==${TRAFILATURA_VERSION} && \
     trafilatura --version
 
