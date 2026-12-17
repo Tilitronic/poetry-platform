@@ -1505,3 +1505,9 @@
 - **Change:** Agent-Consolidation Wave B: fold ai-auditor into reviewer as ROLE: review | audit (advisory section 2.5 audit), keep ai-specialist separate; deny-first read-only reviewer map with explicit websearch deny, reviewer mcps empty, lane removed, validators extended; EBDV Variant A reviewer seat step-5 primary + minimax-m3.1-flash fallback (no variant). Resolves DIA-260929-yanz.
 - **Files:** .opencode/agents/ai-auditor.md - .opencode/agents/ai-specialist.md - .opencode/oh-my-opencode-slim/reviewer.md - .opencode/oh-my-opencode-slim/orchestrator.md - .opencode/oh-my-opencode-slim/orchestrator_append.md - .opencode/oh-my-opencode-slim.jsonc - .opencode/opencode.jsonc - .opencode/plugins/delegation-observer.ts - AGENTS.md - knowledge/model-registry.yaml - scripts/audit-agent-tool-coverage.sh - scripts/validate-reviewer-sections.sh
 - **Verification:** manual
+
+## 2026-12-17 - DIA-261217-k0io: config
+
+- **Change:** Prompt audit fixes: analyst/reviewer two-mode and ID/path contracts, research-pipeline paths, model-registry reviewer-seat comments; strict fail-closed standalone column-0 FIXED_POINT parser with edge tests; remove AIHero audit baseline wording from AGENTS.md section 2.5
+- **Files:** .opencode/agents/analyst.md - .opencode/agents/researcher.md - .opencode/memory/lessons.md - .opencode/oh-my-opencode-slim/orchestrator.md - .opencode/oh-my-opencode-slim/orchestrator_append.md - .opencode/oh-my-opencode-slim/reviewer.md - .opencode/skills/research-pipeline/SKILL.md - .opencode/skills/review-re-verify/SKILL.md - knowledge/model-registry.yaml - scripts/__tests__/batch-d-infra.test.mjs - .opencode/plugins/delegation-observer.ts - .opencode/plugins/__tests__/reviewer-immutable-git-envelope.test.mjs - AGENTS.md - .opencode/learnings/external-patterns/2026-12-17-fixed-point-parser-gate-DIA-261217-k0io.md
+- **Verification:** manual
