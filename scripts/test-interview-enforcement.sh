@@ -6,8 +6,9 @@
 #   2. Banned "one-step" / momentum phrases are gone from the openspec-propose
 #      skill and the /opsx-* commands.
 #   3. The openspec-propose skill leads with interview-first language.
-#   4. The boss fast-path opt-in gate exists in orchestrator_append.md (the live
-#      prompt file; boss_append.md was deleted as a dead duplicate - DIA-160).
+#   4. The boss fast-path opt-in gate exists in orchestrator.md (the live
+#      prompt file; boss_append.md was deleted as a dead duplicate - DIA-160,
+#      and the append file was merged into orchestrator.md - DIA-261217-1xvb).
 #
 # The former Check 4 (no tdd-cycle / test-package direct-coder command blocks,
 # DIA-260831-h3i4 F2) was a raw-text proxy for two keys that
@@ -25,7 +26,7 @@ SKILL="$ROOT/.opencode/skills/openspec-propose/SKILL.md"
 CMD_PROPOSE="$ROOT/.opencode/commands/opsx-propose.md"
 CMD_NEW="$ROOT/.opencode/commands/opsx-new.md"
 CMD_CONTINUE="$ROOT/.opencode/commands/opsx-continue.md"
-BOSS_APPEND="$ROOT/.opencode/oh-my-opencode-slim/orchestrator_append.md"
+BOSS_PROMPT="$ROOT/.opencode/oh-my-opencode-slim/orchestrator.md"
 
 FAILURES=0
 
@@ -127,18 +128,18 @@ fi
 # Check 4: boss fast-path opt-in gate present
 # ---------------------------------------------------------------------------
 check4_ok=1
-if ! grep -Fq "fast-path approved" "$BOSS_APPEND"; then
-    echo "  'fast-path approved' missing from orchestrator_append.md" >&2
+if ! grep -Fq "fast-path approved" "$BOSS_PROMPT"; then
+    echo "  'fast-path approved' missing from orchestrator.md" >&2
     check4_ok=0
 fi
-if ! grep -Fq "NEVER auto-classifies" "$BOSS_APPEND"; then
-    echo "  'NEVER auto-classifies' missing from orchestrator_append.md" >&2
+if ! grep -Fq "NEVER auto-classifies" "$BOSS_PROMPT"; then
+    echo "  'NEVER auto-classifies' missing from orchestrator.md" >&2
     check4_ok=0
 fi
 if [ "$check4_ok" -eq 1 ]; then
-    pass "Check 4: orchestrator_append.md contains fast-path opt-in gate ('fast-path approved' + 'NEVER auto-classifies')"
+    pass "Check 4: orchestrator.md contains fast-path opt-in gate ('fast-path approved' + 'NEVER auto-classifies')"
 else
-    fail "Check 4: orchestrator_append.md contains fast-path opt-in gate ('fast-path approved' + 'NEVER auto-classifies')"
+    fail "Check 4: orchestrator.md contains fast-path opt-in gate ('fast-path approved' + 'NEVER auto-classifies')"
 fi
 
 # ---------------------------------------------------------------------------

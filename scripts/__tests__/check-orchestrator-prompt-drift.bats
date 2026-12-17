@@ -36,10 +36,10 @@
 #      ONE of the two body directories. Two non-blank copies existing at once
 #      are a latent defect: the losing copy is dead prompt text that no other
 #      check can see.
-#   A4 FIXED_POINT contract - no FIXED_POINT in any orchestratorPrompt, and
-#      the `## Dispatch payload contract` header appears exactly once across
-#      orchestrator.md + orchestrator_append.md, whose copy carries
-#      `FIXED_POINT:`.
+#   A4 FIXED_POINT contract - no FIXED_POINT in any orchestratorPrompt, the
+#      `## Dispatch payload contract` header appears exactly once in the
+#      merged orchestrator.md, and that file carries a FIXED_POINT: marker
+#      that survives stripping HTML comments and fenced code blocks.
 #   A5 dead inline prompt - an agents.<lane>.prompt coexisting with a real
 #      file-channel body is dead config. Which copy wins depends on the
 #      channel: a native .opencode/agents/<lane>.md body WINS (inline key
@@ -49,7 +49,7 @@
 # cap on routing text (A2e), whitespace-only body files (A3e), a FIXED_POINT:
 # marker living only in HTML-commented or fenced dead text (A4e), and a
 # preset-scoped inline prompt on a NON-orchestrator lane (A5c).
-# Three env overrides keep these fixtures hermetic: ORCH_APPEND_MD,
+# Env overrides keep these fixtures hermetic: ORCH_PROMPT_MD,
 # OMO_PROMPTS_DIR, AGENTS_DIR. Every routing test pins all three; none of them
 # leans on the script's defaults. The defect-expecting cases are red on their
 # own; the PASS cases carry a CONTROL run of the same defect first, so a
@@ -80,6 +80,12 @@ DRIFTY_NO_READSCOPE="Orchestrator Operating Rules: you are delegation-only and F
 DRIFTY_NO_EBDV="Orchestrator Operating Rules: you are delegation-only and FORBIDDEN from reading repo files. DIA-133: consult the model registry. PURE-DISPATCH RULE: every task() call is the sole tool call. The orchestrator has no bash tool by design. DIA-126a READ-SCOPE NOTE: read/glob allow-list expanded 2026-08-13. TODOWRITE DIA-260819-880v: use todowrite for >=3-step work."
 DRIFTY_NO_TODOWRITE="Orchestrator Operating Rules: you are delegation-only and FORBIDDEN from reading repo files. DIA-133: consult the model registry. PURE-DISPATCH RULE: every task() call is the sole tool call. The orchestrator has no bash tool by design. DIA-126a READ-SCOPE NOTE: read/glob allow-list expanded 2026-08-13. EBDV (DIA-115): evidence-backed decision variants."
 
+# A well-formed payload-contract section: the `## Dispatch payload contract`
+# header exactly ONCE and the FIXED_POINT marker the reviewer envelope needs.
+CONTRACT_SECTION='## Dispatch payload contract (DIA-261021-cs3v)
+
+Put FIXED_POINT: <ref> on its own line in the prompt, exactly once.'
+
 # fixture_dir: echoes a fresh throwaway tree (created on demand).
 fixture_dir() {
   local dir="$BATS_TEST_TMPDIR/fixture"
@@ -88,10 +94,11 @@ fixture_dir() {
 }
 
 # write_prompt <dir> [prompt]: seeds the hoisted prompt file (the single source
-# the checker audits). Defaults to FULL_PROMPT.
+# the checker audits). Defaults to FULL_PROMPT. DIA-261217-1xvb: the merged
+# prompt also carries the dispatch payload contract section.
 write_prompt() {
   local dir="$1" text="${2:-$FULL_PROMPT}"
-  printf '%s\n' "$text" > "$dir/orchestrator.md"
+  printf '%s\n\n%s\n' "$text" "$CONTRACT_SECTION" > "$dir/orchestrator.md"
 }
 
 # write_config <file> [inline_preset] [inline_prompt]:
@@ -124,12 +131,6 @@ write_config() {
 # Routing-layer fixtures (DIA-261203-j8zz)
 # ---------------------------------------------------------------------------
 
-# A well-formed orchestrator_append.md: the `## Dispatch payload contract`
-# header exactly ONCE and the FIXED_POINT marker the reviewer envelope needs.
-APPEND_OK='## Dispatch payload contract (DIA-261021-cs3v)
-
-Put FIXED_POINT: <ref> on its own line in the prompt, exactly once.'
-
 # routing_fixture: fixture root plus the two body directories. They exist even
 # when empty so a MISSING directory can never be confused with a body-less
 # lane.
@@ -140,9 +141,10 @@ routing_fixture() {
   echo "$dir"
 }
 
-# write_dir_prompt <dir> <lane>...: FULL_PROMPT (all 7 markers) followed by a
-# DELEGATION DIRECTORY section listing the given lanes. The line shape mirrors
-# the real .opencode/oh-my-opencode-slim/orchestrator.md exactly:
+# write_dir_prompt <dir> <lane>...: FULL_PROMPT (all 7 markers), a DELEGATION
+# DIRECTORY section listing the given lanes, and the merged dispatch payload
+# contract section. The line shape mirrors the real
+# .opencode/oh-my-opencode-slim/orchestrator.md exactly:
 # `- <lane>: <description>`, section header `## DELEGATION DIRECTORY`.
 write_dir_prompt() {
   local dir="$1" lane
@@ -153,13 +155,8 @@ write_dir_prompt() {
     for lane in "$@"; do
       printf -- '- %s: fixture lane description\n' "$lane"
     done
+    printf '\n%s\n' "$CONTRACT_SECTION"
   } > "$dir/orchestrator.md"
-}
-
-# write_append <dir> [text]: seeds ORCH_APPEND_MD (defaults to APPEND_OK).
-write_append() {
-  local dir="$1" text="${2:-$APPEND_OK}"
-  printf '%s\n' "$text" > "$dir/orchestrator_append.md"
 }
 
 # write_body <dir> <prompts|agents> <lane> [text]: a non-empty lane body file.
@@ -188,7 +185,6 @@ run_checker() {
   local dir="$1" config="${2:-$1/slim.jsonc}"
   SLIM_JSONC="$config" \
     ORCH_PROMPT_MD="$dir/orchestrator.md" \
-    ORCH_APPEND_MD="$dir/orchestrator_append.md" \
     OMO_PROMPTS_DIR="$dir/prompts" \
     AGENTS_DIR="$dir/agents" \
     run bash "$CHECKER"
@@ -414,7 +410,6 @@ JSONC
 @test "check-orchestrator-prompt-drift: routing A1a orchestratorPrompt lane listed in DELEGATION DIRECTORY PASSES" {
   dir="$(routing_fixture)"
   write_dir_prompt "$dir" coder reviewer
-  write_append "$dir"
   write_body "$dir" prompts coder
   write_body "$dir" prompts reviewer
 
@@ -442,7 +437,6 @@ JSONC
 @test "check-orchestrator-prompt-drift: routing A1b orchestratorPrompt lane missing from DELEGATION DIRECTORY FAILS" {
   dir="$(routing_fixture)"
   write_dir_prompt "$dir" coder reviewer
-  write_append "$dir"
   write_body "$dir" prompts coder
   write_body "$dir" prompts reviewer
   write_config_agents "$dir/slim.jsonc" '{
@@ -465,7 +459,6 @@ JSONC
 @test "check-orchestrator-prompt-drift: routing A2a orchestratorPrompt carrying a markdown header FAILS" {
   dir="$(routing_fixture)"
   write_dir_prompt "$dir" coder
-  write_append "$dir"
   write_body "$dir" prompts coder
   write_config_agents "$dir/slim.jsonc" '{
     "coder": { "orchestratorPrompt": "Route to the coder lane.\n## Role\nYou own bounded implementation." }
@@ -480,7 +473,6 @@ JSONC
 @test "check-orchestrator-prompt-drift: routing A2b orchestratorPrompt longer than 3 lines FAILS" {
   dir="$(routing_fixture)"
   write_dir_prompt "$dir" coder
-  write_append "$dir"
   write_body "$dir" prompts coder
   write_config_agents "$dir/slim.jsonc" '{
     "coder": { "orchestratorPrompt": "Route line one.\nRoute line two.\nRoute line three.\nRoute line four." }
@@ -495,7 +487,6 @@ JSONC
 @test "check-orchestrator-prompt-drift: routing A2c 2-line routing blurb PASSES" {
   dir="$(routing_fixture)"
   write_dir_prompt "$dir" coder
-  write_append "$dir"
   write_body "$dir" prompts coder
 
   # Control: a >3-line prompt must be rejected first (see A2b), so the pass
@@ -518,7 +509,6 @@ JSONC
 @test "check-orchestrator-prompt-drift: routing A2d preset-scoped orchestratorPrompt FAILS" {
   dir="$(routing_fixture)"
   write_dir_prompt "$dir" coder
-  write_append "$dir"
   write_body "$dir" prompts coder
   # Exactly how the researcher entry regressed: the routing text lives under
   # presets.<preset>.<lane> instead of the agents.<lane> block.
@@ -542,7 +532,6 @@ JSONC
 @test "check-orchestrator-prompt-drift: routing A2e 3-line multi-KB orchestratorPrompt FAILS (byte cap)" {
   dir="$(routing_fixture)"
   write_dir_prompt "$dir" coder
-  write_append "$dir"
   write_body "$dir" prompts coder
 
   # Line count alone does not bound context cost: 3 lines of ~2 KB each is a
@@ -567,7 +556,6 @@ JSONC
 @test "check-orchestrator-prompt-drift: routing A3a listed lane with no body file FAILS" {
   dir="$(routing_fixture)"
   write_dir_prompt "$dir" coder reviewer architector
-  write_append "$dir"
   write_body "$dir" prompts coder
   write_body "$dir" prompts reviewer
   write_config_agents "$dir/slim.jsonc"
@@ -584,7 +572,6 @@ JSONC
 @test "check-orchestrator-prompt-drift: routing A3b listed lane PASSES once AGENTS_DIR body exists" {
   dir="$(routing_fixture)"
   write_dir_prompt "$dir" coder reviewer architector
-  write_append "$dir"
   write_body "$dir" prompts coder
   write_body "$dir" prompts reviewer
   write_config_agents "$dir/slim.jsonc"
@@ -604,7 +591,6 @@ JSONC
 @test "check-orchestrator-prompt-drift: routing A3c designer/observer/code-navigator exemption honoured" {
   dir="$(routing_fixture)"
   write_dir_prompt "$dir" coder reviewer designer observer code-navigator architector
-  write_append "$dir"
   write_body "$dir" prompts coder
   write_body "$dir" prompts reviewer
   write_config_agents "$dir/slim.jsonc"
@@ -627,7 +613,6 @@ JSONC
 @test "check-orchestrator-prompt-drift: routing A3d EMPTY body file FAILS (body-less lane)" {
   dir="$(routing_fixture)"
   write_dir_prompt "$dir" coder reviewer
-  write_append "$dir"
   write_body "$dir" prompts coder
   : > "$dir/prompts/reviewer.md"
   write_config_agents "$dir/slim.jsonc"
@@ -642,7 +627,6 @@ JSONC
 @test "check-orchestrator-prompt-drift: routing A3e whitespace-only body file FAILS (body-less lane)" {
   dir="$(routing_fixture)"
   write_dir_prompt "$dir" coder reviewer
-  write_append "$dir"
   write_body "$dir" prompts coder
   # A single newline is > 0 bytes, so A3d's zero-byte guard treats it as a body
   # while the lane still runs on the generic fallback sentence. Non-empty is
@@ -664,7 +648,6 @@ JSONC
 @test "check-orchestrator-prompt-drift: routing A3f body in BOTH directories FAILS (dead shadow copy)" {
   dir="$(routing_fixture)"
   write_dir_prompt "$dir" coder reviewer
-  write_append "$dir"
   write_body "$dir" prompts coder
   write_body "$dir" agents coder
   write_body "$dir" prompts reviewer
@@ -690,7 +673,6 @@ JSONC
 @test "check-orchestrator-prompt-drift: routing A4a FIXED_POINT inside an orchestratorPrompt FAILS" {
   dir="$(routing_fixture)"
   write_dir_prompt "$dir" coder
-  write_append "$dir"
   write_body "$dir" prompts coder
   write_config_agents "$dir/slim.jsonc" '{
     "coder": { "orchestratorPrompt": "Route to coder.\nFIXED_POINT: <ref> goes in the dispatch prompt." }
@@ -704,9 +686,16 @@ JSONC
 
 @test "check-orchestrator-prompt-drift: routing A4b missing Dispatch payload contract header FAILS" {
   dir="$(routing_fixture)"
-  write_dir_prompt "$dir" coder
-  # Marker present, section header gone.
-  write_append "$dir" 'Put FIXED_POINT: <ref> on its own line in the dispatch prompt.'
+  # Marker present in the merged prompt, section header gone.
+  cat > "$dir/orchestrator.md" <<MD
+$FULL_PROMPT
+
+## DELEGATION DIRECTORY
+
+- coder: fixture lane description
+
+Put FIXED_POINT: <ref> on its own line in the dispatch prompt.
+MD
   write_body "$dir" prompts coder
   write_config_agents "$dir/slim.jsonc" '{
     "coder": { "orchestratorPrompt": "Route bounded implementation to the coder lane." }
@@ -716,16 +705,17 @@ JSONC
 
   assert_status 1
   assert_output_contains "FAIL"
+  assert_output_contains "Dispatch payload contract"
 }
 
-@test "check-orchestrator-prompt-drift: routing A4c Dispatch payload contract header twice across both files FAILS" {
+@test "check-orchestrator-prompt-drift: routing A4c Dispatch payload contract header twice in merged prompt FAILS" {
   dir="$(routing_fixture)"
   {
     printf '%s\n\n' "$FULL_PROMPT"
+    printf '%s\n\n' "$CONTRACT_SECTION"
     printf '## Dispatch payload contract (duplicate pointer)\n\n'
     printf '## DELEGATION DIRECTORY\n\n- coder: fixture lane description\n'
   } > "$dir/orchestrator.md"
-  write_append "$dir"
   write_body "$dir" prompts coder
   write_config_agents "$dir/slim.jsonc" '{
     "coder": { "orchestratorPrompt": "Route bounded implementation to the coder lane." }
@@ -735,16 +725,17 @@ JSONC
 
   assert_status 1
   assert_output_contains "FAIL"
+  assert_output_contains "Dispatch payload contract"
 }
 
-@test "check-orchestrator-prompt-drift: routing A4d header once in append file with FIXED_POINT PASSES" {
+@test "check-orchestrator-prompt-drift: routing A4d header once in merged prompt with FIXED_POINT PASSES" {
   dir="$(routing_fixture)"
   {
     printf '%s\n\n' "$FULL_PROMPT"
+    printf '%s\n\n' "$CONTRACT_SECTION"
     printf '## Dispatch payload contract (duplicate pointer)\n\n'
     printf '## DELEGATION DIRECTORY\n\n- coder: fixture lane description\n'
   } > "$dir/orchestrator.md"
-  write_append "$dir"
   write_body "$dir" prompts coder
   write_config_agents "$dir/slim.jsonc" '{
     "coder": { "orchestratorPrompt": "Route bounded implementation to the coder lane." }
@@ -763,9 +754,8 @@ JSONC
 
 @test "check-orchestrator-prompt-drift: routing A4e FIXED_POINT only in HTML comment or fenced block FAILS" {
   dir="$(routing_fixture)"
-  write_dir_prompt "$dir" coder
   write_body "$dir" prompts coder
-  # IMPLEMENTER NOTE (pinned contract): the real orchestrator_append.md carries
+  # IMPLEMENTER NOTE (pinned contract): the merged orchestrator.md carries
   # FIXED_POINT: in PROSE (the GATE-ENFORCED reviewer bullet and the
   # ORCHESTRATOR DISCIPLINE bullet) as well as in its copy-paste templates. The
   # check must therefore strip HTML comments AND fenced code blocks first, then
@@ -773,7 +763,9 @@ JSONC
   # survivors under that strip (two are prose bullets), so it still passes;
   # this fixture fails because its prose has none. Header count stays exactly 1
   # here, isolating this from the duplicate-header defect covered by A4c.
-  cat > "$dir/orchestrator_append.md" <<'MD'
+  {
+    printf '%s\n\n' "$FULL_PROMPT"
+    cat <<'MD'
 ## Dispatch payload contract (DIA-261021-cs3v)
 
 <!-- Retired guidance, kept for archaeology: FIXED_POINT: <ref> -->
@@ -781,7 +773,12 @@ JSONC
 ```
 FIXED_POINT: <ref>
 ```
+
+## DELEGATION DIRECTORY
+
+- coder: fixture lane description
 MD
+  } > "$dir/orchestrator.md"
   write_config_agents "$dir/slim.jsonc" '{
     "coder": { "orchestratorPrompt": "Route bounded implementation to the coder lane." }
   }'
@@ -790,6 +787,7 @@ MD
 
   assert_status 1
   assert_output_contains "FAIL"
+  assert_output_contains "FIXED_POINT"
 }
 
 # ---------------------------------------------------------------------------
@@ -799,7 +797,6 @@ MD
 @test "check-orchestrator-prompt-drift: routing A5a inline prompt shadowing a real body file FAILS" {
   dir="$(routing_fixture)"
   write_dir_prompt "$dir" coder reviewer
-  write_append "$dir"
   write_body "$dir" prompts coder
   write_body "$dir" prompts reviewer
   write_config_agents "$dir/slim.jsonc" '{
@@ -816,7 +813,6 @@ MD
 @test "check-orchestrator-prompt-drift: routing A5b inline prompt with NO body file anywhere PASSES" {
   dir="$(routing_fixture)"
   write_dir_prompt "$dir" coder ai-specialist
-  write_append "$dir"
   write_body "$dir" prompts coder
   write_body "$dir" prompts ai-specialist
   write_config_agents "$dir/slim.jsonc" '{
@@ -839,7 +835,6 @@ MD
 @test "check-orchestrator-prompt-drift: routing A5c preset-scoped inline prompt on non-orchestrator lane FAILS" {
   dir="$(routing_fixture)"
   write_dir_prompt "$dir" coder
-  write_append "$dir"
   write_body "$dir" prompts coder
   # A5 only sees agents.<lane>.prompt and the pre-existing preset guard only
   # sees presets.<name>.orchestrator.prompt - a preset-scoped LANE prompt is

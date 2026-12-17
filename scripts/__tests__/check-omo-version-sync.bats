@@ -35,7 +35,7 @@ setup() {
   local omo="$OMO_SYNC_ROOT/.opencode/oh-my-opencode-slim"
   mkdir -p "$omo/knowledge"
   local name
-  for name in architector.md coder.md coder_append.md openspec-plan.md orchestrator.md orchestrator_append.md reviewer.md; do
+  for name in architector.md coder.md openspec-plan.md orchestrator.md reviewer.md; do
     printf 'prompt\n' > "$omo/$name"
   done
   printf 'sources\n' > "$omo/knowledge/ai-assist-sources.yaml"
@@ -101,12 +101,17 @@ setup() {
   assert_output_contains "orchestrator.md"
 }
 
-@test "OMO sync rejects an extra root override markdown file" {
+@test "OMO sync rejects extra/reintroduced prompt override markdown files" {
+  # Neither a near-miss name (orchestrator-append.md) nor a reintroduced
+  # deleted append file (coder_append.md) is loaded by the 5-file override
+  # layer; both must fail as unexpected extras.
   printf 'stray\n' > "$OMO_SYNC_ROOT/.opencode/oh-my-opencode-slim/orchestrator-append.md"
+  printf 'stray\n' > "$OMO_SYNC_ROOT/.opencode/oh-my-opencode-slim/coder_append.md"
   run bash "$REPO_ROOT/scripts/check-omo-version-sync.sh"
   assert_status 2
   assert_output_contains "unexpected OMO prompt override file"
   assert_output_contains "orchestrator-append.md"
+  assert_output_contains "coder_append.md"
 }
 
 @test "OMO sync rejects a missing knowledge file" {
@@ -137,7 +142,7 @@ setup() {
   # 3.0.6), not missing-source, is the reported failure class.
   printf '%s\n' 'ARG OMO_VERSION=3.0.6' > "$OMO_SYNC_ROOT/.worktrees/opencode-v2/Dockerfile.dev"
   local name
-  for name in architector.md coder.md coder_append.md openspec-plan.md orchestrator.md orchestrator_append.md reviewer.md; do
+  for name in architector.md coder.md openspec-plan.md orchestrator.md reviewer.md; do
     printf 'prompt\n' > "$v2opencode/oh-my-opencode-slim/$name"
   done
   printf 'sources\n' > "$v2opencode/oh-my-opencode-slim/knowledge/ai-assist-sources.yaml"
@@ -178,7 +183,7 @@ setup() {
   printf '%s\n' '{' '  "plugin": [' '    "oh-my-opencode-slim@3.0.7",' '  ]' '}' > "$v2/.opencode/opencode.jsonc"
   printf '%s\n' 'ARG OMO_VERSION=3.0.7' > "$v2/Dockerfile.dev"
   local name
-  for name in architector.md coder.md coder_append.md openspec-plan.md orchestrator.md orchestrator_append.md reviewer.md; do
+  for name in architector.md coder.md openspec-plan.md orchestrator.md reviewer.md; do
     printf 'prompt\n' > "$v2omo/$name"
   done
   printf 'sources\n' > "$v2omo/knowledge/ai-assist-sources.yaml"

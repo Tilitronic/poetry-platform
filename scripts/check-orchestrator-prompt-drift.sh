@@ -34,11 +34,11 @@
 #      latent defect: whichever channel wins, the losing copy is dead prompt
 #      text that every other check still sees as live.
 #   A4 one FIXED_POINT contract - no orchestratorPrompt mentions FIXED_POINT,
-#      and `## Dispatch payload contract` appears exactly once across
-#      orchestrator.md + orchestrator_append.md, whose copy carries a
-#      FIXED_POINT: marker that SURVIVES stripping HTML comments and fenced
-#      code blocks (a marker only in dead text gates nothing). The real file
-#      keeps its markers in prose bullets and has zero fenced blocks.
+#      and `## Dispatch payload contract` appears exactly once in the merged
+#      orchestrator.md, which carries a FIXED_POINT: marker that SURVIVES
+#      stripping HTML comments and fenced code blocks (a marker only in dead
+#      text gates nothing). The real file keeps its markers in prose bullets
+#      and indented templates and has zero fenced blocks.
 #   A5 dead inline prompt - agents.<lane>.prompt, or a preset-scoped
 #      presets.<p>.<lane>.prompt on a non-orchestrator lane, coexists with a
 #      real body file. One copy is always dead, but which one depends on the
@@ -47,7 +47,7 @@
 #      is SHADOWED by the inline prompt (OMO resolvePrompt). Delete the inline
 #      key - it can never be the copy that runs.
 # Every routing input has its own override, defaulting to the live tree:
-#   ORCH_APPEND_MD    default .opencode/oh-my-opencode-slim/orchestrator_append.md
+#   ORCH_PROMPT_MD    default .opencode/oh-my-opencode-slim/orchestrator.md
 #   OMO_PROMPTS_DIR   default .opencode/oh-my-opencode-slim
 #   AGENTS_DIR        default .opencode/agents
 # An absent `agents` key, an absent DELEGATION DIRECTORY section, and no
@@ -101,11 +101,10 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SLIM_JSONC="${SLIM_JSONC:-$ROOT/.opencode/oh-my-opencode-slim.jsonc}"
 # Single source of truth for the orchestrator prompt (ADR 16 hoist).
 ORCH_PROMPT_MD="${ORCH_PROMPT_MD:-$ROOT/.opencode/oh-my-opencode-slim/orchestrator.md}"
-# Routing-layer inputs (DIA-261203-j8zz): the dispatch-payload contract file,
-# the OMO prompt-override dir (lane bodies resolved by filename), and the
-# native agent-body dir. Defaults are the live tree; a fixture can pin all
-# three to stay hermetic.
-ORCH_APPEND_MD="${ORCH_APPEND_MD:-$ROOT/.opencode/oh-my-opencode-slim/orchestrator_append.md}"
+# Routing-layer inputs (DIA-261203-j8zz): the OMO prompt-override dir (lane
+# bodies resolved by filename) and the native agent-body dir. Defaults are the
+# live tree; a fixture can pin both to stay hermetic. The dispatch-payload
+# contract lives in the single merged prompt file (ORCH_PROMPT_MD).
 OMO_PROMPTS_DIR="${OMO_PROMPTS_DIR:-$ROOT/.opencode/oh-my-opencode-slim}"
 AGENTS_DIR="${AGENTS_DIR:-$ROOT/.opencode/agents}"
 # The presets that used to carry inline orchestrator prompts (DIA-097).
@@ -282,7 +281,7 @@ fi
 # Emits only the statistics line on success; every defect goes to stderr as a
 # `FAIL:` line. Exit 1 is a config defect (same class as a marker gap).
 routing_stats=""
-if ! routing_stats="$(python3 - "$SLIM_JSONC" "$ORCH_PROMPT_MD" "$ORCH_APPEND_MD" \
+if ! routing_stats="$(python3 - "$SLIM_JSONC" "$ORCH_PROMPT_MD" \
   "$OMO_PROMPTS_DIR" "$AGENTS_DIR" <<'PYROUT'
 import json
 import os
@@ -353,7 +352,7 @@ ROUTING_MAX_BYTES = 1200
 # Dead-text stripper for the FIXED_POINT marker check (A4e): HTML comments and
 # fenced code blocks do not gate anything at dispatch time, so a marker that
 # lives only there must not satisfy the contract. Deliberately does NOT strip
-# indented templates - the real append file carries its templates as 4-space
+# indented templates - the real prompt file carries its templates as 4-space
 # indented blocks and its live prose markers as bullets.
 HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.S)
 FENCED_BLOCK_RE = re.compile(r"```.*?```", re.S)
@@ -363,7 +362,7 @@ def strip_dead_text(text):
     return FENCED_BLOCK_RE.sub("", HTML_COMMENT_RE.sub("", text))
 
 
-config_path, prompt_path, append_path, prompts_dir, agents_dir = sys.argv[1:6]
+config_path, prompt_path, prompts_dir, agents_dir = sys.argv[1:5]
 
 try:
     with open(config_path, encoding="utf-8") as fh:
@@ -517,28 +516,23 @@ for lane, text in routing_lanes.items():
     if "FIXED_POINT" in text:
         print(
             f"FAIL: routing: '{lane}'.orchestratorPrompt mentions FIXED_POINT - "
-            f"the contract lives only in {append_path}",
+            f"the contract lives only in {prompt_path}",
             file=sys.stderr,
         )
         bad += 1
 
 header = "## Dispatch payload contract"
-header_count = 0
-for path in (prompt_path, append_path):
-    text = read_text(path)
-    if text is not None:
-        header_count += text.count(header)
-append_text = read_text(append_path) or ""
+header_count = prompt_text.count(header)
 if header_count != 1:
     print(
-        f"FAIL: routing: expected exactly one '{header}' header across "
-        f"{prompt_path} + {append_path}, found {header_count}",
+        f"FAIL: routing: expected exactly one '{header}' header in "
+        f"{prompt_path}, found {header_count}",
         file=sys.stderr,
     )
     bad += 1
-if "FIXED_POINT:" not in strip_dead_text(append_text):
+if "FIXED_POINT:" not in strip_dead_text(prompt_text):
     print(
-        f"FAIL: routing: no FIXED_POINT: marker survives in {append_path} after "
+        f"FAIL: routing: no FIXED_POINT: marker survives in {prompt_path} after "
         f"stripping HTML comments and fenced blocks - dead text gates nothing",
         file=sys.stderr,
     )

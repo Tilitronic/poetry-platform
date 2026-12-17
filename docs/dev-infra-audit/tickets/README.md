@@ -434,6 +434,7 @@
 | DIA-261216-pbhi | Wave B final gate verification | scripts | Medium | CLOSED | [DIA-261216-pbhi-wave-b-final-gate-verification.md](DIA-261216-pbhi-wave-b-final-gate-verification.md) |
 | DIA-261216-tcp2 | Agent-consolidation Wave A: merge analyzer and conspecter into analyst; keep researcher | scripts | Medium | CLOSED | [DIA-261216-tcp2-agent-consolidation-wave-a-merge-analyzer-and-conspecter-into-analyst-keep-researcher.md](DIA-261216-tcp2-agent-consolidation-wave-a-merge-analyzer-and-conspecter-into-analyst-keep-researcher.md) |
 | DIA-261216-ytca | scan-staged-secrets sk- prefix false positive on task- slugs | scripts | Medium | CLOSED | [DIA-261216-ytca-scan-staged-secrets-sk-prefix-false-positive-on-task-slugs.md](DIA-261216-ytca-scan-staged-secrets-sk-prefix-false-positive-on-task-slugs.md) |
+| DIA-261217-1xvb | Merge orchestrator and coder append prompts into single files | scripts | Medium | OPEN | [DIA-261217-1xvb-merge-orchestrator-and-coder-append-prompts-into-single-files.md](DIA-261217-1xvb-merge-orchestrator-and-coder-append-prompts-into-single-files.md) |
 | DIA-261217-k0io | Fix analyst and reviewer prompt audit findings | scripts | Medium | CLOSED | [DIA-261217-k0io-fix-analyst-and-reviewer-prompt-audit-findings.md](DIA-261217-k0io-fix-analyst-and-reviewer-prompt-audit-findings.md) |
 
 ## Status summary
@@ -443,7 +444,7 @@
 | Blocker  | 9     |
 | Critical | 21    |
 | Major    | 105   |
-| Medium   | 234   |
+| Medium   | 235   |
 | Minor    | 2     |
 | Low      | 40    |
 | Info     | 2     |
@@ -451,7 +452,7 @@
 
 | Status      | Count |
 | ----------- | ----- |
-| OPEN        | 47    |
+| OPEN        | 48    |
 | DONE        | 0     |
 | VALIDATE    | 0     |
 | E2E         | 0     |
