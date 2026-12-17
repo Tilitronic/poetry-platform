@@ -60,7 +60,7 @@ Chosen: Variant B because 2.6.1 is npm latest and the section 2.5 gate record at
 Phase 2 step 1 (rebuilt container verification), trafilatura rebuild fix, and
 developer-approved fix-loop follow-up.
 
-## Rebuild fix and root cause
+### Rebuild fix and root cause
 
 - `TRAFILATURA_VERSION` 2.2.0 -> 2.4.0 in `Dockerfile.dev` and in the version
   assertion in `scripts/test-docker-smoke.sh`.
@@ -69,7 +69,7 @@ developer-approved fix-loop follow-up.
   removes the justext dependency.
 - Smoke probe now runs as `--user dev` and keeps the exact 2.4.0 assertion.
 
-## Developer-approved disposition decisions
+### Developer-approved disposition decisions
 
 - OpenSpec waiver: the AGENTS.md section 2.4 OpenSpec requirement is waived by
   the developer for this campaign (developer decision 2026-12-17), referencing
@@ -94,7 +94,7 @@ developer-approved fix-loop follow-up.
   docs/dev-infra-audit/opencode-infrastructure.md,
   docs/dev-infra-audit/NEXT-RUN.md.
 
-## Phase 2 runtime behavior probes
+### Phase 2 runtime behavior probes
 
 - Subagent-depth deny behavior: `opencode --standalone debug agents` -> 10
   subagent-mode agents, all 10 resolve a `subagent` `*` deny rule; orchestrator
@@ -110,13 +110,14 @@ developer-approved fix-loop follow-up.
   bundled skills registered in-process -> count 11, disabled 0; project skills
   -> 21 SKILL.md directories.
 
-## Verification evidence
+### Verification evidence
 
 - Merge evidence session artifact (gitignored):
   `.opencode/session/DIA-261217-j2xj-merge-evidence.txt`.
 - `bash scripts/check-stack-ready.sh` -> exit 0 -> STACK_READY.
 - Runtime binaries: opencode 2.6.1; bun 1.4.5; GNU parallel 20240222;
   Trafilatura 2.4.0 (Python 3.13.5).
+- `pnpm lint` -> exit 0 (6 tasks successful).
 - `pnpm typecheck` -> exit 0 (6 tasks successful).
 - `make test-typecheck` -> exit 0.
 - `make test-config` -> exit 0 (validate-plugin-structure.sh all gates PASS).
