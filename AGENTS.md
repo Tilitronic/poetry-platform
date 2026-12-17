@@ -47,8 +47,8 @@ Architecture → Specification → Implementation:
    When referencing DIA tickets in prose, always use `DIA-NNN 'slug'` or `DIA-YYMMDD-XXXX 'slug'` with the human-readable slug from the filename. Never use bare IDs without the slug.
 
 3. **Post-flight**: Run dev build, lint, typecheck, tests before handing off. Coder MUST include verification evidence (exit codes + summary lines) — see §2.3.1
-4. **Review**: Dispatch `reviewer` (two-axis: Standards + Spec fidelity) - the dispatch carries exactly one `FIXED_POINT` line across description + prompt combined (see orchestrator_append.md dispatch payload contract)
-5. **Fix → Re-review loop** (§2.3.1): after developer disposition and coder fixes, re-dispatch `reviewer` for targeted re-verification (max 2 cycles)
+4. **Review**: Dispatch `reviewer` with `ROLE: review` (two-axis: Standards + Spec fidelity) - the dispatch carries exactly one `ROLE: review` marker and exactly one `FIXED_POINT` line across description + prompt combined (see orchestrator_append.md dispatch payload contract)
+5. **Fix → Re-review loop** (§2.3.1): after developer disposition and coder fixes, re-dispatch `reviewer` with `ROLE: review` for targeted re-verification (max 2 cycles)
 6. **Persist**: After feature completion or ≥2 failed loops, dispatch `memory-manager` to capture ADRs, lessons, and failure patterns in `.opencode/memory/`
 
 #### 2.3.1 Re-Review Loop (fix → re-verify → re-review)
@@ -57,7 +57,7 @@ After the developer disposes review findings (accept/reject per practice-protect
 
 1. **Coder handoff** must include verification evidence: test/lint/typecheck exit codes + summary lines for each fix applied (`pnpm typecheck` for packages and apps, `make test-typecheck` for the plugin surface, plus `make test-config` which now includes it).
 2. **Orchestrator re-dispatches `reviewer`** with:
-   - Same fixed point (commit/branch/tag): the re-review dispatch carries exactly one `FIXED_POINT` line across description + prompt combined, reusing cycle 1's base ref (the envelope gate fires on every reviewer dispatch, cycle N/2 included)
+   - Same fixed point (commit/branch/tag): the re-review dispatch carries exactly one `ROLE: review` marker and exactly one `FIXED_POINT` line across description + prompt combined, reusing cycle 1's base ref (the envelope gate fires on every `ROLE: review` dispatch, cycle N/2 included)
    - Prior findings list (only the developer-accepted ones)
    - Coder's fixes-applied summary + verification evidence
    - Cycle counter: `re-review cycle N/2`
@@ -94,7 +94,7 @@ After the developer disposes review findings (accept/reject per practice-protect
   3. **Design** — if non-trivial, `architector`; every decision traces to a best-practice rule.
   4. **Implement** — `coder` applies approved design.
   5. **Validate** — config validation (`make test-config`), schema/JSONC validity, restart OpenCode + functional smoke test. The config gate now includes the plugin-surface typecheck (already a prerequisite), so no separate command is needed.
-  6. **Independent review** — `ai-auditor` reviews the implemented change against best practices + AIHero patterns. ai-auditor is THE independent reviewer for config changes.
+  6. **Independent review** — dispatch `reviewer` with `ROLE: audit` to review the implemented change against best practices + repo-truth only (advisory, never binding). `ai-specialist` retains Phases 1-5 research/gate authority and stays separate from the audit role.
   7. **Register** — append the changelog entry to `.opencode/CHANGELOG.yaml`
      (the YAML ledger is the source of truth; `.opencode/CHANGELOG.md` is the
      derived view). One-call path: `scripts/changelog-add --ticket DIA-NNN --summary "..." [--scope s] [--area a] [--files f1,f2]`
@@ -108,7 +108,7 @@ After the developer disposes review findings (accept/reject per practice-protect
      Partial reads only, e.g. the per-DIA query
      `python3 -c "import yaml,json,sys; [print(json.dumps(e,indent=2,default=str)) for e in yaml.safe_load(open('.opencode/CHANGELOG.yaml')) if e.get('ticket')=='DIA-NNN']"`
      (DIA-194).
-- **Review matrix**: dev-infra → `reviewer`; opencode config → `ai-auditor`.
+- **Review matrix**: dev-infra → `reviewer` (`ROLE: review`); opencode config → `reviewer` (`ROLE: audit`, independent advisory audit; `ai-specialist` stays the separate Phases 1-5 gate).
 
 ### Evidence-Backed Decision Variants (EBDV, DIA-115)
 
@@ -217,9 +217,12 @@ Full setup docs: `docs/docker-dev.md`.
    step 1 (in the 2026-10-06 study such lanes ignored it and
    completed). Refer to lanes descriptively or by internal name
    without the at-sign.
-5. **Dispatch payload contract (DIA-261021-cs3v):** a reviewer dispatch
-   carries exactly one `FIXED_POINT: <ref>` line across description + prompt
-   combined; a coder verification lane carries the verification-only marker
+5. **Dispatch payload contract (DIA-261021-cs3v):** every reviewer dispatch
+   carries exactly one standalone column-0 ROLE marker line (`ROLE: review` or
+   `ROLE: audit`, unquoted and outside fenced code) across description +
+   prompt combined; only a `ROLE: review` dispatch carries
+   exactly one `FIXED_POINT: <ref>` line (ROLE: audit skips the fixed-point
+   envelope); a coder verification lane carries the verification-only marker
    (canonical contract: orchestrator_append.md dispatch payload contract).
 
 ### Session handoff (manual)
@@ -264,30 +267,29 @@ The `README.md` rollup in the tickets directory is a static snapshot that can dr
 
 Canonical agent-name mapping for every agent the project declares (mention form -> internal name). This table is S1 of the 4-source agent-name lockstep contract (`scripts/validate-agent-names.sh`): the "Internal name" column must stay in equality with the `.opencode/opencode.jsonc` `agents` block keys, the `.opencode/oh-my-opencode-slim.jsonc` `agents`/preset/`disabled_agents` keys, and the `.opencode/agents/*.md` filename stems.
 
-| Mention form               | Internal name    | Lane                                                                      |
-| -------------------------- | ---------------- | ------------------------------------------------------------------------- |
-| at-sign + `orchestrator`   | `orchestrator`   | Orchestrator (OMO primary)                                                |
-| at-sign + `architector`    | `architector`    | Architecture & strategy                                                   |
-| at-sign + `analyst`        | `analyst`        | Analysis and conspect authoring (ROLE: analyze / ROLE: conspect)          |
-| at-sign + `reviewer`       | `reviewer`       | Code review & QA                                                          |
-| at-sign + `coder`          | `coder`          | Bounded implementation                                                    |
-| at-sign + `code-navigator` | `code-navigator` | Fast codebase recon                                                       |
-| at-sign + `researcher`     | `researcher`     | External research                                                         |
-| at-sign + `openspec-plan`  | `openspec-plan`  | Spec authoring (Socratic, practice-protected)                             |
-| at-sign + `ai-specialist`  | `ai-specialist`  | OpenCode system research & config (read-only)                             |
-| at-sign + `ai-auditor`     | `ai-auditor`     | Read-only config/skill surface auditor (documentation-only; never writes) |
-| at-sign + `designer`       | `designer`       | UI/UX design                                                              |
-| at-sign + `observer`       | `observer`       | Visual/media analysis                                                     |
-| at-sign + `memory-manager` | `memory-manager` | Knowledge persistence                                                     |
-| at-sign + `explore`        | `explore`        | Built-in OpenCode explorer (disabled)                                     |
-| at-sign + `general`        | `general`        | Built-in OpenCode general agent (disabled)                                |
-| at-sign + `build`          | `build`          | Built-in OpenCode builder (disabled, DIA-260831-h3i4)                     |
-| at-sign + `plan`           | `plan`           | Built-in OpenCode planner (disabled, DIA-260831-h3i4)                     |
-| at-sign + `scout`          | `scout`          | Native scout guard (disabled, DIA-260831-h3i4)                            |
-| at-sign + `oracle`         | `oracle`         | OMO native alias (disabled)                                               |
-| at-sign + `fixer`          | `fixer`          | OMO native alias (disabled)                                               |
-| at-sign + `explorer`       | `explorer`       | OMO native alias (disabled)                                               |
-| at-sign + `librarian`      | `librarian`      | OMO native alias (disabled)                                               |
+| Mention form               | Internal name    | Lane                                                                               |
+| -------------------------- | ---------------- | ---------------------------------------------------------------------------------- |
+| at-sign + `orchestrator`   | `orchestrator`   | Orchestrator (OMO primary)                                                         |
+| at-sign + `architector`    | `architector`    | Architecture & strategy                                                            |
+| at-sign + `analyst`        | `analyst`        | Analysis and conspect authoring (ROLE: analyze / ROLE: conspect)                   |
+| at-sign + `reviewer`       | `reviewer`       | Two-mode: code review & QA (ROLE: review) / section 2.5 config audit (ROLE: audit) |
+| at-sign + `coder`          | `coder`          | Bounded implementation                                                             |
+| at-sign + `code-navigator` | `code-navigator` | Fast codebase recon                                                                |
+| at-sign + `researcher`     | `researcher`     | External research                                                                  |
+| at-sign + `openspec-plan`  | `openspec-plan`  | Spec authoring (Socratic, practice-protected)                                      |
+| at-sign + `ai-specialist`  | `ai-specialist`  | OpenCode system research & config (read-only)                                      |
+| at-sign + `designer`       | `designer`       | UI/UX design                                                                       |
+| at-sign + `observer`       | `observer`       | Visual/media analysis                                                              |
+| at-sign + `memory-manager` | `memory-manager` | Knowledge persistence                                                              |
+| at-sign + `explore`        | `explore`        | Built-in OpenCode explorer (disabled)                                              |
+| at-sign + `general`        | `general`        | Built-in OpenCode general agent (disabled)                                         |
+| at-sign + `build`          | `build`          | Built-in OpenCode builder (disabled, DIA-260831-h3i4)                              |
+| at-sign + `plan`           | `plan`           | Built-in OpenCode planner (disabled, DIA-260831-h3i4)                              |
+| at-sign + `scout`          | `scout`          | Native scout guard (disabled, DIA-260831-h3i4)                                     |
+| at-sign + `oracle`         | `oracle`         | OMO native alias (disabled)                                                        |
+| at-sign + `fixer`          | `fixer`          | OMO native alias (disabled)                                                        |
+| at-sign + `explorer`       | `explorer`       | OMO native alias (disabled)                                                        |
+| at-sign + `librarian`      | `librarian`      | OMO native alias (disabled)                                                        |
 
 Runtime mention form: an at-sign immediately followed by the internal name.
 

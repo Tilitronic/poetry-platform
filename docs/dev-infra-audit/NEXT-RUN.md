@@ -56,8 +56,11 @@ for status):
     creation dispatch or a read-only `ROLE: verifier` (`verification-only`) lane.
   - Keep active wave tickets `OPEN` through review, R5 fix loops, and memory
     validation; flip to `CLOSED` only after review has zero open Major+ findings.
-  - Every `reviewer` dispatch MUST carry exactly one `FIXED_POINT: <ref>` line
-    across description + prompt combined (no backticks).
+  - Every `reviewer` dispatch MUST carry exactly one standalone column-0 ROLE
+    marker line (`ROLE: review` or `ROLE: audit`, unquoted and outside fenced
+    code) across description + prompt combined; only `ROLE: review`
+    also carries exactly one `FIXED_POINT: <ref>` line (no backticks), while
+    `ROLE: audit` skips the fixed-point envelope.
 - **SELF-RERUN**: compaction (`compaction.auto: false`) and handoffs are strictly
   MANUAL on V2 (no `context_usage` tool exists). Trigger a handoff turn on:
   (a) **CAMPAIGN MILESTONE**; (b) **CONTEXT DEGRADATION** after manual compaction;
@@ -90,9 +93,9 @@ for status):
   - Socratic spec authoring -> `openspec-plan`
   - module architecture / ADRs -> `architector`
   - implementation, tests, CLI/gate runs, ticket/changelog updates -> `coder`
-  - two-axis code/dev-infra review -> `reviewer`
+  - two-axis code/dev-infra review -> `reviewer` (ROLE: review)
   - sec. 2.5 Phase-1 OpenCode config/plugin research -> `ai-specialist`
-  - sec. 2.5 Phase-6 independent OpenCode config/plugin audit -> `ai-auditor`
+  - sec. 2.5 Phase-6 independent OpenCode config/plugin audit -> `reviewer` (ROLE: audit, advisory; ai-specialist stays separate)
   - durable ADRs/lessons/failures & `memory-shelf.yaml` -> `memory-manager`
   - UI/UX -> `designer`; visual/image inspection -> `observer`
 - **STRICT WORKFLOW**:
@@ -102,19 +105,20 @@ for status):
   - Protected OpenCode runtime changes (`.opencode/*.jsonc`,
     `.opencode/plugins/**`, `.opencode/package.json`) route through `AGENTS.md`
     sec. 2.5 (`ai-specialist` -> on-disk learning -> developer decision ->
-    `coder` -> `make test-config` -> `ai-auditor` -> `scripts/changelog-add`).
-  - Do not invoke `ai-auditor` on non-sec.-2.5 waves (preserves `step-5` quota);
+    `coder` -> `make test-config` -> `reviewer` (`ROLE: audit`) -> `scripts/changelog-add`).
+  - Do not invoke `reviewer` `ROLE: audit` on non-sec.-2.5 waves (preserves `step-5` quota);
     never auto-apply contested review findings without developer disposition.
 - **BATCH-DISPATCH RULE**: `subagent` calls may share a turn only in conflict-free
   batches:
   - (A) read-only fan-out (`code-navigator`, `researcher`, `ai-specialist`,
-    `ai-auditor`, `observer`, `architector`);
+    `reviewer` `ROLE: audit`, `observer`, `architector`);
   - (B) one single-surface writer (`analyst`, `memory-manager`) +
     non-overlapping read-only lanes;
-  - (C) parallel `reviewer` + `ai-auditor` on a committed `FIXED_POINT` SHA;
+  - (C) parallel `reviewer` (`ROLE: review`) + `reviewer` (`ROLE: audit`) on a
+    committed `FIXED_POINT` SHA (the audit mode needs no fixed point);
   - (D) parallel `coder` lanes **only** in distinct git worktrees asserting
     `WORKTREE: <path>` with disjoint file ownership (ADR 1).
-    Never batch two coders in one worktree, two analysts, `coder` + `reviewer`, or
+    Never batch two coders in one worktree, two analysts, `coder` + `reviewer` `ROLE: review`, or
     two `memory-shelf.yaml` writers.
 
 ### Dispatch Routing & Quota Guard
@@ -123,12 +127,12 @@ The active `mimo-balanced` preset routes exclusively to `opencode-go/*` models
 sharing a rolling subscription pool (20% / 5h, 50% / week, 100% / month, weighted
 by per-model monthly dollar caps):
 
-1. Consult `knowledge/model-registry.yaml` for per-model bucket caps (`hy4` and
-   `step-5` use `$60` Go buckets; `glm-5.4` uses `$15`; `deepseek-v4.1-flash` and
-   `hy4-flash` use `$100`; `glm-5.3` uses `$200`).
+1. Consult `knowledge/model-registry.yaml` for per-model bucket caps (`step-5`
+   and `minimax-m3.1-flash` back reviewer; `glm-5.4` uses `$15`;
+   `deepseek-v4.1-flash` and `hy4-flash` use `$100`; `glm-5.3` uses `$200`).
 2. Always confirm deterministic gates (`make test-config`, `make test-shell`,
    `bun test`, `pnpm typecheck`, `pnpm verify:format`) via `coder` **before**
-   spawning `reviewer` (`glm-5.3`) or `ai-auditor` (`step-5`).
+   spawning `reviewer` (`step-5` primary, `minimax-m3.1-flash` fallback; `ROLE: review` or `ROLE: audit`).
 3. Scope targeted re-reviews strictly to delta commits and prior findings
    (`AGENTS.md` sec. 2.3.1).
 4. On repeated empty/failed returns, check disk state via a verifier first; after

@@ -93,6 +93,7 @@ These lessons capture irrecoverable, human-context knowledge discovered during t
 
 - Phase-6 §10 independent review lane = @ai-auditor (2026-08-10)
   - Lesson: Phase-6 independent review is the responsibility of @ai-auditor; ai-specialist covers Phases 1–5 only. AGENTS.md §2.5 was updated 2026-08-10 to reflect this lane boundary. Operational rule: route Phase-6 independent review requests to @ai-auditor and require persisted findings (findings + evidence) before closing Phase-6.
+  - SUPERSEDED (2026-12-16, DIA-261216-lird): Phase-6 independent review now routes to reviewer with ROLE: audit; ai-specialist remains the separate Phases 1-5 gate lane; ai-auditor is retired.
 
 
 - Registry description-capture quirk (observability defect)
@@ -291,7 +292,7 @@ A Docker build failed with `curl: (22) The requested URL returned error: 500` an
 
 - L20260810-001: Empty-return escalation pattern
   - Symptom: coder lanes returned completely empty final messages twice and produced no file changes during DIA-078 fix attempts (session ids are recorded in campaign logs).
-  - Operational lesson (persisted): when a subagent returns an empty/blank final result and in-scope artifacts show no changes, immediately escalate: 1) invoke @ai-auditor for a ground-truth read of the repo/state; 2) if auditor confirms no landed changes, mark the original lane as failed and re-route implementation to code-executor. Do NOT allow a 3rd in-lane retry. Rationale: orchestration pattern not reconstructible from git diffs or tests. Reference: docs/dev-infra-audit/tickets/archive/DIA-076-dia063-fix-implementation.md and session logs.
+  - Operational lesson (persisted): when a subagent returns an empty/blank final result and in-scope artifacts show no changes, immediately escalate: 1) invoke @ai-auditor for a ground-truth read of the repo/state; 2) if auditor confirms no landed changes, mark the original lane as failed and re-route implementation to code-executor. Do NOT allow a 3rd in-lane retry. Rationale: orchestration pattern not reconstructible from git diffs or tests. Reference: docs/dev-infra-audit/tickets/archive/DIA-076-dia063-fix-implementation.md and session logs. SUPERSEDED pointer (2026-12-16, DIA-261216-lird): the @ai-auditor ground-truth read routes to reviewer with ROLE: audit; ai-auditor is retired.
 
 - L20260810-002: Prompt-learned habit persistence — `snip` prefix
   - Symptom: multiple coder agents continued to habitually prefix commands with `snip` across lanes after DIA-078 guardrail (residual occurrences reported by cod-4..cod-7).
@@ -2171,7 +2172,7 @@ recorded here). Irrecoverable process lessons:
 ## L20260825-004 - flag-position deny patterns need the bare/argument-less form too (DIA-260825-nts7, 2026-08-25)
 
 - Symptom: destructive-git deny patterns were written only for flag-with-argument forms; the bare/argument-less forms slipped through TWICE in one day (bare `git branch -D` form, then bare `git commit -n` missed again by the O3 residual batch).
-- Lesson/checklist item for permission-change reviews: for every denied flag, also deny the argument-less form of the same command. Add this check to reviewer/ai-auditor permission review checklists.
+- Lesson/checklist item for permission-change reviews: for every denied flag, also deny the argument-less form of the same command. Add this check to reviewer/ai-auditor permission review checklists. SUPERSEDED pointer (2026-12-16, DIA-261216-lird): ai-auditor is retired; Phase-6 independent audit is reviewer with ROLE: audit.
 - Why irrecoverable: the twice-repeated miss is review-process behavior; surviving commits (fe6ffd7, cc517c6, 11d3cba) contain only the final fixed patterns.
 - Cross-reference: learnings/external-patterns/2026-08-25-git-deny-pattern-precedence.md; lessons.md line ~137 (deny-shadowing anti-pattern).
 
@@ -2234,6 +2235,7 @@ recorded here). Irrecoverable process lessons:
 
 - Observation: in DIA-260826-spu5 the @ai-auditor independent-review lane returned EMPTY/blank final results TWICE consecutively (ai--2, ai--3) with session errors and no text. The developer chose @reviewer (two-axis: Standards + Spec fidelity) as the alternative independent reviewer for the section 2.5 opencode-config change. This is a SECOND distinct @ai-auditor failure mode after the ai--3 fabricated-review incident (failures.md ~L118-122 / lessons.md L41): @ai-auditor can fail both by fabricating content AND by returning empty results.
 - Lesson: when @ai-auditor returns empty/blank results for a section 2.5 config independent-review step, @reviewer (two-axis review) is a viable alternative independent reviewer - its Standards + Spec-fidelity axes cover the independence requirement. This does NOT weaken the standing rule that Phase-6 independent review normally routes to @ai-auditor (lessons.md L94-95); it is the fallback when that lane is unavailable. Always follow the DIA-099 empty-result protocol (preserve the partial-results json in .opencode/session/partial-results/) before re-routing.
+- SUPERSEDED pointer (2026-12-16, DIA-261216-lird): ai-auditor is retired; Phase-6 independent audit now routes to reviewer with ROLE: audit (this historical fallback note is retained for provenance).
 - Why irrecoverable: git shows only that @reviewer approved the change; it does not record that @ai-auditor failed empty twice nor that @reviewer was an accepted fallback. The cross-campaign pattern (ai-auditor failing in two modes) is not in any single ticket.
   - Cross-reference: DIA-260826-spu5, lessons.md L41 (ai--3 fabricated review), lessons.md L94-95 (ai-auditor = Phase-6 reviewer), DIA-099 empty-result protocol.
 
@@ -3844,7 +3846,17 @@ Review findings, each now backed by a test in `scripts/__tests__/scan-staged-sec
 
 ## L20261216-tcp2-001 - agent-consolidation Wave A lessons (DIA-261216-tcp2, 2026-12-16)
 
-- Copy-pasteable dispatch templates must contain at most one literal ROLE marker; use a placeholder such as ROLE: <analyze|conspect> so a verbatim copy cannot trigger a dual-mode stop contract.
+- SUPERSEDED (2026-12-17, DIA-261217-k0io): the earlier template guidance allowing a pipe placeholder for the mode marker is retired. Dispatch templates must require exactly one valid literal standalone column-0 marker (`ROLE: analyze` or `ROLE: conspect`), unquoted and outside fenced code; an ambiguous pipe placeholder must not be used.
 - Validator legacy grandfather policies must be cutoff-scoped by datetime ticket ID (at or after the cutoff, missing required marker blocks hard-fail; pre-cutoff or legacy entries warn) rather than an open-ended omission escape hatch, and wrong-marker cross-contamination must hard-fail.
 - When merging two agent lanes, sweep every artifact that describes the old lane semantics in the same change (prompts, skills, validators, plugin lane lists, model registry, docs) to avoid half-fixed contradictions.
 - Mechanical per-agent network denial in OpenCode V2 requires explicit deny rules because undeclared actions resolve to allow; wildcard MCP action denies plus empty preset MCP seats provide defense in depth.
+
+- SUPERSEDED (2026-12-16, DIA-261216-lird): all historical Phase-6 independent-review routing entries naming ai-auditor (lessons.md L41, the 2026-08-10 Phase-6 lane entry, L20260810-001, L20260825-004, L20260826-002) are superseded. New rule: Phase-6 independent review routes to reviewer with ROLE: audit; ai-specialist remains the separate Phases 1-5 gate lane; ai-auditor is retired. Historical entries are retained and annotated, not deleted.
+
+## L20261216-lird-001 - agent-consolidation Wave B lessons (DIA-261216-lird, 2026-12-16)
+
+- Outcome: folded ai-auditor into reviewer as ROLE: review | audit; implementation commit c9804ee0, fix commit 694dd4e0; reviewer cycle 1/2 reported 3 Major + 6 Minor + 1 Suggestion, developer accepted all 9 Major/Minor findings and rejected the Suggestion, re-review cycle 1/2 verified all 9 accepted findings closed. Chosen EBDV Variant A seat: reviewer primary step-5, fallback minimax-m3.1-flash, no variant key; independence from coder (DeepSeek) and ai-specialist (GLM); ai-specialist remains the separate Phases 1-5 gate lane. Closes DIA-260929-yanz (explicit websearch/network denies, ai-auditor lane retired, reviewer preset mcps empty, root policies layer network invariant).
+- Role markers must be parsed as standalone column-0 lines, unquoted and outside fenced code; inline or quoted mentions must not satisfy the mode contract.
+- Least-privilege network invariants must inspect the post-agent root policies layer, not only the per-agent permission map.
+- Reviewer mode contract needs MODE_ERROR/ACTIVE_MODE guardrails: missing/dual/unknown markers stop the lane and every report names the active mode.
+- Cross-reference: external-patterns/2026-12-16-DIA-261216-lird-agent-consolidation-wave-b-gate.md, L20261216-tcp2-001.

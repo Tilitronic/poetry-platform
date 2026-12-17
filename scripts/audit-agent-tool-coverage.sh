@@ -36,7 +36,10 @@
 #
 # Exit codes (Decision 2):
 #   0  run completed, no HARD (write-capable) gaps found (WARNs do not fail)
-#   1  HARD (write-capable) gap found OR malformed JSONC (config defect)
+#   1  HARD (write-capable) gap found OR malformed JSONC (config defect) OR
+#      the reviewer network invariant failed (DIA-260929-yanz / DIA-261216-lird:
+#      reviewer must have no network tool and the OMO reviewer preset mcps must
+#      be empty)
 #   2  INFRA error (no `opencode`, no `python3`, no default model, v2 schema
 #      detected, missing config file)
 #
@@ -532,4 +535,247 @@ xref_rc=$?
 set -e
 if [ "$xref_rc" -eq 2 ]; then exit 2; fi
 if [ "$xref_rc" -ne 0 ]; then exit 1; fi
+
+# ---------------------------------------------------------------------------
+# DIA-261216-lird / DIA-260929-yanz invariant: the reviewer lane (including
+# its ROLE: audit mode) is repo-truth only. Its effective permissions must
+# deny every network surface (webfetch, websearch, fetch-source, context7_*,
+# gh_grep_*) including any root policies allow applied after agent rules, and
+# the OMO config's reviewer preset seat must declare mcps: []. Fails exit 1
+# if a policy or preset could re-grant network/MCP access to reviewer.
+# Runs only when the audited config defines a reviewer agent (hermetic
+# fixtures without reviewer stay unchanged); when reviewer exists, a missing
+# OMO config fails loudly (cannot verify the preset seat).
+# ---------------------------------------------------------------------------
+CONFIG_DIR="$(cd "$(dirname "$CONFIG_FILE")" && pwd)"
+if [ "$(basename "$CONFIG_DIR")" = ".opencode" ]; then
+  # Live layout: <repo-root>/.opencode/opencode.jsonc -> resolve the sibling
+  # OMO config from the repo root instead of trusting a nested fallback.
+  DEFAULT_SLIM_CONFIG="$(dirname "$CONFIG_DIR")/.opencode/oh-my-opencode-slim.jsonc"
+else
+  DEFAULT_SLIM_CONFIG="$CONFIG_DIR/oh-my-opencode-slim.jsonc"
+fi
+SLIM_CONFIG="${OMO_SLIM_CONFIG:-$DEFAULT_SLIM_CONFIG}"
+set +e
+python3 - "$CONFIG_FILE" "$SLIM_CONFIG" <<'PYEOF'
+import json
+import os
+import sys
+
+
+def strip_jsonc(src):
+    """Char-level JSONC comment/trailing-comma stripper (string-aware)."""
+    out = []
+    i = 0
+    n = len(src)
+    in_string = None
+    while i < n:
+        c = src[i]
+        nxt = src[i + 1] if i + 1 < n else ""
+        if in_string:
+            out.append(c)
+            if c == "\\":
+                i += 1
+                if i < n:
+                    out.append(src[i])
+            elif c == in_string:
+                in_string = None
+            i += 1
+            continue
+        if c in "\"'":
+            in_string = c
+            out.append(c)
+            i += 1
+            continue
+        if c == "/" and nxt == "/":
+            while i < n and src[i] != "\n":
+                i += 1
+            continue
+        if c == "/" and nxt == "*":
+            i += 2
+            while i + 1 < n and not (src[i] == "*" and src[i + 1] == "/"):
+                i += 1
+            i += 2
+            continue
+        if c == ",":
+            j = i + 1
+            while j < n and src[j].isspace():
+                j += 1
+            if j < n and src[j] in "}]":
+                i += 1
+                continue
+        out.append(c)
+        i += 1
+    return "".join(out)
+
+
+def wildcard_matcher(pattern, value):
+    import re
+
+    escaped = []
+    for ch in str(pattern):
+        if ch.isalnum() or ch in "_-":
+            escaped.append(ch)
+        elif ch == "*":
+            escaped.append(".*")
+        elif ch == "?":
+            escaped.append(".")
+        else:
+            escaped.append("\\" + ch)
+    return re.fullmatch("".join(escaped), str(value)) is not None
+
+
+def normalise_rules(perms):
+    if isinstance(perms, list):
+        return [r for r in perms if isinstance(r, dict)]
+    if isinstance(perms, dict):
+        return [
+            {"action": k, "resource": "*", "effect": v}
+            for k, v in perms.items()
+        ]
+    return []
+
+
+def effective_effect(rules, tool):
+    effect = "allow"
+    for rule in rules:
+        if wildcard_matcher(rule.get("action", ""), tool) and wildcard_matcher(
+            rule.get("resource", ""), "*"
+        ):
+            effect = rule.get("effect", effect)
+    return effect
+
+
+def main():
+    config_path, slim_path = sys.argv[1], sys.argv[2]
+    with open(config_path, encoding="utf-8") as fh:
+        data = json.loads(strip_jsonc(fh.read()))
+    agents = data.get("agents")
+    if not isinstance(agents, dict):
+        agents = data.get("agent")
+    if not isinstance(agents, dict) or not isinstance(agents.get("reviewer"), dict):
+        return 0
+
+    global_rules = normalise_rules(
+        data.get("permissions")
+        if isinstance(data.get("permissions"), (list, dict))
+        else data.get("permission")
+    )
+    reviewer_entry = agents["reviewer"]
+    agent_rules = normalise_rules(
+        reviewer_entry.get("permissions")
+        if isinstance(reviewer_entry.get("permissions"), (list, dict))
+        else reviewer_entry.get("permission")
+    )
+    effective_rules = global_rules + agent_rules
+    bad = 0
+    network_probes = (
+        "webfetch",
+        "websearch",
+        "fetch-source",
+        "context7_probe",
+        "context7_docs",
+        "gh_grep_probe",
+    )
+    for probe in network_probes:
+        effect = effective_effect(effective_rules, probe)
+        if effect != "deny":
+            print(
+                f"FAIL: reviewer network invariant: tool={probe} effective={effect} "
+                "(must be deny; repo-truth-only review/audit lane, DIA-260929-yanz / DIA-261216-lird)",
+                file=sys.stderr,
+            )
+            bad = 1
+    for rule in effective_rules:
+        action = str(rule.get("action", ""))
+        is_network = action in ("webfetch", "websearch", "fetch-source") or action.startswith(
+            ("context7_", "gh_grep_")
+        )
+        if rule.get("effect") == "allow" and is_network and effective_effect(effective_rules, action) != "deny":
+            print(
+                f"FAIL: reviewer network invariant: allow rule for network action '{action}' "
+                "resolves allow (DIA-260929-yanz / DIA-261216-lird)",
+                file=sys.stderr,
+            )
+            bad = 1
+
+    # Root policies apply AFTER agent rules, so a policy allow can re-grant a
+    # network tool that the reviewer's own map denied. Any allow targeting a
+    # network action/MCP is a bypass.
+    policies = data.get("policies")
+    if isinstance(policies, list):
+        for idx, policy in enumerate(policies):
+            if not isinstance(policy, dict) or policy.get("effect") != "allow":
+                continue
+            policy_action = str(policy.get("action", ""))
+            resource = str(policy.get("resource", ""))
+            could_regrant = False
+            if policy_action == "websearch.use":
+                could_regrant = True
+            elif policy_action == "tool.use":
+                tool_pattern, sep, _ = resource.partition(":")
+                if sep and any(
+                    wildcard_matcher(tool_pattern, probe) for probe in network_probes
+                ):
+                    could_regrant = True
+            elif policy_action == "mcp.use":
+                mcp_pattern, sep, _ = resource.partition(":")
+                if not sep:
+                    mcp_pattern = resource
+                if any(
+                    wildcard_matcher(mcp_pattern, name)
+                    for name in ("websearch", "context7", "gh_grep")
+                ):
+                    could_regrant = True
+            if could_regrant:
+                print(
+                    f"FAIL: reviewer network invariant: root policies[{idx}] allow "
+                    f"({policy_action}:{resource}) could re-grant network access after agent rules "
+                    "(DIA-260929-yanz / DIA-261216-lird)",
+                    file=sys.stderr,
+                )
+                bad = 1
+
+    if not os.path.isfile(slim_path):
+        print(
+            f"FAIL: reviewer network invariant: OMO config missing at {slim_path} "
+            "(resolved from repo root); cannot verify reviewer preset mcps "
+            "(DIA-260929-yanz / DIA-261216-lird)",
+            file=sys.stderr,
+        )
+        bad = 1
+    else:
+        with open(slim_path, encoding="utf-8") as fh:
+            slim = json.loads(strip_jsonc(fh.read()))
+        presets = slim.get("presets") or {}
+        if isinstance(presets, dict):
+            for preset_name, preset_block in presets.items():
+                if not isinstance(preset_block, dict):
+                    continue
+                reviewer_seat = preset_block.get("reviewer")
+                if not isinstance(reviewer_seat, dict):
+                    continue
+                mcps = reviewer_seat.get("mcps")
+                if not isinstance(mcps, list) or len(mcps) != 0:
+                    print(
+                        f"FAIL: reviewer network invariant: preset '{preset_name}' reviewer.mcps "
+                        f"must be [] (found {mcps!r}); MCP/network access re-added to reviewer "
+                        "(DIA-260929-yanz / DIA-261216-lird)",
+                        file=sys.stderr,
+                    )
+                    bad = 1
+
+    if bad:
+        return 1
+    print("ok: reviewer network invariant: no network tool + reviewer preset mcps empty")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+PYEOF
+inv_rc=$?
+set -e
+if [ "$inv_rc" -eq 2 ]; then exit 2; fi
+if [ "$inv_rc" -ne 0 ]; then exit 1; fi
 exit 0

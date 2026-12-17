@@ -8,13 +8,15 @@
  *
  * Contract this slice pins:
  *   - only the `coder` lane requires a governing OPEN DIA ticket
- *   - read-only lanes (code-navigator, researcher, ai-specialist, ai-auditor,
+ *   - read-only lanes (code-navigator, researcher, ai-specialist,
  *     reviewer, observer, architector) and artifact writers (designer,
  *     memory-manager, analyst, openspec-plan) are allowed with no
  *     ticket id at all
  *   - absent / empty / unknown lane names fail CLOSED
  *   - DIA-261216-tcp2: analyst replaces retired analyzer/conspecter lanes;
  *     the retired names are no longer exempt and fail CLOSED
+ *   - DIA-261216-lird: ai-auditor is folded into reviewer; the retired
+ *     ai-auditor lane is no longer exempt and fails CLOSED
  *   - coder with an OPEN ticket still passes and coder citing only a CLOSED
  *     ticket still blocks (the relaxation must not leak)
  *   - isMetaTaskBypass is untouched
@@ -156,7 +158,6 @@ const NON_CODER_LANES = [
   "code-navigator",
   "researcher",
   "ai-specialist",
-  "ai-auditor",
   "observer",
   "architector",
   "designer",
@@ -201,7 +202,7 @@ test("DIA-261204-k6mf: reviewer lane is allowed with no ticket id", async () => 
       // The reviewer lane must carry exactly one FIXED_POINT marker; the
       // envelope gate runs before the ticket gate, so a real two-commit repo
       // gives this case a genuine path to the ticket-gate decision.
-      prompt: `Review the lane gate change.\nFIXED_POINT: ${repo.baseOid}`,
+      prompt: `ROLE: review\nReview the lane gate change.\nFIXED_POINT: ${repo.baseOid}`,
       description: "reviewer lane gating probe",
     },
     "reviewer"
@@ -252,6 +253,20 @@ test("DIA-261216-tcp2: retired analyzer and conspecter lanes are no longer exemp
     ).not.toBeNull()
     expect(error.message).toContain("DIA-217 GATE:")
   }
+})
+
+test("DIA-261216-lird: retired ai-auditor lane is no longer exempt", async () => {
+  const harness = await createHarness(freshWorkspace())
+  const { error } = await dispatch(harness, {
+    agent: "ai-auditor",
+    prompt: NO_TICKET_PROMPT,
+    description: NO_TICKET_DESCRIPTION,
+  })
+  expect(
+    error,
+    `retired lane 'ai-auditor' must fail closed; got: ${error?.message ?? ""}`,
+  ).not.toBeNull()
+  expect(error.message).toContain("DIA-217 GATE:")
 })
 
 test("DIA-261204-k6mf: coder with no ticket id is still blocked", async () => {

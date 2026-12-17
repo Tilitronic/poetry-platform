@@ -11,14 +11,16 @@
     // DIA-260827-8la4: the preset NAME ("mimo-balanced", renamed DIA-260927-s1gd)
     // is historical and intentionally unchanged. Verify OH_MY_OPENCODE_SLIM_PRESET
     // is unset before any smoke test.
-    // 13 active agents (orchestrator + 12 subagents; council removed in DIA-261126-q9r9,
-    // analyzer + conspecter merged into analyst in DIA-261216-tcp2; orchestrator prompt
+    // 12 active agents (orchestrator + 11 subagents; council removed in DIA-261126-q9r9,
+    // analyzer + conspecter merged into analyst in DIA-261216-tcp2; ai-auditor folded
+    // into reviewer as ROLE: review | audit in DIA-261216-lird; orchestrator prompt
     // hoisted to .opencode/oh-my-opencode-slim/orchestrator.md; researcher
     // orchestratorPrompt kept inline).
-    // Composition (updated 2026-12-16, wave-A consolidation; prior swaps DIA-260927-s1gd,
-    // DIA-261022-6vcz, dead-fallback repair DIA-261112-exon, variant fix DIA-261126-zrgj):
+    // Composition (updated 2026-12-16, wave-A + wave-B consolidation; prior swaps
+    // DIA-260927-s1gd, DIA-261022-6vcz, dead-fallback repair DIA-261112-exon,
+    // variant fix DIA-261126-zrgj):
     // - Provider invariant: opencode-go-only (no openai/* per DIA-260916-7jek, no opencode/* Zen IDs).
-    // - gemini-4-argon removed from architector and ai-auditor (cost/quota); no active Argon traffic.
+    // - gemini-4-argon removed from architector (cost/quota); no active Argon traffic.
     // - DeepSeek primary lanes (orchestrator, openspec-plan, coder, analyst, designer):
     //   opencode-go/deepseek-v4.1-flash (variant high) with opencode-go/glm-5.3-flash fallback
     //   (both support variant high; avoids mimo-v2.6-flash no-variant rejection on fallback).
@@ -28,11 +30,11 @@
     //   no secondary fallback on any volume lane.
     // - Cross-family review & architecture:
     //   architector on opencode-go/glm-5.4 (variant high, fallback deepseek-v4.1-flash);
-    //   reviewer on opencode-go/glm-5.3 (variant high, fallback qwen4-max) - different family from coder;
-    //   ai-specialist on opencode-go/glm-5.3 (variant high, fallback deepseek-v4.1-flash);
-    //   ai-auditor on opencode-go/step-5 (NO variant: step-5 declares no variants; fallback
-    //   minimax-m3.1-flash) - different family from ai-specialist
-    //   per knowledge/model-registry.yaml independence invariant.
+    //   reviewer on opencode-go/step-5 (NO variant: step-5 declares no variants; fallback
+    //   opencode-go/minimax-m3.1-flash) - distinct from coder (DeepSeek) and from
+    //   ai-specialist (GLM) per knowledge/model-registry.yaml independence invariant;
+    //   reviewer mcps stay empty (repo-truth-only review + ROLE: audit, DIA-260929-yanz).
+    //   ai-specialist stays on opencode-go/glm-5.3 (variant high, fallback deepseek-v4.1-flash).
     // - Vision lane: observer is opencode-go/qwen3.8-flash, the proven vision
     //   route (DIA-260929-nc6w: live PNG exact-match probe 6/6). Developer
     //   ruling DIA-261119-yuv6 F-10 keeps this seat here; no fallback.
@@ -106,10 +108,9 @@
       },
       "reviewer": {
         "model": [
-          "opencode-go/glm-5.3",
-          "opencode-go/qwen4-max"
+          "opencode-go/step-5",
+          "opencode-go/minimax-m3.1-flash"
         ],
-        "variant": "high",
         "temperature": 0.1,
         "skills": [
           "code-review-fowler",
@@ -153,16 +154,6 @@
           "opencode-go/deepseek-v4.1-flash"
         ],
         "variant": "high",
-        "skills": [],
-        "mcps": [
-          "websearch"
-        ]
-      },
-      "ai-auditor": {
-        "model": [
-          "opencode-go/step-5",
-          "opencode-go/minimax-m3.1-flash"
-        ],
         "skills": [],
         "mcps": [
           "websearch"
@@ -219,11 +210,8 @@
     "ai-specialist": {
       "orchestratorPrompt": "ai-specialist - read-only research on agents/skills/config for THIS system; web-fresh, no RAG."
     },
-    "ai-auditor": {
-      "orchestratorPrompt": "ai-auditor - independent read-only audit of AGENTS.md section 2.5 config changes (Phase 6); advisory, never binding."
-    },
     "reviewer": {
-      "orchestratorPrompt": "reviewer - two-axis code review: Standards and Spec fidelity, reported separately, never merged (keep a model family different from coder)."
+      "orchestratorPrompt": "reviewer - two-mode lane via ROLE marker: ROLE: review runs two-axis code review (Standards + Spec fidelity, never merged); ROLE: audit runs independent section 2.5 config/plugin advisory audit (repo-truth only, advisory not binding). Distinct from coder and from ai-specialist (which stays the separate Phase 1-5 research gate)."
     },
     "memory-manager": {
       "orchestratorPrompt": "memory-manager - persists irrecoverable knowledge only: ADRs, lessons, repo facts, failure root causes."

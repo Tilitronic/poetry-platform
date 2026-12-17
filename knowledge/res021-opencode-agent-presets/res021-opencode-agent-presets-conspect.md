@@ -152,6 +152,7 @@ Summary: the archived sources converge on a per-role temperature ladder: lowest 
 Caveats from the sources: temperature 0.0 is near-deterministic but not perfect (~0.1% variability; use seed or majority vote for absolute determinism); tune temperature OR top_p, never both simultaneously; production should run lower temperatures (0.2-0.5) than development; reasoning models break the classical paradigm -- OpenAI o-series lock temperature at 1.0 and Google Gemini 3 is optimized for 1.0 with warnings against lower values (Glanzz, 2025; ClaudeGuide, 2026). Model-specific optimization matters: GPT-4 and Mistral have nearly opposite optimal settings (Glanzz, 2025).
 
 DeepSeek-lane applicability note (CORRECTION 2026-08-12): the per-role temperature bands above are vendor-agnostic guidance for models that honour temperature (OpenAI/Anthropic/Google API models, and DeepSeek in explicitly non-thinking mode). They do NOT apply as live knobs to this repo's DeepSeek V4 Flash lanes: thinking mode is enabled by default at effort high and no lane disables it, so temperature is inert there (DeepSeek, "Thinking Mode", 2026). The bands remain relevant to the OpenAI/Anthropic-model lanes (e.g. reviewer qwen3.7-plus, ai-auditor gpt-5.3-codex) and to any future lane that explicitly disables DeepSeek thinking.
+> Supersession (2026-12-16, DIA-261216-lird): ai-auditor retired; Phase-6 independent audit is now reviewer with ROLE: audit.
 
 Confidence: High (multiple independent sources agree; ranges flagged as guidance, not universal optima).
 

@@ -164,7 +164,7 @@ After all subagents return results:
 | Feature / implementation | `openspec-plan` (interview → spec) → `coder` (implement) | `reviewer` (two-axis) | existing test suites |
 | Dev-infra (scripts/Makefile, no Docker) | `coder` | `reviewer` | `make test-shell` |
 | Dev-infra (Docker / compose) | `coder` | `reviewer` | `make test-infra` |
-| OpenCode config | gate `ai-specialist` -> `coder` (implement) | `ai-auditor` (independent review, AGENTS.md section 2.5) | `make test-config` (now includes the plugin typecheck) + restart-verify |
+| OpenCode config | gate `ai-specialist` -> `coder` (implement) | `reviewer` (`ROLE: audit`, independent advisory review, AGENTS.md section 2.5) | `make test-config` (now includes the plugin typecheck) + restart-verify |
 | Knowledge-source curation (ai-assist-sources.yaml, Tier-1 cache) | `researcher` | `ai-specialist` (independent review) | YAML validity + cache-file check |
 | Feature code (packages/apps) | `coder` | `reviewer` | existing test suites |
 
@@ -173,14 +173,15 @@ After all subagents return results:
 ### A1 - Batch-Dispatch Rule
 Every `task()` call MAY share a message ONLY when all dispatched lanes are in the
 same conflict-free batch. Approved batches: (A) read-only fan-out -
-researcher/ai-specialist/ai-auditor/code-navigator/observer/architector in any
+researcher/ai-specialist/reviewer (ROLE: audit)/code-navigator/observer/architector in any
 combination;
 (B) single-writer + readers - one of [analyst, memory-manager] plus
-any read-only lanes; (C) post-fix review - reviewer + ai-auditor on a committed
-fixed point; (D) parallel coders - multiple coder lanes ONLY IF each uses a
+any read-only lanes; (C) post-fix review - reviewer (`ROLE: review`) plus
+reviewer (`ROLE: audit`) on a committed fixed point (the audit mode needs no
+FIXED_POINT); (D) parallel coders - multiple coder lanes ONLY IF each uses a
 separate git worktree and the dispatch payload asserts WORKTREE: <path> per
 coder, with disjoint file sets (plus any read-only lanes). NEVER batch: two
-analysts, coder+reviewer (reviewer needs fixed point), or any pair that
+analysts, coder+reviewer `ROLE: review` (reviewer needs fixed point), or any pair that
 both write memory-shelf.yaml. When in
 doubt, serialize. Batch classification is prompt and orchestrator discipline
 only: no plugin classifier exists any more (the V1 classifier was deleted in
@@ -339,9 +340,19 @@ gates hard-throw on, and the orchestrator discipline that avoids the throws.
 
 ### GATE-ENFORCED (hard throw, no child spawned)
 
-- Reviewer envelope: exactly one `FIXED_POINT: <ref>` line across
-  description + prompt combined (zero or two-or-more matches throw - so a
-  marker written in both fields throws); the base ref must resolve in the
+- Reviewer mode gate (DIA-261216-lird): every reviewer dispatch carries
+  exactly one standalone column-0 ROLE marker line (`ROLE: review` or
+  `ROLE: audit`, unquoted and outside fenced code) across description + prompt
+  combined. Quoted, inline, blockquoted, diff-prefixed, or fenced markers do
+  not count. Zero, duplicate, or unknown standalone markers throw
+  `REVIEWER MODE: MODE_ERROR:` before any envelope work. `ROLE: audit` skips
+  the fixed-point envelope entirely (a FIXED_POINT in audit mode is inert).
+- Reviewer envelope (`ROLE: review` only): exactly one standalone bare
+  column-0 `FIXED_POINT: <ref>` line across description + prompt combined.
+  Any malformed column-0 FIXED_POINT line throws (even if a valid standalone
+  marker is also present), and zero or two-or-more standalone markers throw
+  (so a marker written in both fields throws). Inline, indented, quoted, or
+  fenced FIXED_POINT mentions are inert. The base ref must resolve in the
   lane worktree; HEAD must resolve; a merge-base must exist; the diff/log
   capture must succeed and the resolved range must be non-empty; zero
   column-0 IMMUTABLE_GIT_ENVELOPE fence openers (triple-backtick form) in
@@ -365,11 +376,16 @@ gates hard-throw on, and the orchestrator discipline that avoids the throws.
 
 ### ORCHESTRATOR DISCIPLINE (not enforced - these are how you avoid the throws)
 
-- Reviewer: put `FIXED_POINT: <ref>` on its own line in the PROMPT, exactly
-  once, bare ref with no backticks, quotes, or trailing punctuation (the
-  capture is (\S+): punctuation is absorbed into the ref and rev-parse then
-  fails with a confusing range error, not a punctuation error). Re-review
-  reuses cycle 1's base ref (no code checks this - discipline).
+- Reviewer: put exactly one standalone ROLE marker line at column 0 in the
+  PROMPT (`ROLE: review` or `ROLE: audit`; no indentation, quotes, or fencing)
+  so description + prompt combined carry exactly one. For `ROLE: review` also
+  put `FIXED_POINT: <ref>` on its own
+  bare column-0 line in the PROMPT, exactly once, no backticks, quotes,
+  trailing punctuation, or spaces in the ref (inline, indented, or fenced
+  mentions are inert; any malformed column-0 FIXED_POINT line throws a
+  malformed-FIXED_POINT error, even alongside a valid standalone marker).
+  Re-review reuses cycle 1's base ref (no code checks this - discipline).
+  `ROLE: audit` needs no FIXED_POINT and receives no envelope.
 - **Envelope provenance.** Your dispatch payload carries ZERO envelope text.
   The pre-spawn hook appends the envelope to the CHILD prompt after the marker
   resolves; because the hook mutates the task args in place, the injected
@@ -378,7 +394,7 @@ gates hard-throw on, and the orchestrator discipline that avoids the throws.
   hard-throws) - author only the bare marker line.
 - Verification / run-gates: the marker phrases above are a DECLARATION of
   read-only work; never stamp one on a lane that edits config (routing gate
-  is fail-open by design - the diff still passes reviewer + ai-auditor).
+  is fail-open by design - the diff still passes reviewer ROLE: review + ROLE: audit).
 - Config implementation: requires an ai-specialist gate RECORD on disk for
   the governing ticket (gate row above); registering the findings in
   .opencode/learnings/external-patterns/ is both the process obligation and
@@ -386,10 +402,16 @@ gates hard-throw on, and the orchestrator discipline that avoids the throws.
 
 Templates (copy-pasteable, adjust <...>):
 
-    # review
+    # review (ROLE: review)
+    ROLE: review
     Review the diff from base <sha-or-tag>.
     FIXED_POINT: <sha-or-tag>
     Spec: openspec/changes/<name>/. Cycle <N>/2 if re-review.
+
+    # audit (ROLE: audit, AGENTS.md section 2.5 advisory, no FIXED_POINT needed)
+    ROLE: audit
+    Independently audit the section 2.5 change in <files>. Repo-truth only;
+    return PASS/FAIL findings with file+line evidence; advisory, not binding.
 
     # verification / run-gates (no edits)
     verification-only: run make test-config and the routing-order-gate
@@ -405,8 +427,8 @@ Templates (copy-pasteable, adjust <...>):
     campaign ticket DIA-<id>. Read-only research on <topic>.
     Return findings; write nothing outside knowledge/.
 
-    # analyst dispatch (always include exactly one mode marker)
-    ROLE: <analyze|conspect>   # pick exactly one: analyze -> knowledge/ana-<id>-<topic>/ | conspect -> knowledge/res-<id>-<topic>/
+    # analyst dispatch (always include exactly one standalone column-0 mode marker; choose exactly one: analyze or conspect)
+    ROLE: analyze
     ACTIVE_MODE: analyze|conspect must be reported back.
 
     # coder implementation
@@ -447,7 +469,7 @@ under DIA-260827-ld2l "memory-manager and designer over-granted
 permissions", with DIA-261006-ldfs as the deferral origin.) NOT eligible:
 read-only lanes with
 bash: "deny" (code-navigator, reviewer, observer, analyst,
-ai-specialist, ai-auditor, architector) - none can run python3. NOT
+ai-specialist, architector) - none can run python3. NOT
 eligible: openspec-plan - its deny-first map admits `openspec *` only, no
 free python3. Also NOT eligible: analyst - its
 bash is denied outright (no shell at all since DIA-260827-ft3z), so the

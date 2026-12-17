@@ -367,7 +367,7 @@
 | DIA-260929-sjwm | Remove all live SNIP traces: docker binary install, plugin declarations, dormant deny rules, comments, tests, docs and package manifests | scripts | Medium | CLOSED | [DIA-260929-sjwm-remove-all-live-snip-traces-docker-binary-install-plugin-declarations-dormant-deny-rules-comments-tests-docs-and-package-manifests.md](DIA-260929-sjwm-remove-all-live-snip-traces-docker-binary-install-plugin-declarations-dormant-deny-rules-comments-tests-docs-and-package-manifests.md) |
 | DIA-260929-syg0 | scripts/**tests**/test-infra-log.bats: non-bash guard case assumes /bin/sh is not bash and fails where sh is bash, blocking the pre-push make test-shell gate | scripts | Medium | CLOSED | [DIA-260929-syg0-scripts-tests-test-infra-log-bats-non-bash-guard-case-assumes-bin-sh-is-not-bash-and-fails-where-sh-is-bash-blocking-the-pre-push-make-test-shell-gate.md](DIA-260929-syg0-scripts-tests-test-infra-log-bats-non-bash-guard-case-assumes-bin-sh-is-not-bash-and-fails-where-sh-is-bash-blocking-the-pre-push-make-test-shell-gate.md) |
 | DIA-260929-wjir | model swap: architector and ai-auditor kimi-k3 to grok-4.7 (variants preserved), analyzer to deepseek-v4.1-flash variant high | scripts | Medium | CLOSED | [DIA-260929-wjir-model-swap-architector-and-ai-auditor-kimi-k3-to-grok-4-7-variants-preserved-analyzer-to-deepseek-v4-1-flash-variant-high.md](DIA-260929-wjir-model-swap-architector-and-ai-auditor-kimi-k3-to-grok-4-7-variants-preserved-analyzer-to-deepseek-v4-1-flash-variant-high.md) |
-| DIA-260929-yanz | ai-auditor websearch MCP drift: network access in a repo-truth-only audit lane | scripts | Medium | OPEN | [DIA-260929-yanz-ai-auditor-websearch-mcp-drift-network-access-in-a-repo-truth-only-audit-lane.md](DIA-260929-yanz-ai-auditor-websearch-mcp-drift-network-access-in-a-repo-truth-only-audit-lane.md) |
+| DIA-260929-yanz | ai-auditor websearch MCP drift: network access in a repo-truth-only audit lane | scripts | Medium | CLOSED | [DIA-260929-yanz-ai-auditor-websearch-mcp-drift-network-access-in-a-repo-truth-only-audit-lane.md](DIA-260929-yanz-ai-auditor-websearch-mcp-drift-network-access-in-a-repo-truth-only-audit-lane.md) |
 | DIA-260929-yhmd | make test-harness: skip the engine-dependent phase in-container instead of exiting 2 | scripts | Medium | OPEN | [DIA-260929-yhmd-make-test-harness-skip-the-engine-dependent-phase-in-container-instead-of-exiting-2.md](DIA-260929-yhmd-make-test-harness-skip-the-engine-dependent-phase-in-container-instead-of-exiting-2.md) |
 | DIA-261006-ldfs | read-only lane permission hardening: deny task to non-orchestrator lanes, deny ast_grep_replace fleet-wide, explicit ast_grep_search allow | scripts | Medium | CLOSED | [DIA-261006-ldfs-read-only-lane-permission-hardening-deny-task-to-non-orchestrator-lanes-deny-ast-grep-replace-fleet-wide-explicit-ast-grep-search-allow.md](DIA-261006-ldfs-read-only-lane-permission-hardening-deny-task-to-non-orchestrator-lanes-deny-ast-grep-replace-fleet-wide-explicit-ast-grep-search-allow.md) |
 | DIA-261006-y72h | at-sign agent-mention hygiene: strip leading at-sign from agent mentions on the instruction surface, codify the dispatch-payload mention rule, reconcile CAUSE A | scripts | Medium | CLOSED | [DIA-261006-y72h-at-sign-agent-mention-hygiene-strip-leading-at-sign-from-agent-mentions-on-the-instruction-surface-codify-the-dispatch-payload-mention-rule-reconcile-cause-a.md](DIA-261006-y72h-at-sign-agent-mention-hygiene-strip-leading-at-sign-from-agent-mentions-on-the-instruction-surface-codify-the-dispatch-payload-mention-rule-reconcile-cause-a.md) |
@@ -430,8 +430,11 @@
 | DIA-261207-s29p | add lib/bash-write-gate.ts to the Gate A retained map in scripts/validate-plugin-structure.sh | scripts | Medium | CLOSED | [DIA-261207-s29p-add-lib-bash-write-gate-ts-to-the-gate-a-retained-map-in-scripts-validate-plugin-structure-sh.md](DIA-261207-s29p-add-lib-bash-write-gate-ts-to-the-gate-a-retained-map-in-scripts-validate-plugin-structure-sh.md) |
 | DIA-261210-8gwv | Phase 4B residual: prettier convergence on the 03hs evidence span, final gate suite and Phase 4B review | docs | Medium | CLOSED | [DIA-261210-8gwv-phase-4b-residual-prettier-convergence-on-the-03hs-evidence-span-final-gate-suite-and-phase-4b-review.md](DIA-261210-8gwv-phase-4b-residual-prettier-convergence-on-the-03hs-evidence-span-final-gate-suite-and-phase-4b-review.md) |
 | DIA-261210-t1f1 | Commit the Wave 4 Phase 4B memory persistence and validate the memory shelf | docs | Medium | CLOSED | [DIA-261210-t1f1-commit-the-wave-4-phase-4b-memory-persistence-and-validate-the-memory-shelf.md](DIA-261210-t1f1-commit-the-wave-4-phase-4b-memory-persistence-and-validate-the-memory-shelf.md) |
+| DIA-261216-lird | Agent-Consolidation Wave B fold ai-auditor into reviewer | scripts | Medium | CLOSED | [DIA-261216-lird-agent-consolidation-wave-b-fold-ai-auditor-into-reviewer.md](DIA-261216-lird-agent-consolidation-wave-b-fold-ai-auditor-into-reviewer.md) |
+| DIA-261216-pbhi | Wave B final gate verification | scripts | Medium | CLOSED | [DIA-261216-pbhi-wave-b-final-gate-verification.md](DIA-261216-pbhi-wave-b-final-gate-verification.md) |
 | DIA-261216-tcp2 | Agent-consolidation Wave A: merge analyzer and conspecter into analyst; keep researcher | scripts | Medium | CLOSED | [DIA-261216-tcp2-agent-consolidation-wave-a-merge-analyzer-and-conspecter-into-analyst-keep-researcher.md](DIA-261216-tcp2-agent-consolidation-wave-a-merge-analyzer-and-conspecter-into-analyst-keep-researcher.md) |
 | DIA-261216-ytca | scan-staged-secrets sk- prefix false positive on task- slugs | scripts | Medium | CLOSED | [DIA-261216-ytca-scan-staged-secrets-sk-prefix-false-positive-on-task-slugs.md](DIA-261216-ytca-scan-staged-secrets-sk-prefix-false-positive-on-task-slugs.md) |
+| DIA-261217-k0io | Fix analyst and reviewer prompt audit findings | scripts | Medium | CLOSED | [DIA-261217-k0io-fix-analyst-and-reviewer-prompt-audit-findings.md](DIA-261217-k0io-fix-analyst-and-reviewer-prompt-audit-findings.md) |
 
 ## Status summary
 
@@ -440,7 +443,7 @@
 | Blocker  | 9     |
 | Critical | 21    |
 | Major    | 105   |
-| Medium   | 231   |
+| Medium   | 234   |
 | Minor    | 2     |
 | Low      | 40    |
 | Info     | 2     |
@@ -448,7 +451,7 @@
 
 | Status      | Count |
 | ----------- | ----- |
-| OPEN        | 48    |
+| OPEN        | 47    |
 | DONE        | 0     |
 | VALIDATE    | 0     |
 | E2E         | 0     |
@@ -457,7 +460,7 @@
 | FIXED       | 2     |
 | IMPLEMENTED | 0     |
 | VERIFIED    | 29    |
-| CLOSED      | 329   |
+| CLOSED      | 333   |
 | BLOCKED     | 0     |
 | DISPATCHED  | 0     |
 | RUNNING     | 0     |

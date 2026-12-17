@@ -13,6 +13,7 @@ shelf-registration: memory-shelf.yaml (shelf.conspects), delegated to @memory-ma
 - **Ticket:** DIA-189 (research-pipeline Phase 4, conspect synthesis)
 - **Sources:** 3 archived external (Phase A, D5) + 5 in-repo runtime artifacts (cited by path)
 - **Research lane:** ai-auditor (standing in for the failing ai-specialist lane); developer disposition: KEEP
+> Supersession (2026-12-16, DIA-261216-lird): ai-auditor retired; Phase-6 independent audit is now reviewer with ROLE: audit.
 
 ---
 

@@ -1,5 +1,6 @@
 # DIA-133 dispatch routing registry (ADR-DIA-133, approved 2026-08-13). Evidence: res013/016/017 (source_ref per score). No self-benchmark figures (ana014). Registry owner: ai-specialist research -> coder edit (developer decision 2026-08-13).
-# DIA-261022-6vcz (2026-10-22): ai-auditor -> opencode-go/gemini-4-argon (ID corrected 2026-11-01 from the dead -contributor slug; waiver pending re-confirmation, DIA-260828-qtsi Muse precedent, see privacy_notes); ai-specialist -> opencode-go/mimo-v2.6-pro (Xiaomi family); reviewer variant high retained (deepseek-v4.1-flash ladder is low|high|max); opencode-go/deepseek-v4-flash purged as non-existent. Full longcat/mimo-v2.6-pro registry entries pending a pricing/benchmark gate.
+# DIA-261216-lird (2026-12-16, Wave B consolidation): reviewer is the merged two-mode lane (ROLE: review | audit); active reviewer seat is opencode-go/step-5 with opencode-go/minimax-m3.1-flash fallback (no variant key). The former ai-auditor lane is folded into reviewer ROLE: audit and has no active lane seat; qwen4-max's reviewer-fallback seat is retired. ai-specialist stays on its existing seat.
+# DIA-261022-6vcz (2026-10-22): ai-auditor -> opencode-go/gemini-4-argon (ID corrected 2026-11-01 from the dead -contributor slug; waiver pending re-confirmation, DIA-260828-qtsi Muse precedent, see privacy_notes); ai-specialist -> opencode-go/mimo-v2.6-pro (Xiaomi family); reviewer variant high note is historical/superseded by DIA-261216-lird (current reviewer seat is opencode-go/step-5 with opencode-go/minimax-m3.1-flash fallback, no variant key); opencode-go/deepseek-v4-flash purged as non-existent. Full longcat/mimo-v2.6-pro registry entries pending a pricing/benchmark gate. Historical ai-auditor and reviewer-seat claims in this file are superseded by DIA-261216-lird.
 schema_version: "1.0"
 models:
   - model_id: "deepseek-v4-flash"
@@ -21,9 +22,9 @@ models:
     req_per_month: 130000  # ESTIMATE under 4x promo ($60 bucket, ends 2026-09-27)
     swe_bench_verified: null  # no archived benchmark yet - benchmark conspect pending (separate ticket)
     source_ref: "DIA-260827-bry9 gate 2026-09-17 (Go-exclusive); promo verified 2026-09-20 from https://opencode.ai/docs/go/"
-    lane: ["orchestrator", "openspec-plan", "coder", "analyst", "designer", "memory-manager"]  # DIA-261119-yuv6 2026-12-09: lanes read from the live mimo-balanced preset (reviewer moved to hy4, ai-specialist to glm-5.3); architector/ai-auditor carry no seat on this model. DIA-261216-tcp2: two-mode analyst merge.
+    lane: ["orchestrator", "openspec-plan", "coder", "analyst", "designer", "memory-manager"]  # DIA-261119-yuv6 2026-12-09: lanes read from the live mimo-balanced preset (ai-specialist moved to glm-5.3); architector/ai-auditor carry no seat on this model. DIA-261216-tcp2: two-mode analyst merge. DIA-261216-lird: ai-auditor folded into reviewer, so no audit lane seat remains; reviewer seat is opencode-go/step-5 with opencode-go/minimax-m3.1-flash fallback.
     fallback: ["opencode-go/glm-5.3-flash"]  # live fallback of every lane above (mimo-v2.5 / deepseek-v4-flash fallbacks were dead IDs)
-    quota_notes: "4x promo: $60/130,000 req/mo, ends 2026-09-27 (verified from opencode.ai/docs/go/ 2026-09-20); post-promo: $15/32,500 req/mo ($0.15/$0.60). mimo-balanced reasoning lanes (orchestrator/openspec-plan/reviewer/ai-specialist/analyst; architector + ai-auditor moved to opencode-go/gemini-4-argon, DIA-261022-6vcz). Fallback chain: mimo-v2.5 (volume) + deepseek-v4-flash (non-promo reasoning)."
+    quota_notes: "4x promo: $60/130,000 req/mo, ends 2026-09-27 (verified from opencode.ai/docs/go/ 2026-09-20); post-promo: $15/32,500 req/mo ($0.15/$0.60). Current mimo-balanced reasoning lanes: orchestration/openspec-plan/coder/analyst/designer/memory-manager; reviewer moved to opencode-go/step-5 and ai-specialist to opencode-go/glm-5.3 (DIA-261216-lird; historical architector/ai-auditor moves superseded). Fallback chain: mimo-v2.5 (volume) + deepseek-v4-flash (non-promo reasoning)."
     active: true
 
   - model_id: "mimo-v2.5"
@@ -123,7 +124,7 @@ models:
     source_ref: "DIA-260827-8la4 design 2026-09-20 (Tier-2 https://opencode.ai/docs/go/)"
     lane: []  # no primary seat; DIA-261119-yuv6 2026-12-09: it is the live SECOND fallback of orchestrator/openspec-plan/coder/analyst/designer in mimo-balanced
     fallback: ["opencode-go/deepseek-v4-flash"]
-    quota_notes: "$60 bucket, 31,580 req/mo, $0.15/$0.50 pricing (Go-proxied GLM 5.3 Flash); ai-auditor independence from ai-specialist (different model family)"
+    quota_notes: "$60 bucket, 31,580 req/mo, $0.15/$0.50 pricing (Go-proxied GLM 5.3 Flash); second fallback of orchestrator/openspec-plan/coder/analyst/designer in mimo-balanced. Historical ai-auditor independence note superseded by DIA-261216-lird (audit folded into reviewer)."
     active: true
 
   - model_id: "openai/gpt-5.6-terra"
@@ -139,15 +140,15 @@ models:
     active: true
 
   - model_id: "openai/gpt-5.6-sol"
-    role: "audit-primary"
+    role: "retired (was audit-primary; lane folded into reviewer ROLE: audit per DIA-261216-lird)"
     price_in_1m: 4.00
     price_out_1m: 20.00
     req_per_month: null  # pay-as-you-go (no monthly request cap)
     swe_bench_verified: null  # no archived benchmark yet - benchmark conspect pending (separate ticket)
     source_ref: "DIA-260909-uv53 2026-09-09"
-    lane: ["ai-auditor"]
+    lane: []
     fallback: ["github-copilot/gemini-3.1-pro-preview", "opencode/big-pickle"]
-    quota_notes: "Direct OpenAI pricing short-context $4.00/$20.00 per 1M; over-272K long-context $8.00/$30.00 per 1M (2x in, 1.5x out); ai-auditor primary in muse-qwen-balanced (variant medium, default; accepts none/low/medium/high/xhigh/max ladder); NOTE gpt-5.6 is model alias, -medium is OMO variant not model ID; same flagship reasoning family as Terra (ai-specialist) - provider overlap, gemini fallback kept for 429-degrade"
+    quota_notes: "Direct OpenAI pricing short-context $4.00/$20.00 per 1M; over-272K long-context $8.00/$30.00 per 1M (2x in, 1.5x out). Historical: ai-auditor primary in the retired muse-qwen-balanced preset (variant medium, default; accepts none/low/medium/high/xhigh/max ladder); superseded by DIA-261216-lird fold of the audit lane into reviewer. NOTE gpt-5.6 is model alias, -medium is OMO variant not model ID; same flagship reasoning family as Terra (ai-specialist) - provider overlap, gemini fallback kept for 429-degrade"
     active: true
 
   - model_id: "kimi-k3"
@@ -218,35 +219,35 @@ models:
     req_per_month: 4400  # recomputed 2026-11-01 from the cost-analysis formula (promo pool / per-request cost) at live standard-tier prices; was 2200 at Contributor-tier figures; method DEVELOPER-SUPPLIED 2026-10-22, not gate-verified
     swe_bench_verified: null
     source_ref: "DIA-261022-6vcz probe 2026-10-22 (live Go catalog listed + dispatch probe PASS 'OK'); economics DEVELOPER-SUPPLIED 2026-10-22"
-    lane: []  # DIA-261119-yuv6 2026-12-09: architector is opencode-go/glm-5.4 and ai-auditor is opencode-go/step-5 in the live preset - no lane seat remains on this model.
+    lane: []  # DIA-261119-yuv6 2026-12-09: architector is opencode-go/glm-5.4 and (DIA-261216-lird) reviewer is opencode-go/step-5 in the live preset - no lane seat remains on this model.
     fallback: ["opencode-go/longcat-2.0", "opencode-go/minimax-m3"]
     quota_notes: "Economics re-derived 2026-11-01 at live standard-tier prices (input $2.00 / output $10.00 / cache.read $0.10 per 1M - HALF the Contributor-tier figures $4.00/$20.00, cache $0.20 recorded under the retired -contributor slug 2026-10-22; see TIER NOTE in cost-analysis block). Original method DEVELOPER-SUPPLIED 2026-10-22, quoted from official OpenCode Go billing table https://opencode.ai/v2/docs/console/go/ - NOT gate-verified (where figures conflict with any earlier entry, both are recorded with their assumptions rather than overwritten). Allowance: monthly pool $60.00 under the current 2x promo, $30.00 base; 5h slice $12.00 ($6.00 base). Throughput at live prices: ~880 req/5h under promo (~440 without), ~4,400 req/mo under promo. Cache-read economics vs opencode-go/grok-4.7: see cost-analysis comment block between the grok-4.7 and gemini entries."
     privacy_notes: "UNVERIFIED (flagged for developer confirmation 2026-11-01): training/retention terms for the configured standard ID opencode-go/gemini-4-argon are not confirmed - the prior statement that this model trains on prompts/completions described the Contributor tier (opencode-go/gemini-4-argon-contributor, now a dead slug) and does not establish the standard tier's terms. The 2026-10-22 developer clearance under DIA-261022-6vcz (no-sensitive-traffic basis, mirroring the DIA-260828-qtsi Muse precedent) remains recorded but is PENDING re-confirmation against the standard ID; until re-confirmed, treat the architector and ai-auditor lanes on this model as possibly non-ZDR. Any lane on a trains-on-data model requires such an explicit registry waiver, never a silent exception."
     active: true
 
   - model_id: "opencode-go/kimi-k3.1-pro"
-    role: "retired (was reviewer primary; reviewer is opencode-go/hy4 with opencode-go/qwen4-max fallback)"
+    role: "retired (was reviewer primary; reviewer is opencode-go/step-5 with opencode-go/minimax-m3.1-flash fallback)"
     price_in_1m: null
     price_out_1m: null
     req_per_month: null
     swe_bench_verified: null  # no archived benchmark in-repo
     source_ref: "DIA-261112-exon ai-specialist gate 2026-11-25 (live catalog, CLI 1.18.32, catalog mtime 2026-11-25; models.dev row fetched 2026-11-25)"
-    lane: []  # DIA-261119-yuv6 2026-12-09: the reviewer seat moved to opencode-go/hy4 (different family from coder), qwen4-max retained as its fallback.
+    lane: []  # DIA-261216-lird: reviewer seat moved to opencode-go/step-5 with opencode-go/minimax-m3.1-flash fallback (no lane seat remains here).
     fallback: ["opencode-go/qwen4-max"]
-    quota_notes: "Pricing, context window and allowance NOT recorded - no in-repo evidence (backfill tracked on DIA-261125-mu6w; do not infer). Reviewer variant high (kimi ladder low|high|max). Temperature is fixed at 1.0 upstream per models.dev while the preset declares temperature 0.1 - first reviewer dispatch on this seat completed on 2026-11-25 with no provider or HTTP error at the declared temperature 0.1; whether the runtime stripped that value or the model accepted it is not observable from the client side."
+    quota_notes: "Pricing, context window and allowance NOT recorded - no in-repo evidence (backfill tracked on DIA-261125-mu6w; do not infer). Historical reviewer seat (retired): Reviewer variant high (kimi ladder low|high|max), superseded by DIA-261216-lird (current reviewer seat is opencode-go/step-5 with opencode-go/minimax-m3.1-flash fallback). Temperature is fixed at 1.0 upstream per models.dev while the preset declares temperature 0.1 - first reviewer dispatch on this seat completed on 2026-11-25 with no provider or HTTP error at the declared temperature 0.1; whether the runtime stripped that value or the model accepted it is not observable from the client side."
     active: true
 
   - model_id: "opencode-go/qwen4-max"
-    role: "reviewer-fallback (mimo-balanced preset, DIA-261112-exon developer routing)"
+    role: "retired (was reviewer fallback; DIA-261216-lird moved reviewer to step-5 + minimax-m3.1-flash)"
     price_in_1m: null
     price_out_1m: null
     req_per_month: null
     swe_bench_verified: null  # no archived benchmark in-repo
     source_ref: "DIA-261112-exon ai-specialist gate 2026-11-25 (live catalog, CLI 1.18.32, catalog mtime 2026-11-25; models.dev PR #13760 merged 2026-11-16)"
-    lane: ["reviewer"]
+    lane: []
     fallback: []
-    quota_notes: "Pricing, context window and allowance NOT recorded - no in-repo evidence (backfill tracked on DIA-261125-mu6w; do not infer). qwen4 variant ladder low|high|xhigh per the 2026-11-25 gate."
-    active: true
+    quota_notes: "Pricing, context window and allowance NOT recorded - no in-repo evidence (backfill tracked on DIA-261125-mu6w; do not infer). qwen4 variant ladder low|high|xhigh per the 2026-11-25 gate. Reviewer-fallback seat retired in DIA-261216-lird (reviewer primary opencode-go/step-5, fallback opencode-go/minimax-m3.1-flash)."
+    active: false
 
   - model_id: "gpt-5.6-luna"
     role: "retired (was escalated-analysis)"
@@ -285,13 +286,13 @@ models:
     active: true
 
   - model_id: "gpt-5.3-codex"
-    role: "reviewer (retired primary; reviewer primary is now opencode-go/kimi-k3.1-pro with opencode-go/qwen4-max fallback per DIA-261112-exon, 2026-11-25)"
+    role: "retired (was reviewer primary; DIA-261216-lird reviewer primary is opencode-go/step-5 with opencode-go/minimax-m3.1-flash fallback)"
     price_in_1m: 1.75
     price_out_1m: 14.00
     req_per_month: null  # ESTIMATE (per res024 sec 3.3)
     swe_bench_verified: 85.0
     source_ref: "res013"
-    lane: "reviewer"
+    lane: []
     fallback: []
     quota_notes: "Copilot credits - skip guard"
     active: true
@@ -312,27 +313,27 @@ models:
     active: true
 
   - model_id: "opencode-go/glm-5.3"
-    role: "ai-specialist and reviewer primary"
+    role: "ai-specialist primary (reviewer moved to step-5 in DIA-261216-lird)"
     price_in_1m: 1.40
     price_out_1m: 4.40
     req_per_month: null
     swe_bench_verified: null
     source_ref: "models.dev api.json probe 2026-12-09 (DIA-261119-yuv6)"
-    lane: ["ai-specialist", "reviewer"]
-    fallback: ["opencode-go/deepseek-v4.1-flash", "opencode-go/qwen4-max"]
-    quota_notes: "$1.40/$4.40 per 1M, 1,000,000 ctx, released 2026-08-14; variant high. DIA-261126-imm4: reviewer primary seat moved here from opencode-go/hy4; qwen4-max stays the reviewer fallback; different family from coder (DeepSeek) so the reviewer independence invariant holds."
+    lane: ["ai-specialist"]
+    fallback: ["opencode-go/deepseek-v4.1-flash"]
+    quota_notes: "$1.40/$4.40 per 1M, 1,000,000 ctx, released 2026-08-14; variant high. DIA-261119-yuv6 + DIA-261216-lird: ai-specialist stays on this seat (fallback deepseek-v4.1-flash); reviewer moved to opencode-go/step-5 with minimax-m3.1-flash fallback, so qwen4-max is no longer the reviewer fallback."
     active: true
 
   - model_id: "opencode-go/hy4"
-    role: "retired (was reviewer primary; DIA-261126-imm4 moved the reviewer seat to opencode-go/glm-5.3 with opencode-go/qwen4-max fallback)"
+    role: "retired (was reviewer primary; historical DIA-261126-imm4 move to opencode-go/glm-5.3 is superseded by DIA-261216-lird - current reviewer seat is opencode-go/step-5 with opencode-go/minimax-m3.1-flash fallback)"
     price_in_1m: 0.834
     price_out_1m: 2.501
     req_per_month: null
     swe_bench_verified: null
     source_ref: "models.dev api.json probe 2026-12-09 (DIA-261119-yuv6)"
-    lane: []  # DIA-261126-imm4 2026-12-16: reviewer seat moved to opencode-go/glm-5.3 - no lane users remain.
+    lane: []  # DIA-261126-imm4 2026-12-16: historical reviewer seat moved to opencode-go/glm-5.3; superseded by DIA-261216-lird (current reviewer seat is opencode-go/step-5 + minimax-m3.1-flash fallback) - no lane users remain.
     fallback: ["opencode-go/qwen4-max"]
-    quota_notes: "$0.834/$2.501 per 1M, 1,048,576 ctx, released 2026-11-04; variant high. Different family from coder (DeepSeek) - the reviewer independence invariant holds. DIA-261126-imm4: reviewer primary seat retired in favor of opencode-go/glm-5.3; entry retained for history."
+    quota_notes: "$0.834/$2.501 per 1M, 1,048,576 ctx, released 2026-11-04; variant high. Different family from coder (DeepSeek) - the reviewer independence invariant holds. DIA-261126-imm4: reviewer primary seat retired in favor of opencode-go/glm-5.3; historical only, superseded by DIA-261216-lird (current reviewer seat is opencode-go/step-5 with opencode-go/minimax-m3.1-flash fallback). Entry retained for history."
     active: false
 
   - model_id: "opencode-go/hy4-flash"
@@ -348,19 +349,19 @@ models:
     active: true
 
   - model_id: "opencode-go/step-5"
-    role: "ai-auditor primary"
+    role: "reviewer primary (two-mode ROLE: review | audit; EBDV Variant A, DIA-261216-lird)"
     price_in_1m: 1.00
     price_out_1m: 2.70
     req_per_month: null
     swe_bench_verified: null
     source_ref: "models.dev api.json probe 2026-12-09 (DIA-261119-yuv6)"
-    lane: ["ai-auditor"]
+    lane: ["reviewer"]
     fallback: ["opencode-go/minimax-m3.1-flash"]
-    quota_notes: "$1.00/$2.70 per 1M, 1,000,000 ctx, released 2026-11-30; declares NO variants (a variant rung would be rejected at dispatch)."
+    quota_notes: "$1.00/$2.70 per 1M, 1,000,000 ctx, released 2026-11-30; declares NO variants (a variant rung would be rejected at dispatch; the reviewer seat omits the variant key). DIA-261216-lird folded ai-auditor into reviewer ROLE: audit and moved the reviewer seat here; distinct from coder (DeepSeek) and ai-specialist (GLM)."
     active: true
 
   - model_id: "opencode-go/minimax-m3.1-flash"
-    role: "ai-auditor fallback"
+    role: "reviewer fallback (DIA-261216-lird)"
     price_in_1m: 0.15
     price_out_1m: 0.60
     req_per_month: null
@@ -368,7 +369,7 @@ models:
     source_ref: "models.dev api.json probe 2026-12-09 (DIA-261119-yuv6)"
     lane: []
     fallback: []
-    quota_notes: "$0.15/$0.60 per 1M, 1,000,000 ctx, released 2026-10-19; fallback of the ai-auditor seat (different family from ai-specialist)."
+    quota_notes: "$0.15/$0.60 per 1M, 1,000,000 ctx, released 2026-10-19; fallback of the reviewer seat (step-5 primary; distinct from coder and ai-specialist)."
     active: true
 
 routing_table:
@@ -390,7 +391,7 @@ routing_table:
   - rung: "Rung4"
     signal: "Re-review after fixes"
     lane: "reviewer"
-    model: "gpt-5.3-codex"
+    model: "opencode-go/step-5"  # DIA-261216-lird: reviewer seat is step-5 + minimax-m3.1-flash fallback
     quota_guarded: false
   - rung: "Analyzer"
     signal: "Default analysis"

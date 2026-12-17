@@ -62,6 +62,7 @@ OMO — це плагін-оркестратор (oh-my-opencode-slim@2.2.14), �
 - **Агенти OMO:** coder, coder-escalated, analyzer-escalated, architector,
   conspecter, analyzer, openspec-plan, ai-specialist, ai-auditor,
   resource-manager, reviewer, memory-manager.
+> Supersession (2026-12-16, DIA-261216-lird): ai-auditor retired; Phase-6 independent audit is now reviewer with ROLE: audit.
 - **Вимкнені** (disabled_agents): oracle, fixer, explorer, librarian —
   нативні аліаси OMO, перейменовані в C4-пасі.
 - **Prompt-append файли** — додаткові правила, які підмішуються в промпт

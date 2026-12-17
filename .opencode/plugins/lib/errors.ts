@@ -27,7 +27,7 @@
  * fallback produced the useless "[object Object]" in every session_failed
  * row (ana016 F2: 52/52 rows). Resolution order: string -> top-level
  * .message -> SDK data.message -> circular-safe JSON dump -> typed fallback
- * that can never be "[object Object]". DIA-098 ai-auditor finding 2: the
+ * that can never be "[object Object]". DIA-098 audit-lane finding 2 (lane folded into reviewer ROLE: audit, DIA-261216-lird): the
  * chain ALWAYS terminates in a string for any non-null error value —
  * safeJsonStringify returning undefined (an undumpable object) falls
  * through to the typed fallback, never to undefined (which would omit the
@@ -59,7 +59,7 @@ export function errorMessage(err: unknown): string | undefined {
     // nested Errors and marks circular refs — never String(obj).
     const dumped = safeJsonStringify(err)
     if (dumped !== undefined) return dumped
-    // DIA-098 ai-auditor finding 2: stringify failed (undumpable object) —
+    // DIA-098 audit-lane finding 2 (folded into reviewer ROLE: audit, DIA-261216-lird): stringify failed (undumpable object) —
     // terminate in the typed fallback, never undefined, never
     // "[object Object]".
     const name = (err as { name?: unknown }).name

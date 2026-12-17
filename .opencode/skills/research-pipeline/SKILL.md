@@ -14,7 +14,7 @@ The orchestrator uses this skill when standalone research should produce persist
 Before dispatching `researcher`, run `scripts/allocate-id res <slug>` to obtain a collision-resistant datetime ID (format: res-YYMMDD-<rand4>-<slug>). Pass the returned ID in the dispatch payload: "Write to knowledge/<returned-id>/sources/". Never let the researcher or analyst self-allocate. Never scan knowledge/ for highest existing IDs - that pattern is retired (DIA-260831-9zq6).
 
 ### Phase 2: Research + Phase A Source Capture (researcher-owned, D5/D6)
-Dispatch `researcher` with a specific question, scope, the pre-allocated `res<id>`, and output format requirements. The researcher OWNS Phase A source capture: it fetches every source URL ONCE into `knowledge/res<id>-<topic>/sources/` through the typed `fetch-source` tool (the lane has no shell - DIA-260827-ft3z; the tool owns the fallback chain), evaluates each source, and returns structured findings. This single-fetch ownership structurally eliminates the double-fetch defect (no second capture pass by the analyst in ROLE: conspect).
+Dispatch `researcher` with a specific question, scope, the pre-allocated `res` ID, and output format requirements. The researcher OWNS Phase A source capture: it fetches every source URL ONCE into `knowledge/<returned-id>/sources/` through the typed `fetch-source` tool (the lane has no shell - DIA-260827-ft3z; the tool owns the fallback chain), evaluates each source, and returns structured findings. This single-fetch ownership structurally eliminates the double-fetch defect (no second capture pass by the analyst in ROLE: conspect).
 
 **Fetch chain (executed inside `fetch-source`, tiers in implementation order):**
 - **Tier 1 - npm registry JSON API (registry.npmjs.org URLs only):** the tool serves the JSON response directly as the archive (richer than HTML, no trafilatura needed)
@@ -34,7 +34,7 @@ Dispatch `researcher` with a specific question, scope, the pre-allocated `res<id
 
 ### Phase 2 verification (HARD GATE):
 Before accepting the researcher's return, the orchestrator MUST verify
-`knowledge/res<id>-<topic>/sources/.source-urls.txt` exists. If missing:
+`knowledge/<returned-id>/sources/.source-urls.txt` exists. If missing:
 - REJECT the return
 - Re-dispatch researcher with explicit Phase A instructions:
   "Phase A checkpoint failed: sources/.source-urls.txt not found.
@@ -58,15 +58,15 @@ There is no developer-facing KEEP/DELETE decision. Conspect creation is automati
 
 ### Phase 4: Conspect Synthesis (analyst ROLE: conspect = pure synthesis, D7)
 Dispatch `analyst` with `ROLE: conspect` and:
-1. **The pre-allocated ID + topic** — `knowledge/res<id>-<topic>/` (already created by the researcher's Phase A capture)
-2. **Naming** - the `<id>` was pre-allocated in Phase 1; the analyst must NOT re-derive it
-3. **ID verbatim guard** - `scripts/allocate-id` already returns the full ID including the slug (format: res-YYMMDD-XXXX-<slug>). Use the returned ID verbatim as `knowledge/<returned-id>/`. Do NOT append `-<topic>` again. The generic `res<id>-<topic>` form used in this file is a template placeholder only, not a double-suffix instruction.
+1. **The pre-allocated ID** — `knowledge/<returned-id>/` (already created by the researcher's Phase A capture)
+2. **Naming** - the ID was pre-allocated in Phase 1; the analyst must NOT re-derive it
+3. **ID verbatim guard** - `scripts/allocate-id` already returns the full ID including the slug (format: res-YYMMDD-<rand4>-<slug>). Use the returned ID verbatim as `knowledge/<returned-id>/`. Do NOT append `-<topic>` or re-prepend the type.
 
 In MODE conspect the analyst is a PURE SYNTHESIS lane: it reads ONLY the archived sources under `sources/` (NO network fetch - curl/trafilatura/crwl/playwright are revoked), synthesizes the MLA-cited conspect, and reports artifact path; memory-manager registers in memory-shelf. It must cite ONLY sources that pass the researcher's evaluation; excluded sources are listed under Unarchived/Excluded with reason.
 
 Wait for analyst (ROLE: conspect) to complete. Verify:
-- `knowledge/res<id>-<topic>/sources/` has .md files
-- `knowledge/res<id>-<topic>/res<id>-<topic>-conspect.md` exists
+- `knowledge/<returned-id>/sources/` has .md files
+- `knowledge/<returned-id>/<returned-id>-conspect.md` exists
 - `.source-urls.txt` has all URLs with per-source ratings
 
 ### Phase 5: Analysis Gate (D4)
@@ -102,7 +102,7 @@ the session, there is no file to edit.
 
 ## Delegation Rules
 - Phase 1: Orchestrator (ID pre-allocation)
-- Phase 2: `researcher` (owns research + Phase A source capture; writes knowledge/<resid>-<topic>/sources/)
+- Phase 2: `researcher` (owns research + Phase A source capture; writes knowledge/<returned-id>/sources/)
 - Phase 3: Orchestrator (quality check, auto-proceed — no developer decision)
 - Phase 4: `analyst` with `ROLE: conspect` (pure synthesis; writes conspect; reports artifact path; memory-manager registers in memory-shelf)
 - Phase 5: Orchestrator verification (delegated read lane if needed) + `analyst` with `ROLE: analyze` after the gate + developer skip option

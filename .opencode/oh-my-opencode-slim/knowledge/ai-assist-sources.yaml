@@ -224,12 +224,13 @@ model_benchmark_reference:
 model_selection_guidelines:
   # Live routing truth is the active `mimo-balanced` preset in
   # .opencode/oh-my-opencode-slim.jsonc; these rows mirror it (refreshed
-  # 2026-12-09, DIA-261119-yuv6 F-10) and are guidance only, never config.
+  # 2026-12-16, DIA-261216-lird; prior refresh 2026-12-09 DIA-261119-yuv6 F-10)
+  # and are guidance only, never config.
   role_mapping:
     orchestrator: "DS V4.1 Flash (Go) — fast routing, 1M ctx, cheap; fallback GLM-5.3-Flash"
     architector: "GLM-5.4 (Go) — strongest cross-family architecture depth; fallback DS V4.1 Flash"
     coder: "DS V4.1 Flash (Go) — speed + value for implementation; fallback GLM-5.3-Flash"
-    reviewer: "Hy4 (Go) — review diversity vs coder (DeepSeek); fallback Qwen4 Max"
+    reviewer: "Step-5 (Go) — two-mode ROLE: review | audit; fallback MiniMax-M3.1-Flash"
     openspec-plan: "DS V4.1 Flash (Go) — volume for spec writing; fallback GLM-5.3-Flash"
     designer: "DS V4.1 Flash (Go) — fast, multimodal; fallback GLM-5.3-Flash"
     code-navigator: "Hy4 Flash (Go) — fast code search, cheap"
@@ -237,7 +238,6 @@ model_selection_guidelines:
     analyst: "DS V4.1 Flash (Go) --- two-mode analysis/synthesis; fallback GLM-5.3-Flash"
     observer: "Qwen3.8 Flash (Go) — vision-capable (image; live PNG exact-match probe 6/6); no fallback (DIA-261119-yuv6 F-10)"
     ai-specialist: "GLM-5.3 (Go) — research agent; fallback DS V4.1 Flash"
-    ai-auditor: "Step-5 (Go) — independent audit; fallback MiniMax-M3.1-Flash"
     memory-manager: "DS V4.1 Flash (Go) — volume persistence"
 
   rules:

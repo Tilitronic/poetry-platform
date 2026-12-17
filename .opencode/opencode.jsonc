@@ -323,7 +323,6 @@
         { "action": "subagent", "resource": "observer", "effect": "allow" },
         { "action": "subagent", "resource": "memory-manager", "effect": "allow" },
         { "action": "subagent", "resource": "ai-specialist", "effect": "allow" },
-        { "action": "subagent", "resource": "ai-auditor", "effect": "allow" },
         { "action": "subagent", "resource": "openspec-plan", "effect": "allow" },
         { "action": "question", "resource": "*", "effect": "allow" },
         { "action": "todowrite", "resource": "*", "effect": "allow" },
@@ -366,12 +365,32 @@
         { "action": "envsitter_*", "resource": "*", "effect": "deny" }
       ]
     },
+    // reviewer - merged code reviewer + section 2.5 config auditor (Wave B,
+    // DIA-261216-lird). Two mutually exclusive modes selected by ROLE marker:
+    // ROLE: review (two-axis code review) and ROLE: audit (independent
+    // advisory section 2.5 config audit). Permissions are deny-first least
+    // privilege: read/glob/grep/ast_grep_search only (read-only tools); no
+    // writes, no shell, no subagents, no network
+    // (webfetch/websearch/fetch-source/context7_*/gh_grep_* denied, resolving
+    // DIA-260929-yanz), and no envsitter_* surface. Model seat: step-5 +
+    // minimax-m3.1-flash fallback, distinct from coder and ai-specialist.
     "reviewer": {
       "color": "#F59E0B",
       "permissions": [
         { "action": "edit", "resource": "*", "effect": "deny" },
         { "action": "shell", "resource": "*", "effect": "deny" },
-        { "action": "subagent", "resource": "*", "effect": "deny" }
+        { "action": "subagent", "resource": "*", "effect": "deny" },
+        { "action": "ast_grep_replace", "resource": "*", "effect": "deny" },
+        { "action": "webfetch", "resource": "*", "effect": "deny" },
+        { "action": "websearch", "resource": "*", "effect": "deny" },
+        { "action": "fetch-source", "resource": "*", "effect": "deny" },
+        { "action": "context7_*", "resource": "*", "effect": "deny" },
+        { "action": "gh_grep_*", "resource": "*", "effect": "deny" },
+        { "action": "envsitter_*", "resource": "*", "effect": "deny" },
+        { "action": "read", "resource": "*", "effect": "allow" },
+        { "action": "glob", "resource": "*", "effect": "allow" },
+        { "action": "grep", "resource": "*", "effect": "allow" },
+        { "action": "ast_grep_search", "resource": "*", "effect": "allow" }
       ]
     },
     // coder deliberately has minimal permission restrictions (unlike architector/analyst/
@@ -624,48 +643,10 @@
         { "action": "shell", "resource": "*", "effect": "deny" },
         { "action": "subagent", "resource": "*", "effect": "deny" }
       ]
-    },
-    // ai-auditor — independent read-only reviewer for section 2.5 config changes
-    // (DIA-053). Pure-analyst tier: findings routed via orchestrator for
-    // persistence. Orchestrator brief SUPERSEDES design.md §2: shell FULLY
-    // denied (no curl/wget — the auditor has no network need). envsitter keys
-    // enumerate the envsitter-guard plugin's actual tool names (the brief's
-    // envsitter_read/envsitter_edit map to these individual names).
-    "ai-auditor": {
-      "description": "Independent read-only reviewer for section 2.5 config changes. Pure-analyst tier — findings routed via orchestrator for persistence.",
-      "mode": "subagent",
-      "color": "#10B981",
-      "permissions": [
-        { "action": "edit", "resource": "*", "effect": "deny" },
-        { "action": "shell", "resource": "*", "effect": "deny" },
-        { "action": "ast_grep_replace", "resource": "*", "effect": "deny" },
-        { "action": "webfetch", "resource": "*", "effect": "deny" },
-        { "action": "subagent", "resource": "*", "effect": "deny" },
-        // envsitter-guard plugin tool actions (15 registered tools). Denied on
-        // this read-only lane on purpose - including the read-ish helpers, so
-        // the auditor cannot touch dotenv files at all. The GLOBAL ruleset
-        // deliberately does not deny them (env curation is a legitimate lane
-        // capability); the restriction is per-lane.
-        { "action": "envsitter_set", "resource": "*", "effect": "deny" },
-        { "action": "envsitter_add", "resource": "*", "effect": "deny" },
-        { "action": "envsitter_delete", "resource": "*", "effect": "deny" },
-        { "action": "envsitter_unset", "resource": "*", "effect": "deny" },
-        { "action": "envsitter_annotate", "resource": "*", "effect": "deny" },
-        { "action": "envsitter_format", "resource": "*", "effect": "deny" },
-        { "action": "envsitter_reorder", "resource": "*", "effect": "deny" },
-        { "action": "envsitter_copy", "resource": "*", "effect": "deny" },
-        { "action": "envsitter_keys", "resource": "*", "effect": "deny" },
-        { "action": "envsitter_scan", "resource": "*", "effect": "deny" },
-        { "action": "envsitter_match", "resource": "*", "effect": "deny" },
-        { "action": "envsitter_match_by_key", "resource": "*", "effect": "deny" },
-        { "action": "envsitter_fingerprint", "resource": "*", "effect": "deny" },
-        { "action": "envsitter_validate", "resource": "*", "effect": "deny" },
-        { "action": "envsitter_help", "resource": "*", "effect": "deny" },
-        { "action": "read", "resource": "*", "effect": "allow" },
-        { "action": "glob", "resource": "*", "effect": "allow" },
-        { "action": "grep", "resource": "*", "effect": "allow" }
-      ]
     }
+    // Section 2.5 config/plugin audit authority lives on reviewer under
+    // ROLE: audit (DIA-261216-lird consolidation); ai-specialist remains the
+    // separate Phases 1-5 research/gate lane.
   },
 
   // ---------------------------------------------------------------------------

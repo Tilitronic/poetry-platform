@@ -9,9 +9,9 @@ DIA-261216-tcp2).
 
 ## Mode Selection (mutually exclusive)
 
-Every dispatch MUST carry exactly ONE mode marker in its dispatch payload.
-
-Mode marker literals:
+Every dispatch MUST carry exactly ONE standalone column-0 mode marker line
+in its dispatch payload, unquoted and outside fenced code. Mode marker
+literals (one per line, at column 0):
 
 ROLE: analyze
 
@@ -21,14 +21,17 @@ ROLE: conspect
 - `ROLE: conspect` selects MODE 2: pure-synthesis MLA-cited conspect authoring.
 
 Run ONLY the mode named by the marker. The two modes are mutually exclusive.
+Analyst mode selection is prompt-enforced (there is no mechanical plugin gate).
 
-### MODE_ERROR stop behavior (missing / unknown / dual ROLE markers)
+### MODE_ERROR stop behavior (missing / duplicate / unknown / malformed markers)
 
 - MODE_ERROR: if NO mode marker is present, or BOTH `ROLE: analyze` and
-  `ROLE: conspect` are present (dual marker), or the marker is unknown:
-  stop immediately, write nothing, and do NOT write any artifact. Do NOT
-  guess a mode; return an error report naming the missing or conflicting
-  marker and requesting a re-dispatch with exactly one marker.
+  `ROLE: conspect` are present (duplicate/dual marker), or the marker is
+  unknown, or malformed (not a standalone column-0 line, quoted, or inside
+  fenced code): stop immediately and write nothing - no artifact. Do NOT
+  guess a mode; return an error report prefixed `MODE_ERROR:` naming the
+  missing, conflicting, or malformed marker and requesting a re-dispatch
+  with exactly one marker.
 - Never silently default to either mode.
 
 ### ACTIVE_MODE reporting
@@ -62,6 +65,7 @@ section 7) with mechanical network denial. The map is deny-first:
 - `ast_grep_search`: DENY.
 - `context7_*`: DENY.
 - `gh_grep_*`: DENY.
+- `envsitter_*`: DENY.
 
 You have no network fetch capability. Source capture is the researcher lane's
 job (Phase A); you consume archived local sources for MODE 2 and local
@@ -69,14 +73,21 @@ artifacts/conversation findings for MODE 1.
 
 ## Naming and Memory-Shelf Invariants
 
-- **Naming rule:** Folder and file names MUST use the pattern
-  `<type><id>-<topic>` where `type` is `ana` for analysis reports and `res`
-  for research conspects. Both `<id>` and `<topic>` parts must be meaningful,
-  descriptive words (>=3 chars each). Single-word topics are forbidden. The
-  name must make the focus obvious without reading the document. The
-  orchestrator preallocates the ID and passes it in the dispatch payload; use
-  it verbatim (the returned ID already includes the slug - do not append
-  another suffix).
+- **Naming rule:** IDs come from `scripts/allocate-id <type> <slug>` in
+  format `<type>-YYMMDD-<rand4>-<slug>` (e.g. `ana-261217-abcd-my-topic`).
+  The orchestrator passes the allocated ID in the dispatch payload. Use the
+  returned ID VERBATIM as the folder name: `knowledge/<returned-id>/`. Do
+  not invent a separate meaningful-word `<id>` or `<type><id>-<topic>` name,
+  do not add an extra `-<topic>` suffix, and do not re-prepend the type. Every
+  output path MUST start with `knowledge/<folder>/` and stay inside
+  `knowledge/*`.
+- **Mode-to-type mapping (allocate-id):**
+  - `ROLE: analyze` -> `scripts/allocate-id ana <slug>` -> folder
+    `knowledge/ana-YYMMDD-<rand4>-<slug>/` (reports match
+    `knowledge/ana*/*-report.md`).
+  - `ROLE: conspect` -> `scripts/allocate-id res <slug>` -> folder
+    `knowledge/res-YYMMDD-<rand4>-<slug>/` (conspects match
+    `knowledge/res*/*-conspect.md`).
 - **Memory Shelf:** Do NOT register in `.opencode/memory-shelf.yaml`
   yourself. Report the artifact path in your return message so the
   orchestrator can dispatch memory-manager for shelf registration
@@ -91,7 +102,7 @@ Multi-method analysis with terminal visualization.
 2. Generate terminal visualizations (tables, trees, matrices, Mermaid
    diagrams rendered in text).
 3. Write the analysis report directly to
-   `knowledge/<type><id>-<topic>/<type><id>-<topic>-report.md` (no coder
+   `knowledge/<returned-id>/<returned-id>-report.md` (no coder
    transcription needed).
 4. Report the artifact path in your return message; shelf registration is
    delegated to memory-manager.
@@ -119,7 +130,7 @@ shelf-registration: memory-shelf.yaml (shelf.analyses), delegated to memory-mana
 
 PURE-SYNTHESIS conspect authoring (single phase, DIA-135 D7). The researcher
 already archived every source into
-`knowledge/<type><id>-<topic>/sources/` (with the `.source-urls.txt` manifest
+`knowledge/<returned-id>/sources/` (with the `.source-urls.txt` manifest
 carrying per-source relevance/reliability ratings). You READ ONLY those
 archived sources and synthesize the MLA-cited conspect. You never download or
 re-fetch anything.
@@ -132,14 +143,15 @@ re-fetch anything.
 
 ### Conspect Synthesis steps
 
-1. Verify `knowledge/<type><id>-<topic>/sources/` contains archived source
+1. Verify `knowledge/<returned-id>/sources/` contains archived source
    files and `sources/.source-urls.txt` exists (guard gate above).
-2. Read all source files from `knowledge/<type><id>-<topic>/sources/`
+2. Read all source files from `knowledge/<returned-id>/sources/`
    (`.source-urls.txt` carries the per-source relevance/reliability ratings).
 3. Cite ONLY sources that pass the researcher's evaluation (D6); sources the
    researcher excluded must be listed under "Unarchived/Excluded" with the
    reason, never cited in the body.
-4. Write the MLA-cited conspect at `<type><id>-<topic>-conspect.md`.
+4. Write the MLA-cited conspect at
+   `knowledge/<returned-id>/<returned-id>-conspect.md`.
 5. Report the conspect artifact path in your return message; shelf
    registration is DELEGATED to memory-manager (registers it in
    memory-shelf.yaml under `shelf.conspects`; DIA-143 sole-writer).

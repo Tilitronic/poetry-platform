@@ -13,7 +13,7 @@ and AI-agent infrastructure across the repository:
 2. **Vertical test per surface** -- run deterministic automated gates and capture
    verbatim exit codes and summary lines.
 3. **Fix** -- resolve defects via the governed workflow (`AGENTS.md` sec. 2.3-2.5:
-   spec / gate -> RED `test-author` -> GREEN `implementer` -> `reviewer` / `ai-auditor`
+   spec / gate -> RED `test-author` -> GREEN `implementer` -> `reviewer` (ROLE: review | audit)
    -> R5 fix loop -> `memory-manager`).
 4. **Re-verify until 1 clean cycle** -- repeat verification until every automated gate
    exits `0` and zero open `Blocker` / `Critical` defects remain.
