@@ -2762,3 +2762,39 @@ after scope and manifest resolved.
 - Evidence: .opencode/learnings/external-patterns/2026-12-04-opencode-232-plugin-v2-contract.md (2026-12-04; section 4 hook mapping "carries a TOP-LEVEL sessionID and input = tool args", section 7 "ADR CORRECTION NEEDED") plus the delegation-observer.ts comment block documenting the live 2.3.2 tool ids subagent/shell/patch with args at ev.input (delegation-observer.ts:312-318 id constants; :882-892 event.sessionID/event.input aliasing).
 - Placement status: the inline correction next to .sdd/dev-infra/architecture.md:167 is BLOCKED from this lane - edit on .sdd/* is denied by the memory-manager permission map (opencode.jsonc:504-509; error text: permission.rejected "Permission denied: edit"). The ADR was not renumbered or rewritten. Transcribe the correction above into the ADR 16 Layer-3 bullet when a lane with .sdd write access runs.
 - Cross-reference: .sdd/dev-infra/architecture.md ADR 16 (:167) and ADR 15 (:148), learnings file above.
+
+## ADR: Retire built-in OMO designer and distill UI craft into coder ui-craft skill (DIA-261217-2fgk Wave C)
+
+### Status
+
+Accepted - 2026-12-17
+
+### Context
+
+Wave C retires the OMO built-in designer subagent after the agent-role consolidation review. The designer lane was over-granted and duplicated UI craft guidance that belongs with the coder. Two candidate kill switches existed: deleting the designer agent block in `.opencode/opencode.jsonc` (or setting a native disabled flag) or listing designer in the OMO `disabled_agents` array.
+
+### Decision
+
+1. Add `designer` to `.opencode/oh-my-opencode-slim.jsonc` `disabled_agents` alongside `oracle`, `fixer`, `explorer`, `librarian`; keep `observer` active. The project array replaces the OMO default `["observer"]`, so never add `observer` to that array.
+2. Delete the `mimo-balanced.designer` preset, the `.opencode/opencode.jsonc` designer agent block, and its orchestrator subagent allow. Retain observer and its allow.
+3. Keep the designer row in AGENTS.md section 9 marked disabled for validate-agent-names S3 lockstep.
+4. Move UI craft guidance to `.opencode/skills/ui-craft/SKILL.md` for coder: Quasar 2 + Vue 3 design system authority, no Tailwind default, visual verification via the container `playwright cli` fallback with the DIA-260827-jtvl caveat.
+
+### Rationale (irrecoverable context)
+
+- The OMO plugin re-materializes built-in agents from `SUBAGENT_FACTORIES` on every load (filtering by `!disabled.has(name)`), so deleting the opencode.jsonc agent block alone does not retire the lane. The version-floor check also matters: the repo pins oh-my-opencode-slim@3.0.7 on OpenCode 2.3.2, while OMO 3.0.9 requires OpenCode >= 2.4.3.
+- The project `disabled_agents` array replaces, not merges with, the OMO default `["observer"]`; an empty/rewritten array can silently re-enable native agents or disable observer if added. Keeping the explicit array preserves observer runtime visibility.
+- A disabled built-in name must remain declared in AGENTS.md section 9 (S3 containment) so the agent-name lockstep validator stays valid without reintroducing the lane.
+- The skill distillation deliberately omits the retired designer prompt phrase "code perfection comes second" and its observer subagent dispatch instruction (coder is task-denied; literal agent mentions violate DIA-261006-y72h), and documents `playwright cli` because `playwright-cli` is not installed in the container (DIA-260827-jtvl).
+
+### Consequences
+
+- The designer lane is absent from `opencode debug agents`/`opencode debug config` and fails closed in the lane gate; observer remains active.
+- UI craft is single-homed in the coder ui-craft skill; any future coder UI work loads it.
+- DIA-260827-ld2l is CLOSED: memory-manager deny-first maps verified on disk under DIA-260827-ft3z D6; designer edit over-grant resolved by retirement.
+- Live TUI restart plus functional smoke remains a manual post-merge step (cannot run from inside the orchestrator session).
+
+### Metadata
+
+- Created: 2026-12-17
+- Related: DIA-261217-2fgk, DIA-260827-ld2l, DIA-260827-jtvl, DIA-260827-ft3z, DIA-261006-y72h, .opencode/skills/ui-craft/SKILL.md, .opencode/learnings/external-patterns/2026-12-17-dia261217-2fgk-retire-designer-ui-craft.md
