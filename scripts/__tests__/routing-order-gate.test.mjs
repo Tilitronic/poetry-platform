@@ -10,7 +10,7 @@
  * F3: Config-work pattern coverage. DIA-261112-exon B2 NARROWED the gate to
  * three path classes (.opencode/*.jsonc, .opencode/plugins/**,
  * .opencode/package.json); the prompt/doc trees (agents/, skills/, commands/,
- * rules/, AGENTS.md, practice-protected.md, orchestrator_append.md) are
+ * rules/, AGENTS.md, practice-protected.md, orchestrator.md) are
  * asserted NEGATIVE so the new boundary stays visible.
  * F4: Integration tests simulating full hook control flow
  * DIA-261021-cs3v: verification-only marker exempts a coder dispatch that
@@ -78,8 +78,8 @@ describe('DIA-230: Config-work path detection (F3)', () => {
   // .opencode/*.jsonc, .opencode/plugins/**, .opencode/package.json. Markdown
   // prompts and docs follow the standard coder -> reviewer route, so these
   // assertions are NEGATIVE on purpose: they document the new boundary.
-  it('does NOT detect orchestrator_append.md (prompt, standard route)', () => {
-    assert.ok(!isConfigWorkDispatch('Add orchestrator_append.md'));
+  it('does NOT detect orchestrator.md (prompt, standard route)', () => {
+    assert.ok(!isConfigWorkDispatch('Add orchestrator.md'));
   });
 
   it('does NOT detect .opencode/agents/ paths (prompt, standard route)', () => {

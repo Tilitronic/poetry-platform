@@ -78,15 +78,15 @@ check_drift() {
 # check_override_layer <omo dir> <display label>: prompt-override + knowledge
 # guards (DIA-261022-5n2v). OMO discovers overrides by exact filename under
 # this directory: a missing file silently falls back to the built-in prompt,
-# and a near-miss name (orchestrator-append.md) is never loaded at all -- so
-# both conditions must fail loud here. The relative paths in the messages
-# already name the file inside the resolved `dev` tree.
+# and a near-miss name is never loaded at all -- so both conditions must fail
+# loud here. The relative paths in the messages already name the file inside
+# the resolved `dev` tree.
 check_override_layer() {
   local omo="$1" display="$2" name base file extras=""
   # orchestrator.md is the empty-suffix prompt override the 3.0.7 loader
   # resolves from this ROOT directory (the preset subdir is only an overlay
   # that is tried first); it is a required override, not a tolerated extra.
-  local required_overrides=(architector.md coder.md coder_append.md openspec-plan.md orchestrator.md orchestrator_append.md reviewer.md)
+  local required_overrides=(architector.md coder.md openspec-plan.md orchestrator.md reviewer.md)
   # REFERENCE-ONLY.md is the deliberate vendored-snapshot marker, not a prompt
   # override; it is the only tolerated extra *.md at the directory root.
   local allowed_extra_md=(REFERENCE-ONLY.md)

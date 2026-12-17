@@ -175,8 +175,11 @@ const promptTexts =
   presetPrompts.length > 0
     ? presetPrompts
     : [readRoot('.opencode/oh-my-opencode-slim/orchestrator.md')];
-const orchAppend = readRoot('.opencode/oh-my-opencode-slim/orchestrator_append.md');
-const coderAppend = readRoot('.opencode/oh-my-opencode-slim/coder_append.md');
+// DIA-261217-1xvb: the append prompt files were folded into the base prompt
+// files (orchestrator_append.md -> orchestrator.md, coder_append.md ->
+// coder.md) and deleted, so every prompt assertion audits the merged files.
+const orchPrompt = readRoot('.opencode/oh-my-opencode-slim/orchestrator.md');
+const coderPrompt = readRoot('.opencode/oh-my-opencode-slim/coder.md');
 const agentsMd = readRoot('AGENTS.md');
 const makefile = readRoot('Makefile');
 const turbo = parseJsonc('turbo.json');
@@ -188,7 +191,7 @@ const turbo = parseJsonc('turbo.json');
 // regex spans to "yaml." (a naive /[^.]*\./ would stop inside the filename).
 const NEVER_CLAUSE = /NEVER batch:[\s\S]*?yaml\./;
 const norm = (s) => (s === null ? null : s.replace(/\s+/g, ' ').trim());
-const a1NeverClause = (orchAppend.match(NEVER_CLAUSE) || [null])[0];
+const a1NeverClause = (orchPrompt.match(NEVER_CLAUSE) || [null])[0];
 const presetNeverClauses = promptTexts.map((p) => (p.match(NEVER_CLAUSE) || [null])[0]);
 
 // Makefile test-config recipe block: from the target line up to the next
@@ -299,7 +302,7 @@ describe('S2 CONFIG DRIFT (post-DIA-172)', () => {
   });
 
   it('A1 NEVER clause byte-identical across A1 section and all prompt sources (whitespace-normalized)', () => {
-    assert.ok(a1NeverClause, 'A1 NEVER clause must exist in orchestrator_append.md');
+    assert.ok(a1NeverClause, 'A1 NEVER clause must exist in orchestrator.md');
     assert.ok(
       presetNeverClauses.length >= 1,
       'the orchestrator prompt(s) must carry a NEVER clause',
@@ -315,8 +318,29 @@ describe('S2 CONFIG DRIFT (post-DIA-172)', () => {
   });
 
   it('A6 item 6 (per-worktree review + serialized squash-merge) is present', () => {
-    assert.match(orchAppend, /parallel coders -> reviewer/);
-    assert.match(orchAppend, /squash-merges to the main branch MUST be serialized/);
+    assert.match(orchPrompt, /parallel coders -> reviewer/);
+    assert.match(orchPrompt, /squash-merges to the main branch MUST be serialized/);
+  });
+
+  it('append prompt files are absent (merged into orchestrator.md / coder.md)', () => {
+    for (const rel of [
+      '.opencode/oh-my-opencode-slim/orchestrator_append.md',
+      '.opencode/oh-my-opencode-slim/coder_append.md',
+    ]) {
+      assert.equal(
+        existsSync(join(TEST_ROOT, rel)),
+        false,
+        `${rel} must be removed after folding into the merged prompt`,
+      );
+    }
+    assert.ok(
+      existsSync(join(TEST_ROOT, '.opencode/oh-my-opencode-slim/orchestrator.md')),
+      'merged orchestrator.md must exist',
+    );
+    assert.ok(
+      existsSync(join(TEST_ROOT, '.opencode/oh-my-opencode-slim/coder.md')),
+      'merged coder.md must exist',
+    );
   });
 
   // Relocated from the retired S1 plugin-classification describe
@@ -375,59 +399,59 @@ describe('S3 NEW DIA-174 TARGETS (RED now)', () => {
     );
   });
 
-  // (b) coder_append.md S3 branch-ownership model (S3 AC 3.1 required phrases)
-  it('coder_append.md: "worktree base"', () => {
-    assert.match(coderAppend, /worktree base/);
+  // (b) coder.md S3 branch-ownership model (S3 AC 3.1 required phrases)
+  it('coder.md: "worktree base"', () => {
+    assert.match(coderPrompt, /worktree base/);
   });
-  it('coder_append.md: "sibling branches own"', () => {
-    assert.match(coderAppend, /sibling branches own/);
+  it('coder.md: "sibling branches own"', () => {
+    assert.match(coderPrompt, /sibling branches own/);
   });
-  it('coder_append.md: "edit ONLY your assigned files"', () => {
-    assert.match(coderAppend, /edit ONLY your assigned files/);
+  it('coder.md: "edit ONLY your assigned files"', () => {
+    assert.match(coderPrompt, /edit ONLY your assigned files/);
   });
-  it('coder_append.md: "disjoint file sets"', () => {
-    assert.match(coderAppend, /disjoint file sets/);
+  it('coder.md: "disjoint file sets"', () => {
+    assert.match(coderPrompt, /disjoint file sets/);
   });
-  it('coder_append.md: payloads name the owned files per slice (S3 5th phrase)', () => {
-    assert.match(coderAppend, /name the owned files/);
+  it('coder.md: payloads name the owned files per slice (S3 5th phrase)', () => {
+    assert.match(coderPrompt, /name the owned files/);
   });
 
-  // (c) orchestrator_append.md S4 rules (S4 AC 4.1)
+  // (c) orchestrator.md S4 rules (S4 AC 4.1)
   // R1: ticket-ID token in every dispatch/resume prompt
-  it('orchestrator_append.md R1: "every dispatch"', () => {
-    assert.match(orchAppend, /every dispatch/);
+  it('orchestrator.md R1: "every dispatch"', () => {
+    assert.match(orchPrompt, /every dispatch/);
   });
-  it('orchestrator_append.md R1: "every resume prompt"', () => {
-    assert.match(orchAppend, /every resume prompt/);
+  it('orchestrator.md R1: "every resume prompt"', () => {
+    assert.match(orchPrompt, /every resume prompt/);
   });
-  it('orchestrator_append.md R1: "literal ticket ID"', () => {
-    assert.match(orchAppend, /literal ticket ID/);
+  it('orchestrator.md R1: "literal ticket ID"', () => {
+    assert.match(orchPrompt, /literal ticket ID/);
   });
-  it('orchestrator_append.md R1: "DIA-063 gate"', () => {
-    assert.match(orchAppend, /DIA-063 gate/);
+  it('orchestrator.md R1: "DIA-063 gate"', () => {
+    assert.match(orchPrompt, /DIA-063 gate/);
   });
   // R2: architector design persistence before implementation
-  it('orchestrator_append.md R2: "persist the design text"', () => {
-    assert.match(orchAppend, /persist the design text/);
+  it('orchestrator.md R2: "persist the design text"', () => {
+    assert.match(orchPrompt, /persist the design text/);
   });
-  it('orchestrator_append.md R2: "DIA ticket"', () => {
-    assert.match(orchAppend, /DIA ticket/);
+  it('orchestrator.md R2: "DIA ticket"', () => {
+    assert.match(orchPrompt, /DIA ticket/);
   });
-  it('orchestrator_append.md R2: "before implementation"', () => {
-    assert.match(orchAppend, /before implementation/);
+  it('orchestrator.md R2: "before implementation"', () => {
+    assert.match(orchPrompt, /before implementation/);
   });
   // R3: merge-gate container evidence
-  it('orchestrator_append.md R3: "check-stack-ready.sh"', () => {
-    assert.match(orchAppend, /check-stack-ready\.sh/);
+  it('orchestrator.md R3: "check-stack-ready.sh"', () => {
+    assert.match(orchPrompt, /check-stack-ready\.sh/);
   });
-  it('orchestrator_append.md R3: "STACK_READY"', () => {
-    assert.match(orchAppend, /STACK_READY/);
+  it('orchestrator.md R3: "STACK_READY"', () => {
+    assert.match(orchPrompt, /STACK_READY/);
   });
-  it('orchestrator_append.md R3: "before merge dispatch"', () => {
-    assert.match(orchAppend, /before merge dispatch/);
+  it('orchestrator.md R3: "before merge dispatch"', () => {
+    assert.match(orchPrompt, /before merge dispatch/);
   });
-  it('orchestrator_append.md R3: "session log"', () => {
-    assert.match(orchAppend, /session log/);
+  it('orchestrator.md R3: "session log"', () => {
+    assert.match(orchPrompt, /session log/);
   });
 
   // (c) AGENTS.md S4 codification (S4 AC 4.2 required phrases)
@@ -1059,10 +1083,10 @@ describe('S9 DIA-261216-tcp2 agent-consolidation Wave A (analyst merge)', () => 
     );
   });
 
-  it('orchestrator_append.md: analyst dispatch template uses a valid standalone mode marker, not a pipe placeholder', () => {
-    const lines = orchAppend.split('\n');
+  it('orchestrator.md: analyst dispatch template uses a valid standalone mode marker, not a pipe placeholder', () => {
+    const lines = orchPrompt.split('\n');
     const start = lines.findIndex((line) => /#\s*analyst dispatch/i.test(line));
-    assert.ok(start >= 0, 'orchestrator_append.md must carry the analyst dispatch template');
+    assert.ok(start >= 0, 'orchestrator.md must carry the analyst dispatch template');
     let end = start + 1;
     while (end < lines.length && lines[end].trim() !== '') end += 1;
     const blockLines = lines.slice(start, end);
@@ -1148,7 +1172,6 @@ describe('S10 DIA-261216-lird agent-consolidation Wave B (ai-auditor -> reviewer
   const omoAgents = omoConfig.agents ?? {};
   const reviewerMd = readRoot('.opencode/oh-my-opencode-slim/reviewer.md');
   const orchestratorMd = readRoot('.opencode/oh-my-opencode-slim/orchestrator.md');
-  const orchestratorAppendMd = readRoot('.opencode/oh-my-opencode-slim/orchestrator_append.md');
   const registry = readRoot('knowledge/model-registry.yaml');
 
   function wildcardMatcher(pattern, value) {
@@ -1257,17 +1280,12 @@ describe('S10 DIA-261216-lird agent-consolidation Wave B (ai-auditor -> reviewer
     assert.ok(!names.includes('ai-auditor'), 'section 9 must drop the ai-auditor row');
   });
 
-  it('orchestrator prompts and delegation directory drop ai-auditor', () => {
-    for (const [label, text] of [
-      ['orchestrator.md', orchestratorMd],
-      ['orchestrator_append.md', orchestratorAppendMd],
-    ]) {
-      assert.doesNotMatch(
-        text,
-        /ai-auditor/i,
-        `${label} must not mention the retired ai-auditor lane`,
-      );
-    }
+  it('orchestrator.md and delegation directory drop ai-auditor', () => {
+    assert.doesNotMatch(
+      orchestratorMd,
+      /ai-auditor/i,
+      'orchestrator.md must not mention the retired ai-auditor lane',
+    );
     const directoryStart = orchestratorMd.indexOf('## DELEGATION DIRECTORY');
     assert.ok(directoryStart >= 0, 'orchestrator.md must carry DELEGATION DIRECTORY');
     const directory = orchestratorMd.slice(directoryStart);

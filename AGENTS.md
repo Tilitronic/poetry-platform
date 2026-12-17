@@ -47,7 +47,7 @@ Architecture → Specification → Implementation:
    When referencing DIA tickets in prose, always use `DIA-NNN 'slug'` or `DIA-YYMMDD-XXXX 'slug'` with the human-readable slug from the filename. Never use bare IDs without the slug.
 
 3. **Post-flight**: Run dev build, lint, typecheck, tests before handing off. Coder MUST include verification evidence (exit codes + summary lines) — see §2.3.1
-4. **Review**: Dispatch `reviewer` with `ROLE: review` (two-axis: Standards + Spec fidelity) - the dispatch carries exactly one `ROLE: review` marker and exactly one `FIXED_POINT` line across description + prompt combined (see orchestrator_append.md dispatch payload contract)
+4. **Review**: Dispatch `reviewer` with `ROLE: review` (two-axis: Standards + Spec fidelity) - the dispatch carries exactly one `ROLE: review` marker and exactly one `FIXED_POINT` line across description + prompt combined (see orchestrator.md dispatch payload contract)
 5. **Fix → Re-review loop** (§2.3.1): after developer disposition and coder fixes, re-dispatch `reviewer` with `ROLE: review` for targeted re-verification (max 2 cycles)
 6. **Persist**: After feature completion or ≥2 failed loops, dispatch `memory-manager` to capture ADRs, lessons, and failure patterns in `.opencode/memory/`
 
@@ -87,7 +87,7 @@ After the developer disposes review findings (accept/reject per practice-protect
 
 ### 2.5 OpenCode Configuration Changes
 
-- **Scope**: the mandatory `ai-specialist` gate covers runtime configs and plugin code only — any `.jsonc` file directly under `.opencode/` (the glob is the contract, not a filename list: a new runtime config there is gated automatically), `.opencode/plugins/**`, and `.opencode/package.json`. Markdown prompts and docs (`.opencode/agents/*.md`, `skills/**`, `commands/**`, `orchestrator_append.md`), AGENTS.md itself, and practice-protected.md follow the standard coder -> reviewer route and do NOT require a step-1 `ai-specialist` gate.
+- **Scope**: the mandatory `ai-specialist` gate covers runtime configs and plugin code only — any `.jsonc` file directly under `.opencode/` (the glob is the contract, not a filename list: a new runtime config there is gated automatically), `.opencode/plugins/**`, and `.opencode/package.json`. Markdown prompts and docs (`.opencode/agents/*.md`, `skills/**`, `commands/**`, `orchestrator.md`), AGENTS.md itself, and practice-protected.md follow the standard coder -> reviewer route and do NOT require a step-1 `ai-specialist` gate.
 - **Workflow**: routed through the AI Devtools Modernization Workflow (AGENTS.md section 2.5):
   1. **Gate** — for the gated scope above, dispatch `ai-specialist` (read-only research); the orchestrator registers its findings in `.opencode/learnings/external-patterns/`. The mechanical routing gate (`.opencode/plugins/lib/routing-gate.ts`) keys on exactly the same three path classes, so directive and gate agree.
   2. **User reviews & decides** (practice-protected — orchestrator does not silently apply).
@@ -223,7 +223,7 @@ Full setup docs: `docs/docker-dev.md`.
    prompt combined; only a `ROLE: review` dispatch carries
    exactly one `FIXED_POINT: <ref>` line (ROLE: audit skips the fixed-point
    envelope); a coder verification lane carries the verification-only marker
-   (canonical contract: orchestrator_append.md dispatch payload contract).
+   (canonical contract: orchestrator.md dispatch payload contract).
 
 ### Session handoff (manual)
 

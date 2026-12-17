@@ -559,3 +559,12 @@ Note: These are navigational facts to help future humans find the infra/test art
   lists to column 0; a later `--evidence` run therefore silently drops
   column-0 entries. Keep evidence items indented or re-check after any prettier
   pass over ticket frontmatter (2026-12-16, DIA-261126-igip).
+
+- Prompt files merged single-file (DIA-261217-1xvb, 2026-12-17):
+  `.opencode/oh-my-opencode-slim/orchestrator_append.md` is folded into
+  `orchestrator.md` and `coder_append.md` into `coder.md`; both append files
+  are deleted. OMO resolves `<agent>.md` and `<agent>_append.md` by filename,
+  so a deleted append file silently drops its rules if not folded first.
+  Deliberate out-of-scope residual: comment/doc mentions of the old append
+  filenames inside gated config/plugin files were left untouched; historical
+  CHANGELOG/knowledge references remain as history, not live contracts.

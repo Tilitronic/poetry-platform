@@ -866,3 +866,25 @@ Failed-loop lessons & preventive actions
     prompted it.
   - Cross-reference: failures.md 2026-08-13 idempotent re-dispatch pattern,
     2026-08-17 DIA-177 recon-before-re-dispatch rule.
+
+## Prompt-merge semantic regression - substring tests green while rules dropped (2026-12-17, DIA-261217-1xvb)
+
+- Failure mode: merging two runtime prompt files (orchestrator/coder plus
+  their `_append.md` files) and shortening the combined text passed all
+  substring-based drift tests, yet cycle-1 review returned FAIL because
+  operative invariants had been dropped (ticket-gate scope/exemptions/carve-out,
+  PURE-DISPATCH sole-tool-call, A2 error-path recovery, triage/full-context/
+  fresh-session details, research-pipeline pre-load/ID-stop, EBDV/quota-guard
+  detail, fast-path boundary/logging, merge-report evidence, changelog
+  exact-match form).
+- Root cause: substring assertions prove a phrase exists, not that the
+  surrounding rule is preserved; shortening prose is a semantic change that
+  no literal-needle test detects.
+- Preventive action: for any prompt merge/shorten, fold content before
+  deleting an append file (OMO resolves `<agent>_append.md` by filename), do
+  an invariant-by-invariant semantic comparison against the pre-merge files,
+  and keep the reviewer semantic-fidelity check. Also update every validator
+  that pins literal markers/paths in lockstep (drift, version-sync,
+  interview-enforcement, batch-d-infra, routing-order fixtures).
+- Cross-reference: lessons.md L20261217-1xvb-001, DIA-261217-1xvb,
+  commits eed3f719 + e2f5fd5e.
