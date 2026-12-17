@@ -267,29 +267,29 @@ The `README.md` rollup in the tickets directory is a static snapshot that can dr
 
 Canonical agent-name mapping for every agent the project declares (mention form -> internal name). This table is S1 of the 4-source agent-name lockstep contract (`scripts/validate-agent-names.sh`): the "Internal name" column must stay in equality with the `.opencode/opencode.jsonc` `agents` block keys, the `.opencode/oh-my-opencode-slim.jsonc` `agents`/preset/`disabled_agents` keys, and the `.opencode/agents/*.md` filename stems.
 
-| Mention form               | Internal name    | Lane                                                                               |
-| -------------------------- | ---------------- | ---------------------------------------------------------------------------------- |
-| at-sign + `orchestrator`   | `orchestrator`   | Orchestrator (OMO primary)                                                         |
-| at-sign + `architector`    | `architector`    | Architecture & strategy                                                            |
-| at-sign + `analyst`        | `analyst`        | Analysis and conspect authoring (ROLE: analyze / ROLE: conspect)                   |
-| at-sign + `reviewer`       | `reviewer`       | Two-mode: code review & QA (ROLE: review) / section 2.5 config audit (ROLE: audit) |
-| at-sign + `coder`          | `coder`          | Bounded implementation                                                             |
-| at-sign + `code-navigator` | `code-navigator` | Fast codebase recon                                                                |
-| at-sign + `researcher`     | `researcher`     | External research                                                                  |
-| at-sign + `openspec-plan`  | `openspec-plan`  | Spec authoring (Socratic, practice-protected)                                      |
-| at-sign + `ai-specialist`  | `ai-specialist`  | OpenCode system research & config (read-only)                                      |
-| at-sign + `designer`       | `designer`       | UI/UX design                                                                       |
-| at-sign + `observer`       | `observer`       | Visual/media analysis                                                              |
-| at-sign + `memory-manager` | `memory-manager` | Knowledge persistence                                                              |
-| at-sign + `explore`        | `explore`        | Built-in OpenCode explorer (disabled)                                              |
-| at-sign + `general`        | `general`        | Built-in OpenCode general agent (disabled)                                         |
-| at-sign + `build`          | `build`          | Built-in OpenCode builder (disabled, DIA-260831-h3i4)                              |
-| at-sign + `plan`           | `plan`           | Built-in OpenCode planner (disabled, DIA-260831-h3i4)                              |
-| at-sign + `scout`          | `scout`          | Native scout guard (disabled, DIA-260831-h3i4)                                     |
-| at-sign + `oracle`         | `oracle`         | OMO native alias (disabled)                                                        |
-| at-sign + `fixer`          | `fixer`          | OMO native alias (disabled)                                                        |
-| at-sign + `explorer`       | `explorer`       | OMO native alias (disabled)                                                        |
-| at-sign + `librarian`      | `librarian`      | OMO native alias (disabled)                                                        |
+| Mention form               | Internal name    | Lane                                                                                                    |
+| -------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------- |
+| at-sign + `orchestrator`   | `orchestrator`   | Orchestrator (OMO primary)                                                                              |
+| at-sign + `architector`    | `architector`    | Architecture & strategy                                                                                 |
+| at-sign + `analyst`        | `analyst`        | Analysis and conspect authoring (ROLE: analyze / ROLE: conspect)                                        |
+| at-sign + `reviewer`       | `reviewer`       | Two-mode: code review & QA (ROLE: review) / section 2.5 config audit (ROLE: audit)                      |
+| at-sign + `coder`          | `coder`          | Bounded implementation                                                                                  |
+| at-sign + `code-navigator` | `code-navigator` | Fast codebase recon                                                                                     |
+| at-sign + `researcher`     | `researcher`     | External research                                                                                       |
+| at-sign + `openspec-plan`  | `openspec-plan`  | Spec authoring (Socratic, practice-protected)                                                           |
+| at-sign + `ai-specialist`  | `ai-specialist`  | OpenCode system research & config (read-only)                                                           |
+| at-sign + `designer`       | `designer`       | UI/UX craft retired (Wave C; disabled in `disabled_agents`, UI craft moved to coder's `ui-craft` skill) |
+| at-sign + `observer`       | `observer`       | Visual/media analysis                                                                                   |
+| at-sign + `memory-manager` | `memory-manager` | Knowledge persistence                                                                                   |
+| at-sign + `explore`        | `explore`        | Built-in OpenCode explorer (disabled)                                                                   |
+| at-sign + `general`        | `general`        | Built-in OpenCode general agent (disabled)                                                              |
+| at-sign + `build`          | `build`          | Built-in OpenCode builder (disabled, DIA-260831-h3i4)                                                   |
+| at-sign + `plan`           | `plan`           | Built-in OpenCode planner (disabled, DIA-260831-h3i4)                                                   |
+| at-sign + `scout`          | `scout`          | Native scout guard (disabled, DIA-260831-h3i4)                                                          |
+| at-sign + `oracle`         | `oracle`         | OMO native alias (disabled)                                                                             |
+| at-sign + `fixer`          | `fixer`          | OMO native alias (disabled)                                                                             |
+| at-sign + `explorer`       | `explorer`       | OMO native alias (disabled)                                                                             |
+| at-sign + `librarian`      | `librarian`      | OMO native alias (disabled)                                                                             |
 
 Runtime mention form: an at-sign immediately followed by the internal name.
 

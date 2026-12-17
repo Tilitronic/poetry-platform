@@ -97,7 +97,7 @@ for status):
   - sec. 2.5 Phase-1 OpenCode config/plugin research -> `ai-specialist`
   - sec. 2.5 Phase-6 independent OpenCode config/plugin audit -> `reviewer` (ROLE: audit, advisory; ai-specialist stays separate)
   - durable ADRs/lessons/failures & `memory-shelf.yaml` -> `memory-manager`
-  - UI/UX -> `designer`; visual/image inspection -> `observer`
+  - UI/UX craft -> `coder` (`ui-craft` skill); visual/image inspection -> `observer`
 - **STRICT WORKFLOW**:
   - Feature & >20-line dev-infra work routes through `openspec-plan` unless
     explicitly waived by the developer (`gate_state: "waived"` + `gate_override`

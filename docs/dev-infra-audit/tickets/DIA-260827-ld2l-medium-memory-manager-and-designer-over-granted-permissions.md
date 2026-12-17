@@ -6,7 +6,7 @@ id: DIA-260827-ld2l
 title: "[MEDIUM] Memory-manager and designer over-granted permissions"
 area: opencode-config
 severity: Medium
-status: OPEN
+status: CLOSED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: ""
 gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
@@ -53,3 +53,25 @@ Fix: add explicit denies / permission block.
 ## Re-verify
 
 > To be filled at re-verify time.
+
+## UPDATE (2026-12-17, CLOSED - resolved by DIA-261217-2fgk Wave C)
+
+Both halves of this ticket are resolved on disk:
+
+- memory-manager: `.opencode/opencode.jsonc` carries a deny-first shell map
+  (global shell deny, then read-only git plus the shelf validator grants) and
+  deny-first edit scope, verified under DIA-260827-ft3z design D6. No
+  over-granted shell or edit path remains.
+- designer: retired by DIA-261217-2fgk (Wave C). The `designer` agent block
+  and orchestrator subagent allow were removed from `.opencode/opencode.jsonc`,
+  the `mimo-balanced.designer` preset was deleted,
+  `.opencode/oh-my-opencode-slim.jsonc` adds `designer` to `disabled_agents`,
+  and the lane was removed from `NO_TICKET_REQUIRED_LANES`, AGENTS.md routing
+  prose, the model registry, and active docs. UI craft moved to the coder
+  `ui-craft` skill (`.opencode/skills/ui-craft/SKILL.md`).
+
+Evidence: DIA-261217-2fgk RED suite
+`scripts/__tests__/dia261217-2fgk-retire-designer.test.mjs`, updated
+`.opencode/plugins/__tests__/dia261204-k6mf-lane-gating.test.mjs`,
+`make test-config`, `make test-shell`, and plugin `bun test` all pass in the
+Wave C implementation commit.

@@ -279,11 +279,11 @@ MD
   assert_output_contains "ok: deny-first doc contract"
   assert_output_contains "ok: all OpenCode config files are valid JSONC"
   # G3 scope on the REAL tree: every agent whose effective bash map is
-  # deny-scoped — 11 in-scope lanes (including the deny-first maps for
+  # deny-scoped — 10 in-scope lanes (including the deny-first maps for
   # memory-manager and openspec-plan; coder's bash map is unrestricted, so it
   # is out of scope). The former ai-auditor lane was folded into reviewer
-  # (DIA-261216-lird), leaving 11.
-  assert_output_contains "11 in-scope agents"
+  # (DIA-261216-lird) and designer retired (DIA-261217-2fgk), leaving 10.
+  assert_output_contains "10 in-scope agents"
   assert_output_contains "analyst"
   assert_output_not_contains "analyzer"
   assert_output_not_contains "conspecter"

@@ -13,7 +13,7 @@
   // entire V1 block regardless of key order.
   // ---------------------------------------------------------------------------
 
-  // Instructions loaded via orchestrator_append.md — no global spam.
+  // Instructions loaded via .opencode/oh-my-opencode-slim/orchestrator.md - no global spam.
 
   "instructions": [],
 
@@ -317,7 +317,6 @@
         { "action": "subagent", "resource": "architector", "effect": "allow" },
         { "action": "subagent", "resource": "analyst", "effect": "allow" },
         { "action": "subagent", "resource": "reviewer", "effect": "allow" },
-        { "action": "subagent", "resource": "designer", "effect": "allow" },
         { "action": "subagent", "resource": "code-navigator", "effect": "allow" },
         { "action": "subagent", "resource": "researcher", "effect": "allow" },
         { "action": "subagent", "resource": "observer", "effect": "allow" },
@@ -564,17 +563,6 @@
         { "action": "shell", "resource": "*", "effect": "deny" },
         { "action": "subagent", "resource": "*", "effect": "deny" },
         { "action": "webfetch", "resource": "*", "effect": "deny" }
-      ]
-    },
-    // designer - DIA-261006-ldfs closed task; DIA-260827-ft3z design D6
-    // closed the inherited shell gap (this block previously had NO permission
-    // key, so shell resolved to the global `* allow *` baseline).
-    "designer": {
-      "mode": "subagent",
-      "color": "#EC4899",
-      "permissions": [
-        { "action": "shell", "resource": "*", "effect": "deny" },
-        { "action": "subagent", "resource": "*", "effect": "deny" }
       ]
     },
     "observer": {

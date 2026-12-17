@@ -57,7 +57,7 @@ All agents fall into one of three permission tiers. New agents must declare thei
 |------|------------|----------|----------|
 | **pure-analyst** | `read_files` only | Output in conversation only | architector, ai-specialist, reviewer |
 | **artifact-producer** | Write to `knowledge/` only, no shell (researcher also writes `.opencode/oh-my-opencode-slim/knowledge/*`; shell is granted per agent, never as a tier capability) | Structured reports, conspects, analyses | analyst (ROLE: analyze / ROLE: conspect), researcher, openspec-plan |
-| **executor** | Full Write+Bash | Implementation, refactoring, scribe work | coder, designer |
+| **executor** | Full Write+Bash | Implementation, refactoring, scribe work | coder |
 
 **Rule:** If a pure-analyst agent's output needs to be persisted as a file, the
 orchestrator delegates to an executor for transcription. Pure-analysts never

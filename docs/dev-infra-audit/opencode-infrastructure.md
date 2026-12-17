@@ -28,7 +28,7 @@ flowchart TB
     BaseCfg[".opencode/opencode.jsonc\nV2 agents, ordered permissions,\nroot policies, plugins, mcp.servers, commands"]
     PresetCfg[".opencode/oh-my-opencode-slim.jsonc\nmimo-balanced preset + role blurbs"]
     Prompts[".opencode/oh-my-opencode-slim/*.md\n+ .opencode/agents/*.md + AGENTS.md"]
-    Skills[".opencode/skills/* (20 skills)"]
+    Skills[".opencode/skills/* (21 skills)"]
 
     Slim["oh-my-opencode-slim@3.0.7\n+ ponytail@5.3.3 + envsitter-guard@0.1.1"]
     DO["delegation-observer.ts\nticket, routing, bash-write, loop-stop,\nreviewer envelope & prettier hooks"]
@@ -63,7 +63,7 @@ flowchart TB
 - `.opencode/opencode.jsonc` declares native V2 `agents`, ordered `permissions`
   (`findLast` wins), and root `policies` (evaluated after agent permissions and
   saved approvals to enforce the dotenv floor).
-- `.opencode/oh-my-opencode-slim.jsonc` (`mimo-balanced`) routes all 12 active
+- `.opencode/oh-my-opencode-slim.jsonc` (`mimo-balanced`) routes all 11 active
   agents across `opencode-go/*` models.
 
 ## 2. Delegation and pre-dispatch containment
@@ -204,7 +204,7 @@ flowchart TB
 | `make test-harness`    | Runs Bun unit/integration tests under `.opencode/plugins/__tests__/`.                                                                                   |
 | `make test-infra`      | Host-side image/container smoke, Xvfb, `:9000` HTTP probe, shell + plugin harnesses, and Python tests.                                                  |
 
-## 5. Agent responsibilities (12 active lanes)
+## 5. Agent responsibilities (11 active lanes)
 
 ```mermaid
 flowchart LR
@@ -214,7 +214,6 @@ flowchart LR
   Arch["architector\n.sdd ADRs"]
   Code["coder\nRED / GREEN / verifier"]
   Review["reviewer\nROLE: review (Standards + Spec + Falsification)\nROLE: audit (sec. 2.5 advisory)"]
-  Design["designer\nUI/UX"]
   Obs["observer\nmultimodal visual"]
 
   AIS["ai-specialist\nsec. 2.5 Phase 1-5 config research"]
@@ -228,7 +227,6 @@ flowchart LR
   Orch --> Arch
   Orch --> Code
   Orch --> Review
-  Orch --> Design
   Orch --> Obs
   Orch --> AIS
   Orch --> Res

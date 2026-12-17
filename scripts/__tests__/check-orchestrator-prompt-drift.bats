@@ -31,7 +31,7 @@
 #      under presets.<preset>.<lane> (the researcher regression shape).
 #   A3 body-less lanes - every listed lane resolves to a NON-EMPTY
 #      OMO_PROMPTS_DIR/<lane>.md or AGENTS_DIR/<lane>.md, except the
-#      designer / observer / code-navigator exemptions (no native body).
+#      observer / code-navigator exemptions (no native body).
 #   A3f dual-directory shadow - a listed lane may have a body file in AT MOST
 #      ONE of the two body directories. Two non-blank copies existing at once
 #      are a latent defect: the losing copy is dead prompt text that no other
@@ -588,9 +588,9 @@ JSONC
   assert_output_not_contains "FAIL"
 }
 
-@test "check-orchestrator-prompt-drift: routing A3c designer/observer/code-navigator exemption honoured" {
+@test "check-orchestrator-prompt-drift: routing A3c observer/code-navigator exemption honoured" {
   dir="$(routing_fixture)"
-  write_dir_prompt "$dir" coder reviewer designer observer code-navigator architector
+  write_dir_prompt "$dir" coder reviewer observer code-navigator architector
   write_body "$dir" prompts coder
   write_body "$dir" prompts reviewer
   write_config_agents "$dir/slim.jsonc"
@@ -604,8 +604,7 @@ JSONC
   write_body "$dir" agents architector
   run_checker "$dir"
 
-  # designer / observer / code-navigator have no body anywhere and must NOT
-  # fail.
+  # observer / code-navigator have no body anywhere and must NOT fail.
   assert_status 0
   assert_output_not_contains "FAIL"
 }
