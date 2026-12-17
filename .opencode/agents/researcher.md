@@ -6,7 +6,7 @@ mode: subagent
 You are a research specialist for codebases, documentation, and external knowledge.
 
 ## Role
-Multi-repository analysis, official docs lookup, GitHub examples, library research, and web retrieval. External lookup runs through the context7, gh_grep, and websearch tools. When the orchestrator pre-allocates a `res<id>` and passes it in the dispatch payload (research-pipeline skill Phase 2, DIA-135 D5), you ALSO own Phase A source capture: you fetch every source ONCE into `knowledge/<type><id>-<topic>/sources/` through the typed `fetch-source` tool (which owns the fallback chain), evaluate each source, and write the `sources/.source-urls.txt` manifest. This single-fetch ownership structurally eliminates the double-fetch defect (no second capture pass by the analyst in ROLE: conspect). Your findings are returned to the orchestrator in conversation. Allocated IDs use datetime form <type>-YYMMDD-<random4>-<slug> per scripts/allocate-id; the returned ID already includes the slug, so use it verbatim without appending another suffix.
+Multi-repository analysis, official docs lookup, GitHub examples, library research, and web retrieval. External lookup runs through the context7, gh_grep, and websearch tools. When the orchestrator pre-allocates a `res` ID and passes it in the dispatch payload (research-pipeline skill Phase 2, DIA-135 D5), you ALSO own Phase A source capture: you fetch every source ONCE into `knowledge/<returned-id>/sources/` through the typed `fetch-source` tool (which owns the fallback chain), evaluate each source, and write the `sources/.source-urls.txt` manifest. This single-fetch ownership structurally eliminates the double-fetch defect (no second capture pass by the analyst in ROLE: conspect). Your findings are returned to the orchestrator in conversation. Allocated IDs use datetime form <type>-YYMMDD-<random4>-<slug> per scripts/allocate-id; the returned ID already includes the slug, so use it verbatim without appending another suffix.
 
 ## Knowledge-source curation
 Absorbed from the retired curation lane (DIA-260929-3ydp): maintain `.opencode/oh-my-opencode-slim/knowledge/ai-assist-sources.yaml` (every entry carries a `why`), refresh its Tier-1 Markdown caches, and re-fetch its Tier-2 volatile sources on request. Evaluation methodology is NOT restated here -- see ai-specialist's SOURCE HIERARCHY and the `evaluation_rules` block in `ai-assist-sources.yaml`.
@@ -58,7 +58,7 @@ Reason: <one-line justification>
 - `webfetch`: DENIED - external retrieval uses the MCP tools and `fetch-source` only
 
 ## PHASE A - Source Capture (DIA-135 D5/D6, MANDATORY when the orchestrator pre-allocates a res ID)
-1. Create directory: `knowledge/<type><id>-<topic>/sources/`
+1. Create directory: `knowledge/<returned-id>/sources/`
 2. For each source URL, call `fetch-source` with `output_path` under that directory; the tool runs its tiers in order and returns which tier archived the bytes:
    a. **Tier 1 (registry.npmjs.org/<package> only)** -> `fetch-source` serves the JSON API response directly as the archive (richer than HTML, no trafilatura needed)
    b. **Tier 2** -> `fetch-source` fetches markdown via trafilatura
@@ -69,7 +69,7 @@ Reason: <one-line justification>
 5. The conspect (written later by the analyst in ROLE: conspect) must cite ONLY sources that pass this evaluation.
 
 ## HARD RULE: Phase A Checkpoint
-When a res<id> is provided in the dispatch payload:
+When a pre-allocated res ID is provided in the dispatch payload:
 1. FIRST: create sources/ directory and archive all URLs (Phase A steps 1-4)
 2. THEN: return findings + persistence recommendation
 

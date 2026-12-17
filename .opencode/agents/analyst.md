@@ -81,6 +81,13 @@ artifacts/conversation findings for MODE 1.
   do not add an extra `-<topic>` suffix, and do not re-prepend the type. Every
   output path MUST start with `knowledge/<folder>/` and stay inside
   `knowledge/*`.
+- **Mode-to-type mapping (allocate-id):**
+  - `ROLE: analyze` -> `scripts/allocate-id ana <slug>` -> folder
+    `knowledge/ana-YYMMDD-<rand4>-<slug>/` (reports match
+    `knowledge/ana*/*-report.md`).
+  - `ROLE: conspect` -> `scripts/allocate-id res <slug>` -> folder
+    `knowledge/res-YYMMDD-<rand4>-<slug>/` (conspects match
+    `knowledge/res*/*-conspect.md`).
 - **Memory Shelf:** Do NOT register in `.opencode/memory-shelf.yaml`
   yourself. Report the artifact path in your return message so the
   orchestrator can dispatch memory-manager for shelf registration

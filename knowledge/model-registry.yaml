@@ -1,6 +1,6 @@
 # DIA-133 dispatch routing registry (ADR-DIA-133, approved 2026-08-13). Evidence: res013/016/017 (source_ref per score). No self-benchmark figures (ana014). Registry owner: ai-specialist research -> coder edit (developer decision 2026-08-13).
 # DIA-261216-lird (2026-12-16, Wave B consolidation): reviewer is the merged two-mode lane (ROLE: review | audit); active reviewer seat is opencode-go/step-5 with opencode-go/minimax-m3.1-flash fallback (no variant key). The former ai-auditor lane is folded into reviewer ROLE: audit and has no active lane seat; qwen4-max's reviewer-fallback seat is retired. ai-specialist stays on its existing seat.
-# DIA-261022-6vcz (2026-10-22): ai-auditor -> opencode-go/gemini-4-argon (ID corrected 2026-11-01 from the dead -contributor slug; waiver pending re-confirmation, DIA-260828-qtsi Muse precedent, see privacy_notes); ai-specialist -> opencode-go/mimo-v2.6-pro (Xiaomi family); reviewer variant high retained (deepseek-v4.1-flash ladder is low|high|max); opencode-go/deepseek-v4-flash purged as non-existent. Full longcat/mimo-v2.6-pro registry entries pending a pricing/benchmark gate. Historical ai-auditor claims in this file are superseded by DIA-261216-lird.
+# DIA-261022-6vcz (2026-10-22): ai-auditor -> opencode-go/gemini-4-argon (ID corrected 2026-11-01 from the dead -contributor slug; waiver pending re-confirmation, DIA-260828-qtsi Muse precedent, see privacy_notes); ai-specialist -> opencode-go/mimo-v2.6-pro (Xiaomi family); reviewer variant high note is historical/superseded by DIA-261216-lird (current reviewer seat is opencode-go/step-5 with opencode-go/minimax-m3.1-flash fallback, no variant key); opencode-go/deepseek-v4-flash purged as non-existent. Full longcat/mimo-v2.6-pro registry entries pending a pricing/benchmark gate. Historical ai-auditor and reviewer-seat claims in this file are superseded by DIA-261216-lird.
 schema_version: "1.0"
 models:
   - model_id: "deepseek-v4-flash"
@@ -234,7 +234,7 @@ models:
     source_ref: "DIA-261112-exon ai-specialist gate 2026-11-25 (live catalog, CLI 1.18.32, catalog mtime 2026-11-25; models.dev row fetched 2026-11-25)"
     lane: []  # DIA-261216-lird: reviewer seat moved to opencode-go/step-5 with opencode-go/minimax-m3.1-flash fallback (no lane seat remains here).
     fallback: ["opencode-go/qwen4-max"]
-    quota_notes: "Pricing, context window and allowance NOT recorded - no in-repo evidence (backfill tracked on DIA-261125-mu6w; do not infer). Reviewer variant high (kimi ladder low|high|max). Temperature is fixed at 1.0 upstream per models.dev while the preset declares temperature 0.1 - first reviewer dispatch on this seat completed on 2026-11-25 with no provider or HTTP error at the declared temperature 0.1; whether the runtime stripped that value or the model accepted it is not observable from the client side."
+    quota_notes: "Pricing, context window and allowance NOT recorded - no in-repo evidence (backfill tracked on DIA-261125-mu6w; do not infer). Historical reviewer seat (retired): Reviewer variant high (kimi ladder low|high|max), superseded by DIA-261216-lird (current reviewer seat is opencode-go/step-5 with opencode-go/minimax-m3.1-flash fallback). Temperature is fixed at 1.0 upstream per models.dev while the preset declares temperature 0.1 - first reviewer dispatch on this seat completed on 2026-11-25 with no provider or HTTP error at the declared temperature 0.1; whether the runtime stripped that value or the model accepted it is not observable from the client side."
     active: true
 
   - model_id: "opencode-go/qwen4-max"
@@ -325,15 +325,15 @@ models:
     active: true
 
   - model_id: "opencode-go/hy4"
-    role: "retired (was reviewer primary; DIA-261126-imm4 moved the reviewer seat to opencode-go/glm-5.3 with opencode-go/qwen4-max fallback)"
+    role: "retired (was reviewer primary; historical DIA-261126-imm4 move to opencode-go/glm-5.3 is superseded by DIA-261216-lird - current reviewer seat is opencode-go/step-5 with opencode-go/minimax-m3.1-flash fallback)"
     price_in_1m: 0.834
     price_out_1m: 2.501
     req_per_month: null
     swe_bench_verified: null
     source_ref: "models.dev api.json probe 2026-12-09 (DIA-261119-yuv6)"
-    lane: []  # DIA-261126-imm4 2026-12-16: reviewer seat moved to opencode-go/glm-5.3 - no lane users remain.
+    lane: []  # DIA-261126-imm4 2026-12-16: historical reviewer seat moved to opencode-go/glm-5.3; superseded by DIA-261216-lird (current reviewer seat is opencode-go/step-5 + minimax-m3.1-flash fallback) - no lane users remain.
     fallback: ["opencode-go/qwen4-max"]
-    quota_notes: "$0.834/$2.501 per 1M, 1,048,576 ctx, released 2026-11-04; variant high. Different family from coder (DeepSeek) - the reviewer independence invariant holds. DIA-261126-imm4: reviewer primary seat retired in favor of opencode-go/glm-5.3; entry retained for history."
+    quota_notes: "$0.834/$2.501 per 1M, 1,048,576 ctx, released 2026-11-04; variant high. Different family from coder (DeepSeek) - the reviewer independence invariant holds. DIA-261126-imm4: reviewer primary seat retired in favor of opencode-go/glm-5.3; historical only, superseded by DIA-261216-lird (current reviewer seat is opencode-go/step-5 with opencode-go/minimax-m3.1-flash fallback). Entry retained for history."
     active: false
 
   - model_id: "opencode-go/hy4-flash"

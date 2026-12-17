@@ -3846,7 +3846,7 @@ Review findings, each now backed by a test in `scripts/__tests__/scan-staged-sec
 
 ## L20261216-tcp2-001 - agent-consolidation Wave A lessons (DIA-261216-tcp2, 2026-12-16)
 
-- Copy-pasteable dispatch templates must contain at most one literal ROLE marker; use a placeholder such as ROLE: <analyze|conspect> so a verbatim copy cannot trigger a dual-mode stop contract.
+- SUPERSEDED (2026-12-17, DIA-261217-k0io): the earlier template guidance allowing a pipe placeholder for the mode marker is retired. Dispatch templates must require exactly one valid literal standalone column-0 marker (`ROLE: analyze` or `ROLE: conspect`), unquoted and outside fenced code; an ambiguous pipe placeholder must not be used.
 - Validator legacy grandfather policies must be cutoff-scoped by datetime ticket ID (at or after the cutoff, missing required marker blocks hard-fail; pre-cutoff or legacy entries warn) rather than an open-ended omission escape hatch, and wrong-marker cross-contamination must hard-fail.
 - When merging two agent lanes, sweep every artifact that describes the old lane semantics in the same change (prompts, skills, validators, plugin lane lists, model registry, docs) to avoid half-fixed contradictions.
 - Mechanical per-agent network denial in OpenCode V2 requires explicit deny rules because undeclared actions resolve to allow; wildcard MCP action denies plus empty preset MCP seats provide defense in depth.

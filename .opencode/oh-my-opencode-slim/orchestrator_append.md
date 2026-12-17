@@ -424,7 +424,7 @@ Templates (copy-pasteable, adjust <...>):
     campaign ticket DIA-<id>. Read-only research on <topic>.
     Return findings; write nothing outside knowledge/.
 
-    # analyst dispatch (always include exactly one standalone column-0 mode marker; choose analyze or conspect)
+    # analyst dispatch (always include exactly one standalone column-0 mode marker; choose exactly one: analyze or conspect)
     ROLE: analyze
     ACTIVE_MODE: analyze|conspect must be reported back.
 

@@ -1019,6 +1019,46 @@ describe('S9 DIA-261216-tcp2 agent-consolidation Wave A (analyst merge)', () => 
     );
   });
 
+  it('analyst.md and orchestrator.md pin the mode-to-type ID mapping and both path shapes', () => {
+    const analystMd = readRoot('.opencode/agents/analyst.md');
+    const orchestratorMd = readRoot('.opencode/oh-my-opencode-slim/orchestrator.md');
+    for (const [label, text] of [
+      ['analyst.md', analystMd],
+      ['orchestrator.md', orchestratorMd],
+    ]) {
+      assert.match(
+        text,
+        /ROLE:\s*analyze`?\s*->\s*`?scripts\/allocate-id ana\b/,
+        `${label} must map ROLE: analyze to scripts/allocate-id ana`,
+      );
+      assert.match(
+        text,
+        /ROLE:\s*conspect`?\s*->\s*`?scripts\/allocate-id res\b/,
+        `${label} must map ROLE: conspect to scripts/allocate-id res`,
+      );
+      assert.match(
+        text,
+        /knowledge\/ana-YYMMDD-<rand4>-<slug>\//,
+        `${label} must name the analyze folder shape knowledge/ana-YYMMDD-<rand4>-<slug>/`,
+      );
+      assert.match(
+        text,
+        /knowledge\/res-YYMMDD-<rand4>-<slug>\//,
+        `${label} must name the conspect folder shape knowledge/res-YYMMDD-<rand4>-<slug>/`,
+      );
+    }
+    assert.match(
+      analystMd,
+      /knowledge\/ana\*\/\*-report\.md/,
+      'analyst.md must cover the knowledge/ana*/*-report.md path shape',
+    );
+    assert.match(
+      analystMd,
+      /knowledge\/res\*\/\*-conspect\.md/,
+      'analyst.md must cover the knowledge/res*/*-conspect.md path shape',
+    );
+  });
+
   it('orchestrator_append.md: analyst dispatch template uses a valid standalone mode marker, not a pipe placeholder', () => {
     const lines = orchAppend.split('\n');
     const start = lines.findIndex((line) => /#\s*analyst dispatch/i.test(line));
@@ -1026,23 +1066,51 @@ describe('S9 DIA-261216-tcp2 agent-consolidation Wave A (analyst merge)', () => 
     let end = start + 1;
     while (end < lines.length && lines[end].trim() !== '') end += 1;
     const blockLines = lines.slice(start, end);
-    const blockText = blockLines.join('\n');
-    const markerLines = blockLines.filter((line) => /\bROLE:/.test(line));
+    // Normalize markdown code-block indentation before asserting exact column-0 ROLE syntax.
+    const indents = blockLines
+      .filter((line) => line.trim() !== '')
+      .map((line) => line.match(/^[ \t]*/)[0].length);
+    const commonIndent = Math.min(...indents);
+    const normalizedLines = blockLines.map((line) =>
+      line.trim() === '' ? '' : line.slice(commonIndent),
+    );
+    const blockText = normalizedLines.join('\n');
+    const markerLines = normalizedLines.filter((line) => /^ROLE:/.test(line));
     assert.equal(
       markerLines.length,
       1,
-      `analyst dispatch template must have exactly one mode marker line; found ${markerLines.length}: ${JSON.stringify(markerLines)}`,
+      `analyst dispatch template must have exactly one column-0 mode marker line; found ${markerLines.length}: ${JSON.stringify(markerLines)}`,
     );
     const markerLine = markerLines[0];
     assert.match(
       markerLine,
-      /^\s*ROLE:\s*(?:analyze|conspect)\s*$/,
-      'analyst mode marker line must be a valid standalone ROLE: analyze or ROLE: conspect line',
+      /^ROLE:\s*(?:analyze|conspect)\s*$/,
+      'analyst mode marker line must be a valid standalone column-0 ROLE: analyze or ROLE: conspect line',
+    );
+    assert.doesNotMatch(
+      blockText,
+      /^[ \t]+ROLE:/m,
+      'analyst dispatch template must not indent the mode marker off column 0 after normalization',
     );
     assert.doesNotMatch(
       blockText,
       /\bROLE:\s*[<(]\s*(?:analyze\s*\|\s*conspect|conspect\s*\|\s*analyze)\s*[)>]/,
       'analyst dispatch template must not use an ambiguous pipe placeholder',
+    );
+    assert.match(
+      blockText,
+      /\banalyze\b/i,
+      'analyst dispatch template must name the analyze choice',
+    );
+    assert.match(
+      blockText,
+      /\bconspect\b/i,
+      'analyst dispatch template must name the conspect choice',
+    );
+    assert.match(
+      blockText,
+      /\b(?:choose|pick|select)\s+(?:exactly\s+)?one\b/i,
+      'analyst dispatch template must state an explicit single-choice mode rule',
     );
     assert.match(
       blockText,
