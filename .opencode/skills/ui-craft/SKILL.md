@@ -1,6 +1,6 @@
 ---
 name: ui-craft
-description: Use when a coder implements or reviews UI with intentional visual craft — design tokens, components, typography, color, spacing, responsive layout, accessibility, and restrained motion — while respecting the repo design system.
+description: Use when a coder implements or reviews UI with intentional visual craft - design tokens, components, typography, color, spacing, responsive layout, accessibility, and restrained motion - while respecting the repo design system.
 compatibility: opencode
 metadata:
   audience: coder
@@ -13,8 +13,10 @@ design system authoritative.
 
 ## Respect the existing design system first
 
-- Reuse the repo's design tokens, theme variables, shared components, and
-  layout primitives instead of inventing parallel styles or one-off colors.
+- Lead with the repository's actual design system. This monorepo's UI is
+  Quasar 2 + Vue 3 (see `apps/author-studio/AGENTS.md`), so reuse existing
+  Quasar components, design tokens, theme variables, and project styles
+  before introducing anything new.
 - Match the established visual language around the change; a new convention
   needs a clear reason and must not break the project's tokens or components.
 - Prefer existing utilities and components over new wrappers. Add tokens or
@@ -28,8 +30,10 @@ design system authoritative.
   and interactive states; never rely on color alone to carry meaning.
 - **Spacing**: use the spacing scale consistently for padding, margin, and
   gaps; align elements to a shared rhythm and avoid arbitrary values.
-- **Layout**: prefer Tailwind utility-first classes (or the repo's styling
-  convention) composed in the component; avoid deep custom CSS cascades.
+- **Layout**: prefer the repo's existing styling convention (Quasar
+  components, tokens, and scoped styles in this monorepo). Tailwind
+  utility-first classes are only an explicit exception for repos that already
+  use Tailwind; do not introduce Tailwind by default.
 - **Components**: keep states complete (default, hover, focus, active,
   disabled, loading, empty, error) and reuse shared components where they fit.
 - **Responsive**: verify narrow and wide viewports, wrapping, overflow, and
@@ -50,3 +54,17 @@ Use the project's `playwright-browser` skill for browser-driven screenshots
 and interaction checks at desktop and mobile widths; check console errors,
 focus order, and layout overflow. Treat screenshots as evidence and fix
 visible defects rather than relying on markup alone.
+
+Container fallback (DIA-260827-jtvl caveat): the `playwright-browser` skill's
+`playwright-cli` recipes assume a binary that is not installed in this
+container. Use the provisioned Playwright CLI path instead:
+
+```bash
+playwright cli --help
+playwright cli open http://localhost:9000
+playwright cli snapshot
+```
+
+Do not rely on `playwright-cli` or `npx @playwright/cli`; both fail in this
+container. Record the fallback command and any current limitation in your
+verification report so the open DIA-260827-jtvl contract gap stays visible.

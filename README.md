@@ -30,9 +30,9 @@ Unconstrained AI coding assistants drift from architecture, bypass tests, leak s
 
 ---
 
-## Multi-Agent Fleet (`orchestrator` + 13 Specialized Subagents)
+## Multi-Agent Fleet (`orchestrator` + 10 Specialized Subagents)
 
-The default session starts in **`orchestrator`** mode — a strictly delegation-only coordinator (`shell` and source-tree reads are mechanically denied). All engineering work is routed across **13 specialized subagents** with least-privilege V2 permissions and cross-family model routing:
+The default session starts in **`orchestrator`** mode - a strictly delegation-only coordinator (`shell` and source-tree reads are mechanically denied). All engineering work is routed across **10 specialized subagents** with least-privilege V2 permissions and cross-family model routing:
 
 ```mermaid
 flowchart LR
@@ -46,7 +46,7 @@ flowchart LR
   subgraph Build["2. Isolated TDD & Cross-Family Review"]
     Coder["coder\n(separate RED / GREEN / verifier)"]
     Rev["reviewer\n(Standards + Spec + Falsification)"]
-    Des["designer / observer\n(UI & multimodal checks)"]
+    Obs["observer\n(multimodal visual checks)"]
   end
 
   subgraph Knowledge["3. Air-Gapped Research & Memory"]

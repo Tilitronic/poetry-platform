@@ -213,6 +213,24 @@ describe('DIA-261217-2fgk Wave C: designer mechanically disabled', () => {
     assert.ok(!allowFor('designer'), 'orchestrator must have no subagent allow for designer');
     assert.ok(allowFor('observer'), 'orchestrator must retain the subagent allow for observer');
   });
+
+  it('no designer agent definition file or slim top-level agents.designer entry exists', () => {
+    assert.equal(
+      existsSync(join(TEST_ROOT, '.opencode/agents/designer.md')),
+      false,
+      '.opencode/agents/designer.md must not exist after designer retirement',
+    );
+    const slimAgents = omoConfig.agents;
+    assert.ok(slimAgents && typeof slimAgents === 'object', 'missing slim agents block');
+    assert.ok(
+      !Object.prototype.hasOwnProperty.call(slimAgents, 'designer'),
+      'slim config top-level agents.designer must not exist',
+    );
+    assert.ok(
+      Object.prototype.hasOwnProperty.call(preset, 'observer'),
+      'observer must remain active after designer retirement',
+    );
+  });
 });
 
 describe('DIA-261217-2fgk Wave C: fleet lockstep (10 subagents)', () => {

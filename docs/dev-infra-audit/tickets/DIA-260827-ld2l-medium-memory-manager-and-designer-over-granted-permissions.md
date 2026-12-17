@@ -17,7 +17,7 @@ discovered: 2026-08-27
 source: inventory
 date: 2026-08-27
 created: 2026-08-27
-updated: 2026-08-27
+updated: 2026-12-17
 
 # --- Session Attribution (v2 schema, optional) ---
 
@@ -70,8 +70,20 @@ Both halves of this ticket are resolved on disk:
   prose, the model registry, and active docs. UI craft moved to the coder
   `ui-craft` skill (`.opencode/skills/ui-craft/SKILL.md`).
 
-Evidence: DIA-261217-2fgk RED suite
-`scripts/__tests__/dia261217-2fgk-retire-designer.test.mjs`, updated
-`.opencode/plugins/__tests__/dia261204-k6mf-lane-gating.test.mjs`,
-`make test-config`, `make test-shell`, and plugin `bun test` all pass in the
-Wave C implementation commit.
+Evidence (captured 2026-12-17; all gates exit 0):
+
+- `node scripts/__tests__/dia261217-2fgk-retire-designer.test.mjs` -> exit 0
+  -> tests 16, pass 16, fail 0.
+- `make test-config` -> exit 0 -> deny-first doc contract 10 in-scope agents;
+  config gate clean.
+- `bun test` root -> exit 0 -> 285 pass, 0 fail, 14230 expect calls, 12 files.
+- `cd .opencode/plugins/__tests__ && bun test` -> exit 0 -> 276 pass, 0 fail,
+  580 expect calls, 18 files.
+- `make test-shell` -> exit 0 -> 804 ok, 0 not ok.
+- `bash scripts/check-stack-ready.sh` -> exit 0 -> STACK_READY.
+- `opencode debug agents` -> exit 0 -> 14 entries; designer absent; observer
+  present (mode subagent, model qwen3.8-flash, color #A855F7).
+- `opencode debug config` -> exit 0 -> effective agents block 16 keys;
+  designer absent; observer present with 3 permission rules.
+- `.opencode/plugins/__tests__/dia261204-k6mf-lane-gating.test.mjs` passes in
+  the plugin suite (retired designer lane fails closed).
