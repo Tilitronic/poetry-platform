@@ -6,7 +6,7 @@ id: DIA-261217-2fgk
 title: "Retire designer subagent and distill UI craft into coder skill (Wave C)"
 area: opencode-config
 severity: Medium
-status: OPEN
+status: CLOSED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: ""
 gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
@@ -30,7 +30,7 @@ attempts: 0
 lease_expires_at: "" # ISO-8601; set on DISPATCHED, cleared on COMPLETE
 files_touched: [".opencode/oh-my-opencode-slim.jsonc", ".opencode/opencode.jsonc", ".opencode/plugins/lib/routing-gate.ts", ".opencode/plugins/delegation-observer.ts", ".opencode/scripts/lib/jsonc-parse.js", ".opencode/oh-my-opencode-slim/orchestrator.md", ".opencode/oh-my-opencode-slim/knowledge/ai-assist-sources.yaml", ".opencode/skills/ui-craft/SKILL.md", ".opencode/skills/README.md", ".opencode/practice-protected.md", "AGENTS.md", "knowledge/model-registry.yaml", "scripts/check-orchestrator-prompt-drift.sh", "scripts/__tests__/check-orchestrator-prompt-drift.bats", "scripts/__tests__/test-config-wiring.bats", "scripts/__tests__/dia261217-2fgk-retire-designer.test.mjs", "Makefile", "README.md", "docs/onboarding.md", "docs/dev-infra-audit/NEXT-RUN.md", "docs/dev-infra-audit/opencode-infrastructure.md", "docs/dev-infra-audit/tickets/DIA-260827-ld2l-medium-memory-manager-and-designer-over-granted-permissions.md", ".opencode/learnings/external-patterns/2026-12-17-dia261217-2fgk-retire-designer-ui-craft.md", ".opencode/CHANGELOG.yaml"]
 artifacts: [".opencode/learnings/external-patterns/2026-12-17-dia261217-2fgk-retire-designer-ui-craft.md", ".opencode/skills/ui-craft/SKILL.md", "scripts/__tests__/dia261217-2fgk-retire-designer.test.mjs", ".opencode/plugins/__tests__/dia261204-k6mf-lane-gating.test.mjs", ".opencode/CHANGELOG.yaml"]
-evidence: ["RED commit 0f807e3101ec7774fcedb1a245c7455e4311dfe2", "GREEN commit f55dac5f444c7fb54308a5659a200a724faaaca8", "fix commit 34c38bf781492de9685dae8fc156728588d5ce76", "opencode debug agents: 14 entries, designer absent, observer present", "opencode debug config: 16 effective agents, designer absent, observer present"]
+evidence: ["RED commit 0f807e3101ec7774fcedb1a245c7455e4311dfe2", "GREEN commit f55dac5f444c7fb54308a5659a200a724faaaca8", "fix commit 34c38bf781492de9685dae8fc156728588d5ce76", "audit metadata commit bea859cd64657ac055102eaa69e6776f3c19e637", "memory commit 09f1fc114f8b300c70f99b43ceb5e079a1167181", "branch refactor/retire-designer-ui-skill", "opencode debug agents: 14 entries, designer absent, observer present", "opencode debug config: 16 effective agents, designer absent, observer present"]
 
 ---
 
@@ -171,8 +171,8 @@ Variant A (implemented in GREEN commit f55dac5f and this review fix-loop).
 - [x] DIA-260827-ld2l status CLOSED with update evidence; tickets rollup
       accurate; changelog entry DIA-261217-2fgk rendered and schema-valid.
 - [x] Gate evidence captured after fixes; see Verification evidence below.
-- [ ] Independent reviewer re-review at the fix commit; campaign ticket closes
-      only after that gate.
+- [x] Re-audit cycle 2/2 fixes applied; independent reviewer re-review satisfied
+      the closure gate (AUDIT-5 and AUDIT-9 fixed, AUDIT-13 manual post-merge).
 
 ## Fix
 
@@ -195,6 +195,8 @@ Implemented on branch `refactor/retire-designer-ui-skill`:
   observer stays active, cleans observer quota rationale in the model registry,
   updates DIA-260827-ld2l `updated:` and closure evidence, and replaces the
   changelog `verification: manual` field with captured gate evidence.
+- Memory persistence commit `09f1fc11` records the Wave C ADR, repo facts,
+  lessons L20261217-2fgk-001, and memory-shelf entry.
 - Existing command: `scripts/__tests__/batch-d-infra.test.mjs` was left
   unchanged because it intentionally asserts the deleted append prompt paths
   are absent; the acceptance test and plugin lane-gating semantics were not
@@ -228,11 +230,61 @@ researcher, reviewer, scout`); `designer` absent; `observer` present with 3
 - `bash scripts/tickets rollup --check` -> exit 0 -> counts match, README
   index order ok.
 
+## Final verification (2026-12-17, pre-closure HEAD 09f1fc114f8b300c70f99b43ceb5e079a1167181)
+
+Branch: `refactor/retire-designer-ui-skill`.
+
+Commit chain on the branch:
+
+- `0f807e3101ec7774fcedb1a245c7455e4311dfe2` RED test commit
+- `f55dac5f444c7fb54308a5659a200a724faaaca8` GREEN implementation commit
+- `34c38bf781492de9685dae8fc156728588d5ce76` review fix-loop commit
+- `bea859cd64657ac055102eaa69e6776f3c19e637` audit metadata/README fix commit
+- `09f1fc114f8b300c70f99b43ceb5e079a1167181` memory persistence commit
+- closure commit: this ticket-closure commit on the same branch
+
+Full gate evidence captured on pre-closure HEAD (all exit codes from the
+shell):
+
+- `make test-config` -> exit 0 -> config gate clean; deny-first doc contract
+  (10 in-scope agents: orchestrator, architector, analyst, reviewer,
+  code-navigator, researcher, observer, memory-manager, openspec-plan,
+  ai-specialist, no flat-allow claims); acceptance suite 16 pass, 0 fail.
+- `make test-shell` -> exit 0 -> 804 ok, 0 not ok; last test T36 worktrees
+  cleanup exit 0.
+- `bun test` root -> exit 0 -> 285 pass, 0 fail, 14230 expect() calls, 12
+  files.
+- `cd .opencode/plugins/__tests__ && bun test` -> exit 0 -> 276 pass, 0 fail,
+  580 expect() calls, 18 files.
+- `pnpm typecheck --force` -> exit 0 -> Tasks: 6 successful, 6 total (Cached:
+  0 cached, 6 total).
+- `pnpm verify:format` run 1 -> exit 0 -> All matched files use Prettier code
+  style!.
+- `pnpm verify:format` run 2 -> exit 0 -> All matched files use Prettier code
+  style!.
+- `openspec validate --all --strict` -> exit 0 -> Totals: 60 passed, 0 failed
+  (60 items).
+- `bash scripts/check-stack-ready.sh` -> exit 0 -> STACK_READY.
+- `bash scripts/validate-memory-shelf.sh` -> exit 0 -> 1 passed, 0 failed.
+- `bash scripts/validate-changelog.sh` -> exit 0 -> 1 passed, 0 failed.
+- `scripts/tickets rollup --check` -> exit 0 -> counts already match; README
+  index rows in DIA ascending order.
+- `opencode debug agents` -> exit 0 -> 14 entries (ai-specialist, analyst,
+  architector, code-navigator, coder, compaction, memory-manager, observer,
+  openspec-plan, orchestrator, researcher, reviewer, summary, title);
+  designer absent; observer present (model qwen3.8-flash, system length 1595).
+- `opencode debug config` -> exit 0 -> effective agents block has 16 keys;
+  designer absent; observer present with 3 permission rules.
+
+Manual post-merge note: live TUI restart plus functional smoke test remains a
+manual post-merge step per the developer guardrail; the live session was not
+restarted or killed. The `opencode debug agents` / `opencode debug config`
+evidence above comes from an independent CLI invocation.
+
 ## Re-verify
 
-> Re-review cycle 2/2 at the fix commit; ticket remains OPEN pending that gate.
-> Live TUI restart and a functional smoke test after merge are a manual
-> post-merge step per the developer guardrail (AUDIT-13 rejected); the current
-> live session was not restarted or killed, and the `opencode debug agents` /
-> `opencode debug config` CLI evidence above came from an independent CLI
-> invocation.
+> Re-audit cycle 2/2 fixes applied at `bea859cd64657ac055102eaa69e6776f3c19e637`;
+> final gates green on `09f1fc114f8b300c70f99b43ceb5e079a1167181`; ticket
+> CLOSED after the closure pass. Live TUI restart and functional smoke test
+> after merge are a manual post-merge step per the developer guardrail
+> (AUDIT-13 rejected); the current live session was not restarted or killed.
