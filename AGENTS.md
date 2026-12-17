@@ -94,7 +94,7 @@ After the developer disposes review findings (accept/reject per practice-protect
   3. **Design** — if non-trivial, `architector`; every decision traces to a best-practice rule.
   4. **Implement** — `coder` applies approved design.
   5. **Validate** — config validation (`make test-config`), schema/JSONC validity, restart OpenCode + functional smoke test. The config gate now includes the plugin-surface typecheck (already a prerequisite), so no separate command is needed.
-  6. **Independent review** — dispatch `reviewer` with `ROLE: audit` to review the implemented change against best practices + AIHero patterns (repo-truth only; advisory, never binding). `ai-specialist` retains Phases 1-5 research/gate authority and stays separate from the audit role.
+  6. **Independent review** — dispatch `reviewer` with `ROLE: audit` to review the implemented change against best practices + repo-truth only (advisory, never binding). `ai-specialist` retains Phases 1-5 research/gate authority and stays separate from the audit role.
   7. **Register** — append the changelog entry to `.opencode/CHANGELOG.yaml`
      (the YAML ledger is the source of truth; `.opencode/CHANGELOG.md` is the
      derived view). One-call path: `scripts/changelog-add --ticket DIA-NNN --summary "..." [--scope s] [--area a] [--files f1,f2]`

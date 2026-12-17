@@ -347,10 +347,12 @@ gates hard-throw on, and the orchestrator discipline that avoids the throws.
   not count. Zero, duplicate, or unknown standalone markers throw
   `REVIEWER MODE: MODE_ERROR:` before any envelope work. `ROLE: audit` skips
   the fixed-point envelope entirely (a FIXED_POINT in audit mode is inert).
-- Reviewer envelope (`ROLE: review` only): exactly one standalone column-0
-  `FIXED_POINT: <ref>` line across description + prompt combined (zero,
-  two-or-more, or a malformed column-0 line throw - so a marker written in
-  both fields throws); the base ref must resolve in the
+- Reviewer envelope (`ROLE: review` only): exactly one standalone bare
+  column-0 `FIXED_POINT: <ref>` line across description + prompt combined.
+  Any malformed column-0 FIXED_POINT line throws (even if a valid standalone
+  marker is also present), and zero or two-or-more standalone markers throw
+  (so a marker written in both fields throws). Inline, indented, quoted, or
+  fenced FIXED_POINT mentions are inert. The base ref must resolve in the
   lane worktree; HEAD must resolve; a merge-base must exist; the diff/log
   capture must succeed and the resolved range must be non-empty; zero
   column-0 IMMUTABLE_GIT_ENVELOPE fence openers (triple-backtick form) in
@@ -378,12 +380,12 @@ gates hard-throw on, and the orchestrator discipline that avoids the throws.
   PROMPT (`ROLE: review` or `ROLE: audit`; no indentation, quotes, or fencing)
   so description + prompt combined carry exactly one. For `ROLE: review` also
   put `FIXED_POINT: <ref>` on its own
-  column-0 line in the PROMPT, exactly once, bare ref with no backticks,
-  quotes, or trailing punctuation (inline or fenced markers are ignored; a
-  malformed column-0 line throws a malformed-FIXED_POINT error instead of
-  being absorbed into the ref). Re-review reuses cycle 1's base ref (no code
-  checks this - discipline). `ROLE: audit` needs no FIXED_POINT and receives
-  no envelope.
+  bare column-0 line in the PROMPT, exactly once, no backticks, quotes,
+  trailing punctuation, or spaces in the ref (inline, indented, or fenced
+  mentions are inert; any malformed column-0 FIXED_POINT line throws a
+  malformed-FIXED_POINT error, even alongside a valid standalone marker).
+  Re-review reuses cycle 1's base ref (no code checks this - discipline).
+  `ROLE: audit` needs no FIXED_POINT and receives no envelope.
 - **Envelope provenance.** Your dispatch payload carries ZERO envelope text.
   The pre-spawn hook appends the envelope to the CHILD prompt after the marker
   resolves; because the hook mutates the task args in place, the injected

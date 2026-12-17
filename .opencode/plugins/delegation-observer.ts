@@ -399,8 +399,9 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
                 "Action: include exactly one standalone column-0 " +
                 "'FIXED_POINT: <base-ref>' line (branch, tag, or commit OID; " +
                 "no backticks, quotes, or trailing punctuation) in the " +
-                "reviewer dispatch so the range can be pinned before review " +
-                "starts."
+                "reviewer dispatch; any malformed column-0 FIXED_POINT line " +
+                "is rejected. The range is pinned from this marker before " +
+                "review starts."
             )
           }
           // DIA-261023-d6b9 Variant A: zero authored envelope blocks. Counted
@@ -414,14 +415,14 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
               `authored reviewer dispatch contains ${authoredEnvelope.count} hand-written IMMUTABLE_GIT_ENVELOPE fence block(s). Action: the payload must carry zero envelope text - author only the single bare 'FIXED_POINT: <base-ref>' marker line; the hook supplies the envelope`
             )
           }
+          if (malformedFixedPoint) {
+            failEnvelope(
+              "malformed FIXED_POINT line; author a standalone column-0 " +
+                "'FIXED_POINT: <bare-ref>' line with no backticks, quotes, " +
+                "or trailing punctuation"
+            )
+          }
           if (fixedPoints.length === 0) {
-            if (malformedFixedPoint) {
-              failEnvelope(
-                "malformed FIXED_POINT line; author a standalone column-0 " +
-                  "'FIXED_POINT: <bare-ref>' line with no backticks, quotes, " +
-                  "or trailing punctuation"
-              )
-            }
             failEnvelope("reviewer dispatch has no standalone FIXED_POINT marker line")
           }
           if (fixedPoints.length > 1) {

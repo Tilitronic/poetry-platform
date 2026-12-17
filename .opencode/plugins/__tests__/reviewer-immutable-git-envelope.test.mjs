@@ -1193,13 +1193,16 @@ test("k0io strict FIXED_POINT: prose mention is inert beside one real standalone
   expect(taskArgs.prompt).toContain(`base_oid: ${baseOid}`)
 })
 
-test("k0io strict FIXED_POINT: malformed backticked and punctuated refs hard-block as malformed", async () => {
+test("k0io strict FIXED_POINT: malformed refs and empty values hard-block as malformed", async () => {
   const { directory, baseOid } = initTwoCommitRepo()
   writeOpenTicket(directory, TICKET_ID)
   const harness = await createHarness(directory)
   const malformedMarkers = [
     `FIXED_POINT: \`${baseOid}\``,
+    `FIXED_POINT: "${baseOid}"`,
     `FIXED_POINT: ${baseOid},`,
+    "FIXED_POINT:",
+    "FIXED_POINT:   ",
   ]
 
   for (const marker of malformedMarkers) {
@@ -1225,6 +1228,120 @@ test("k0io strict FIXED_POINT: malformed backticked and punctuated refs hard-blo
     expect(error.message).toContain("standalone column-0")
     expect(taskArgs.prompt).toBe(originalPrompt)
   }
+})
+
+test("k0io strict FIXED_POINT: indented marker is inert (alone yields no-standalone error)", async () => {
+  const { directory, baseOid } = initTwoCommitRepo()
+  writeOpenTicket(directory, TICKET_ID)
+  const harness = await createHarness(directory)
+  const { sessionID, callID } = freshSession()
+  const originalPrompt = `ROLE: review\nReview the delta.\n  FIXED_POINT: ${baseOid}`
+  const taskArgs = {
+    agent: "reviewer",
+    description: "reviewer delta check",
+    prompt: originalPrompt,
+    ticket_id: TICKET_ID,
+  }
+
+  const { error } = await runTaskDispatch(
+    harness,
+    taskArgs,
+    sessionID,
+    callID
+  )
+
+  expect(error).not.toBeNull()
+  expect(error.message).toContain("REVIEWER ENVELOPE:")
+  expect(error.message).toContain("no standalone FIXED_POINT")
+  expect(error.message).not.toContain("malformed FIXED_POINT")
+  expect(taskArgs.prompt).toBe(originalPrompt)
+})
+
+test("k0io strict FIXED_POINT: tilde-fenced example is inert", async () => {
+  const { directory, baseOid, headOid } = initTwoCommitRepo()
+  writeOpenTicket(directory, TICKET_ID)
+  const harness = await createHarness(directory)
+
+  const fencedOnly = [
+    "ROLE: review",
+    "Review the delta.",
+    "~~~",
+    `FIXED_POINT: ${baseOid}`,
+    "~~~",
+  ].join("\n")
+  const fencedOnlyArgs = {
+    agent: "reviewer",
+    description: "reviewer delta check",
+    prompt: fencedOnly,
+    ticket_id: TICKET_ID,
+  }
+  const onlySession = freshSession()
+  const only = await runTaskDispatch(
+    harness,
+    fencedOnlyArgs,
+    onlySession.sessionID,
+    onlySession.callID
+  )
+  expect(only.error).not.toBeNull()
+  expect(only.error.message).toContain("no standalone FIXED_POINT")
+  expect(fencedOnlyArgs.prompt).toBe(fencedOnly)
+
+  const withReal = [
+    "ROLE: review",
+    "Review the delta.",
+    "~~~",
+    `FIXED_POINT: ${headOid}`,
+    "~~~",
+    `FIXED_POINT: ${baseOid}`,
+  ].join("\n")
+  const withRealArgs = {
+    agent: "reviewer",
+    description: "reviewer delta check",
+    prompt: withReal,
+    ticket_id: TICKET_ID,
+  }
+  const realSession = freshSession()
+  const real = await runTaskDispatch(
+    harness,
+    withRealArgs,
+    realSession.sessionID,
+    realSession.callID
+  )
+  expect(real.error).toBeNull()
+  expect(withRealArgs.prompt).toContain("```IMMUTABLE_GIT_ENVELOPE")
+  expect(withRealArgs.prompt).toContain(`base_oid: ${baseOid}`)
+})
+
+test("k0io strict FIXED_POINT: malformed column-0 line beside one valid standalone marker throws malformed", async () => {
+  const { directory, baseOid, headOid } = initTwoCommitRepo()
+  writeOpenTicket(directory, TICKET_ID)
+  const harness = await createHarness(directory)
+  const { sessionID, callID } = freshSession()
+  const originalPrompt = [
+    "ROLE: review",
+    "Review the delta.",
+    `FIXED_POINT: ${baseOid}`,
+    `FIXED_POINT: ${headOid},`,
+  ].join("\n")
+  const taskArgs = {
+    agent: "reviewer",
+    description: "reviewer delta check",
+    prompt: originalPrompt,
+    ticket_id: TICKET_ID,
+  }
+
+  const { error } = await runTaskDispatch(
+    harness,
+    taskArgs,
+    sessionID,
+    callID
+  )
+
+  expect(error).not.toBeNull()
+  expect(error.message).toContain("REVIEWER ENVELOPE:")
+  expect(error.message).toContain("malformed FIXED_POINT line")
+  expect(error.message).toContain("standalone column-0")
+  expect(taskArgs.prompt).toBe(originalPrompt)
 })
 
 test("k0io strict FIXED_POINT: duplicate standalone markers across description + prompt keep duplicate error", async () => {
