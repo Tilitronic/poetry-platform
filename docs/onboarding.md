@@ -48,7 +48,7 @@ make dev                        # starts author-studio on http://localhost:9000
 make opencode
 ```
 
-**OpenCode (`v2.3.2`)** starts in **`orchestrator`** mode -- the primary coordinator that dispatches specialized subagents and never edits production code itself. Press **Ctrl+K** (or `/` slash commands) for custom commands.
+**OpenCode (`v2.6.1`)** starts in **`orchestrator`** mode -- the primary coordinator that dispatches specialized subagents and never edits production code itself. Press **Ctrl+K** (or `/` slash commands) for custom commands.
 
 ---
 
@@ -219,7 +219,7 @@ poetry-platform/
 |-- AGENTS.md                       AI rules, workflows (sec. 2), agent lockstep table (sec. 9)
 |-- CONTEXT.md                      Domain glossary
 |-- architecture.md                 System design authority
-|-- Dockerfile.dev                  Dev workstation image (OpenCode 2.3.2, OMO 3.0.7)
+|-- Dockerfile.dev                  Dev workstation image (OpenCode 2.6.1, OMO 3.0.9)
 |-- docker-compose.yml              Canonical dev + postgres services (+ overlays)
 |-- Makefile                        Container lifecycle and verification gate targets
 |-- turbo.json                      Monorepo build pipeline
@@ -237,7 +237,7 @@ poetry-platform/
 |-- .opencode/
 |   |-- opencode.jsonc              Native V2 agents, permissions, policies, plugins, MCP, commands
 |   |-- oh-my-opencode-slim.jsonc   Active mimo-balanced preset routing & role blurbs
-|   |-- package.json                Plugin SDK dependencies (@opencode/plugin 2.3.2)
+|   |-- package.json                Plugin SDK dependencies (@opencode/plugin 2.6.1)
 |   |-- plugins/                    V2 plugins (delegation-observer, watchdog, fetch-source)
 |   |-- oh-my-opencode-slim/        Per-agent prompt overrides (orchestrator.md, coder.md, ...)
 |   |-- agents/                     Agent contract docs (analyst, ai-specialist, memory-manager, researcher)

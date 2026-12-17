@@ -167,7 +167,7 @@ echo "-> verifying trafilatura (DIA-067: source-capture for analyst conspect)...
 # matches the pinned ARG. Follows the openspec version probe pattern (lines
 # 118-128): `compose exec -T dev <tool> --version` + version-string
 # assertion + `echo "ok: <tool> ${ver}"`.
-traf_ver="$(bash "$ENGINE_ADAPTER" compose exec -T dev trafilatura --version 2>&1)"
+traf_ver="$(bash "$ENGINE_ADAPTER" compose exec -T --user dev dev trafilatura --version 2>&1)"
 if [[ "$traf_ver" != *"2.4.0"* ]]; then
   echo "error: trafilatura --version is '$traf_ver', expected 2.4.0" >&2
   exit 1

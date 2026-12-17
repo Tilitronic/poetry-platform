@@ -79,7 +79,7 @@ restart wrapper would become useful and should be revisited then.
 
 Bun is pinned in the surviving `Dockerfile.dev`:
 
-- `Dockerfile.dev:35` -- `ARG BUN_VERSION=1.4.2` (dev workstation image).
+- `Dockerfile.dev:35` -- `ARG BUN_VERSION=1.4.5` (dev workstation image).
 
 The legacy `tools/opencode-docker/Dockerfile` was retired in DIA-260824-8k62
 (PHASE 3). Only one Dockerfile now carries the Bun pin.
@@ -92,7 +92,7 @@ Rules:
 - When a bump IS approved: change the ARG line, rebuild the image, run
   `bun --version` in the rebuilt image plus the standard pre-commit/config
   gates, and record the new version in the ticket.
-- Until then: 1.4.2 stays pinned. This runbook mitigates operationally
+- Until then: 1.4.5 stays pinned. This runbook mitigates operationally
   around the pinned version.
 
 ## 4a. Version landscape (updated 2026-09-20)
@@ -162,8 +162,8 @@ container. Only on Linux does opencode run inside the container
 ### Why this matters
 
 The Bun crash (section 1) happens in the HOST (WSL) opencode process
-for the Windows/WSL workflow. Rebuilding the container image (bun 1.4.2 /
-opencode 1.18.32) does NOT change crash exposure on Windows -- the host
+for the Windows/WSL workflow. Rebuilding the container image (bun 1.4.5 /
+opencode 2.6.1) does NOT change crash exposure on Windows -- the host
 opencode binary embeds its own Bun version (1.3.14 as of this writing).
 
 ### How to tell which runtime you are in

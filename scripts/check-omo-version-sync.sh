@@ -267,6 +267,7 @@ else
   fi
   if [ "$cache_pin" != "$config_pin" ]; then
     echo "fail: OMO loaded cache pin mismatch: declared oh-my-opencode-slim@$config_pin, cache metadata says oh-my-opencode-slim@$cache_pin ($cache_root; via $cache_meta)" >&2
+    echo "hint: refresh the persistent cache with: npm --prefix /home/dev/.cache/opencode install oh-my-opencode-slim@$config_pin" >&2
     exit 1
   fi
 fi

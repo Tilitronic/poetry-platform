@@ -30,7 +30,9 @@ attempts: 0
 lease_expires_at: "" # ISO-8601; set on DISPATCHED, cleared on COMPLETE
 files_touched: []
 artifacts: []
-evidence: []
+evidence:
+
+- .opencode/session/DIA-261217-j2xj-merge-evidence.txt
 
 ---
 
@@ -55,21 +57,78 @@ Chosen: Variant B because 2.6.1 is npm latest and the section 2.5 gate record at
 
 ## Fix
 
-Phase 2 step 1 (rebuilt container verification) and trafilatura rebuild fix.
+Phase 2 step 1 (rebuilt container verification), trafilatura rebuild fix, and
+developer-approved fix-loop follow-up.
 
-- Rebuild fix: `TRAFILATURA_VERSION` 2.2.0 -> 2.4.0 in `Dockerfile.dev`
-  and in the version assertion in `scripts/test-docker-smoke.sh`.
+## Rebuild fix and root cause
+
+- `TRAFILATURA_VERSION` 2.2.0 -> 2.4.0 in `Dockerfile.dev` and in the version
+  assertion in `scripts/test-docker-smoke.sh`.
 - Root cause: upstream `justext` 5.1.0 fails at import with
   `ImportError: cannot import name 'define_stoplist'`; trafilatura 2.4.0
   removes the justext dependency.
-- Rebuilt container verification (2026-12-17): OpenCode 2.6.1,
-  oh-my-opencode-slim 3.0.9 (cache already pinned, no sync needed),
-  Bun 1.4.5, GNU parallel 20240222, trafilatura 2.4.0, STACK_READY.
-- Gates: `scripts/audit-agent-tool-coverage.sh` exit 0 (11 agents,
-  0 gaps); `make test-config` exit 0; `make test-shell` exit 0;
-  plugin `bun test` 276 pass / 0 fail (18 files).
-- Host-side evidence from user: `COMPOSE_ENGINE=podman make test-infra`
-  passed on the rebuilt `poetry-platform-dev:2.6.1` image.
+- Smoke probe now runs as `--user dev` and keeps the exact 2.4.0 assertion.
+
+## Developer-approved disposition decisions
+
+- OpenSpec waiver: the AGENTS.md section 2.4 OpenSpec requirement is waived by
+  the developer for this campaign (developer decision 2026-12-17), referencing
+  the DIA-261217-j2xj section 2.5 gate record at
+  `.opencode/learnings/external-patterns/2026-12-17-dia261217-j2xj-container-toolchain-upgrade-gate.md`.
+  No retro OpenSpec artifacts authored.
+- OMO persistent cache: one-time refresh path documented in
+  `docs/dev-infra-audit/opencode-infrastructure.md`
+  (`npm --prefix /home/dev/.cache/opencode install oh-my-opencode-slim@3.0.9`);
+  `scripts/check-omo-version-sync.sh` now emits that exact remediation hint on
+  pin mismatch, with a bats assertion in
+  `scripts/__tests__/check-omo-version-sync.bats`.
+- OMO websearch MCP warning: removed unresolved "websearch" entries from the
+  researcher and ai-specialist mcps lists in the OMO Slim config under the
+  existing gate record; fresh standalone startup log shows 0 occurrences of
+  "MCP not found in Slim agent registry" (prior log had 2).
+- Runtime config subagent_depth rationale comment updated (OpenCode 2.6.x
+  default is 2, not 1; explicit deny is now the load-bearing guard).
+- Active operator docs synced to verified pins (OpenCode 2.6.1, OMO Slim 3.0.9,
+  Bun 1.4.5, plugin SDK 2.6.1): README.md, docs/onboarding.md,
+  docs/runbook/bun-crash-mitigation.md,
+  docs/dev-infra-audit/opencode-infrastructure.md,
+  docs/dev-infra-audit/NEXT-RUN.md.
+
+## Phase 2 runtime behavior probes
+
+- Subagent-depth deny behavior: `opencode --standalone debug agents` -> 10
+  subagent-mode agents, all 10 resolve a `subagent` `*` deny rule; orchestrator
+  has deny `*` then allow rules for exactly those 10 targets; designer absent.
+  With OpenCode 2.6.x default subagent_depth 2, the explicit deny is the active
+  runtime guard.
+- Auto-compaction policy: `opencode --standalone debug config` ->
+  compaction = {auto:false, buffer:16000} (manual-only).
+- MCP/skill inventory posture: `opencode mcp list` -> context7 connected,
+  gh_grep connected (2 MCPs); `opencode plugin list` -> 6 plugins including
+  oh-my-opencode-slim@3.0.9, ponytail@5.3.3, envsitter-guard@0.1.1, and 3
+  local governance plugins; OMO health check -> agents 11, tools 10, mcps 2;
+  bundled skills registered in-process -> count 11, disabled 0; project skills
+  -> 21 SKILL.md directories.
+
+## Verification evidence
+
+- Merge evidence session artifact (gitignored):
+  `.opencode/session/DIA-261217-j2xj-merge-evidence.txt`.
+- `bash scripts/check-stack-ready.sh` -> exit 0 -> STACK_READY.
+- Runtime binaries: opencode 2.6.1; bun 1.4.5; GNU parallel 20240222;
+  Trafilatura 2.4.0 (Python 3.13.5).
+- `pnpm typecheck` -> exit 0 (6 tasks successful).
+- `make test-typecheck` -> exit 0.
+- `make test-config` -> exit 0 (validate-plugin-structure.sh all gates PASS).
+- `make test-shell` -> exit 0 (through ok 804; updated OMO sync hint test ok 141).
+- Plugin `bun test` in `.opencode/plugins/__tests__` -> exit 0 -> 276 pass,
+  0 fail, 18 files.
+- `bash scripts/audit-agent-tool-coverage.sh` -> exit 0 -> 11 agents audited,
+  0 gaps, 198 warnings; reviewer network invariant ok.
+- `bash scripts/check-omo-version-sync.sh` -> exit 0 -> pins aligned at 3.0.9.
+- Host-side evidence from user: `COMPOSE_ENGINE=podman make test-infra` passed
+  on the rebuilt `poetry-platform-dev:2.6.1` image. No cache sync was performed
+  by this lane (cache already held 3.0.9).
 
 ## Re-verify
 

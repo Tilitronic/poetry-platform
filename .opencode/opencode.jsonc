@@ -399,8 +399,11 @@
     // Its prompt only ever says "escalate to orchestrator" - a return message, not a task()
     // call - and `opencode debug agent coder` had resolved subagent=true purely because no
     // subagent key was declared below (built-in rule [0] `* allow *`). The explicit "deny"
-    // entry closes that. Note OpenCode's subagent_depth default of 1 already failed nested
-    // spawns at runtime, so this is a config-truth fix, not a behavior change.
+    // entry closes that. OpenCode 2.3.x defaulted subagent_depth to 1 (which
+    // already failed nested spawns); 2.6.x raises the default to 2, so this
+    // explicit deny is now the load-bearing runtime guard against nested spawns
+    // (DIA-261217-j2xj Phase 2 probe: all 10 subagents resolve subagent:* deny
+    // in `opencode debug agents`).
     // The V1 doom_loop key was deleted (DIA-261112-exon C3): the 2.3.2
     // runtime accepts it but enforces no halt, so the loop stop lives in the
     // delegation observer's execute.before detector instead.

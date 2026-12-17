@@ -57,3 +57,51 @@ Scope: lockstep version bumps for OpenCode CLI and plugin SDK, oh-my-opencode-sl
 - make test-shell
 - plugin bun test
 - npx prettier --check on touched files
+
+## Phase 2 runtime verification addendum (2026-12-17)
+
+Developer disposition fixes applied under this gate record (branch
+chore/upgrade-container-opencode):
+
+- OMO websearch MCP warning fix: removed unresolved "websearch" entries from
+  the researcher and ai-specialist mcps lists in the OMO Slim config. Fresh
+  standalone startup (`opencode --standalone debug agents`) produced a new OMO
+  log with 0 occurrences of "MCP not found in Slim agent registry"
+  (`oh-my-opencode-slim.20261217T234342-112382.log`; prior log had 2).
+- OpenSpec requirement waived by the developer for this campaign (2026-12-17),
+  referencing this gate record; no retro OpenSpec artifacts authored.
+- One-time persistent OMO cache refresh documented in
+  `docs/dev-infra-audit/opencode-infrastructure.md`; `scripts/check-omo-version-sync.sh`
+  now prints the exact `npm --prefix /home/dev/.cache/opencode install
+  oh-my-opencode-slim@<pin>` remediation hint on pin mismatch, with a bats
+  assertion in `scripts/__tests__/check-omo-version-sync.bats`.
+- Trafilatura smoke probe now runs as `--user dev` and keeps the exact 2.4.0
+  assertion.
+- Runtime config subagent_depth rationale updated for the 2.6.x default of 2.
+
+Runtime probes recorded (commands run inside the rebuilt poetry-dev container):
+
+- Subagent-depth deny behavior: `opencode --standalone debug agents` resolved
+  10 subagent-mode agents (ai-specialist, analyst, architector, code-navigator,
+  coder, memory-manager, observer, openspec-plan, researcher, reviewer), all 10
+  with a `subagent` `*` deny rule; orchestrator has deny `*` followed by allow
+  rules for exactly those 10 management targets; designer absent. With the
+  2.6.x default subagent_depth of 2, the explicit deny is the active runtime
+  guard against nested spawns.
+- Auto-compaction policy: `opencode --standalone debug config` resolved
+  `compaction = {"auto":false,"buffer":16000}` (manual-only).
+- MCP/skill inventory posture: `opencode mcp list` -> context7 connected,
+  gh_grep connected (2 MCPs); `opencode plugin list` -> 6 plugins including
+  oh-my-opencode-slim@3.0.9, ponytail@5.3.3, envsitter-guard@0.1.1, and the 3
+  local governance plugins; OMO health check -> agents 11, tools 10, mcps 2;
+  bundled skills registered in-process -> count 11, disabled 0; project skills
+  -> 21 SKILL.md directories.
+
+Merge evidence (STACK_READY, binaries, gates) captured at
+`.opencode/session/DIA-261217-j2xj-merge-evidence.txt` (gitignored session
+artifact): `bash scripts/check-stack-ready.sh` -> STACK_READY exit 0;
+`opencode --version` -> 2.6.1; `bun --version` -> 1.4.5; `parallel --version`
+-> GNU parallel 20240222; `trafilatura --version` -> 2.4.0; `pnpm typecheck`,
+`make test-typecheck`, `make test-config`, `make test-shell`,
+`bash scripts/audit-agent-tool-coverage.sh`, `bash scripts/check-omo-version-sync.sh`
+all exit 0; plugin `bun test` -> 276 pass / 0 fail across 18 files.

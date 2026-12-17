@@ -1,7 +1,7 @@
 # Poetry Platform — AI-Native Engineering Harness & Polyglot Monorepo
 
-[![OpenCode V2](https://img.shields.io/badge/OpenCode-v2.3.2-6366F1)](https://opencode.ai)
-[![OMO Slim](https://img.shields.io/badge/OMO_Slim-v3.0.7-3B82F6)](https://www.npmjs.com/package/oh-my-opencode-slim)
+[![OpenCode V2](https://img.shields.io/badge/OpenCode-v2.6.1-6366F1)](https://opencode.ai)
+[![OMO Slim](https://img.shields.io/badge/OMO_Slim-v3.0.9-3B82F6)](https://www.npmjs.com/package/oh-my-opencode-slim)
 [![OpenSpec](https://img.shields.io/badge/Specs-OpenSpec_v1.7.0-F59E0B)](https://github.com/Fission-AI/OpenSpec)
 [![Runtime](https://img.shields.io/badge/Container-Rootless_Podman-892CA0)](docs/docker-dev.md)
 [![Simplicity](https://img.shields.io/badge/YAGNI-Ponytail_v5.3.3-10B981)](docs/PONYTAIL-DEBT.md)
@@ -20,7 +20,7 @@ Unconstrained AI coding assistants drift from architecture, bypass tests, leak s
 
 | Pillar                         | Technology                                                              | Role in the Workflow                                                                                                                                                                         |
 | :----------------------------- | :---------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Agent Runtime**              | **OpenCode `v2.3.2`** + **OMO Slim `v3.0.7`**                           | Native V2 multi-agent runtime (`agents`, ordered `permissions`, root `policies`, background subagent Multiplexer).                                                                           |
+| **Agent Runtime**              | **OpenCode `v2.6.1`** + **OMO Slim `v3.0.9`**                           | Native V2 multi-agent runtime (`agents`, ordered `permissions`, root `policies`, background subagent Multiplexer).                                                                           |
 | **Container Isolation**        | **Rootless Podman** (`poetry-dev` + `poetry-postgres`)                  | Reproducible Debian 13 workstation (`userns_mode: keep-id`, SHA256-verified toolchains, `/run/secrets` whitelist, zero host `node_modules` pollution).                                       |
 | **Spec-Driven Dev & ADRs**     | **OpenSpec `v1.7.0`** + **`.sdd/`** + **`architecture.md`**             | Three-layer design authority: system architecture, module-level Architecture Decision Records (ADRs), and Socratic per-feature specs (`proposal.md`, `design.md`, `tasks.md`).               |
 | **Agent-Driven TDD (ADD)**     | **`tdd-craftsman`** + **Instance Separation**                           | RED test-writing and GREEN implementation run in **separate `coder` sessions** so the test author never implements the slice it tested.                                                      |
@@ -116,9 +116,9 @@ To run the web frontend scaffold (`author-studio` on `http://localhost:9000`) in
 | Command                      | Context          | Description                                                                   |
 | :--------------------------- | :--------------- | :---------------------------------------------------------------------------- |
 | `make up` / `make down`      | Host             | Start or stop `poetry-dev` and `poetry-postgres` (preserves named volumes).   |
-| `make build`                 | Host             | Rebuild the pinned `poetry-platform-dev:2.3.2` workstation image.             |
+| `make build`                 | Host             | Rebuild the pinned `poetry-platform-dev:2.6.1` workstation image.             |
 | `make shell`                 | Host             | Open an interactive `bash` session inside `poetry-dev`.                       |
-| `make opencode`              | Host             | Launch OpenCode `v2.3.2` interactively inside `poetry-dev` as non-root `dev`. |
+| `make opencode`              | Host             | Launch OpenCode `v2.6.1` interactively inside `poetry-dev` as non-root `dev`. |
 | `make presets`               | Host             | List available OMO Slim routing presets (`make opencode PRESET=<name>`).      |
 | `make install`               | Host / Container | Install monorepo `pnpm` packages and `.opencode` SDK dependencies.            |
 | `make dev`                   | Host / Container | Run `author-studio` dev server (`:9000`) via Turborepo.                       |
@@ -156,7 +156,7 @@ poetry-platform/
 ├── AGENTS.md                       # Engineering rules, workflow chains (§2), agent lockstep (§9)
 ├── architecture.md                 # Target product architecture & boundary decision framework
 ├── CONTEXT.md                      # Canonical domain glossary
-├── Dockerfile.dev                  # SHA256-verified workstation image (OpenCode 2.3.2, Node 24, Python, Rust)
+├── Dockerfile.dev                  # SHA256-verified workstation image (OpenCode 2.6.1, Node 24, Python, Rust)
 ├── docker-compose.yml              # Canonical poetry-dev + poetry-postgres stack (+ Podman/WSL overlays)
 ├── Makefile                        # Lifecycle orchestration and verification gate targets
 ├── .opencode/                      # Native V2 configs, custom governance plugins, skills, memory shelf

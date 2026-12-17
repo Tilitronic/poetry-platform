@@ -314,4 +314,5 @@ setup() {
   assert_output_contains "oh-my-opencode-slim@2.2.19"
   assert_output_contains "oh-my-opencode-slim@3.0.9"
   assert_output_contains "$cache_dir/package.json"
+  assert_output_contains "hint: refresh the persistent cache with: npm --prefix /home/dev/.cache/opencode install oh-my-opencode-slim@2.2.19"
 }

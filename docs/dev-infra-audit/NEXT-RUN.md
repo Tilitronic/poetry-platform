@@ -1,7 +1,8 @@
 # Dev-Infra Audit -- Next-Run Instruction (Orchestrator Operating Manual)
 
 This is the operating manual for the **`orchestrator` instance** running or
-resuming a dev-infra wave on OpenCode V2 (`2.3.2` + OMO Slim `3.0.7`). You are
+resuming a dev-infra wave on OpenCode V2 (`2.6.1` + OMO Slim `3.0.9`; Bun `1.4.5`,
+plugin SDK `2.6.1`). You are
 delegation-only (`shell` and source-code reads are denied) -- execute all recon,
 implementation, gate runs, review, and memory persistence via delegated subagents.
 
