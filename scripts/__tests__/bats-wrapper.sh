@@ -72,6 +72,39 @@ if [ "${1:-}" = "--filter" ]; then
   shift
 fi
 
+# --- Parallel file-level execution (DIA-261218-scee) -------------------------
+# Bats parallelizes across files only when GNU parallel is on PATH; keep
+# intra-file tests sequential (--no-parallelize-within-files) so tests sharing
+# fixture state inside a suite stay ordered. BATS_JOBS overrides nproc; 1 or an
+# invalid value forces the serial fallback.
+SERIAL_BATS=(
+  # Suite basenames run serially after the parallel batch (none currently).
+)
+BATS_JOBS_RESOLVED=""
+if [ -n "${BATS_JOBS:-}" ]; then
+  case "$BATS_JOBS" in
+    *[!0-9]*)
+      echo "warning: BATS_JOBS='$BATS_JOBS' is not a positive integer; running serially" >&2
+      BATS_JOBS_RESOLVED=1
+      ;;
+    *)
+      BATS_JOBS_RESOLVED="$BATS_JOBS"
+      ;;
+  esac
+else
+  BATS_JOBS_RESOLVED="$(nproc 2>/dev/null || echo 1)"
+fi
+case "$BATS_JOBS_RESOLVED" in
+  ''|*[!0-9]*) BATS_JOBS_RESOLVED=1 ;;
+esac
+if [ "$BATS_JOBS_RESOLVED" -lt 1 ]; then
+  BATS_JOBS_RESOLVED=1
+fi
+PARALLEL_ARGS=()
+if [ "$BATS_JOBS_RESOLVED" -gt 1 ] && command -v parallel >/dev/null 2>&1; then
+  PARALLEL_ARGS=(--jobs "$BATS_JOBS_RESOLVED" --no-parallelize-within-files)
+fi
+
 # --- Re-validate the vendored bats checkout against the pin (DIA-121) --------
 # The vendor dir is cloned once and git-ignored; without this check a machine
 # can silently drift to a different bats version (shifting test numbering and
@@ -152,6 +185,42 @@ else
   echo "ok: using vendored bats: $BATS"
 fi
 
+# --- Run selected bats files (parallel batch + serial stragglers) ------------
+# SERIAL_BATS entries are split out of the parallel batch and run afterward so
+# suites that still share state stay isolated without rewriting old suites.
+run_bats_files() {
+  local files=("$@")
+  if [ "${#PARALLEL_ARGS[@]}" -eq 0 ] || [ "${#SERIAL_BATS[@]}" -eq 0 ]; then
+    exec "$BATS" --print-output-on-failure "${PARALLEL_ARGS[@]}" "${files[@]}"
+  fi
+  local parallel_files=() serial_files=()
+  local f base serial s
+  for f in "${files[@]}"; do
+    base="$(basename "$f")"
+    serial=0
+    for s in "${SERIAL_BATS[@]}"; do
+      if [ "$base" = "$s" ]; then
+        serial=1
+        break
+      fi
+    done
+    if [ "$serial" = "1" ]; then
+      serial_files+=("$f")
+    else
+      parallel_files+=("$f")
+    fi
+  done
+  local rc=0 src=0
+  if [ "${#parallel_files[@]}" -gt 0 ]; then
+    "$BATS" --print-output-on-failure "${PARALLEL_ARGS[@]}" "${parallel_files[@]}" || rc=$?
+  fi
+  if [ "${#serial_files[@]}" -gt 0 ]; then
+    "$BATS" --print-output-on-failure "${serial_files[@]}" || src=$?
+    [ "$rc" -ne 0 ] || rc="$src"
+  fi
+  exit "$rc"
+}
+
 # --- --quick suite tier: curated subset (or explicit list), skip the monolith --
 if [ "$QUICK" = "1" ]; then
   suites=("$@")
@@ -177,7 +246,7 @@ if [ "$QUICK" = "1" ]; then
       "$TESTS_DIR/validate-skills.bats"
     )
   fi
-  exec "$BATS" --print-output-on-failure "${quick_files[@]}"
+  run_bats_files "${quick_files[@]}"
 fi
 
 # --- --filter mode: run only matching bats files (DIA-226) -------------------
@@ -189,12 +258,21 @@ if [ -n "$FILTER" ]; then
     case "$(basename "$f")" in
       *"$FILTER"*) filtered_files+=("$f") ;;
     esac
-  done < <(find "$TESTS_DIR" -maxdepth 1 -type f -name '*.bats' -print0)
+  done < <(find "$TESTS_DIR" -maxdepth 1 -type f -name '*.bats' -print0 | sort -z)
   if [ "${#filtered_files[@]}" -eq 0 ]; then
     echo "error: --filter '$FILTER' matched no bats files under $TESTS_DIR" >&2
     exit 1
   fi
-  exec "$BATS" --print-output-on-failure "${filtered_files[@]}"
+  run_bats_files "${filtered_files[@]}"
 fi
 
-exec "$BATS" --print-output-on-failure "$TESTS_DIR"
+# --- Default full run: explicit sorted .bats file targets (DIA-261218-scee) --
+default_files=()
+while IFS= read -r -d '' f; do
+  default_files+=("$f")
+done < <(find "$TESTS_DIR" -maxdepth 1 -type f -name '*.bats' -print0 | sort -z)
+if [ "${#default_files[@]}" -eq 0 ]; then
+  echo "error: no .bats files found under $TESTS_DIR" >&2
+  exit 1
+fi
+run_bats_files "${default_files[@]}"
