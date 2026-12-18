@@ -146,9 +146,7 @@
         ],
         "variant": "high",
         "skills": [],
-        "mcps": [
-          "websearch"
-        ]
+        "mcps": []
       },
       "memory-manager": {
         "model": [
@@ -177,7 +175,6 @@
           "mermaid-diagramming"
         ],
         "mcps": [
-          "websearch",
           "context7",
           "gh_grep"
         ]

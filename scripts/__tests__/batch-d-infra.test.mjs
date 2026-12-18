@@ -937,8 +937,8 @@ describe('S9 DIA-261216-tcp2 agent-consolidation Wave A (analyst merge)', () => 
     assert.equal(omoAgents.conspecter, undefined, 'agents routing block must drop conspecter');
     assert.deepEqual(
       preset.researcher?.mcps,
-      ['websearch', 'context7', 'gh_grep'],
-      'researcher external retrieval MCP seat must remain unchanged',
+      ['context7', 'gh_grep'],
+      'researcher external retrieval MCP seat must drop unresolved websearch (DIA-261217-j2xj)',
     );
   });
 

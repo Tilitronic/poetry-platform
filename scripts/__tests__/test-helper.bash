@@ -268,7 +268,7 @@ case "${1:-}" in
       node) printf '%s\n' "24.18.0" ;;
       pnpm) printf '%s\n' "10.33.0" ;;
       opencode) printf '%s\n' "1.18.32" ;;
-      bun) printf '%s\n' "1.4.2" ;;
+      bun) printf '%s\n' "1.4.5" ;;
       *) exit 1 ;;
     esac
     ;;
@@ -291,7 +291,7 @@ printf '%s\n' "1.18.32"
 FAKEOPENCODE
   cat > "$dir/bun" <<'FAKEBUN'
 #!/usr/bin/env bash
-printf '%s\n' "1.4.2"
+printf '%s\n' "1.4.5"
 FAKEBUN
   chmod +x "$dir/mise" "$dir/node" "$dir/pnpm" "$dir/opencode" "$dir/bun"
   PATH="$dir:$PATH"
@@ -333,8 +333,8 @@ setup_pin_sync_tree() {
   local mise_node="${3:-24.18.0}" mise_pnpm="${4:-10.33.0}"
   local docker_dev_node="${5:-24.18.0}" docker_dev_pnpm="${6:-10.33.0}"
   local variant="${7:-}"
-  local mise_opencode="${8:-1.18.32}" mise_bun="${9:-1.4.2}"
-  local docker_dev_opencode="${10:-1.18.32}" docker_dev_bun="${11:-1.4.2}"
+  local mise_opencode="${8:-1.18.32}" mise_bun="${9:-1.4.5}"
+  local docker_dev_opencode="${10:-1.18.32}" docker_dev_bun="${11:-1.4.5}"
   local tree="$BATS_TEST_TMPDIR/pin-sync"
   mkdir -p "$tree/scripts"
   cp "$REPO_ROOT/scripts/check-pin-sync.sh" "$tree/scripts/check-pin-sync.sh"

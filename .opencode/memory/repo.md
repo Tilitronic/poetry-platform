@@ -592,6 +592,13 @@ Note: These are navigational facts to help future humans find the infra/test art
   oh-my-opencode-slim@3.0.7 on OpenCode 2.3.2. oh-my-opencode-slim 3.0.9
   requires OpenCode >= 2.4.3 (MINIMUM_OPENCODE_VERSION guard), so do not
   assume 3.0.9 is installed or cite its dist as the running runtime here.
+  SUPERSEDED (2026-12-18, DIA-261217-j2xj): the premise above is historic
+  only. DIA-261217-j2xj 'container and toolchain upgrade phase 1' upgraded
+  the stack and verified the current pins at runtime: OpenCode 2.6.1,
+  OMO Slim 3.0.9, Bun 1.4.5, plugin SDK 2.6.1, Trafilatura 2.4.0, and GNU
+  parallel 20240222. Runtime evidence is captured in the gitignored
+  artifact .opencode/session/DIA-261217-j2xj-merge-evidence.txt. Do not
+  reuse the old 3.0.7 / 2.3.2 premise.
 
 - Ticket frontmatter parser constraint (DIA-261217-2fgk, 2026-12-17):
   `scripts/tickets` `fm_field` extracts a field with `grep -m1 "^field:"`,

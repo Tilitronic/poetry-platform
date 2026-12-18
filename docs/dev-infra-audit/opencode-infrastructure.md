@@ -1,6 +1,6 @@
 # OpenCode Infrastructure Map
 
-> Updated: 2026-12-14 (OpenCode 2.3.2 + OMO Slim 3.0.7 V2 runtime)
+> Updated: 2026-12-17 (OpenCode 2.6.1 + OMO Slim 3.0.9 + plugin SDK 2.6.1 V2 runtime)
 >
 > Scope: the Poetry Platform containerized dev environment, OpenCode V2 runtime,
 > OMO Slim preset routing, local V2 governance plugins, durable state surfaces,
@@ -17,20 +17,20 @@ flowchart TB
     Hooks[".husky git hooks"]
 
     subgraph Stack["Poetry Platform stack (poetry-net)"]
-      DevC["poetry-dev (debian:13-slim)\nNode 24, Bun 1.4.2, pnpm, Python 3, Rust,\nPlaywright + Xvfb, OpenCode CLI 2.3.2"]
+      DevC["poetry-dev (debian:13-slim)\nNode 24, Bun 1.4.5, pnpm, Python 3, Rust,\nPlaywright + Xvfb, OpenCode CLI 2.6.1"]
       Pg["poetry-postgres\npostgres:16-alpine"]
       Vol["Named volumes\npgdata, pnpm_store_v2,\ndev_v2_state, dev_v2_cache, dev_v2_config"]
     end
   end
 
-  subgraph OC["OpenCode 2.3.2 runtime inside poetry-dev"]
+  subgraph OC["OpenCode 2.6.1 runtime inside poetry-dev"]
     CLI["make opencode / opencode run"]
     BaseCfg[".opencode/opencode.jsonc\nV2 agents, ordered permissions,\nroot policies, plugins, mcp.servers, commands"]
     PresetCfg[".opencode/oh-my-opencode-slim.jsonc\nmimo-balanced preset + role blurbs"]
     Prompts[".opencode/oh-my-opencode-slim/*.md\n+ .opencode/agents/*.md + AGENTS.md"]
     Skills[".opencode/skills/* (21 skills)"]
 
-    Slim["oh-my-opencode-slim@3.0.7\n+ ponytail@5.3.3 + envsitter-guard@0.1.1"]
+    Slim["oh-my-opencode-slim@3.0.9\n+ ponytail@5.3.3 + envsitter-guard@0.1.1"]
     DO["delegation-observer.ts\nticket, routing, bash-write, loop-stop,\nreviewer envelope & prettier hooks"]
     PAW["permission-ask-watchdog.ts\nask-timeout auto-reject"]
     FST["fetch-source-tool.ts\ntyped researcher archival tool"]
@@ -59,7 +59,11 @@ flowchart TB
 - `make up` starts the single canonical `poetry-dev` workstation service and
   `poetry-postgres` (ADR 17). Named `_v2` volumes persist provider auth, the
   SQLite session DB, plugin caches, `service.json`, and `node_modules`.
-- `make opencode` launches `opencode v2.3.2` inside `poetry-dev` as non-root `dev`.
+- `make opencode` launches `opencode v2.6.1` inside `poetry-dev` as non-root `dev`.
+- Plugin SDK `@opencode/plugin` is pinned at `2.6.1` (lockstep with the CLI).
+- If `scripts/check-omo-version-sync.sh` reports a loaded-cache pin mismatch on
+  the persistent `dev_v2_cache` volume, refresh it once inside the container as
+  the dev user: `npm --prefix /home/dev/.cache/opencode install oh-my-opencode-slim@3.0.9`.
 - `.opencode/opencode.jsonc` declares native V2 `agents`, ordered `permissions`
   (`findLast` wins), and root `policies` (evaluated after agent permissions and
   saved approvals to enforce the dotenv floor).
@@ -124,7 +128,7 @@ DIA-...`), with a narrow procedural carve-out only for `scripts/tickets new`.
 | `.opencode/CHANGELOG.yaml` (-> `.md`)                   | `coder` via `scripts/changelog-add`               | `validate-changelog.sh`, humans                | Structured sec. 2.5 config audit trail        |
 | `.opencode/memory-shelf.yaml` & `.opencode/memory/*.md` | `memory-manager` (sole shelf writer)              | `validate-memory-shelf.sh`, agents             | Conspects, analyses, ADRs, lessons, failures  |
 | `.opencode/session/handoffs/{HANDOFF-*,LATEST}.md`      | Developer via `/make-handoff`                     | Developer / `orchestrator` via `/read-handoff` | Gitignored manual branch continuity snapshots |
-| OpenCode SQLite DB (`dev_v2_state`)                     | OpenCode 2.3.2 core                               | OpenCode CLI / TUI                             | Native session & message history              |
+| OpenCode SQLite DB (`dev_v2_state`)                     | OpenCode 2.6.1 core                               | OpenCode CLI / TUI                             | Native session & message history              |
 
 ## 3. OpenCode section 2.5 configuration-change workflow
 
@@ -260,7 +264,7 @@ flowchart LR
 ## Policies smoke test (ADR 16 :177)
 
 PRE-CONDITIONS: inside the dev container (`poetry-dev`); `hostname` prints
-`poetry-dev`; `opencode --version` prints 2.3.2. Run every step with the
+`poetry-dev`; `opencode --version` prints 2.6.1. Run every step with the
 DEFAULT agent (orchestrator) - its own agent rules deny bash and allow edit only
 under .opencode/session/\*, so the policies layer is the only possible blocker.
 Probe files live under the gitignored `.opencode/session/smoke/`. Cleanup:
@@ -338,14 +342,14 @@ PASS: DONE and the file content is `PROBE` - the leading `*` lift overrides the 
 deny that also matches this path. FAIL: `Blocked by configuration policy` (allow
 dropped); a prompt is INCONCLUSIVE. Meaningful only after step 1 passes.
 
-ALL FOUR steps require the real V2 host (OpenCode 2.3.2 in the canonical `dev`
+ALL FOUR steps require the real V2 host (OpenCode 2.6.1 in the canonical `dev`
 container). None can pass on V1 1.18.32, where the top-level `policies` key is
 inert and every step shows the fail signal. A V1 run is a useful negative
 control, never a gate leg. No TUI interaction is required: `opencode run --auto`
 auto-approves everything not explicitly denied, and a policy deny still blocks
 under `--auto` because policies apply after approvals.
 
-RESULT (2026-12-03, OpenCode 2.3.2, poetry-dev-v2): all four steps PASSED. Steps 1
+RESULT (2026-12-03, OpenCode 2.3.2, poetry-dev-v2; historical run, current pin 2.6.1): all four steps PASSED. Steps 1
 and 2 were blocked with the literal `Blocked by configuration policy` and the file
 content stayed `INITIAL`; steps 3 and 4 returned DONE with the content replaced by
 `PROBE`.

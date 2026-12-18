@@ -41,12 +41,12 @@ services:
         # OpenCode + OMO pins promoted from the retired parallel service
         # (ADR 17 decision 2; DIA-261119-cbjr). The defaults match the
         # Dockerfile.dev ARGs, so a plain build without overrides is unchanged.
-        OPENCODE_VERSION: ${OPENCODE_VERSION:-2.3.2}
-        OMO_VERSION: ${OMO_VERSION:-3.0.7}
+        OPENCODE_VERSION: ${OPENCODE_VERSION:-2.6.1}
+        OMO_VERSION: ${OMO_VERSION:-3.0.9}
     # Version-pinned tag, deliberately NOT `:latest`: a stale V1 image caching
     # under `:latest` must never be startable by `make up` without a build
     # (ADR 17). Bump the tag in lockstep with the OPENCODE_VERSION pin above.
-    image: poetry-platform-dev:2.3.2
+    image: poetry-platform-dev:2.6.1
     container_name: poetry-dev
     hostname: poetry-dev
     # UID/GID mapping for Podman lives in docker-compose.podman.yml; Docker

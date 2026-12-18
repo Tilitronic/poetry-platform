@@ -6,7 +6,7 @@
   // Duplicated from global config for team sharing — each evolves independently.
   // All files in .opencode/ and prompts/ are version-controlled for team sharing.
   //
-  // DIA-261119-yuv6 (wave 3): 100% native OpenCode 2.3.2 V2 schema. The V1
+  // DIA-261119-yuv6 (wave 3): 100% native OpenCode 2.6.1 V2 schema. The V1
   // `agent` / `permission` / flat-`mcp` forms are gone; this file carries only
   // `agents`, ordered `permissions` arrays and `mcp.servers`. Do NOT reintroduce
   // a singular `permission` block: a top-level `permissions` array SHADOWS the
@@ -223,7 +223,7 @@
     },
     // DIA-260831-h3i4 builtin containment: native build/plan bypass the
     // orchestrator lanes and the DIA-217 ticket gate (broad edit/bash), so
-    // they cannot be dispatched directly. scout IS a native 2.3.2 agent
+    // they cannot be dispatched directly. scout IS a native 2.6.1 agent
     // (verified: `opencode debug agents` lists it in a bare project, and
     // `agents.scout.disabled: true` removes it), so this flag is a real
     // containment control, not a cosmetic one. All implementation flows
@@ -238,7 +238,7 @@
       "disabled": true
     },
     // Agent modes/colors + permissions (merged from the old opencode.json)
-    // The orchestrator is the plugin's real delegating agent (oh-my-opencode-slim@3.0.7
+    // The orchestrator is the plugin's real delegating agent (oh-my-opencode-slim@3.0.9
     // registers it as `orchestrator`). It must NEVER perform engineering work itself:
     // shell/ast_grep_replace/webfetch/envsitter are denied so delegation
     // is mechanically enforced. DIA-036 + DIA-060: read is path-scoped to the session dir
@@ -399,8 +399,11 @@
     // Its prompt only ever says "escalate to orchestrator" - a return message, not a task()
     // call - and `opencode debug agent coder` had resolved subagent=true purely because no
     // subagent key was declared below (built-in rule [0] `* allow *`). The explicit "deny"
-    // entry closes that. Note OpenCode's subagent_depth default of 1 already failed nested
-    // spawns at runtime, so this is a config-truth fix, not a behavior change.
+    // entry closes that. OpenCode 2.3.x defaulted subagent_depth to 1 (which
+    // already failed nested spawns); 2.6.x raises the default to 2, so this
+    // explicit deny is now the load-bearing runtime guard against nested spawns
+    // (DIA-261217-j2xj Phase 2 probe: all 10 subagents resolve subagent:* deny
+    // in `opencode debug agents`).
     // The V1 doom_loop key was deleted (DIA-261112-exon C3): the 2.3.2
     // runtime accepts it but enforces no halt, so the loop stop lives in the
     // delegation observer's execute.before detector instead.
@@ -652,9 +655,9 @@
   // ---------------------------------------------------------------------------
   "plugins": [
     // DIA-188: project-level OMO declaration (self-sufficiency). Pinned to
-    // 3.0.7 matching the container and TUI pins; this is the
+    // 3.0.9 matching the container and TUI pins; this is the
     // single declaration source after Phase 2.
-    "oh-my-opencode-slim@3.0.7",
+    "oh-my-opencode-slim@3.0.9",
     // DIA-183 (Variant D): ponytail ruleset injection (YAGNI 7-rung ladder).
     // Zero cache interaction, benchmarked -20% cost; installed via Bun at
     // startup from the plugin-array entry (NOT the root pnpm tree). Resolves

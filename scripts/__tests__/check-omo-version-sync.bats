@@ -136,9 +136,9 @@ setup() {
   # (DIA-261125-p1kd), so this fixture points that key at the worktree it
   # plants below.
   printf '%s\n' 'services:' '  dev:' '    working_dir: /workspace/.worktrees/opencode-v2' > "$OMO_SYNC_ROOT/docker-compose.yml"
-  printf '%s\n' '{' '  "plugin": [' '    "oh-my-opencode-slim@3.0.7",' '  ]' '}' > "$v2opencode/opencode.jsonc"
+  printf '%s\n' '{' '  "plugin": [' '    "oh-my-opencode-slim@3.0.9",' '  ]' '}' > "$v2opencode/opencode.jsonc"
   # V2 build source + full override/knowledge layer, so a stricter
-  # per-service gate sees every V2 file present: drift (config 3.0.7 vs image
+  # per-service gate sees every V2 file present: drift (config 3.0.9 vs image
   # 3.0.6), not missing-source, is the reported failure class.
   printf '%s\n' 'ARG OMO_VERSION=3.0.6' > "$OMO_SYNC_ROOT/.worktrees/opencode-v2/Dockerfile.dev"
   local name
@@ -151,7 +151,7 @@ setup() {
   run bash "$REPO_ROOT/scripts/check-omo-version-sync.sh"
 
   [ "$status" -ne 0 ] || {
-    echo "RED task 1.3: gate ignored the resolved service tree (config 3.0.7 vs image 3.0.6) and exited 0" >&2
+    echo "RED task 1.3: gate ignored the resolved service tree (config 3.0.9 vs image 3.0.6) and exited 0" >&2
     return 1
   }
   # The failure must name the resolved tree (drifted value or the worktree
@@ -169,7 +169,7 @@ setup() {
 # matching repo-relative directory.
 
 @test "OMO sync resolves the dev service with no working_dir to the repo root" {
-  printf '%s\n' 'services:' '  dev:' '    image: poetry-platform-dev:2.3.2' > "$OMO_SYNC_ROOT/docker-compose.yml"
+  printf '%s\n' 'services:' '  dev:' '    image: poetry-platform-dev:2.6.1' > "$OMO_SYNC_ROOT/docker-compose.yml"
   run bash "$REPO_ROOT/scripts/check-omo-version-sync.sh"
   assert_status 0
   assert_output_contains "ok: OMO pins aligned at 2.2.19 (service dev at /workspace)"
@@ -180,8 +180,8 @@ setup() {
   local v2="$OMO_SYNC_ROOT/v2tree"
   local v2omo="$v2/.opencode/oh-my-opencode-slim"
   mkdir -p "$v2omo/knowledge"
-  printf '%s\n' '{' '  "plugin": [' '    "oh-my-opencode-slim@3.0.7",' '  ]' '}' > "$v2/.opencode/opencode.jsonc"
-  printf '%s\n' 'ARG OMO_VERSION=3.0.7' > "$v2/Dockerfile.dev"
+  printf '%s\n' '{' '  "plugin": [' '    "oh-my-opencode-slim@3.0.9",' '  ]' '}' > "$v2/.opencode/opencode.jsonc"
+  printf '%s\n' 'ARG OMO_VERSION=3.0.9' > "$v2/Dockerfile.dev"
   local name
   for name in architector.md coder.md openspec-plan.md orchestrator.md reviewer.md; do
     printf 'prompt\n' > "$v2omo/$name"
@@ -193,7 +193,7 @@ setup() {
   run bash "$REPO_ROOT/scripts/check-omo-version-sync.sh"
 
   assert_status 0
-  assert_output_contains "ok: OMO pins aligned at 3.0.7 (service dev at /workspace/v2tree)"
+  assert_output_contains "ok: OMO pins aligned at 3.0.9 (service dev at /workspace/v2tree)"
 }
 
 @test "OMO sync fails closed when the dev service is absent" {
@@ -305,13 +305,14 @@ setup() {
   local cache_dir="$BATS_TEST_TMPDIR/mismatch"
   export OMO_CACHE_ROOT="$cache_dir/node_modules"
   mkdir -p "$OMO_CACHE_ROOT/oh-my-opencode-slim"
-  printf '%s\n' '{' '  "version": "1.0.0",' '  "dependencies": {' '    "oh-my-opencode-slim": "3.0.7"' '  }' '}' > "$cache_dir/package.json"
+  printf '%s\n' '{' '  "version": "1.0.0",' '  "dependencies": {' '    "oh-my-opencode-slim": "3.0.9"' '  }' '}' > "$cache_dir/package.json"
 
   run bash "$REPO_ROOT/scripts/check-omo-version-sync.sh"
 
   assert_status 1
   assert_output_contains "fail: OMO loaded cache pin mismatch"
   assert_output_contains "oh-my-opencode-slim@2.2.19"
-  assert_output_contains "oh-my-opencode-slim@3.0.7"
+  assert_output_contains "oh-my-opencode-slim@3.0.9"
   assert_output_contains "$cache_dir/package.json"
+  assert_output_contains "hint: refresh the persistent cache with: npm --prefix /home/dev/.cache/opencode install oh-my-opencode-slim@2.2.19"
 }

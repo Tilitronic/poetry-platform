@@ -436,6 +436,7 @@
 | DIA-261216-ytca | scan-staged-secrets sk- prefix false positive on task- slugs | scripts | Medium | CLOSED | [DIA-261216-ytca-scan-staged-secrets-sk-prefix-false-positive-on-task-slugs.md](DIA-261216-ytca-scan-staged-secrets-sk-prefix-false-positive-on-task-slugs.md) |
 | DIA-261217-1xvb | Merge orchestrator and coder append prompts into single files | scripts | Medium | CLOSED | [DIA-261217-1xvb-merge-orchestrator-and-coder-append-prompts-into-single-files.md](DIA-261217-1xvb-merge-orchestrator-and-coder-append-prompts-into-single-files.md) |
 | DIA-261217-2fgk | Retire designer subagent and distill UI craft into coder skill (Wave C) | opencode-config | Medium | CLOSED | [DIA-261217-2fgk-retire-designer-subagent-and-distill-ui-craft-into-coder-skill-wave-c.md](DIA-261217-2fgk-retire-designer-subagent-and-distill-ui-craft-into-coder-skill-wave-c.md) |
+| DIA-261217-j2xj | Container and toolchain upgrade phase 1 | scripts | Medium | CLOSED | [DIA-261217-j2xj-container-and-toolchain-upgrade-phase-1.md](DIA-261217-j2xj-container-and-toolchain-upgrade-phase-1.md) |
 | DIA-261217-k0io | Fix analyst and reviewer prompt audit findings | scripts | Medium | CLOSED | [DIA-261217-k0io-fix-analyst-and-reviewer-prompt-audit-findings.md](DIA-261217-k0io-fix-analyst-and-reviewer-prompt-audit-findings.md) |
 
 ## Status summary
@@ -445,7 +446,7 @@
 | Blocker  | 9     |
 | Critical | 21    |
 | Major    | 105   |
-| Medium   | 236   |
+| Medium   | 237   |
 | Minor    | 2     |
 | Low      | 40    |
 | Info     | 2     |
@@ -462,7 +463,7 @@
 | FIXED       | 2     |
 | IMPLEMENTED | 0     |
 | VERIFIED    | 29    |
-| CLOSED      | 336   |
+| CLOSED      | 337   |
 | BLOCKED     | 0     |
 | DISPATCHED  | 0     |
 | RUNNING     | 0     |

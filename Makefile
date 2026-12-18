@@ -59,7 +59,7 @@ shell:
 # in the host environment from an old session is simply ignored, never
 # forwarded. An unknown name fails loudly with the available list before any
 # container setup (the recipe maps the helper exit to an explicit exit 2).
-# Only -e OH_MY_OPENCODE_SLIM_PRESET= (the sole preset env the 3.0.7 dist
+# Only -e OH_MY_OPENCODE_SLIM_PRESET= (the sole preset env the 3.0.9 dist
 # bundle reads) is forwarded into the container; bare `make opencode` forwards
 # nothing and the runtime preset field applies.
 opencode:
@@ -89,7 +89,7 @@ dev:
 # .opencode is a SEPARATE dependency tree: its manifest is tracked
 # (.opencode/package.json) while node_modules and the lockfile stay local, so
 # the root pnpm install never covers it. Without the second step a fresh clone
-# has no plugin SDK and the 2.3.2 loader cannot resolve @opencode/plugin
+# has no plugin SDK and the 2.6.1 loader cannot resolve @opencode/plugin
 # (DIA-261204-l2kw). `npm install` reconciles against the manifest, so
 # re-running this target is a no-op rather than a rebuild.
 install:
@@ -291,7 +291,7 @@ test-config: test-interview test-skills test-typecheck
 	# validate-reviewer-sections.sh (same artifact class, assertion-for-assertion).
 	bash scripts/validate-reviewer-sections.sh
 	bash scripts/check-orchestrator-prompt-drift.sh
-	# DIA-261119-ui01: the 2.3.2 loader only accepts the V2 { id, setup } default
+	# DIA-261119-ui01: the 2.6.1 loader only accepts the V2 { id, setup } default
 	# export. Host-runnable (node fallback when bun is absent) so a silent
 	# regression to the V1 bare-function shape fails here, not at runtime.
 	bash scripts/validate-plugin-loads.sh

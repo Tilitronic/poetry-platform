@@ -3,7 +3,7 @@
 This directory is ONLY the live OMO prompt-override dir plus curated knowledge.
 The upstream source snapshot (src/, dist/, companion/, docs/, build scaffolding)
 was removed on 2026-10-22 (DIA-261022-5n2v) because it was 8 releases behind the
-runtime. The running plugin is npm `oh-my-opencode-slim@3.0.7`, pinned in
+runtime. The running plugin is npm `oh-my-opencode-slim@3.0.9`, pinned in
 `.opencode/opencode.jsonc`. Prompt discovery is by filename convention at
 (1) <project>/<preset>/, (2) <project>/,
 (3) user config dirs -- a miss silently falls back to the built-in prompt.
@@ -16,7 +16,7 @@ never a vendored copy.
   Project-level prompt override; loaded by OMO prompt-file search-order
   step 2 (project root directory), see docs/project-local-customization.md.
 
-  The npm runtime is oh-my-opencode-slim@3.0.7, wired from the
+  The npm runtime is oh-my-opencode-slim@3.0.9, wired from the
   .opencode/opencode.jsonc plugin array, and it reads prompt overrides from
   this directory at runtime - so this
   FILE wins (this directory now covers only the live prompt overrides, the

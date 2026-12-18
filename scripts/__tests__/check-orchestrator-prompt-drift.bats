@@ -13,7 +13,7 @@
 # markers and fails the config gate when any marker is missing, when the prompt
 # file is missing, or when the audited preset (mimo-balanced) carries an
 # inline orchestrator.prompt - an inline
-# copy silently overrides the md at runtime (OMO 3.0.7 precedence).
+# copy silently overrides the md at runtime (OMO 3.0.9 precedence).
 #
 # Isolation strategy (validate-agent-names.bats convention): every test builds
 # a throwaway fixture tree under
@@ -654,7 +654,7 @@ JSONC
 
   # Both coder copies are non-blank, so the A3 body check passes and no other
   # check fires: only the dual-directory guard can catch this tree. Under
-  # OMO 3.0.7 the native agents/coder.md wins per-field, so prompts/coder.md
+  # OMO 3.0.9 the native agents/coder.md wins per-field, so prompts/coder.md
   # would silently never run.
   run_checker "$dir"
 

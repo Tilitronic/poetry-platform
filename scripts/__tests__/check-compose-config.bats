@@ -305,16 +305,16 @@ FAKEHOST
   local block dev_srcs top_volumes src
   block="$(compose_service_block dev)"
   [ -n "$block" ] || { echo "docker-compose.yml: missing service block 'dev'" >&2; return 1; }
-  # Promoted build args (ADR 17 decision 2): OpenCode 2.3.2, OMO-Slim 3.0.7,
+  # Promoted build args (ADR 17 decision 2): OpenCode 2.6.1, OMO-Slim 3.0.9,
   # env-overridable under the canonical (non-V2) names.
-  grep -qF 'OPENCODE_VERSION: ${OPENCODE_VERSION:-2.3.2}' <<<"$block" || {
-    echo "dev must pass the OpenCode 2.3.2 build ARG:" >&2; echo "$block" >&2; return 1; }
-  grep -qF 'OMO_VERSION: ${OMO_VERSION:-3.0.7}' <<<"$block" || {
-    echo "dev must pass the OMO-Slim 3.0.7 build ARG:" >&2; echo "$block" >&2; return 1; }
+  grep -qF 'OPENCODE_VERSION: ${OPENCODE_VERSION:-2.6.1}' <<<"$block" || {
+    echo "dev must pass the OpenCode 2.6.1 build ARG:" >&2; echo "$block" >&2; return 1; }
+  grep -qF 'OMO_VERSION: ${OMO_VERSION:-3.0.9}' <<<"$block" || {
+    echo "dev must pass the OMO-Slim 3.0.9 build ARG:" >&2; echo "$block" >&2; return 1; }
   # Version-pinned image tag (ADR 17 decision 5): the old `:latest` tag would
   # let a stale V1 image start without a build.
-  grep -qE '^[[:space:]]*image:[[:space:]]+poetry-platform-dev:2\.3\.2[[:space:]]*$' <<<"$block" || {
-    echo "dev must pin its image tag to poetry-platform-dev:2.3.2 (never :latest):" >&2; echo "$block" >&2; return 1; }
+  grep -qE '^[[:space:]]*image:[[:space:]]+poetry-platform-dev:2\.6\.1[[:space:]]*$' <<<"$block" || {
+    echo "dev must pin its image tag to poetry-platform-dev:2.6.1 (never :latest):" >&2; echo "$block" >&2; return 1; }
   if grep -qE '^[[:space:]]*image:.*:latest[[:space:]]*$' <<<"$block"; then
     echo "dev image tag must not be :latest (stale cached V1 image risk):" >&2; echo "$block" >&2; return 1
   fi

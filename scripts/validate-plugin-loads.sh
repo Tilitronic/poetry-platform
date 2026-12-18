@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 # Node masks the bug (experimental-strip-types accepts the file), so we assert under Bun.
 # Uses dynamic import (the same path OpenCode's Wy loader uses).
 #
-# DIA-261119-ui01: assert the OpenCode 2.3.2 V2 loader shape. The default export
+# DIA-261119-ui01: assert the OpenCode 2.6.1 V2 loader shape. The default export
 # must be the object { id, setup }: a bare function fails
 # SchemaError(Expected object at ["default"]), and `server` is not a schema key.
 # Only the default export is validated. The export loop that used to live here
@@ -27,8 +27,8 @@ if command -v bun >/dev/null 2>&1; then
   BUN_BIN="$(command -v bun)"
 elif [ -x "$HOME/.bun/bin/bun" ]; then
   BUN_BIN="$HOME/.bun/bin/bun"
-elif [ -x "/tmp/bun-1.4.2" ]; then
-  BUN_BIN="/tmp/bun-1.4.2"
+elif [ -x "/tmp/bun-1.4.5" ]; then
+  BUN_BIN="/tmp/bun-1.4.5"
 else
   echo "bun not found; running node fallback check"
   for rel in "${PLUGIN_FILES[@]}"; do
