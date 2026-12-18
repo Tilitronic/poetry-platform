@@ -10,11 +10,11 @@ List names, then launch:
 
     make presets
     make opencode PRESET=mimo-balanced
-    make opencode PRESET=openai-first-cost-balanced
 
 `make presets` prints the sorted keys of `presets` in
 `.opencode/oh-my-opencode-slim.jsonc` (python3 stdlib only, no new
-dependency). `make opencode PRESET=<name>` validates the name against that
+dependency). The current registry exposes only the active `mimo-balanced`
+preset. `make opencode PRESET=<name>` validates the name against that
 registry before any container setup: an unknown name aborts loudly with the
 available list (make exit 2), and nothing is launched. The launch prints
 `Effective preset: <name> (source: <where>)` so the choice is always visible.
@@ -23,9 +23,13 @@ available list (make exit 2), and nothing is launched. The launch prints
 
 PRESET is a one-run override, not stored state:
 
-1. `make opencode PRESET=openai-first-cost-balanced` (uses `openai-first-cost-balanced` for this session only)
+1. `make opencode PRESET=mimo-balanced` (uses `mimo-balanced` for this session only)
 2. Exit opencode.
-3. `make opencode PRESET=mimo-balanced` (next session uses `mimo-balanced`)
+3. `make opencode` (next session uses the runtime `preset` default, currently `mimo-balanced`)
+
+With the current single-preset registry both launches resolve to
+`mimo-balanced`; the flow records the one-run override and relaunch contract
+for whenever another preset is added.
 
 No file is written, so there is nothing to clear between switches. A bare
 `make opencode` (no PRESET) forwards no override and the runtime `preset`
@@ -47,7 +51,7 @@ There is no store file anymore and nothing in the repo writes one.
 
 There is no second path: the `opencode` recipe reads only make-level
 `PRESET` and forwards only `-e OH_MY_OPENCODE_SLIM_PRESET=<name>` into the
-container (the sole preset env the 3.0.7 dist bundle reads; a bare `-e
+container (the sole preset env the 3.0.9 dist bundle reads; a bare `-e
 PRESET=` is never read by the runtime). A stale
 `OPENCODE_WORKSPACE_PRESET` export lingering in your interactive shell from
 an old session is never read and never forwarded, so it cannot affect the
@@ -57,7 +61,7 @@ launch. Clear it once to avoid confusion:
 
 Unknown-name failure looks like this (make exit 2, no container started):
 
-    Unknown preset "typo". Available presets: mimo-balanced, openai-first-cost-balanced
+    Unknown preset "typo". Available presets: mimo-balanced
 
 ## Slash preset (out of scope)
 

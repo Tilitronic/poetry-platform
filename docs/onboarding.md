@@ -1,7 +1,7 @@
 # Onboarding: Poetry Platform & AI-Assisted Development
 
 > **Target audience:** Developers working on the repository.
-> **What you'll learn:** The monorepo structure, the containerized OpenCode V2 workflow, and how our 14-agent system and gates work.
+> **What you'll learn:** The monorepo structure, the containerized OpenCode V2 workflow, and how our 11-agent system and gates work.
 
 ---
 
@@ -75,7 +75,7 @@ make opencode
                     |    LAYER 1: AGENTS     |
                     |   Specialized Roles    |
                     |   (orchestrator +      |
-                    |    13 subagents)       |
+                    |    10 subagents)       |
                     +------------------------+
                     |    LAYER 0: CONFIG     |
                     |   Rules + Policies     |
@@ -107,10 +107,10 @@ We have **11 active agents** (`orchestrator` plus 10 operational subagents) decl
 | `reviewer`       | Two-mode via ROLE marker: `ROLE: review` two-axis code review (Standards + Spec + Falsification) / `ROLE: audit` independent section 2.5 config audit (advisory, repo-truth only) | Read-only deny-first (`read`, `glob`, `grep`, `ast_grep_search` only; `edit`, `shell`, `subagent`, `ast_grep_replace`, `webfetch`, `websearch`, `fetch-source`, `context7_*`, `gh_grep_*`, `envsitter_*` denied); `FIXED_POINT` git envelope injected for `ROLE: review` only; step-5 + minimax-m3.1-flash fallback |
 | `analyst`        | Two-mode knowledge specialist: `ROLE: analyze` reports & Mermaid; `ROLE: conspect` air-gapped MLA synthesis                                                                       | `edit` `knowledge/*` only; `shell`, `subagent`, `webfetch`, `websearch`, `fetch-source`, `ast_grep_search`, `context7_*`, `gh_grep_*` denied; no MCP                                                                                                                                                                |
 | `code-navigator` | Fast read-only codebase reconnaissance                                                                                                                                            | Read-only (`edit`, `shell`, `subagent` denied)                                                                                                                                                                                                                                                                      |
-| `researcher`     | External research, Phase-A source capture, `ai-assist-sources.yaml` curation                                                                                                      | `fetch-source` plugin tool; `edit` `knowledge/*` & OMO knowledge dir; MCP `websearch`, `context7`, `gh_grep`; `shell` and `webfetch` denied                                                                                                                                                                         |
+| `researcher`     | External research, Phase-A source capture, `ai-assist-sources.yaml` curation                                                                                                      | `fetch-source` plugin tool; `edit` `knowledge/*` & OMO knowledge dir; MCP `context7`, `gh_grep`; `shell` and `webfetch` denied                                                                                                                                                                                      |
 | `observer`       | Multimodal visual/image/diagram analysis                                                                                                                                          | Read-only (`edit`, `shell`, `subagent` denied); vision model route                                                                                                                                                                                                                                                  |
 | `memory-manager` | Sole writer for `.opencode/memory-shelf.yaml`, `.opencode/memory/*`, `.opencode/learnings/*`                                                                                      | Scoped `edit` on memory/learnings/shelf; read-only `git` + `validate-memory-shelf.sh` in `shell`                                                                                                                                                                                                                    |
-| `ai-specialist`  | Section 2.5 Phase-1 read-only research on OpenCode config/plugins (separate Phase 1-5 gate)                                                                                       | Read-only (`edit`, `shell`, `subagent` denied); MCP `websearch`                                                                                                                                                                                                                                                     |
+| `ai-specialist`  | Section 2.5 Phase-1 read-only research on OpenCode config/plugins (separate Phase 1-5 gate)                                                                                       | Read-only (`edit`, `shell`, `subagent` denied); no MCP                                                                                                                                                                                                                                                              |
 
 ### Layer 2: Skills -- Repeatable Step-by-Step Recipes
 
@@ -242,7 +242,7 @@ poetry-platform/
 |   |-- oh-my-opencode-slim/        Per-agent prompt overrides (orchestrator.md, coder.md, ...)
 |   |-- agents/                     Agent contract docs (analyst, ai-specialist, memory-manager, researcher)
 |   |-- commands/                   Slash commands (/make-handoff, /read-handoff, /frontier, ...)
-|   |-- skills/                     20 project-pinned skills + README convention doc
+|   |-- skills/                     21 project-pinned skills + README convention doc
 |   |-- scripts/                    Config and skill validators
 |   |-- learnings/                  External patterns & sec. 2.5 ai-specialist gate records
 |   |-- memory/                     Durable ADRs, lessons, repo facts, failure root causes
