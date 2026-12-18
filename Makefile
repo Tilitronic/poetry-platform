@@ -317,7 +317,9 @@ verify-fast: SHELL := /bin/bash
 verify-fast:
 	@set -euo pipefail; \
 	tmpdir="$$(mktemp -d)"; \
-	trap 'rm -rf "$$tmpdir"' EXIT HUP INT TERM; \
+	trap 'rm -rf "$$tmpdir"' EXIT; \
+	trap 'rm -rf "$$tmpdir"; exit 130' INT; \
+	trap 'rm -rf "$$tmpdir"; exit 143' HUP TERM; \
 	git diff -z --name-only --diff-filter=ACMR origin/main...HEAD > "$$tmpdir/committed"; \
 	git diff -z --name-only --diff-filter=ACMR HEAD > "$$tmpdir/uncommitted"; \
 	{ cat "$$tmpdir/committed"; cat "$$tmpdir/uncommitted"; } | sort -z -u | while IFS= read -r -d '' f; do if [ -f "$$f" ]; then printf '%s\0' "$$f"; fi; done > "$$tmpdir/files"; \

@@ -115,6 +115,10 @@ install_fake_verify_tools() {
   cat > "$bindir/git" <<'FAKEGIT'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "${FAKE_GIT_LOG:?FAKE_GIT_LOG not set}"
+if [ -n "${FAKE_GIT_STARTED:-}" ]; then
+  : > "$FAKE_GIT_STARTED"
+  sleep "${FAKE_GIT_SLEEP:-0.3}"
+fi
 if [ "${FAKE_GIT_FAIL:-0}" = "1" ]; then
   echo "fatal: simulated git diff failure" >&2
   exit 128
@@ -142,6 +146,20 @@ make_verify_fast_tree() {
   mkdir -p "$tree"
   extract_verify_fast_makefile "$tree/Makefile"
   echo "$tree"
+}
+
+# extract_verify_fast_recipe_shell <dest>: render the verify-fast recipe to a
+# runnable bash script (make $$ escapes resolved) so signal-trap behavior can
+# be exercised hermetically without invoking make.
+extract_verify_fast_recipe_shell() {
+  local dest="$1"
+  awk '
+    /^verify-fast:/ { p = 1; next }
+    p && /^\t/ { sub(/^\t/, ""); sub(/^@/, ""); print; next }
+    p && /^[[:space:]]*$/ { next }
+    p && /^[[:space:]]*#/ { next }
+    p { exit }
+  ' "$REPO_ROOT/Makefile" | sed 's/\$\$/$/g' > "$dest"
 }
 
 @test "verify-fast fails closed when git diff fails and does not run prettier or typecheck" {
@@ -209,4 +227,48 @@ make_verify_fast_tree() {
   }
   assert_file_contains "$npx_log" "regular.txt"
   assert_file_exists "$pnpm_log"
+}
+
+@test "verify-fast signal traps remove temp dir and exit 130/143/143" {
+  local recipe fakebin spec sig expected root pidfile marker sender_pid
+  recipe="$BATS_TEST_TMPDIR/verify-fast-recipe.sh"
+  extract_verify_fast_recipe_shell "$recipe"
+  fakebin="$BATS_TEST_TMPDIR/fakebin"
+  install_fake_verify_tools "$fakebin"
+
+  for spec in INT:130 HUP:143 TERM:143; do
+    sig="${spec%:*}"
+    expected="${spec#*:}"
+    root="$BATS_TEST_TMPDIR/tmp-$sig"
+    mkdir -p "$root"
+    pidfile="$BATS_TEST_TMPDIR/pid-$sig"
+    marker="$BATS_TEST_TMPDIR/git-started-$sig"
+    rm -f "$pidfile" "$marker"
+
+    (
+      i=0
+      while [ ! -s "$pidfile" ] || [ ! -e "$marker" ]; do
+        sleep 0.02
+        i=$((i + 1))
+        [ "$i" -lt 250 ] || exit 1
+      done
+      kill "-$sig" "$(cat "$pidfile")" 2>/dev/null || true
+    ) &
+    sender_pid=$!
+
+    run env TMPDIR="$root" PATH="$fakebin:$PATH" \
+      FAKE_GIT_LOG="$BATS_TEST_TMPDIR/git-$sig.log" \
+      FAKE_GIT_STARTED="$marker" FAKE_GIT_SLEEP=0.3 \
+      FAKE_NPX_ARGS_LOG="$BATS_TEST_TMPDIR/npx-$sig.log" \
+      FAKE_PNPM_LOG="$BATS_TEST_TMPDIR/pnpm-$sig.log" \
+      PID_FILE="$pidfile" \
+      bash -c 'printf "%s\n" "$$" > "$PID_FILE"; exec bash "$0"' "$recipe"
+
+    wait "$sender_pid" || true
+    assert_status "$expected"
+    [ -z "$(ls -A "$root")" ] || {
+      echo "temp leftovers after $sig: $(ls -A "$root")" >&2
+      return 1
+    }
+  done
 }

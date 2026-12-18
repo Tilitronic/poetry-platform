@@ -306,6 +306,41 @@ FAKEPARALLEL
   done
 }
 
+@test "GNU-parallel-printing version probe that exits non-zero falls back to serial" {
+  local tree wrapper fakebin log
+  tree="$(make_wrapper_tree)"
+  wrapper="$tree/scripts/__tests__/bats-wrapper.sh"
+  fakebin="$BATS_TEST_TMPDIR/fakebin-probe-nonzero"
+  install_fake_bats "$fakebin"
+  cat > "$fakebin/parallel" <<'FAKEPARALLEL'
+#!/usr/bin/env bash
+echo "GNU parallel 20240222"
+exit 1
+FAKEPARALLEL
+  chmod +x "$fakebin/parallel"
+  log="$BATS_TEST_TMPDIR/bats-args-probe-nonzero.log"
+  FAKE_BATS_LOG="$log"
+  export FAKE_BATS_LOG
+
+  run env PATH="$fakebin:$PATH" bash "$wrapper"
+
+  assert_status 0
+  [ -s "$log" ] || {
+    echo "expected bats serial invocation for non-zero GNU-printing probe" >&2
+    return 1
+  }
+  if bats_log_has_any_jobs_flag "$log"; then
+    echo "non-zero version probe unexpectedly passed --jobs" >&2
+    cat "$log" >&2
+    return 1
+  fi
+  if grep -Fq -- "--no-parallelize-within-files" "$log"; then
+    echo "non-zero version probe unexpectedly passed within-files flag" >&2
+    cat "$log" >&2
+    return 1
+  fi
+}
+
 @test "invalid or overlong BATS_JOBS values fall back to serial without aborting" {
   local tree wrapper fakebin bad idx log
   tree="$(make_wrapper_tree)"

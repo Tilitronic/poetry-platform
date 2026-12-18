@@ -112,13 +112,16 @@ fi
 PARALLEL_ARGS=()
 if [ "$BATS_JOBS_RESOLVED" -gt 1 ] && command -v parallel >/dev/null 2>&1; then
   # Only GNU parallel supports bats' --jobs; other implementations (for
-  # example moreutils parallel) take the serial fallback.
-  parallel_version="$(parallel --version 2>/dev/null || true)"
-  case "$parallel_version" in
-    *GNU\ parallel*)
-      PARALLEL_ARGS=(--jobs "$BATS_JOBS_RESOLVED" --no-parallelize-within-files)
-      ;;
-  esac
+  # example moreutils parallel) take the serial fallback. A probe that prints
+  # GNU identity but exits nonzero is treated as non-GNU.
+  parallel_version=""
+  if parallel_version="$(parallel --version 2>/dev/null)"; then
+    case "$parallel_version" in
+      *GNU\ parallel*)
+        PARALLEL_ARGS=(--jobs "$BATS_JOBS_RESOLVED" --no-parallelize-within-files)
+        ;;
+    esac
+  fi
 fi
 
 # --- Re-validate the vendored bats checkout against the pin (DIA-121) --------
