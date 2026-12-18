@@ -128,3 +128,30 @@ GREEN implementation (commit `d454652dd8cafc2d5be68ea06fb1264fe0fb2fc7`) on
 - `make verify-fast`: exit 0 in 1 s (Prettier check on changed existing
   files, cached `pnpm typecheck`).
 - Final `git status --porcelain`: clean after ticket/docs update commit.
+
+Review cycle 1 fixes (commit `3fba811e1ad8c9f1ad93b95112982fef4bef1a57`):
+
+- Developer-approved OpenSpec waiver (finding #5): self-contained Makefile and
+  test-runner optimization; no separate proposal.md, design.md, or tasks.md
+  artifacts required.
+- Accepted pre-existing environment drift (finding #8): the vendored bats-core
+  1.11.0 vs pinned 1.14.0 warning existed before this change; accepted for
+  this branch and not reinstalled.
+- Fail-closed `verify-fast` diff discovery uses NUL-delimited `git diff` under
+  a bash target shell, filters existing files, deduplicates safely, and ends
+  Prettier option parsing with `--`.
+- GNU parallel detection probes `parallel --version` for GNU identity;
+  non-GNU or failing probes take the serial fallback.
+- BATS_JOBS rejects non-numeric, zero, overlong, and over-range values
+  before numeric comparison and maps them to serial fallback (1).
+- Validator helper traps INT and TERM, terminates and waits recorded
+  background PIDs, and removes its temp dir.
+- Tests extended by 10 new cases (22/22 pass across the three suites),
+  including non-GNU parallel fallback, invalid BATS_JOBS values, sorted file
+  targets, quick/filter parallel args, multi-failure argv ordering, temp-dir
+  and TERM cleanup, fail-closed verify-fast, and option-like filenames.
+- Fresh timings after fixes: `make test-config` pass 1 exit 0 in 4 s, pass 2
+  exit 0 in 3 s; `make test-shell` pass 1 exit 0 in 23 s, pass 2 exit 0 in
+  23 s (826 bats tests each pass, 0 failures); `make verify-fast` exit 0 in
+  1 s.
+- Ticket remains OPEN pending review cycle 1 closure.
