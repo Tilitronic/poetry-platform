@@ -131,6 +131,24 @@ developer-approved fix-loop follow-up.
   on the rebuilt `poetry-platform-dev:2.6.1` image. No cache sync was performed
   by this lane (cache already held 3.0.9).
 
+### Final mechanical doc-sync (2026-12-18)
+
+- Commit `b08a64175e700a986f987fc845e04f146d593036`:
+  - `docs/dev-infra/preset-single-path.md`: removed retired
+    `openai-first-cost-balanced` references; current preset inventory is
+    `mimo-balanced` only; OMO Slim dist bundle pin 3.0.7 -> 3.0.9;
+    unknown-preset example lists only `mimo-balanced`.
+  - `docs/onboarding.md`: 14-agent -> 11-agent system; 13 subagents -> 10
+    subagents; researcher MCPs `context7` + `gh_grep` only; ai-specialist has
+    no MCP; skills count 20 -> 21.
+- Grep verification over active operator docs for
+  `2.3.2|3.0.7|1.4.2|openai-first-cost-balanced|websearch`: zero stale active
+  hits; remaining hits are permission-deny mentions of `websearch` in reviewer
+  and analyst rows plus the annotated historical run line in
+  `docs/dev-infra-audit/opencode-infrastructure.md:352`.
+- Prettier check on both touched docs: exit 0.
+- `git status --short` clean after commit.
+
 ## Re-verify
 
 > To be filled at re-verify time.
