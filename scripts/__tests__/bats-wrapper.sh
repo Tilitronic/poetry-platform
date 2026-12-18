@@ -80,29 +80,45 @@ fi
 SERIAL_BATS=(
   # Suite basenames run serially after the parallel batch (none currently).
 )
-BATS_JOBS_RESOLVED=""
+BATS_JOBS_MAX=1024
+BATS_JOBS_RESOLVED=1
 if [ -n "${BATS_JOBS:-}" ]; then
   case "$BATS_JOBS" in
     *[!0-9]*)
       echo "warning: BATS_JOBS='$BATS_JOBS' is not a positive integer; running serially" >&2
-      BATS_JOBS_RESOLVED=1
       ;;
     *)
-      BATS_JOBS_RESOLVED="$BATS_JOBS"
+      # Length check guards numeric comparison against overlong digit strings.
+      if [ "${#BATS_JOBS}" -gt 4 ] || [ "$BATS_JOBS" -lt 1 ] || [ "$BATS_JOBS" -gt "$BATS_JOBS_MAX" ]; then
+        echo "warning: BATS_JOBS='$BATS_JOBS' is out of range; running serially" >&2
+      else
+        BATS_JOBS_RESOLVED="$BATS_JOBS"
+      fi
       ;;
   esac
 else
-  BATS_JOBS_RESOLVED="$(nproc 2>/dev/null || echo 1)"
-fi
-case "$BATS_JOBS_RESOLVED" in
-  ''|*[!0-9]*) BATS_JOBS_RESOLVED=1 ;;
-esac
-if [ "$BATS_JOBS_RESOLVED" -lt 1 ]; then
-  BATS_JOBS_RESOLVED=1
+  detected_jobs="$(nproc 2>/dev/null || echo 1)"
+  case "$detected_jobs" in
+    ''|*[!0-9]*) detected_jobs=1 ;;
+  esac
+  if [ "${#detected_jobs}" -gt 4 ] || [ "$detected_jobs" -gt "$BATS_JOBS_MAX" ]; then
+    detected_jobs="$BATS_JOBS_MAX"
+  fi
+  if [ "$detected_jobs" -lt 1 ]; then
+    detected_jobs=1
+  fi
+  BATS_JOBS_RESOLVED="$detected_jobs"
 fi
 PARALLEL_ARGS=()
 if [ "$BATS_JOBS_RESOLVED" -gt 1 ] && command -v parallel >/dev/null 2>&1; then
-  PARALLEL_ARGS=(--jobs "$BATS_JOBS_RESOLVED" --no-parallelize-within-files)
+  # Only GNU parallel supports bats' --jobs; other implementations (for
+  # example moreutils parallel) take the serial fallback.
+  parallel_version="$(parallel --version 2>/dev/null || true)"
+  case "$parallel_version" in
+    *GNU\ parallel*)
+      PARALLEL_ARGS=(--jobs "$BATS_JOBS_RESOLVED" --no-parallelize-within-files)
+      ;;
+  esac
 fi
 
 # --- Re-validate the vendored bats checkout against the pin (DIA-121) --------

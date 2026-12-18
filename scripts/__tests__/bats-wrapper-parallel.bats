@@ -37,7 +37,7 @@ SUITE
   echo "$tree"
 }
 
-install_fake_bats_and_parallel() {
+install_fake_bats() {
   local bindir="$1"
   mkdir -p "$bindir"
   cat > "$bindir/bats" <<'FAKEBATS'
@@ -49,6 +49,12 @@ fi
 printf '%s\n' "$@" >> "${FAKE_BATS_LOG:?FAKE_BATS_LOG not set}"
 exit 0
 FAKEBATS
+  chmod +x "$bindir/bats"
+}
+
+install_fake_bats_and_parallel() {
+  local bindir="$1"
+  install_fake_bats "$bindir"
   cat > "$bindir/parallel" <<'FAKEPARALLEL'
 #!/usr/bin/env bash
 case "${1:-}" in
@@ -57,7 +63,7 @@ case "${1:-}" in
 esac
 exit 0
 FAKEPARALLEL
-  chmod +x "$bindir/bats" "$bindir/parallel"
+  chmod +x "$bindir/parallel"
 }
 
 # bats_log_has_jobs <log> <expected>: true when the recorded bats argv has
@@ -249,6 +255,166 @@ FAKEBATS
   if grep -Fq -- "--no-parallelize-within-files" "$FAKE_BATS_LOG"; then
     echo "serial fallback unexpectedly passed --no-parallelize-within-files" >&2
     cat "$FAKE_BATS_LOG" >&2
+    return 1
+  fi
+}
+
+@test "non-GNU parallel or failing version probe falls back to serial" {
+  local tree wrapper variant fakebin log
+  tree="$(make_wrapper_tree)"
+  wrapper="$tree/scripts/__tests__/bats-wrapper.sh"
+
+  for variant in non_gnu failing; do
+    fakebin="$BATS_TEST_TMPDIR/fakebin-$variant"
+    install_fake_bats "$fakebin"
+    if [ "$variant" = "non_gnu" ]; then
+      cat > "$fakebin/parallel" <<'FAKEPARALLEL'
+#!/usr/bin/env bash
+case "${1:-}" in
+  --version) echo "parallel 20240122 (moreutils-like)" ;;
+esac
+exit 0
+FAKEPARALLEL
+    else
+      cat > "$fakebin/parallel" <<'FAKEPARALLEL'
+#!/usr/bin/env bash
+exit 1
+FAKEPARALLEL
+    fi
+    chmod +x "$fakebin/parallel"
+    log="$BATS_TEST_TMPDIR/bats-args-$variant.log"
+    FAKE_BATS_LOG="$log"
+    export FAKE_BATS_LOG
+
+    run env PATH="$fakebin:$PATH" bash "$wrapper"
+
+    assert_status 0
+    [ -s "$log" ] || {
+      echo "expected bats serial invocation for $variant parallel" >&2
+      return 1
+    }
+    if bats_log_has_any_jobs_flag "$log"; then
+      echo "non-GNU parallel ($variant) unexpectedly passed --jobs" >&2
+      cat "$log" >&2
+      return 1
+    fi
+    if grep -Fq -- "--no-parallelize-within-files" "$log"; then
+      echo "non-GNU parallel ($variant) unexpectedly passed within-files flag" >&2
+      cat "$log" >&2
+      return 1
+    fi
+  done
+}
+
+@test "invalid or overlong BATS_JOBS values fall back to serial without aborting" {
+  local tree wrapper fakebin bad idx log
+  tree="$(make_wrapper_tree)"
+  wrapper="$tree/scripts/__tests__/bats-wrapper.sh"
+  fakebin="$BATS_TEST_TMPDIR/fakebin"
+  install_fake_bats_and_parallel "$fakebin"
+  idx=0
+  for bad in abc 0 0000004 999999999999999999999 2048; do
+    idx=$((idx + 1))
+    log="$BATS_TEST_TMPDIR/bats-args-bad-$idx.log"
+    FAKE_BATS_LOG="$log"
+    export FAKE_BATS_LOG
+
+    run env PATH="$fakebin:$PATH" BATS_JOBS="$bad" bash "$wrapper"
+
+    assert_status 0
+    [ -s "$log" ] || {
+      echo "expected bats serial invocation for BATS_JOBS='$bad'" >&2
+      return 1
+    }
+    if bats_log_has_any_jobs_flag "$log"; then
+      echo "BATS_JOBS='$bad' unexpectedly passed --jobs" >&2
+      cat "$log" >&2
+      return 1
+    fi
+    if grep -Fq -- "--no-parallelize-within-files" "$log"; then
+      echo "BATS_JOBS='$bad' unexpectedly passed within-files flag" >&2
+      cat "$log" >&2
+      return 1
+    fi
+  done
+}
+
+@test "default run passes sorted explicit .bats file targets" {
+  local tree wrapper fakebin log expected actual
+  tree="$(make_wrapper_tree)"
+  wrapper="$tree/scripts/__tests__/bats-wrapper.sh"
+  fakebin="$BATS_TEST_TMPDIR/fakebin"
+  install_fake_bats_and_parallel "$fakebin"
+  log="$BATS_TEST_TMPDIR/bats-args.log"
+  FAKE_BATS_LOG="$log"
+  export FAKE_BATS_LOG
+
+  run env PATH="$fakebin:$PATH" bash "$wrapper"
+
+  assert_status 0
+  expected="$(printf '%s\n%s\n' \
+    "$tree/scripts/__tests__/other-suite.bats" \
+    "$tree/scripts/__tests__/parallel-marker-suite.bats")"
+  actual="$(bats_targets_from_log "$log")"
+  [ "$actual" = "$expected" ] || {
+    echo "default bats targets are not sorted deterministically" >&2
+    printf '%s\n' "expected:" "$expected" "actual:" "$actual" >&2
+    return 1
+  }
+}
+
+@test "--quick passes parallel args for the selected explicit suite" {
+  local tree wrapper fakebin log expected_jobs
+  tree="$(make_wrapper_tree)"
+  wrapper="$tree/scripts/__tests__/bats-wrapper.sh"
+  fakebin="$BATS_TEST_TMPDIR/fakebin"
+  install_fake_bats_and_parallel "$fakebin"
+  log="$BATS_TEST_TMPDIR/bats-args-quick.log"
+  FAKE_BATS_LOG="$log"
+  export FAKE_BATS_LOG
+  expected_jobs="$(nproc)"
+
+  run env PATH="$fakebin:$PATH" bash "$wrapper" --quick other-suite
+
+  assert_status 0
+  bats_log_has_jobs "$log" "$expected_jobs" || {
+    echo "quick mode missing --jobs $expected_jobs" >&2
+    cat "$log" >&2
+    return 1
+  }
+  assert_file_contains "$log" "--no-parallelize-within-files"
+  assert_file_contains "$log" "other-suite.bats"
+  if grep -Fq -- "parallel-marker-suite.bats" "$log"; then
+    echo "quick mode unexpectedly selected non-requested suite" >&2
+    cat "$log" >&2
+    return 1
+  fi
+}
+
+@test "--filter passes parallel args for matching suites only" {
+  local tree wrapper fakebin log expected_jobs
+  tree="$(make_wrapper_tree)"
+  wrapper="$tree/scripts/__tests__/bats-wrapper.sh"
+  fakebin="$BATS_TEST_TMPDIR/fakebin"
+  install_fake_bats_and_parallel "$fakebin"
+  log="$BATS_TEST_TMPDIR/bats-args-filter.log"
+  FAKE_BATS_LOG="$log"
+  export FAKE_BATS_LOG
+  expected_jobs="$(nproc)"
+
+  run env PATH="$fakebin:$PATH" bash "$wrapper" --filter other
+
+  assert_status 0
+  bats_log_has_jobs "$log" "$expected_jobs" || {
+    echo "filter mode missing --jobs $expected_jobs" >&2
+    cat "$log" >&2
+    return 1
+  }
+  assert_file_contains "$log" "--no-parallelize-within-files"
+  assert_file_contains "$log" "other-suite.bats"
+  if grep -Fq -- "parallel-marker-suite.bats" "$log"; then
+    echo "filter mode unexpectedly selected non-matching suite" >&2
+    cat "$log" >&2
     return 1
   fi
 }

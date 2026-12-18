@@ -151,6 +151,97 @@ EOF
   }
 }
 
+@test "helper orders multiple failures by argv and returns first failing status" {
+  local c1 c2 c3 m1_last m2_first m2_last m3_first
+  c1='printf "M1_START\n"; sleep 0.2; printf "M1_END\n"; exit 7'
+  c2='printf "M2_START\n"; sleep 0.02; printf "M2_END\n"; exit 9'
+  c3='printf "M3_START\n"; sleep 0.08; printf "M3_END\n"; exit 0'
+
+  run bash "$HELPER" "$c1" "$c2" "$c3"
+
+  assert_status 7
+  m1_last="$(token_line "$output" M1_END || true)"
+  m2_first="$(token_line "$output" M2_START || true)"
+  m2_last="$(token_line "$output" M2_END || true)"
+  m3_first="$(token_line "$output" M3_START || true)"
+  if [ -z "$m1_last" ] || [ -z "$m2_first" ] || [ -z "$m2_last" ] || [ -z "$m3_first" ]; then
+    echo "missing output tokens for multi-failure ordering" >&2
+    printf '%s\n' "$output" >&2
+    return 1
+  fi
+  [ "$m1_last" -lt "$m2_first" ] && [ "$m2_last" -lt "$m3_first" ] || {
+    echo "buffers are not grouped in argv order" >&2
+    printf '%s\n' "$output" >&2
+    return 1
+  }
+  assert_output_contains "M3_END"
+}
+
+@test "helper removes its temp dir after success and failure" {
+  local root
+  root="$BATS_TEST_TMPDIR/tmp-root"
+  mkdir -p "$root"
+
+  run env TMPDIR="$root" bash "$HELPER" 'printf "OK_OUT\n"'
+  assert_status 0
+  [ -z "$(ls -A "$root")" ] || {
+    echo "temp leftovers after successful run: $(ls -A "$root")" >&2
+    return 1
+  }
+
+  run env TMPDIR="$root" bash "$HELPER" 'printf "FAIL_OUT\n"; exit 3'
+  assert_status 3
+  [ -z "$(ls -A "$root")" ] || {
+    echo "temp leftovers after failing run: $(ls -A "$root")" >&2
+    return 1
+  }
+}
+
+@test "helper TERM trap kills running validators and removes temp dir" {
+  local root childfile helper_pid child_pid status i
+  root="$BATS_TEST_TMPDIR/tmp-sig"
+  childfile="$BATS_TEST_TMPDIR/child.pid"
+  mkdir -p "$root"
+
+  env TMPDIR="$root" CHILD_PID_FILE="$childfile" bash "$HELPER" \
+    'printf "%s\n" "$$" > "$CHILD_PID_FILE"; exec sleep 30' &
+  helper_pid=$!
+  i=0
+  while [ ! -s "$childfile" ] && [ "$i" -lt 100 ]; do
+    sleep 0.05
+    i=$((i + 1))
+  done
+  if [ ! -s "$childfile" ]; then
+    kill -TERM "$helper_pid" 2>/dev/null || true
+    wait "$helper_pid" 2>/dev/null || true
+    echo "validator did not start before timeout" >&2
+    return 1
+  fi
+  child_pid="$(cat "$childfile")"
+
+  kill -TERM "$helper_pid"
+  status=0
+  wait "$helper_pid" || status=$?
+  [ "$status" -ne 0 ] || {
+    echo "expected non-zero helper status after TERM, got 0" >&2
+    return 1
+  }
+  i=0
+  while kill -0 "$child_pid" 2>/dev/null && [ "$i" -lt 100 ]; do
+    sleep 0.05
+    i=$((i + 1))
+  done
+  if kill -0 "$child_pid" 2>/dev/null; then
+    kill -KILL "$child_pid" 2>/dev/null || true
+    echo "orphan validator process $child_pid still running" >&2
+    return 1
+  fi
+  [ -z "$(ls -A "$root")" ] || {
+    echo "temp leftovers after TERM: $(ls -A "$root")" >&2
+    return 1
+  }
+}
+
 # test_config_logical_commands: recipe body of the test-config target, comment
 # lines dropped and backslash continuations joined into one line per logical
 # recipe command.

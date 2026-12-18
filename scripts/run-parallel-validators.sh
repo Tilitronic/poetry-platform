@@ -10,36 +10,50 @@ if [ "$#" -eq 0 ]; then
 fi
 
 tmpdir="$(mktemp -d)" || exit 1
-trap 'rm -rf "$tmpdir"' EXIT
-
 pids=()
+cleanup() {
+  local pid
+  for pid in "${pids[@]}"; do
+    [ -n "$pid" ] || continue
+    kill -TERM "$pid" 2>/dev/null || true
+  done
+  for pid in "${pids[@]}"; do
+    [ -n "$pid" ] || continue
+    wait "$pid" 2>/dev/null || true
+  done
+  pids=()
+  rm -rf "$tmpdir"
+}
+trap 'cleanup; exit 130' INT
+trap 'cleanup; exit 143' TERM
+trap cleanup EXIT
+
 i=0
 for cmd in "$@"; do
   i=$((i + 1))
-  out="$tmpdir/$i.out"
-  st="$tmpdir/$i.status"
-  # Each command is one shell string; run it in its own subshell so the
-  # caller's shell options cannot alter its exit status.
-  (
-    bash -c "$cmd" >"$out" 2>&1
-    printf '%s\n' "$?" >"$st"
-  ) &
+  # Each command is one shell string; its own shell preserves exact status.
+  bash -c "$cmd" >"$tmpdir/$i.out" 2>&1 &
   pids+=("$!")
 done
 
-# Wait for every job so no background command outlives the helper.
+rcs=()
 j=0
 while [ "$j" -lt "${#pids[@]}" ]; do
-  wait "${pids[$j]}" || true
+  pid="${pids[$j]}"
+  rc=0
+  wait "$pid" || rc=$?
+  rcs+=("$rc")
+  pids[$j]=""
   j=$((j + 1))
 done
+pids=()
 
 rc=0
 i=0
 for cmd in "$@"; do
   i=$((i + 1))
   cat "$tmpdir/$i.out" || true
-  cmd_rc="$(cat "$tmpdir/$i.status" 2>/dev/null || echo 1)"
+  cmd_rc="${rcs[$((i - 1))]:-1}"
   if [ "$rc" -eq 0 ] && [ "$cmd_rc" -ne 0 ]; then
     rc="$cmd_rc"
   fi

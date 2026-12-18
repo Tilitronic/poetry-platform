@@ -311,12 +311,18 @@ test-config: test-interview test-skills test-typecheck
 
 # Fast local verification gate (DIA-261218-scee): Prettier check only on changed
 # existing files from origin/main...HEAD plus tracked uncommitted changes, then
-# the cached workspace typecheck (never --force).
+# the cached workspace typecheck (never --force). Diff discovery is fail-closed,
+# NUL-delimited, and Prettier receives -- before filenames.
+verify-fast: SHELL := /bin/bash
 verify-fast:
-	@set -e; \
-	files="$$( { git diff --name-only --diff-filter=ACMR origin/main...HEAD; git diff --name-only --diff-filter=ACMR HEAD; } | sort -u | while IFS= read -r f; do [ -f "$$f" ] && printf '%s\n' "$$f"; done )"; \
-	if [ -n "$$files" ]; then \
-	  printf '%s\n' "$$files" | tr '\n' '\0' | xargs -0 npx --no-install prettier --check --ignore-unknown; \
+	@set -euo pipefail; \
+	tmpdir="$$(mktemp -d)"; \
+	trap 'rm -rf "$$tmpdir"' EXIT HUP INT TERM; \
+	git diff -z --name-only --diff-filter=ACMR origin/main...HEAD > "$$tmpdir/committed"; \
+	git diff -z --name-only --diff-filter=ACMR HEAD > "$$tmpdir/uncommitted"; \
+	{ cat "$$tmpdir/committed"; cat "$$tmpdir/uncommitted"; } | sort -z -u | while IFS= read -r -d '' f; do if [ -f "$$f" ]; then printf '%s\0' "$$f"; fi; done > "$$tmpdir/files"; \
+	if [ -s "$$tmpdir/files" ]; then \
+	  xargs -0 -r npx --no-install prettier --check --ignore-unknown -- < "$$tmpdir/files"; \
 	else \
 	  echo "verify-fast: no changed existing files to check with prettier"; \
 	fi; \
