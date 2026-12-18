@@ -438,6 +438,7 @@
 | DIA-261217-2fgk | Retire designer subagent and distill UI craft into coder skill (Wave C) | opencode-config | Medium | CLOSED | [DIA-261217-2fgk-retire-designer-subagent-and-distill-ui-craft-into-coder-skill-wave-c.md](DIA-261217-2fgk-retire-designer-subagent-and-distill-ui-craft-into-coder-skill-wave-c.md) |
 | DIA-261217-j2xj | Container and toolchain upgrade phase 1 | scripts | Medium | CLOSED | [DIA-261217-j2xj-container-and-toolchain-upgrade-phase-1.md](DIA-261217-j2xj-container-and-toolchain-upgrade-phase-1.md) |
 | DIA-261217-k0io | Fix analyst and reviewer prompt audit findings | scripts | Medium | CLOSED | [DIA-261217-k0io-fix-analyst-and-reviewer-prompt-audit-findings.md](DIA-261217-k0io-fix-analyst-and-reviewer-prompt-audit-findings.md) |
+| DIA-261218-scee | test suite performance optimization: parallel test-shell and test-config plus verify-fast | tests-infra | Low | OPEN | [DIA-261218-scee-test-suite-performance-optimization-parallel-test-shell-and-test-config-plus-verify-fast.md](DIA-261218-scee-test-suite-performance-optimization-parallel-test-shell-and-test-config-plus-verify-fast.md) |
 
 ## Status summary
 
@@ -448,13 +449,13 @@
 | Major    | 105   |
 | Medium   | 237   |
 | Minor    | 2     |
-| Low      | 40    |
+| Low      | 41    |
 | Info     | 2     |
 | High     | 20    |
 
 | Status      | Count |
 | ----------- | ----- |
-| OPEN        | 46    |
+| OPEN        | 47    |
 | DONE        | 0     |
 | VALIDATE    | 0     |
 | E2E         | 0     |
