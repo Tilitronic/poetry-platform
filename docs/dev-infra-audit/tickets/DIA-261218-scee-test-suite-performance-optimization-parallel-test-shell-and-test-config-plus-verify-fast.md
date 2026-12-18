@@ -6,7 +6,7 @@ id: DIA-261218-scee
 title: "test suite performance optimization: parallel test-shell and test-config plus verify-fast"
 area: tests-infra
 severity: Low
-status: OPEN
+status: CLOSED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: ""
 gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
@@ -30,7 +30,17 @@ attempts: 0
 lease_expires_at: "" # ISO-8601; set on DISPATCHED, cleared on COMPLETE
 files_touched: []
 artifacts: []
-evidence: []
+evidence:
+
+- commit:d454652dd8cafc2d5be68ea06fb1264fe0fb2fc7
+- commit:3fba811e1ad8c9f1ad93b95112982fef4bef1a57
+- commit:ccdd5b7037a935f93278d1832601f5a9baabe686
+- commit:ea3ed559cef348889936f848ad24f4f08319d903
+- make test-config exit 0 4s/3s 2 passes baseline 6s
+- make test-shell exit 0 22s/23s 2 passes 828 tests baseline 139s
+- scripts/**tests** 24/24 pass
+- make verify-fast exit 0 1s
+- cross-ref:DIA-260927-shgj
 
 ---
 
@@ -83,11 +93,44 @@ RED tests live under `scripts/__tests__/`:
 
 ## Fix
 
-> To be filled at fix time.
+Final implementation and disposition B:
+
+- scripts/**tests**/bats-wrapper.sh requires parallel --version to exit 0
+  and identify GNU parallel before enabling --jobs and
+  --no-parallelize-within-files; non-GNU and failing probes fall back to
+  serial. Explicit sorted .bats targets, BATS_JOBS bounds (1..1024, up to 4
+  digits), and SERIAL_BATS escape hatch (unused) are in place.
+- scripts/run-parallel-validators.sh runs each argv command concurrently,
+  buffers stdout+stderr per command, prints buffers in argv order, returns
+  the first failing status, and cleans up on EXIT/INT/TERM. Finding #7
+  grandchild process-group cleanup is accepted as low residual risk for
+  short read-only validators (no setsid/PGID complexity).
+- Makefile test-config wires validators/node suites through the helper;
+  verify-fast uses fail-closed NUL-delimited diff discovery, bash shell,
+  Prettier -- terminator, cached pnpm typecheck, EXIT cleanup trap, and
+  separate INT=130 plus HUP/TERM=143 traps.
+- Developer-approved OpenSpec waiver applies: self-contained Makefile and
+  test-runner optimization with no separate proposal/design/tasks artifacts.
+- Accepted pre-existing environment drift: vendored Bats 1.11.0 vs pinned
+  1.14.0 warning existed before this change; not reinstalled on this branch.
 
 ## Re-verify
 
-> To be filled at re-verify time.
+Final verification on 2026-12-18 (branch perf/parallelize-test-suites):
+
+- Optimized/new suites: 24/24 pass, 0 fail (bats-wrapper-parallel.bats,
+  run-parallel-validators.bats, verify-fast.bats).
+- Affected existing suites: 76/76 pass, 0 fail (bats-wrapper.bats,
+  test-config-wiring.bats, validate-changelog.bats).
+- make test-config: pass 1 exit 0 in 4 s; pass 2 exit 0 in 3 s (baseline
+  6 s; about 1.5x-2.0x faster).
+- make test-shell: pass 1 exit 0 in 22 s; pass 2 exit 0 in 23 s (828 bats
+  tests each pass, 0 failures; baseline 139 s / 804 tests; about 6.0x-6.3x
+  faster).
+- make verify-fast: exit 0 in 1 s (6/6 cached typecheck).
+- Commits: d454652d, 3fba811e, ccdd5b70, ea3ed559 plus final bookkeeping
+  commit. Changelog entry added and validated; tickets rollup --check exit 0.
+- Cross-linked deferred ticket DIA-260927-shgj closed by this work.
 
 ## UPDATE (2026-12-18)
 
@@ -155,3 +198,27 @@ Review cycle 1 fixes (commit `3fba811e1ad8c9f1ad93b95112982fef4bef1a57`):
   23 s (826 bats tests each pass, 0 failures); `make verify-fast` exit 0 in
   1 s.
 - Ticket remains OPEN pending review cycle 1 closure.
+
+Final disposition B closure (code commit `ea3ed559cef348889936f848ad24f4f08319d903`):
+
+- Finding #4 partial fix: GNU parallel probe must exit 0 and identify GNU
+  parallel; a GNU-printing probe that exits nonzero takes serial fallback
+  with a dedicated test.
+- Finding minor fix: verify-fast keeps EXIT cleanup trap and adds separate
+  INT exit 130 plus HUP/TERM exit 143 traps, with a hermetic signal-trap
+  test asserting statuses and temp-dir removal.
+- Accepted residual risk (finding #7): grandchild process-group cleanup in
+  scripts/run-parallel-validators.sh is explicitly accepted as low residual
+  risk for ~3-second read-only validators; no setsid/PGID complexity added.
+- Developer-approved OpenSpec waiver recorded: self-contained Makefile and
+  test-runner optimization, no separate proposal/design/tasks artifacts.
+- Accepted pre-existing environment drift recorded: vendored Bats 1.11.0 vs
+  pinned 1.14.0 warning existed before this change; not reinstalled.
+- Final verification: optimized/new suites 24/24 pass; affected existing
+  suites 76/76 pass; make test-config pass 1 exit 0 in 4 s, pass 2 exit 0 in
+  3 s (baseline 6 s, 1.5x-2x faster); make test-shell pass 1 exit 0 in 22 s,
+  pass 2 exit 0 in 23 s (828 bats tests each, 0 failures; baseline 139 s /
+  804 tests, about 6.0x-6.3x faster); make verify-fast exit 0 in 1 s.
+- Cross-linked deferred ticket DIA-260927-shgj closed by this work.
+- Changelog entry added and validated; tickets rollup --check exit 0.
+- Ticket status OPEN -> CLOSED on 2026-12-18.
