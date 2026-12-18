@@ -1181,6 +1181,12 @@ shelf:
     created: 2026-12-17
     task_ref: DIA-261217-2fgk
     status: accepted
+  - name: Version premise supersession for container and toolchain upgrade phase 1 (DIA-261217-j2xj)
+    description: 'Accepted 2026-12-18. Supersedes the DIA-261217-2fgk version premise (OMO Slim 3.0.7 on OpenCode 2.3.2; do not assume 3.0.9). DIA-261217-j2xj upgraded the stack and verified the current pins at runtime: OpenCode 2.6.1, OMO Slim 3.0.9, Bun 1.4.5, plugin SDK 2.6.1, Trafilatura 2.4.0, GNU parallel 20240222. Runtime evidence artifact: .opencode/session/DIA-261217-j2xj-merge-evidence.txt (gitignored). Historic entries retained and annotated as superseded.'
+    path: ".opencode/memory/adr.md"
+    created: 2026-12-18
+    task_ref: DIA-261217-j2xj
+    status: accepted
   specs:
   - name: workspace-preset-selection
     description: 'Superseded-archived 2026-09-18: durable workspace-keyed preset selection replaced by single-path contract (DIA-260918-vsq8). Prior DIA-260916-gv9i stale 0/6 tasks will-not-do; stale gv9i SHALLs contradicted single-path. Archived to openspec/changes/archive/2026-09-18-workspace-preset-selection/; source of truth docs/dev-infra/preset-single-path.md; archive holds proposal/design/tasks/specs plus ARCHIVE-NOTE.md.'

@@ -2798,3 +2798,45 @@ Wave C retires the OMO built-in designer subagent after the agent-role consolida
 
 - Created: 2026-12-17
 - Related: DIA-261217-2fgk, DIA-260827-ld2l, DIA-260827-jtvl, DIA-260827-ft3z, DIA-261006-y72h, .opencode/skills/ui-craft/SKILL.md, .opencode/learnings/external-patterns/2026-12-17-dia261217-2fgk-retire-designer-ui-craft.md
+
+## ADR: Version premise supersession - container and toolchain upgrade phase 1 (DIA-261217-j2xj)
+
+### Status
+
+Accepted - 2026-12-18. SUPERSEDES the version premise recorded in the
+DIA-261217-2fgk ADR above and in the repo.md version-premise entry (OMO Slim
+3.0.7 on OpenCode 2.3.2; do not assume 3.0.9 is installed).
+
+### Context
+
+The Phase 1 upgrade campaign bumped the toolchain in lockstep and then
+rebuilt the dev image and verified the runtime inside the rebuilt container.
+The old premise was true when recorded but is now stale historical context.
+
+### Decision
+
+The current verified pins are OpenCode 2.6.1, OMO Slim 3.0.9, Bun 1.4.5,
+plugin SDK 2.6.1, Trafilatura 2.4.0, and GNU parallel 20240222. References to
+the old 3.0.7 / 2.3.2 premise are historical and must not be reused for
+runtime reasoning.
+
+### Rationale (irrecoverable context)
+
+- The pins are committed and recoverable, but the runtime verification that
+  they actually run in the rebuilt image lives in the gitignored merge
+  evidence artifact `.opencode/session/DIA-261217-j2xj-merge-evidence.txt`
+  and the DIA-261217-j2xj ticket.
+- The old version-floor note drove a "do not assume 3.0.9" rule that would
+  mislead future lanes after the upgrade; an explicit superseding record is
+  required so history is preserved rather than rewritten.
+
+### Consequences
+
+- Cite the verified pins above (and re-check them against config/build files
+  before any new version decision).
+- Runtime evidence artifact: `.opencode/session/DIA-261217-j2xj-merge-evidence.txt`.
+
+### Metadata
+
+- Created: 2026-12-18
+- Related: DIA-261217-j2xj, DIA-261217-2fgk, .opencode/session/DIA-261217-j2xj-merge-evidence.txt, docs/dev-infra-audit/tickets/DIA-261217-j2xj-container-and-toolchain-upgrade-phase-1.md

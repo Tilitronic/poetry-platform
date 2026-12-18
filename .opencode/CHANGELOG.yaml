@@ -6043,5 +6043,60 @@
     comment cleanup; review fixes add Quasar design-system lead and playwright cli
     container fallback with DIA-260827-jtvl caveat, README fleet/skills counts, structural
     absence regression guards, and evidence-backed ticket/changelog closure records'
-  verification: 'node scripts/__tests__/dia261217-2fgk-retire-designer.test.mjs exit 0 (16 pass, 0 fail); make test-config exit 0; bun test root exit 0 (285 pass, 0 fail); plugin bun test exit 0 (276 pass, 0 fail); make test-shell exit 0 (804 ok, 0 not ok); check-stack-ready STACK_READY exit 0; validate-changelog exit 0 (1 passed, 0 failed); tickets rollup --check exit 0; opencode debug agents exit 0 (14 entries, designer absent, observer present qwen3.8-flash); opencode debug config exit 0 (16 effective agents, designer absent, observer present)'
+  verification: node scripts/__tests__/dia261217-2fgk-retire-designer.test.mjs exit
+    0 (16 pass, 0 fail); make test-config exit 0; bun test root exit 0 (285 pass,
+    0 fail); plugin bun test exit 0 (276 pass, 0 fail); make test-shell exit 0 (804
+    ok, 0 not ok); check-stack-ready STACK_READY exit 0; validate-changelog exit 0
+    (1 passed, 0 failed); tickets rollup --check exit 0; opencode debug agents exit
+    0 (14 entries, designer absent, observer present qwen3.8-flash); opencode debug
+    config exit 0 (16 effective agents, designer absent, observer present)
   area: opencode
+- date: '2026-12-18'
+  ticket: DIA-261217-j2xj
+  scope: dev-infra
+  files:
+  - .mise.toml
+  - .opencode/learnings/external-patterns/2026-12-17-dia261217-j2xj-container-toolchain-upgrade-gate.md
+  - .opencode/learnings/index.md
+  - .opencode/oh-my-opencode-slim.jsonc
+  - .opencode/oh-my-opencode-slim/REFERENCE-ONLY.md
+  - .opencode/oh-my-opencode-slim/coder.md
+  - .opencode/opencode.jsonc
+  - .opencode/package.json
+  - Dockerfile.dev
+  - Makefile
+  - README.md
+  - docker-compose.yml
+  - docs/dev-infra-audit/NEXT-RUN.md
+  - docs/dev-infra-audit/opencode-infrastructure.md
+  - docs/dev-infra-audit/tickets/DIA-261217-j2xj-container-and-toolchain-upgrade-phase-1.md
+  - docs/dev-infra-audit/tickets/README.md
+  - docs/dev-infra/preset-single-path.md
+  - docs/onboarding.md
+  - docs/runbook/bun-crash-mitigation.md
+  - scripts/__tests__/batch-d-infra.test.mjs
+  - scripts/__tests__/check-compose-config.bats
+  - scripts/__tests__/check-omo-version-sync.bats
+  - scripts/__tests__/check-orchestrator-prompt-drift.bats
+  - scripts/__tests__/check-pin-sync.bats
+  - scripts/__tests__/opencode-deps-durability.bats
+  - scripts/__tests__/test-helper.bash
+  - scripts/check-omo-version-sync.sh
+  - scripts/check-orchestrator-prompt-drift.sh
+  - scripts/test-docker-smoke.sh
+  - scripts/validate-plugin-loads.sh
+  summary: 'Container and toolchain upgrade phase 1: lockstep pins OpenCode CLI and
+    plugin SDK 2.3.2 -> 2.6.1, OMO Slim 3.0.7 -> 3.0.9, Bun 1.4.2 -> 1.4.5, add GNU
+    parallel; TRAFILATURA_VERSION 2.2.0 -> 2.4.0 rebuild fix (justext 5.1.0 ImportError;
+    2.4.0 removes justext); Phase 2 runtime probes (subagent-depth deny at default
+    depth 2, manual-only compaction auto:false buffer 16000, MCP/skill inventory,
+    websearch MCP warning removed); cache refresh remediation hint and docs; operator
+    docs synced; developer-approved OpenSpec waiver; final doc-sync and closure bookkeeping'
+  verification: make test-config exit 0; make test-shell exit 0 (804 ok, 0 not ok);
+    plugin bun test exit 0 (276 pass, 0 fail, 580 expect, 18 files); prettier check
+    on changed files exit 0; check-stack-ready STACK_READY exit 0; validate-memory-shelf
+    exit 0 (1 passed, 0 failed); validate-changelog exit 0 (1 passed, 0 failed); tickets
+    rollup --check exit 0; runtime opencode 2.6.1, bun 1.4.5, GNU parallel 20240222,
+    trafilatura 2.4.0; host COMPOSE_ENGINE=podman make test-infra passed on rebuilt
+    poetry-platform-dev:2.6.1
+  area: scripts
