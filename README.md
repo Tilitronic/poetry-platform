@@ -4,8 +4,8 @@ A containerized full-stack poetry-writing monorepo built with TypeScript and Pyt
 The same repository runs a test-gated multi-agent AI software engineering environment that plans, implements, reviews, and verifies its own changes.
 Development, automated checks, and agent sessions run in one reproducible Docker or Podman dev container paired with PostgreSQL 16.
 
-Both halves share one workspace, one container image, and one set of verification
-gates, so application changes and harness changes pass the same checks.
+Both halves share one workspace, one container image, and verification gates with
+deterministic checks appropriate to each surface.
 
 **Workspace technologies:**
 
@@ -20,28 +20,31 @@ gates, so application changes and harness changes pass the same checks.
 
 ## Engineering Highlights
 
-- **52% smaller custom plugin surface.** The V1-to-V2 architecture simplification
-  replaced fragile prompt instructions with deterministic TypeScript runtime hooks
-  and CI gates. It cut 5,353 of 10,321 authored lines: 3,966 deleted (38%) and
-  1,387 simplified (13%).
+- **52% of V1 plugin lines of code required no V2 adaptation.** The V1-to-V2
+  architecture simplification replaced fragile prompt instructions with
+  deterministic TypeScript runtime hooks and CI gates: 38% deleted and 13%
+  simplified (5,353 of 10,321 authored lines).
 - **About 1,100+ automated checks in under 30 seconds.** 828 Bats shell and
   infrastructure tests run with GNU parallel in about 22-23s instead of 139s
-  serial (roughly 6x faster). 276 Bun plugin tests finish in under 1s (measured
-  0.79s). 20 parallel config validators finish in about 3-4s, and `make verify-fast`
-  checks changed files in about 1s. 60 strict OpenSpec checks add spec validation.
+  serial (roughly 6x faster). 276 Bun plugin tests finish in under 1s. 20 parallel
+  validation commands finish in about 3-4s, and `make verify-fast` checks changed
+  files in about 1s. 60 strict OpenSpec checks add spec validation.
 - **Role-isolated agent fleet.** An orchestrator coordinates 10 specialized
   subagents. Code authors and reviewers run on separate model families, and Red
   and Green TDD work runs in separate coder instances so the test author never
   implements the tested slice.
-- **Least-privilege sandboxing.** Agents run under deny-first tool and shell
-  permission matrices, command and AST write-scope gates, and an air-gapped
-  documentation pipeline. Source capture (Trafilatura with crawl4ai fallback) is
-  isolated from zero-network synthesis.
+- **Least-privilege sandboxing.** Agents run under scoped permission matrices with
+  explicit deny rules and curated coder shell access, command write-scope gates
+  plus fleet-wide AST replacement denial, and an air-gapped documentation pipeline.
+  Source capture (Trafilatura with crawl4ai fallback) is isolated from zero-network
+  synthesis.
 
 ## Multi-Agent Architecture
 
-The orchestrator delegates work and enforces workflow gates. Every engineering
-change follows the same flow:
+The orchestrator delegates work and enforces workflow gates. Engineering changes
+follow a gated workflow adapted to the change type, with a shorter route for
+documentation and configuration work when appropriate. The diagram shows the
+default implementation path:
 
 ```mermaid
 flowchart LR
@@ -54,19 +57,19 @@ flowchart LR
 
 The active fleet is the orchestrator plus exactly these 10 subagents:
 
-| Agent          | Role                                       | Sandbox constraint                                                                                             |
-| -------------- | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
-| orchestrator   | Delegates work and enforces workflow gates | Scoped read, session-artifact edit only, shell denied                                                          |
-| code-navigator | Fast codebase recon                        | Read-only; no edit, shell, or subagent                                                                         |
-| researcher     | External research and source capture       | Writes knowledge/ only; fetch tool and docs MCP; no shell or webfetch                                          |
-| analyst        | Reports and source synthesis               | Writes knowledge/ only; no shell, network, or MCP                                                              |
-| architector    | Architecture and module decision records   | Read-only                                                                                                      |
-| openspec-plan  | Socratic spec authoring                    | Edits openspec/ only; openspec shell commands only; no subagent                                                |
-| ai-specialist  | Harness and config research                | Read-only; no edit, shell, subagent, or MCP                                                                    |
-| coder          | Bounded implementation and tests           | Edit with secret protection, curated shell allowlist, isolated scratch; destructive git/rm and subagent denied |
-| reviewer       | Code review and config audit               | Read-only deny-first; no edit, shell, subagent, or network; diff pinned by base ref                            |
-| observer       | Visual, image, and diagram analysis        | Read-only; vision model                                                                                        |
-| memory-manager | Durable knowledge persistence              | Scoped writes to memory/learnings/shelf; limited read-only git and validator shell                             |
+| Agent          | Role                                       | Sandbox constraint                                                                                              |
+| -------------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| orchestrator   | Delegates work and enforces workflow gates | Scoped read, session-artifact edit only, shell denied                                                           |
+| code-navigator | Fast codebase recon                        | Read-only; no edit, shell, or subagent                                                                          |
+| researcher     | External research and source capture       | Writes to project knowledge directories only; Context7 and GitHub code-search MCP servers; no shell or webfetch |
+| analyst        | Reports and source synthesis               | Writes to project knowledge directories only; no shell, network, or MCP                                         |
+| architector    | Architecture and module decision records   | Read-only                                                                                                       |
+| openspec-plan  | Socratic spec authoring                    | Edits openspec/ only; openspec shell commands only; no subagent                                                 |
+| ai-specialist  | Harness and config research                | Read-only; no edit, shell, subagent, or MCP                                                                     |
+| coder          | Bounded implementation and tests           | Edit with secret protection, curated shell allowlist, isolated scratch; destructive git/rm and subagent denied  |
+| reviewer       | Code review and config audit               | Read-only; no edit, shell, subagent, or network; diff pinned by base ref                                        |
+| observer       | Visual, image, and diagram analysis        | Read-only; vision model                                                                                         |
+| memory-manager | Durable knowledge persistence              | Scoped writes to memory/learnings/shelf; limited read-only git and validator shell                              |
 
 The orchestrator never edits production code. Each subagent receives only the
 tools and write scopes its role needs, and review runs from a pinned base ref so
@@ -74,19 +77,19 @@ the reviewed diff matches the submitted change.
 
 ## Verification and Test Suite
 
-| Command                            | What it verifies                                                                                    | Typical time              |
-| ---------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------- |
-| `make verify-fast`                 | Prettier check on changed files plus workspace TypeScript typecheck                                 | About 1s (cached)         |
-| `make test-config`                 | Parallel config, schema, agent/skill lockstep, and plugin-surface validators (20 parallel commands) | About 3-4s                |
-| `make test-shell`                  | 828 Bats shell/infrastructure tests via GNU parallel                                                | About 22-23s              |
-| `make test-harness` (`bun test`)   | 276 Bun plugin unit tests                                                                           | Under 1s (measured 0.79s) |
-| `make test-infra`                  | Container build, smoke, harness, and Python gate                                                    | Requires Docker or Podman |
-| `openspec validate --all --strict` | 60 strict OpenSpec checks                                                                           | Manual                    |
-| `pnpm typecheck`                   | Monorepo TypeScript typecheck                                                                       | Cached                    |
+| Command                            | What it verifies                                                                                                    | Reference time            |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| `make verify-fast`                 | Prettier check on changed files plus workspace TypeScript typecheck                                                 | About 1s (cached)         |
+| `make test-config`                 | 20 parallel validation commands covering config, schema, agent/skill lockstep, plugin-surface, and Node test suites | About 3-4s                |
+| `make test-shell`                  | 828 Bats shell/infrastructure tests via GNU parallel                                                                | About 22-23s              |
+| `make test-harness` (`bun test`)   | 276 Bun plugin unit tests                                                                                           | Under 1s                  |
+| `make test-infra`                  | Container build, smoke, harness, and Python gate                                                                    | Requires Docker or Podman |
+| `openspec validate --all --strict` | 60 strict OpenSpec checks                                                                                           | Manual                    |
+| `pnpm typecheck`                   | Monorepo TypeScript typecheck                                                                                       | Cached                    |
 
-Timings are wall-clock on the dev container. Cached typecheck reuses the
-Turborepo cache, and `make test-infra` is the heaviest gate because it needs a
-running Docker or Podman engine.
+Timings are reference measurements on a 12-core dev container, not portable
+defaults. Cached typecheck reuses the Turborepo cache, and `make test-infra` is
+the heaviest gate because it needs a running Docker or Podman engine.
 
 ## Repository Layout and Quick Start
 
@@ -119,6 +122,14 @@ Prerequisites: `git`, `make`, and Docker or Podman. The Makefile auto-detects
 Docker or Podman and accepts an optional `COMPOSE_ENGINE` override.
 
 ```bash
+# First clone only: create gitignored secret placeholders
+mkdir -p secrets && touch \
+  secrets/anthropic_api_key \
+  secrets/openai_api_key \
+  secrets/context7_api_key \
+  secrets/github_token \
+  secrets/exa_api_key
+
 make build
 make up
 make install
@@ -127,5 +138,4 @@ make verify-fast
 make test-shell
 ```
 
-The container guide covers first-time secret placeholders, host UID/GID mapping,
-and WSL setup.
+The container guide covers environment overrides, host UID/GID mapping, and WSL setup.
