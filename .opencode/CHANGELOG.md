@@ -1541,3 +1541,9 @@
 - **Change:** Rewrote root README as an engineering showcase: V2 architecture simplification, parallel verification suite, 10-subagent fleet, verification matrix, and Docker/Podman quick start.
 - **Files:** README.md
 - **Verification:** Prettier exit 0; make verify-fast exit 0; make test-config exit 0; make test-shell exit 0 (828 tests); openspec validate --all --strict exit 0 (60 passed); reviewer PASS after re-review.
+
+## 2026-12-20 - DIA-261220-4lwx: docs
+
+- **Change:** Polished root README: clarified 52% plugin code reduction, 1,100+ check wording, added dot-opencode directory to layout tree, and separated Quick Start TUI and test commands.
+- **Files:** README.md
+- **Verification:** Prettier check exit 0; make verify-fast exit 0; make test-config exit 0; make test-shell exit 0 (828 tests); README 145 lines; commit a03f0fe3d211dfe83c7de0d21024fc00916288cf.
