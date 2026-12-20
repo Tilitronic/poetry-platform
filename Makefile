@@ -23,11 +23,12 @@
 #   make test-typecheck  typecheck the plugin surface (requires node_modules)
 #   make test-interview  run scripts/test-interview-enforcement.sh (5 checks)
 #   make test-skills  validate .opencode/skills/*/SKILL.md frontmatter (DIA-037)
+#   make verify-fast format/typecheck only changed existing files (cached typecheck)
 #   make audit-python  pip-audit both Python packages (requires uv + committed uv.lock)
 #   make context7-docs  fetch library docs from Context7 (requires CONTEXT7_API_KEY; dry-run without it)
 #   make test-harness  bun plugin tests inside the dev container (requires a running container engine)
 
-.PHONY: build up shell opencode preset presets dev stack install db-psql logs down clean check-pin-sync check-omo-version-sync check-compose-config check-tools check-host-jq check-host-lsp gen-jsconfig test-shell test-python test-infra test-config test-typecheck test-interview test-skills eval-lite audit-python context7-docs test-harness worktree-gc
+.PHONY: build up shell opencode preset presets dev stack install db-psql logs down clean check-pin-sync check-omo-version-sync check-compose-config check-tools check-host-jq check-host-lsp gen-jsconfig test-shell test-python test-infra test-config test-typecheck test-interview test-skills eval-lite audit-python context7-docs test-harness worktree-gc verify-fast
 
 # Engine-aware compose stack (DIA-260826-766f + DIA-260912-y2uo): every bare
 # `docker compose` target below routes through scripts/container-engine.sh,
@@ -284,56 +285,50 @@ test-skills:
 # scoping; see scripts/audit-agent-tool-coverage.sh).
 test-config: test-interview test-skills test-typecheck
 	@echo "NOTE: compose config validation is host-scoped (PHASE 5, T12.4). It runs host-side via make check-compose-config / verify-pre-push.sh, not here."
-	bash .opencode/scripts/validate-opencode-config.sh
-	bash scripts/check-omo-version-sync.sh
-	bash scripts/validate-agent-names.sh
-	# DIA-261112-exon W2-A2: validate-output-contracts.sh was folded into
-	# validate-reviewer-sections.sh (same artifact class, assertion-for-assertion).
-	bash scripts/validate-reviewer-sections.sh
-	bash scripts/check-orchestrator-prompt-drift.sh
-	# DIA-261119-ui01: the 2.6.1 loader only accepts the V2 { id, setup } default
-	# export. Host-runnable (node fallback when bun is absent) so a silent
-	# regression to the V1 bare-function shape fails here, not at runtime.
-	bash scripts/validate-plugin-loads.sh
-	# DIA-261204-k6mf F5: scripts/test-ticket-gate.sh is RETIRED with the
-	# section-10 correlation code it grepped. Its two remaining checks only
-	# asserted literals inside that now-deleted function (false assurance); the
-	# live ticket rule is covered behaviourally by
-	# .opencode/plugins/__tests__/dia217-ticket-gate.test.mjs (make test-harness)
-	# and structurally by scripts/validate-plugin-structure.sh below.
-	bash scripts/test-builtin-containment.sh
-	bash scripts/validate-memory-shelf.sh
-	bash scripts/validate-changelog.sh
-	bash scripts/validate-dia-mentions.sh
-	bash scripts/validate-model-ids.sh
-	bash scripts/audit-agent-tool-coverage.sh .opencode/opencode.jsonc
-	# DIA-134 item 2: persistent behavioral suite (replaces DIA-132 throwaway
-	# /tmp tests). Tracked since DIA-136 F2 - design.md DD2's gitignore rationale
-	# (session-local reconstruction) did not hold: the suite asserts committed
-	# files only, so a fresh clone must be able to run it. Regenerate the suite
-	# when the plugin/config invariants it asserts evolve.
-	node scripts/__tests__/batch-d-infra.test.mjs
-	node scripts/__tests__/dia261217-2fgk-retire-designer.test.mjs
-	# DIA-260827-uv: routing-order gate suite (imports the real production
-	# seam .opencode/plugins/lib/routing-gate.ts, not local copies).
-	node scripts/__tests__/routing-order-gate.test.mjs
-	# DIA-261023-d6b9: envelope-duplication gate suite (imports the real
-	# production seam .opencode/plugins/lib/envelope-gate.ts, not local copies).
-	node scripts/__tests__/envelope-gate.test.mjs
-	# DIA-260827-ft3z tasks 1.1/1.2: RED seam suites (test-author pass). Pure
-	# destination policy + bash tripwire classifier, imported as .ts from
-	# .opencode/plugins/lib/ (node strips types natively - same pattern as the
-	# routing-order-gate suite above). RED on purpose until tasks 2.1/4.1 land.
-	node scripts/__tests__/destination-policy.test.mjs
-	node scripts/__tests__/tripwire-classifier.test.mjs
-	# DIA-260821-5r03: observer duplicate-registration dedupe gate. Enforces
-	# single-source-of-truth (observers load via auto-discovery of
-	# .opencode/plugins/; no explicit plugin-array entry for an auto-discovered
-	# observer in any config layer).
-	bash scripts/validate-observer-dedupe.sh
-	# DIA-260902-eqgg S10: structural gate — every retained lib/*.ts has a production importer,
-	# no duplicate shell definitions for extracted seams, tests on production interface.
-	bash scripts/validate-plugin-structure.sh
+	# DIA-261218-scee: run the read-only validators and node suites concurrently
+	# through the helper, which buffers each output and prints it in argv order.
+	bash scripts/run-parallel-validators.sh \
+	  'bash .opencode/scripts/validate-opencode-config.sh' \
+	  'bash scripts/check-omo-version-sync.sh' \
+	  'bash scripts/validate-agent-names.sh' \
+	  'bash scripts/validate-reviewer-sections.sh' \
+	  'bash scripts/check-orchestrator-prompt-drift.sh' \
+	  'bash scripts/validate-plugin-loads.sh' \
+	  'bash scripts/test-builtin-containment.sh' \
+	  'bash scripts/validate-memory-shelf.sh' \
+	  'bash scripts/validate-changelog.sh' \
+	  'bash scripts/validate-dia-mentions.sh' \
+	  'bash scripts/validate-model-ids.sh' \
+	  'bash scripts/audit-agent-tool-coverage.sh .opencode/opencode.jsonc' \
+	  'node scripts/__tests__/batch-d-infra.test.mjs' \
+	  'node scripts/__tests__/dia261217-2fgk-retire-designer.test.mjs' \
+	  'node scripts/__tests__/routing-order-gate.test.mjs' \
+	  'node scripts/__tests__/envelope-gate.test.mjs' \
+	  'node scripts/__tests__/destination-policy.test.mjs' \
+	  'node scripts/__tests__/tripwire-classifier.test.mjs' \
+	  'bash scripts/validate-observer-dedupe.sh' \
+	  'bash scripts/validate-plugin-structure.sh'
+
+# Fast local verification gate (DIA-261218-scee): Prettier check only on changed
+# existing files from origin/main...HEAD plus tracked uncommitted changes, then
+# the cached workspace typecheck (never --force). Diff discovery is fail-closed,
+# NUL-delimited, and Prettier receives -- before filenames.
+verify-fast: SHELL := /bin/bash
+verify-fast:
+	@set -euo pipefail; \
+	tmpdir="$$(mktemp -d)"; \
+	trap 'rm -rf "$$tmpdir"' EXIT; \
+	trap 'rm -rf "$$tmpdir"; exit 130' INT; \
+	trap 'rm -rf "$$tmpdir"; exit 143' HUP TERM; \
+	git diff -z --name-only --diff-filter=ACMR origin/main...HEAD > "$$tmpdir/committed"; \
+	git diff -z --name-only --diff-filter=ACMR HEAD > "$$tmpdir/uncommitted"; \
+	{ cat "$$tmpdir/committed"; cat "$$tmpdir/uncommitted"; } | sort -z -u | while IFS= read -r -d '' f; do if [ -f "$$f" ]; then printf '%s\0' "$$f"; fi; done > "$$tmpdir/files"; \
+	if [ -s "$$tmpdir/files" ]; then \
+	  xargs -0 -r npx --no-install prettier --check --ignore-unknown -- < "$$tmpdir/files"; \
+	else \
+	  echo "verify-fast: no changed existing files to check with prettier"; \
+	fi; \
+	pnpm typecheck
 
 # Typecheck the plugin surface (requires node_modules), run as a test-config prerequisite.
 test-typecheck:

@@ -347,7 +347,7 @@
 | DIA-260927-k8nh | test-suite speedups: compose exec, parallel validators, turbo inputs, parallel pip | tests-infra | Low | CLOSED | [DIA-260927-k8nh-test-suite-speedups-compose-exec-parallel-validators-turbo-inputs-parallel-pip.md](DIA-260927-k8nh-test-suite-speedups-compose-exec-parallel-validators-turbo-inputs-parallel-pip.md) |
 | DIA-260927-ltum | openspec: reconcile dia-206 empty-return-recovery VP-2 and tasks with the shipped text-based empty-result predicate | scripts | Low | CLOSED | [DIA-260927-ltum-openspec-reconcile-dia-206-empty-return-recovery-vp-2-and-tasks-with-the-shipped-text-based-empty-result-predicate.md](DIA-260927-ltum-openspec-reconcile-dia-206-empty-return-recovery-vp-2-and-tasks-with-the-shipped-text-based-empty-result-predicate.md) |
 | DIA-260927-s1gd | preset: rename Muse Balanced to Mimo Balanced, swap the architector model, move ai-auditor off GLM-5.3-Flash | scripts | Medium | CLOSED | [DIA-260927-s1gd-preset-rename-muse-balanced-to-mimo-balanced-swap-the-architector-model-move-ai-auditor-off-glm-5-3-flash.md](DIA-260927-s1gd-preset-rename-muse-balanced-to-mimo-balanced-swap-the-architector-model-move-ai-auditor-off-glm-5-3-flash.md) |
-| DIA-260927-shgj | test-config: run the read-only validators in parallel | tests-infra | Low | DEFERRED | [DIA-260927-shgj-test-config-run-the-read-only-validators-in-parallel.md](DIA-260927-shgj-test-config-run-the-read-only-validators-in-parallel.md) |
+| DIA-260927-shgj | test-config: run the read-only validators in parallel | tests-infra | Low | CLOSED | [DIA-260927-shgj-test-config-run-the-read-only-validators-in-parallel.md](DIA-260927-shgj-test-config-run-the-read-only-validators-in-parallel.md) |
 | DIA-260927-uevh | plugin: restore the dropped handoff-archived app.log line (regression from b35229f8 seam extraction) | scripts | Major | CLOSED | [DIA-260927-uevh-plugin-restore-the-dropped-handoff-archived-app-log-line-regression-from-b35229f8-seam-extraction.md](DIA-260927-uevh-plugin-restore-the-dropped-handoff-archived-app-log-line-regression-from-b35229f8-seam-extraction.md) |
 | DIA-260927-vmpa | dev-infra: tee the full make test-infra output (stdout and stderr) to a gitignored orchestrator-readable log at .opencode/session/test-infra.log | scripts | Low | CLOSED | [DIA-260927-vmpa-dev-infra-tee-the-full-make-test-infra-output-stdout-and-stderr-to-a-gitignored-orchestrator-readable-log-at-opencode-session-test-infra-log.md](DIA-260927-vmpa-dev-infra-tee-the-full-make-test-infra-output-stdout-and-stderr-to-a-gitignored-orchestrator-readable-log-at-opencode-session-test-infra-log.md) |
 | DIA-260927-vw0o | permission: worktree .scratch cleanup still raises an ask (CAUSE B residual) | scripts | Medium | DEFERRED | [DIA-260927-vw0o-permission-worktree-scratch-cleanup-still-raises-an-ask-cause-b-residual.md](DIA-260927-vw0o-permission-worktree-scratch-cleanup-still-raises-an-ask-cause-b-residual.md) |
@@ -438,6 +438,7 @@
 | DIA-261217-2fgk | Retire designer subagent and distill UI craft into coder skill (Wave C) | opencode-config | Medium | CLOSED | [DIA-261217-2fgk-retire-designer-subagent-and-distill-ui-craft-into-coder-skill-wave-c.md](DIA-261217-2fgk-retire-designer-subagent-and-distill-ui-craft-into-coder-skill-wave-c.md) |
 | DIA-261217-j2xj | Container and toolchain upgrade phase 1 | scripts | Medium | CLOSED | [DIA-261217-j2xj-container-and-toolchain-upgrade-phase-1.md](DIA-261217-j2xj-container-and-toolchain-upgrade-phase-1.md) |
 | DIA-261217-k0io | Fix analyst and reviewer prompt audit findings | scripts | Medium | CLOSED | [DIA-261217-k0io-fix-analyst-and-reviewer-prompt-audit-findings.md](DIA-261217-k0io-fix-analyst-and-reviewer-prompt-audit-findings.md) |
+| DIA-261218-scee | test suite performance optimization: parallel test-shell and test-config plus verify-fast | tests-infra | Low | CLOSED | [DIA-261218-scee-test-suite-performance-optimization-parallel-test-shell-and-test-config-plus-verify-fast.md](DIA-261218-scee-test-suite-performance-optimization-parallel-test-shell-and-test-config-plus-verify-fast.md) |
 
 ## Status summary
 
@@ -448,7 +449,7 @@
 | Major    | 105   |
 | Medium   | 237   |
 | Minor    | 2     |
-| Low      | 40    |
+| Low      | 41    |
 | Info     | 2     |
 | High     | 20    |
 
@@ -458,12 +459,12 @@
 | DONE        | 0     |
 | VALIDATE    | 0     |
 | E2E         | 0     |
-| DEFERRED    | 21    |
+| DEFERRED    | 20    |
 | MONITOR     | 1     |
 | FIXED       | 2     |
 | IMPLEMENTED | 0     |
 | VERIFIED    | 29    |
-| CLOSED      | 337   |
+| CLOSED      | 339   |
 | BLOCKED     | 0     |
 | DISPATCHED  | 0     |
 | RUNNING     | 0     |
