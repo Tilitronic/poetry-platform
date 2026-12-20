@@ -20,11 +20,10 @@ deterministic checks appropriate to each surface.
 
 ## Engineering Highlights
 
-- **52% of V1 plugin lines of code required no V2 adaptation.** The V1-to-V2
-  architecture simplification replaced fragile prompt instructions with
-  deterministic TypeScript runtime hooks and CI gates: 38% deleted and 13%
-  simplified (5,353 of 10,321 authored lines).
-- **About 1,100+ automated checks in under 30 seconds.** 828 Bats shell and
+- **52% of V1 custom plugin code deleted or simplified in V2 (5,353 of 10,321 LOC).**
+  Telemetry audits replaced fragile prompt instructions with deterministic
+  TypeScript runtime hooks and CI gates (38.5% deleted, 13.4% simplified).
+- **1,100+ automated checks in under 30 seconds.** 828 Bats shell and
   infrastructure tests run with GNU parallel in about 22-23s instead of 139s
   serial (roughly 6x faster). 276 Bun plugin tests finish in under 1s. 20 parallel
   validation commands finish in about 3-4s, and `make verify-fast` checks changed
@@ -95,6 +94,7 @@ the heaviest gate because it needs a running Docker or Podman engine.
 
 ```text
 .
+|-- .opencode/         # Agent configs, TypeScript runtime plugins, and skills
 |-- architecture.md    # Product architecture and boundary decisions
 |-- CONTEXT.md         # Domain glossary
 |-- AGENTS.md          # Engineering rules and workflow contracts
@@ -133,7 +133,11 @@ mkdir -p secrets && touch \
 make build
 make up
 make install
+
+# Launch the interactive multi-agent TUI
 make opencode
+
+# Run verification gates
 make verify-fast
 make test-shell
 ```
