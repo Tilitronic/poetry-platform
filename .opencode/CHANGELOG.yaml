@@ -6123,3 +6123,15 @@
     exit 0 (1 s; 6/6 cached typecheck); validate-changelog.sh exit 0; tickets rollup
     --check exit 0; cross-ref DIA-260927-shgj closed'
   area: tests-infra
+- date: '2026-12-20'
+  ticket: DIA-261220-rt0w
+  scope: docs
+  files:
+  - README.md
+  summary: 'Rewrote root README as an engineering showcase: V2 architecture simplification,
+    parallel verification suite, 10-subagent fleet, verification matrix, and Docker/Podman
+    quick start.'
+  verification: Prettier exit 0; make verify-fast exit 0; make test-config exit 0;
+    make test-shell exit 0 (828 tests); openspec validate --all --strict exit 0 (60
+    passed); reviewer PASS after re-review.
+  area: docs

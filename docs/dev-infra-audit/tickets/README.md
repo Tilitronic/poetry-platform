@@ -439,7 +439,7 @@
 | DIA-261217-j2xj | Container and toolchain upgrade phase 1 | scripts | Medium | CLOSED | [DIA-261217-j2xj-container-and-toolchain-upgrade-phase-1.md](DIA-261217-j2xj-container-and-toolchain-upgrade-phase-1.md) |
 | DIA-261217-k0io | Fix analyst and reviewer prompt audit findings | scripts | Medium | CLOSED | [DIA-261217-k0io-fix-analyst-and-reviewer-prompt-audit-findings.md](DIA-261217-k0io-fix-analyst-and-reviewer-prompt-audit-findings.md) |
 | DIA-261218-scee | test suite performance optimization: parallel test-shell and test-config plus verify-fast | tests-infra | Low | CLOSED | [DIA-261218-scee-test-suite-performance-optimization-parallel-test-shell-and-test-config-plus-verify-fast.md](DIA-261218-scee-test-suite-performance-optimization-parallel-test-shell-and-test-config-plus-verify-fast.md) |
-| DIA-261220-rt0w | Polish root README for V2 consolidation, container upgrade, and test parallelization | scripts | Medium | OPEN | [DIA-261220-rt0w-polish-root-readme-for-v2-consolidation-container-upgrade-and-test-parallelization.md](DIA-261220-rt0w-polish-root-readme-for-v2-consolidation-container-upgrade-and-test-parallelization.md) |
+| DIA-261220-rt0w | Polish root README for V2 consolidation, container upgrade, and test parallelization | scripts | Medium | CLOSED | [DIA-261220-rt0w-polish-root-readme-for-v2-consolidation-container-upgrade-and-test-parallelization.md](DIA-261220-rt0w-polish-root-readme-for-v2-consolidation-container-upgrade-and-test-parallelization.md) |
 
 ## Status summary
 
@@ -456,7 +456,7 @@
 
 | Status      | Count |
 | ----------- | ----- |
-| OPEN        | 47    |
+| OPEN        | 46    |
 | DONE        | 0     |
 | VALIDATE    | 0     |
 | E2E         | 0     |
@@ -465,7 +465,7 @@
 | FIXED       | 2     |
 | IMPLEMENTED | 0     |
 | VERIFIED    | 29    |
-| CLOSED      | 339   |
+| CLOSED      | 340   |
 | BLOCKED     | 0     |
 | DISPATCHED  | 0     |
 | RUNNING     | 0     |

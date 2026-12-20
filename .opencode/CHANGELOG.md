@@ -1535,3 +1535,9 @@
 - **Change:** Test suite performance optimization: parallel file-level make test-shell via bats --jobs/--no-parallelize-within-files when GNU parallel is available (139s -> ~22-23s); parallel read-only validators and node suites in make test-config via scripts/run-parallel-validators.sh (6s -> 3-4s; closes cross-referenced DIA-260927-shgj); add fail-closed cached make verify-fast; edge-case tests and review fixes.
 - **Files:** Makefile - scripts/__tests__/bats-wrapper.sh - scripts/run-parallel-validators.sh - scripts/__tests__/bats-wrapper-parallel.bats - scripts/__tests__/run-parallel-validators.bats - scripts/__tests__/verify-fast.bats - docs/dev-infra-audit/tickets/DIA-261218-scee-test-suite-performance-optimization-parallel-test-shell-and-test-config-plus-verify-fast.md - docs/dev-infra-audit/tickets/DIA-260927-shgj-test-config-run-the-read-only-validators-in-parallel.md
 - **Verification:** make test-config exit 0 (2 passes: 4 s, 3 s; baseline 6 s); make test-shell exit 0 (2 passes: 22 s, 23 s; 828 tests each; baseline 139 s); optimized/new bats suites 24/24 pass; affected existing suites 76/76 pass; make verify-fast exit 0 (1 s; 6/6 cached typecheck); validate-changelog.sh exit 0; tickets rollup --check exit 0; cross-ref DIA-260927-shgj closed
+
+## 2026-12-20 - DIA-261220-rt0w: docs
+
+- **Change:** Rewrote root README as an engineering showcase: V2 architecture simplification, parallel verification suite, 10-subagent fleet, verification matrix, and Docker/Podman quick start.
+- **Files:** README.md
+- **Verification:** Prettier exit 0; make verify-fast exit 0; make test-config exit 0; make test-shell exit 0 (828 tests); openspec validate --all --strict exit 0 (60 passed); reviewer PASS after re-review.
