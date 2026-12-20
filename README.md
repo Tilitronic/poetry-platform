@@ -1,5 +1,11 @@
 # Poetry Platform: Full-Stack Monorepo and Multi-Agent Engineering Environment
 
+![Stack](https://img.shields.io/badge/stack-TypeScript_%7C_Python-3178C6?style=flat-square)
+![App](https://img.shields.io/badge/app-Vue_3_%7C_FastAPI_%7C_PostgreSQL_16-42b883?style=flat-square)
+![Agents](https://img.shields.io/badge/OpenCode-2.6.1_(10_subagents)-5c6bc0?style=flat-square)
+![Checks](https://img.shields.io/badge/checks-1,100%2B_in_%3C30s-2ea44f?style=flat-square)
+![Container](https://img.shields.io/badge/dev_env-Docker_%7C_Podman-2496ED?style=flat-square)
+
 A containerized full-stack poetry-writing monorepo built with TypeScript and Python.
 The same repository runs a test-gated multi-agent AI software engineering environment that plans, implements, reviews, and verifies its own changes.
 Development, automated checks, and agent sessions run in one reproducible Docker or Podman dev container paired with PostgreSQL 16.
