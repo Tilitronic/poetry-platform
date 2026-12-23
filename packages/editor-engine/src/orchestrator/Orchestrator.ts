@@ -22,11 +22,8 @@ export class Orchestrator {
     this.commands = new CommandBus();
   }
 
-  handleDocumentUpdate(update: ViewUpdate): void {
-    if (!update.docChanged) return;
-
-    // Keep this callback seam until worker processing consumes document changes.
-  }
+  /** Does nothing yet: the editor reports each document change here for the future worker wiring. */
+  handleDocumentUpdate(_update: ViewUpdate): void {}
 
   acceptWorkerResult(lineId: string, data: AnnotationData, workerRevisionId: number): void {
     this.writeAnnotations(lineId, data, workerRevisionId, 'worker');
