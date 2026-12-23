@@ -1,6 +1,8 @@
 import { atom } from 'signia';
 import type { LineDecoration } from './decorations';
 
+export type AnnotationSource = 'user' | 'mark-poetry' | 'worker';
+
 export interface LineAtomValue {
   id: string;
   text: string;
@@ -9,6 +11,8 @@ export interface LineAtomValue {
   ipa: string;
   decorations: LineDecoration[];
   revisionId: number;
+  /** Null until the first annotation write; initial text has no source priority. */
+  annotationSource: AnnotationSource | null;
 }
 
 export class LineAtom {
@@ -25,6 +29,7 @@ export class LineAtom {
       ipa: '',
       decorations: [],
       revisionId: 0,
+      annotationSource: null,
     });
   }
 

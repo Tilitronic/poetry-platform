@@ -204,61 +204,25 @@ export function opusFormattingFilter(): Extension {
     if (!transaction.docChanged) return transaction;
 
     const doc = transaction.startState.doc;
-
-    // ── Inline segment storage ─────────────────────────────────────────
-    //
-    // The FIRST segment is stored in local variables (no heap allocation).
-    // A dynamic array is allocated LAZILY ONLY when a second segment
-    // appears — typically only during multi-cursor paste.  This eliminates
-    // array + object allocation on the 99.9% of keystrokes (regular chars).
-
-    let firstReplacement: { from: number; to: number; insert: string } | null = null;
-    let firstFrom = 0,
-      firstTo = 0,
-      firstText = '';
+    const replacementChanges: { from: number; to: number; insert: string }[] = [];
     let anyModified = false;
-    let segmentIndex = 0;
-
-    // Lazy-allocated array for transactions with 2+ segments.
-    let multiSegment: { from: number; to: number; insert: string }[] | null = null;
 
     transaction.changes.iterChanges(
       (fromA: number, toA: number, _fromB: number, _toB: number, inserted: any) => {
         const text = inserted.toString();
         const replacement = processSegment(doc, fromA, toA, text);
 
-        if (segmentIndex === 0) {
-          // First segment — stored inline, no array
-          firstFrom = fromA;
-          firstTo = toA;
-          firstText = text;
-          if (replacement !== null) {
-            firstReplacement = replacement;
-            anyModified = true;
-          }
+        if (replacement !== null) {
+          replacementChanges.push(replacement);
+          anyModified = true;
         } else {
-          // Second+ segment — allocate the array if not yet created,
-          // backfill the first segment into it.
-          if (!multiSegment) {
-            multiSegment = [];
-            multiSegment.push(firstReplacement ?? change(firstFrom, firstTo, firstText));
-          }
-          if (replacement !== null) {
-            multiSegment.push(replacement);
-            anyModified = true;
-          } else {
-            multiSegment.push(change(fromA, toA, text));
-          }
+          replacementChanges.push(change(fromA, toA, text));
         }
-        segmentIndex++;
       },
     );
 
     // Fast bail-out: no segment needs modification — return original
     if (!anyModified) return transaction;
-
-    // Combine inline first segment with (optional) multi-segment array
-    const replacementChanges = multiSegment ?? [firstReplacement!];
 
     // Build ChangeSet for position mapping (uses start doc length / lineSep)
     const newChangeSet = transaction.startState.changes(replacementChanges);

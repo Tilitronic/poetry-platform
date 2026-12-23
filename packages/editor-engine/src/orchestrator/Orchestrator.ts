@@ -1,7 +1,17 @@
 import { OpusState } from '../state/PoetryState';
+import type { AnnotationSource, LineAtomValue } from '../state/atoms';
 import { CommandBus } from './command-bus';
 import type { ViewUpdate } from '@codemirror/view';
-import { tokenize, type TextToken } from '../tokenizer/tokenizer';
+
+type AnnotationData = Partial<Pick<LineAtomValue, 'marks' | 'stress' | 'ipa'>>;
+type AnnotationOverrideSource = Exclude<AnnotationSource, 'worker'>;
+
+// Architecture section 1 fixes this order; a larger rank wins at equal revisions.
+const ANNOTATION_SOURCE_PRIORITY: Record<AnnotationSource, number> = {
+  worker: 0,
+  'mark-poetry': 1,
+  user: 2,
+};
 
 export class Orchestrator {
   readonly state: OpusState;
@@ -12,24 +22,46 @@ export class Orchestrator {
     this.commands = new CommandBus();
   }
 
-  handleDocumentUpdate(update: ViewUpdate) {
-    console.log('Handling document update in Orchestrator:', update);
-    if (update.docChanged) {
-      // const text = update.state.doc.toString();
-      const tokens: TextToken[] = tokenize(update.state.doc.toString());
-      console.log('Tokenized text:', tokens);
-    }
+  handleDocumentUpdate(update: ViewUpdate): void {
+    if (!update.docChanged) return;
+
+    // Keep this callback seam until worker processing consumes document changes.
   }
 
-  acceptWorkerResult(
+  acceptWorkerResult(lineId: string, data: AnnotationData, workerRevisionId: number): void {
+    this.writeAnnotations(lineId, data, workerRevisionId, 'worker');
+  }
+
+  /** Applies a user or MarkPoetry annotation while respecting revision priority. */
+  acceptAnnotationOverride(
     lineId: string,
-    data: { marks?: string; stress?: string; ipa?: string },
-    workerRevisionId: number,
+    data: AnnotationData,
+    revisionId: number,
+    source: AnnotationOverrideSource,
+  ): void {
+    this.writeAnnotations(lineId, data, revisionId, source);
+  }
+
+  private writeAnnotations(
+    lineId: string,
+    data: AnnotationData,
+    revisionId: number,
+    source: AnnotationSource,
   ): void {
     const line = this.state.getLine(lineId);
     if (!line) return;
-    if (workerRevisionId < line.value.revisionId) return;
-    line.update({ ...data, revisionId: workerRevisionId });
+
+    const current = line.value;
+    if (revisionId < current.revisionId) return;
+    if (
+      revisionId === current.revisionId &&
+      current.annotationSource !== null &&
+      ANNOTATION_SOURCE_PRIORITY[source] < ANNOTATION_SOURCE_PRIORITY[current.annotationSource]
+    ) {
+      return;
+    }
+
+    line.update({ ...data, revisionId, annotationSource: source });
   }
 
   insertLine(id: string, text: string, index?: number): void {

@@ -84,7 +84,6 @@ export class OpusEditorView {
 
         //key press listener
         EditorView.updateListener.of((update: ViewUpdate) => {
-          console.log('Document changed:', update.docChanged);
           if (update.docChanged) {
             this.orchestrator.handleDocumentUpdate(update);
           }
@@ -94,13 +93,6 @@ export class OpusEditorView {
     });
 
     this.view = new EditorView({ state, parent });
-
-    // Expose the view globally for debugging and tests.
-    // CM6's DOM renders each line as a separate element, so textContent
-    // loses newlines — access the state directly when you need the real doc.
-    if (typeof window !== 'undefined') {
-      (window as any).__edotorView = this.view;
-    }
   }
 
   destroy(): void {

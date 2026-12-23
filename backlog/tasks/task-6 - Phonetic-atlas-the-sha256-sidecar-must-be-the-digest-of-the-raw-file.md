@@ -1,9 +1,13 @@
 ---
 id: TASK-6
 title: 'Phonetic atlas: the sha256 sidecar must be the digest of the raw file'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-23T11:41:41Z'
+updated_date: '2026-12-23T12:22:41Z'
+field_updated_at:
+  content: '2026-12-23T12:22:41.214Z'
+  status: '2026-12-23T12:22:41.214Z'
 labels: []
 dependencies: []
 priority: medium
@@ -11,6 +15,11 @@ ordinal: 6000
 workflow_history:
   - at: '2026-12-23T11:41:41Z'
     status: To Do
+  - at: '2026-12-23T12:22:14Z'
+    checked: {ac: [1]}
+  - at: '2026-12-23T12:22:41Z'
+    from: To Do
+    status: Done
 ---
 
 ## Description
@@ -33,5 +42,11 @@ From the old ledger: DIA-260831-t9u0 (2026-08; line numbers may have moved, chec
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Mutate a feature byte, recompute, and assert the sidecar digest changes; confirm the sidecar equals the raw-binary SHA-256.
+- [x] #1 Mutate a feature byte, recompute, and assert the sidecar digest changes; confirm the sidecar equals the raw-binary SHA-256.
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Fixed on branch editor-and-atlas-fixes; both packages' tests, typecheck and lint pass; reviewed by a model of another vendor, its findings fixed or recorded in TASK-13.
+<!-- SECTION:FINAL_SUMMARY:END -->

@@ -26,7 +26,8 @@ DEPENDENCIES:
 
 RATIONALE:
     - FlatBuffers 'struct' for FeatureVector (24 bytes, inline, zero-copy)
-    - Content-addressed via SHA-256 hash embedded in metadata
+    - Canonical phoneme-data SHA-256 embedded in metadata, separate from the
+      raw binary file checksum
     - File identifier "PHAT" for quick format identification
 """
 
@@ -37,20 +38,6 @@ import hashlib
 import os
 import sys
 from datetime import datetime, timezone
-
-import pandas as pd
-
-# ---------------------------------------------------------------------------
-# Panphon integration — reads CSV data from the installed panphon package
-# ---------------------------------------------------------------------------
-try:
-    import panphon
-except ImportError:
-    sys.exit("ERROR: panphon is required. Run: pip install panphon")
-
-PANPHON_DATA_DIR = os.path.join(os.path.dirname(panphon.__file__), "data")
-IPA_ALL_CSV = os.path.join(PANPHON_DATA_DIR, "ipa_all.csv")
-IPA_BASES_CSV = os.path.join(PANPHON_DATA_DIR, "ipa_bases.csv")
 
 # ---------------------------------------------------------------------------
 # Feature schema — ordered list matching FeatureVector struct field positions
@@ -100,8 +87,24 @@ def _feature_value(raw: str) -> int:
     return VALUE_TO_ENUM.get(raw.strip(), 0)
 
 
+def _panphon_csv_paths() -> tuple[str, str]:
+    """Return Panphon's all-segment and base-segment CSV paths."""
+    try:
+        import panphon
+    except ImportError:
+        sys.exit("ERROR: panphon is required. Run: pip install panphon")
+
+    data_dir = os.path.join(os.path.dirname(panphon.__file__), "data")
+    return (
+        os.path.join(data_dir, "ipa_all.csv"),
+        os.path.join(data_dir, "ipa_bases.csv"),
+    )
+
+
 def parse_ipa_csv(path: str) -> pd.DataFrame:
     """Read one of the IPA CSVs with proper NA handling."""
+    import pandas as pd
+
     df = pd.read_csv(path, encoding="utf-8", dtype=str)
     df.fillna("0", inplace=True)
     return df
@@ -109,7 +112,7 @@ def parse_ipa_csv(path: str) -> pd.DataFrame:
 
 def compute_content_hash(all_segments: pd.DataFrame, base_ipa_set: set) -> str:
     """
-    Compute a content-addressable SHA-256 hash over the canonical phoneme data.
+    Compute a SHA-256 hash over canonical phoneme data, not serialized file bytes.
 
     C4: Hash includes ALL fields that consumers read: IPA symbol, is_base flag,
     and all 24 feature values. This ensures any data change is detected.
@@ -133,6 +136,17 @@ def compute_content_hash(all_segments: pd.DataFrame, base_ipa_set: set) -> str:
         lines.append(f"{ipa_nfc}:{is_base}:{vals}")
     canonical = "\n".join(lines)
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def write_sha256_file(binary_path: str) -> str:
+    """Write a sha256sum-format sidecar for a binary file's raw bytes."""
+    with open(binary_path, "rb") as binary_file:
+        digest = hashlib.file_digest(binary_file, "sha256").hexdigest()
+
+    checksum_path = f"{binary_path}.sha256"
+    with open(checksum_path, "w", encoding="ascii", newline="\n") as checksum_file:
+        checksum_file.write(f"{digest}  {os.path.basename(binary_path)}\n")
+    return checksum_path
 
 
 def _import_generated_types():
@@ -313,8 +327,7 @@ def build_phonetic_atlas(output_path: str) -> str:
     """
     Build and write the FlatBuffers PhoneticAtlas binary.
 
-    Returns the content_hash string for the caller to use (e.g., for
-    writing a .sha256 sidecar file).
+    Returns the canonical phoneme-data hash embedded in the binary metadata.
 
     C3: Single-pass phoneme building via _build_phoneme_entries shared
     function. The hash is computed from canonical data (format-independent),
@@ -332,8 +345,9 @@ def build_phonetic_atlas(output_path: str) -> str:
     # -------------------------------------------------------------------
     # Read and prepare source data
     # -------------------------------------------------------------------
-    bases_df = parse_ipa_csv(IPA_BASES_CSV)
-    all_segments_df = parse_ipa_csv(IPA_ALL_CSV)
+    ipa_all_csv, ipa_bases_csv = _panphon_csv_paths()
+    bases_df = parse_ipa_csv(ipa_bases_csv)
+    all_segments_df = parse_ipa_csv(ipa_all_csv)
     base_ipa_set = set(bases_df["ipa"].tolist())
 
     # Build phoneme list: bases first, then derived. Within each group,
@@ -433,16 +447,15 @@ def main() -> None:
     import shutil
 
     print("=== Phonetic Atlas Generator ===")
-    print(f"  Source: {IPA_ALL_CSV}")
-    print(f"  Bases:  {IPA_BASES_CSV}")
+    ipa_all_csv, ipa_bases_csv = _panphon_csv_paths()
+    print(f"  Source: {ipa_all_csv}")
+    print(f"  Bases:  {ipa_bases_csv}")
     print()
 
-    content_hash = build_phonetic_atlas(args.output)
+    build_phonetic_atlas(args.output)
 
-    # Write .sha256 sidecar file (C2: content hash for independent verification)
-    sha256_path = args.output + ".sha256"
-    with open(sha256_path, "w", encoding="utf-8") as f:
-        f.write(f"{content_hash}  {os.path.basename(args.output)}\n")
+    # Hash the finished binary; metadata contentHash remains the canonical data hash.
+    sha256_path = write_sha256_file(args.output)
     print(f"  SHA-256 sidecar:        {sha256_path}")
 
     # Also copy to dist/ if requested (or auto-detect dist/ path)
@@ -459,9 +472,7 @@ def main() -> None:
         os.makedirs(os.path.dirname(dist_dest), exist_ok=True)
         shutil.copy2(args.output, dist_dest)
         print(f"  Also copied to:         {dist_dest}")
-        # Also copy .sha256 to dist/
-        sha256_dest = dist_dest + ".sha256"
-        shutil.copy2(sha256_path, sha256_dest)
+        sha256_dest = write_sha256_file(dist_dest)
         print(f"  SHA-256 sidecar:        {sha256_dest}")
     else:
         auto_dist_dir = os.path.normpath(
@@ -471,8 +482,8 @@ def main() -> None:
             dist_dest = os.path.join(auto_dist_dir, "phonetic_atlas.bin")
             shutil.copy2(args.output, dist_dest)
             print(f"  Also copied to:         {dist_dest}")
-            sha256_dest = dist_dest + ".sha256"
-            shutil.copy2(sha256_path, sha256_dest)
+            sha256_dest = write_sha256_file(dist_dest)
+            print(f"  SHA-256 sidecar:        {sha256_dest}")
 
     if args.inspect:
         print()
