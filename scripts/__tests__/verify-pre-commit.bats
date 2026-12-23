@@ -48,15 +48,14 @@ setup() {
 #   - host: the delegated `cd` names the CONTAINER path of the committing
 #     tree, never the host path (see container_path_for).
 
-# make_main_repo: hermetic fixture MAIN checkout - a fresh git repo carrying
-# scripts/guards/home-qualt.sh, which the hook sources from
-# `git rev-parse --show-toplevel`. Uses the shared budget_git_init (hermetic
+# make_main_repo: hermetic fixture MAIN checkout - a fresh git repo with one
+# committed file. Uses the shared budget_git_init (hermetic
 # repo init + test identity in test-helper.bash). Echoes its path.
 make_main_repo() {
   local main="$BATS_TEST_TMPDIR/wt-main"
-  mkdir -p "$main/scripts/guards"
-  cp "$REPO_ROOT/scripts/guards/home-qualt.sh" "$main/scripts/guards/"
+  mkdir -p "$main/scripts"
   budget_git_init "$main"
+  echo seed > "$main/scripts/seed"
   git -C "$main" add scripts
   git -C "$main" commit -q -m init
   echo "$main"
@@ -244,20 +243,6 @@ FAKELS
   assert_file_contains "$FAKE_DOCKER_LOG" "cd \"$POETRY_WORKSPACE\" &&"
 }
 
-@test "verify-pre-commit: sources the shared home-qualt guard and calls it, with no inline definition" {
-  # F-6 (DIA-139): the /home/qualt grep behavior is canonical in
-  # guards-home-qualt.bats; the hook only needs to source the helper and
-  # call the function. Assert the wiring statically (batch-D grep pattern).
-  # The source line must exist, the call site must remain, and the inline
-  # function definition must be gone.
-  run grep -F 'scripts/guards/home-qualt.sh' "$SCRIPTS_DIR/verify-pre-commit.sh"
-  assert_status 0
-  run grep -xF 'guard_no_home_qualt' "$SCRIPTS_DIR/verify-pre-commit.sh"
-  assert_status 0
-  run grep -F 'guard_no_home_qualt()' "$SCRIPTS_DIR/verify-pre-commit.sh"
-  assert_status 1
-}
-
 @test "verify-pre-commit: runs lint-staged from the committing linked-worktree top level" {
   local linked wt_index
   linked="$(make_linked_worktree)"
@@ -312,8 +297,7 @@ FAKELS
 # ---------------------------------------------------------------------------
 # Staged-secret / staged-dotenv guard wiring (campaign DIA-261126-igip)
 # ---------------------------------------------------------------------------
-# scripts/scan-staged-secrets.sh must fire on the HOST right after the
-# home-qualt guard and BEFORE container detection, so a staged .env or key is
+# scripts/scan-staged-secrets.sh must fire on the HOST BEFORE container detection, so a staged .env or key is
 # rejected even when the dev container is down. The static case pins the
 # ordering against the lint-staged invocation; the fixture case proves it
 # behaviourally (the DIA-094 gate's message must never be the reason a commit

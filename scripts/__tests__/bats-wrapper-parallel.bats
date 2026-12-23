@@ -21,10 +21,8 @@ WRAPPER="$REPO_ROOT/scripts/__tests__/bats-wrapper.sh"
 make_wrapper_tree() {
   local tree="$BATS_TEST_TMPDIR/wrapper-tree"
   local tests_dir="$tree/scripts/__tests__"
-  mkdir -p "$tests_dir" "$tree/.opencode/scripts"
+  mkdir -p "$tests_dir"
   cp "$WRAPPER" "$tests_dir/bats-wrapper.sh"
-  cp "$REPO_ROOT/scripts/context7-docs.mjs" "$tree/scripts/context7-docs.mjs"
-  cp "$REPO_ROOT/scripts/context7-docs.mjs" "$tests_dir/context7-docs.mjs"
 
   cat > "$tests_dir/parallel-marker-suite.bats" <<'SUITE'
 #!/usr/bin/env bats

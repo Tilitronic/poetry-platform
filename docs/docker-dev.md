@@ -51,18 +51,17 @@ Open in browser: `http://localhost:9000` (author-studio), `http://localhost:8000
 
 ## Make Targets
 
-| Target          | What it does                                                           |
-| --------------- | ---------------------------------------------------------------------- |
-| `make build`    | Build the dev image                                                    |
-| `make up`       | Start dev + postgres in background                                     |
-| `make shell`    | Open a bash shell in the dev container                                 |
-| `make opencode` | Run `opencode` in the dev container                                    |
-| `make dev`      | `pnpm dev` → turbo starts author-studio (only app with a `dev` script) |
-| `make install`  | `pnpm install` + `npm --prefix .opencode install` inside `poetry-dev`  |
-| `make db-psql`  | `psql` into postgres                                                   |
-| `make logs`     | Follow compose logs                                                    |
-| `make down`     | Stop containers (keep data)                                            |
-| `make clean`    | Stop containers + wipe volumes (ALWAYS requires `CLEAN_CONFIRM=1`)     |
+| Target         | What it does                                                           |
+| -------------- | ---------------------------------------------------------------------- |
+| `make build`   | Build the dev image                                                    |
+| `make up`      | Start dev + postgres in background                                     |
+| `make shell`   | Open a bash shell in the dev container                                 |
+| `make dev`     | `pnpm dev` → turbo starts author-studio (only app with a `dev` script) |
+| `make install` | `pnpm install` inside `poetry-dev`                                     |
+| `make db-psql` | `psql` into postgres                                                   |
+| `make logs`    | Follow compose logs                                                    |
+| `make down`    | Stop containers (keep data)                                            |
+| `make clean`   | Stop containers + wipe volumes (ALWAYS requires `CLEAN_CONFIRM=1`)     |
 
 ## Secrets
 
@@ -82,8 +81,7 @@ installers). It is intentionally **not** distroless and not read-only — dev
 must write (pnpm install, WASM builds, dev-server caches). The entrypoint starts
 as root only to repair the OpenCode state-dir ownership, then drops to the `dev`
 user (UID/GID 1000) via gosu. A bare `docker compose exec dev bash` bypasses the
-entrypoint and runs as root, so use `make opencode` / `scripts/opencode-dev` for
-the self-healing drop to dev. Playwright + crawl4ai are pre-installed for
+entrypoint and runs as root, so use `make shell`, which enters as `dev`. Playwright + crawl4ai are pre-installed for
 browser automation under a virtual X display (Xvfb).
 
 ## Notes
@@ -102,9 +100,6 @@ browser automation under a virtual X display (Xvfb).
   the V2 state/cache volumes and the V1 rollback snapshot (`pnpm_store`,
   `dev_state`, `dev_cache`, unmounted since the cutover). It therefore ALWAYS
   requires the confirmation variable: `CLEAN_CONFIRM=1 make clean`.
-- To run opencode interactively inside the container: `make opencode`.
-- For a full end-to-end stack in one shot (author-studio + opencode), use two
-  terminals: `make dev` in one, `make opencode` in the other.
 
 ## Troubleshooting
 
@@ -139,9 +134,7 @@ The merge-gate evidence script `scripts/check-stack-ready.sh` runs a real
 postgres protocol exchange from inside the container, proving database
 reachability. `docker compose ps` is not runnable from inside the dev
 container: neither the container-engine CLI nor its socket is mounted into the
-dev service, so it must never be prescribed for in-container verification. If
-OpenCode is active, it IS already running inside the dev container, so the dev
-service being up is self-evident. What needs verifying is that the database is
+dev service, so it must never be prescribed for in-container verification. What needs verifying is that the database is
 reachable from the container's network namespace -- exactly what
 `check-stack-ready.sh` proves.
 

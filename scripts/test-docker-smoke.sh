@@ -21,8 +21,7 @@
 #   9. tini is PID 1 (zombie reaping) (M9)
 #  10. author-studio answers HTTP 200 on :9000 (see probe below)
 #  11. cutover runtime + gates + state (W4-A3, DIA-261119-cbjr): the live
-#      opencode version matches the Dockerfile.dev ARG, check-pin-sync.sh,
-#      check-omo-version-sync.sh and validate-plugin-loads.sh exit 0 inside the
+#      opencode version matches the Dockerfile.dev ARG, check-pin-sync.sh exits 0 inside the
 #      container, and the runtime directory under each persisted path (client
 #      config, state, cache) is writable by the dev user (probe marker created
 #      + removed; no pre-existing session count, no credential/auth file
@@ -237,10 +236,6 @@ fi
 echo "ok: opencode runtime ${runtime_opencode} matches the declared pin"
 bash "$ENGINE_ADAPTER" compose exec -T --user dev dev bash /workspace/scripts/check-pin-sync.sh
 echo "ok: check-pin-sync.sh passed in the dev container"
-bash "$ENGINE_ADAPTER" compose exec -T --user dev dev bash /workspace/scripts/check-omo-version-sync.sh
-echo "ok: check-omo-version-sync.sh passed in the dev container"
-bash "$ENGINE_ADAPTER" compose exec -T --user dev dev bash /workspace/scripts/validate-plugin-loads.sh
-echo "ok: plugin-load validator passed for all handwritten V2 plugins"
 if ! bash "$ENGINE_ADAPTER" compose exec -T --user dev dev bash -c '
   set -euo pipefail
   # The RUNTIME-writable directory inside each persisted path, not the volume

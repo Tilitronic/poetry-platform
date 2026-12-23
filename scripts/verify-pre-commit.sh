@@ -29,12 +29,8 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # GIT_INDEX_FILE, so running from the hardcoded main checkout evaluates the
 # index against the wrong tree and aborts every such commit). POETRY_WORKSPACE
 # stays a test seam; the /workspace echo is the last-resort fallback when no
-# git toplevel resolves (same primitive as the home-qualt source below).
+# git toplevel resolves .
 WORKSPACE="${POETRY_WORKSPACE:-$(git rev-parse --show-toplevel 2>/dev/null || echo /workspace)}"
-# Directory scanned by the /home/qualt guard; overridable so bats unit tests
-# can point it at an isolated fixture tree instead of the real repo commands
-# dir (mirror of the WORKSPACE/POETRY_WORKSPACE seam above).
-COMMANDS_DIR="${POETRY_COMMANDS_DIR:-$ROOT/.opencode/commands}"
 
 # Source shared in-container detection (S6, DIA-260922-cp0m).
 source "$ROOT/scripts/in-container.sh"
@@ -81,16 +77,6 @@ run_workspace() {
   fi
 }
 
-# /home/qualt regression guard (F-6, DIA-179): the body lives in
-# scripts/guards/home-qualt.sh so both hooks share one canonical definition
-# (canonical grep tests: scripts/__tests__/guards-home-qualt.bats). Sourced on
-# the host BEFORE container detection/delegation so the husky hooks reject
-# dirty files even when the dev container is down.
-source "$(git rev-parse --show-toplevel)/scripts/guards/home-qualt.sh"
-
-# Fire the guard before any container logic: husky invokes this hook on the
-# host, so the regression is blocked at commit time on the host.
-guard_no_home_qualt
 
 # Staged-secret / staged-dotenv guard (DIA-261126-igip): also fired before
 # container detection, so a staged .env or live key is refused even when the dev
