@@ -1547,3 +1547,9 @@
 - **Change:** Polished root README: clarified 52% plugin code reduction, 1,100+ check wording, added dot-opencode directory to layout tree, and separated Quick Start TUI and test commands.
 - **Files:** README.md
 - **Verification:** Prettier check exit 0; make verify-fast exit 0; make test-config exit 0; make test-shell exit 0 (828 tests); README 145 lines; commit a03f0fe3d211dfe83c7de0d21024fc00916288cf.
+
+## 2026-12-30 - DIA-261230-jk6q: scripts
+
+- **Change:** Add standalone harness telemetry CLI (scripts/harness-telemetry.mjs) with make telemetry and telemetry-sync targets: per-agent/per-model token and cache reporting, LOW_CACHE <0.80 flag, per-session tool/subagent counts, per-model Go quota burn, offline-first validated pricing sync, SQLite bounded queries plus storage/ JSON fallback, explicit --allowance opt-in; 40-test bats suite and review fixes.
+- **Files:** scripts/harness-telemetry.mjs - Makefile - scripts/__tests__/harness-telemetry.bats - scripts/__tests__/fixtures/harness-telemetry/build_db.py - scripts/__tests__/fixtures/harness-telemetry/fetch_shim.mjs - scripts/__tests__/fixtures/harness-telemetry/models_dev_api.json - scripts/__tests__/fixtures/harness-telemetry/console_go.html - scripts/__tests__/fixtures/harness-telemetry/storage/ - docs/dev-infra-audit/tickets/DIA-261230-jk6q-add-standalone-harness-telemetry-cli-and-make-telemetry-target.md - docs/dev-infra-audit/tickets/README.md
+- **Verification:** scripts/__tests__/harness-telemetry.bats 40/40 ok; make verify-fast exit 0; make test-config exit 0; make test-shell exit 0 (868/868); scripts/tickets rollup --check exit 0; live smoke 114 sessions, USD spend $20.7259, max Go quota burn 73.91% (step-5), deepseek-v4.1-flash 3.10%; review cycle 1: 11 accepted findings fixed in aa371a5, targeted re-review cycle 1/2 all 11 verified-closed, 0 open.
