@@ -3885,3 +3885,9 @@ Review findings, each now backed by a test in `scripts/__tests__/scan-staged-sec
 - Unresolved `websearch` MCP entries were removed from the researcher and ai-specialist mcps lists to eliminate startup warnings (`MCP not found in Slim agent registry` count 0 in a fresh standalone log).
 - Merge evidence is mandatory and recorded: `scripts/check-stack-ready.sh` STACK_READY output captured at `.opencode/session/DIA-261217-j2xj-merge-evidence.txt` (gitignored).
 - Cross-reference: DIA-261217-j2xj, .opencode/learnings/external-patterns/2026-12-17-dia261217-j2xj-container-toolchain-upgrade-gate.md, repo.md version-premise supersession, adr.md version-premise supersession ADR.
+
+## L20261230-jk6q-001 - harness telemetry CLI must stay hermetic and separate fetch fallback from cache write failures (DIA-261230-jk6q, 2026-12-30)
+
+- Hermeticity rule: the harness telemetry CLI test suite (scripts/__tests__/harness-telemetry.bats) must isolate HOME/XDG (HOME, XDG_CACHE_HOME, XDG_DATA_HOME into the test tmpdir), unset credential/env vars (OPENCODE_API_KEY, HARNESS_TELEMETRY_CAPS, HARNESS_TELEMETRY_FETCH_SHIM) and force the offline fetch shim via HARNESS_TELEMETRY_FETCH_SHIM, so no real OpenCode data or network touches a test run.
+- `--sync` failure split: fetch/parse failures fall back (keep previous cache) and report; cache WRITE failures must surface the real error and exit nonzero. Do not collapse both into one "sync failed" path.
+- Why irrecoverable: the hermetic env-var set and the two-failure-class contract are test-design decisions verified this campaign, not self-evident from the script alone (the bats header documents the implementation contract). Cross-reference: scripts/__tests__/harness-telemetry.bats, scripts/harness-telemetry.mjs, repo.md harness telemetry entries.

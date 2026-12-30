@@ -605,3 +605,18 @@ Note: These are navigational facts to help future humans find the infra/test art
   so ticket frontmatter KEYS must stay at column 0. Separate existing rule
   for evidence list ITEMS: keep them indented per the scripts/tickets
   evidence parser entry above.
+
+- OpenCode 2.6.1 local SQLite token semantics (DIA-261230-jk6q, 2026-12-30):
+  `session_message` rows store `tokens.input` EXCLUDING cache.read and
+  `tokens.output` EXCLUDING reasoning (reasoning can exceed output); record
+  `cost` fields can be 0/absent, so USD cost must be derived from per-1M token
+  rates. No `opencode.allowance` structured key was present in local 2.6.1
+  rows (prose mentions only). Encoded in the harness-telemetry CLI contract
+  (scripts/__tests__/harness-telemetry.bats header) as the canonical reference.
+
+- Live Go plan caps differ from initial plan-banner assumptions (DIA-261230-jk6q,
+  2026-12-30): go step-5 cap is $15 (go-plus $60), not the $10 plan price
+  banner. Per-model quota burn divides model cost by that model's per-model
+  cap, never by the plan price; pricing sync parsing must scope to model rows
+  (pricing-banner/plan rows must not leak in). Bundled caps/ranges live in
+  scripts/harness-telemetry.mjs + its bats contract.
