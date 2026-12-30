@@ -17,9 +17,8 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$ROOT/scripts/lib/harness-config.sh"
-read -r APP_GLOB PKG_GLOB _ <<<"$HARNESS_PRODUCT_GLOBS"
-APP_ROOT="${APP_GLOB%/\*}"
-PKG_ROOT="${PKG_GLOB%/\*}"
+APP_ROOT="$HARNESS_APP_ROOT"
+PKG_ROOT="$HARNESS_PKG_ROOT"
 # DIA-260827-48iw: handle uv cache permission (root-owned /home/dev/.cache/uv)
 export UV_CACHE_DIR="${UV_CACHE_DIR:-/tmp/uv-cache}"
 mkdir -p "$UV_CACHE_DIR" 2>/dev/null || true

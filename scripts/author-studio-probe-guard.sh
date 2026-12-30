@@ -33,8 +33,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 source "$ROOT/scripts/lib/harness-config.sh"
-read -r APP_GLOB _ <<<"$HARNESS_PRODUCT_GLOBS"
-APP_ROOT="${APP_GLOB%/\*}"
+APP_ROOT="$HARNESS_APP_ROOT"
 
 WS="${1:-/workspace}"
 TURBO_BIN="$WS/node_modules/.bin/turbo"

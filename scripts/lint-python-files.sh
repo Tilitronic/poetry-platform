@@ -13,9 +13,8 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$ROOT/scripts/lib/harness-config.sh"
-read -r APP_GLOB PKG_GLOB _ <<<"$HARNESS_PRODUCT_GLOBS"
-APP_ROOT="${APP_GLOB%/\*}"
-PKG_ROOT="${PKG_GLOB%/\*}"
+APP_ROOT="$HARNESS_APP_ROOT"
+PKG_ROOT="$HARNESS_PKG_ROOT"
 APP_PKG="$APP_ROOT/api-server"
 PIPELINE_PKG="$PKG_ROOT/analytics-pipeline"
 PHONETICS_PKG="$PKG_ROOT/phonetics-core"

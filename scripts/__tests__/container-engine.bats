@@ -350,7 +350,7 @@ EOF
   assert_file_contains "$REPO_ROOT/scripts/dev-stack.sh" "pnpm install"
   assert_file_contains "$REPO_ROOT/scripts/dev-stack.sh" "pnpm dev"
   assert_file_contains "$REPO_ROOT/scripts/test-docker-smoke.sh" "openspec --version"
-  assert_file_contains "$MAKEFILE" "exec -T --user dev dev bash -c"
+  assert_file_contains "$MAKEFILE" 'exec -T --user dev $(HARNESS_CONTAINER_SERVICE) bash -c'
 }
 
 @test "migration: adapter stays bash-3 compatible (no bash-4-only constructs)" {

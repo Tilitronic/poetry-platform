@@ -46,13 +46,17 @@ export COMPOSE_FILE := $(shell scripts/compose-env.sh)
 COMPOSE := bash scripts/container-engine.sh compose
 
 # Harness manifest values (DIA-261230-2tlq): product package roots, container
-# workdir and project name come from .harness.yaml (fallback defaults when the
-# manifest is absent). Values are resolved once at parse time.
-HARNESS_VALUES := $(shell bash -c 'source scripts/lib/harness-config.sh 2>/dev/null && read -r a p _ <<< "$$HARNESS_PRODUCT_GLOBS" && printf "%s %s %s %s\n" "$${a%/\*}" "$${p%/\*}" "$$HARNESS_CONTAINER_WORKDIR" "$$HARNESS_PROJECT_NAME"' 2>/dev/null)
+# workdir, project name and compose service come from .harness.yaml (fallback
+# defaults when the manifest is absent). Values are resolved once at parse time.
+HARNESS_VALUES := $(shell bash -c 'source scripts/lib/harness-config.sh 2>/dev/null && printf "%s %s %s %s %s\n" "$$HARNESS_APP_ROOT" "$$HARNESS_PKG_ROOT" "$$HARNESS_CONTAINER_WORKDIR" "$$HARNESS_PROJECT_NAME" "$$HARNESS_CONTAINER_SERVICE"' 2>/dev/null)
 HARNESS_APP_ROOT := $(word 1,$(HARNESS_VALUES))
 HARNESS_PKG_ROOT := $(word 2,$(HARNESS_VALUES))
 HARNESS_CONTAINER_WORKDIR := $(word 3,$(HARNESS_VALUES))
 HARNESS_PROJECT_NAME := $(word 4,$(HARNESS_VALUES))
+HARNESS_CONTAINER_SERVICE := $(word 5,$(HARNESS_VALUES))
+ifeq ($(strip $(HARNESS_VALUES)),)
+$(error harness config resolution failed: scripts/lib/harness-config.sh returned no values (require Node 22+ or Bun 1.3+))
+endif
 
 stack:
 	bash scripts/dev-stack.sh
@@ -64,7 +68,7 @@ up:
 	$(COMPOSE) up -d
 
 shell:
-	$(COMPOSE) exec --user dev dev bash
+	$(COMPOSE) exec --user dev $(HARNESS_CONTAINER_SERVICE) bash
 
 # Single-path preset launch (DIA-260918-vsq8): `make opencode PRESET=<name>`
 # is the only override path - one-run, nothing persisted, no OMO source
@@ -83,11 +87,11 @@ opencode:
 		python3 scripts/presets.py check "$$preset_override" >/dev/null || exit 2; \
 		preset_source="OH_MY_OPENCODE_SLIM_PRESET override (via make PRESET=$$preset_override)"; \
 		printf 'Effective preset: %s (source: %s)\n' "$$preset_override" "$$preset_source"; \
-		$(COMPOSE) exec -it --user root -e OH_MY_OPENCODE_SLIM_PRESET="$$preset_override" dev /usr/local/bin/dev-entrypoint.sh opencode; \
+		$(COMPOSE) exec -it --user root -e OH_MY_OPENCODE_SLIM_PRESET="$$preset_override" $(HARNESS_CONTAINER_SERVICE) /usr/local/bin/dev-entrypoint.sh opencode; \
 	else \
 		preset_source="none"; \
 		printf 'Effective preset: no override (source: %s; runtime preset field applies)\n' "$$preset_source"; \
-		$(COMPOSE) exec -it --user root dev /usr/local/bin/dev-entrypoint.sh opencode; \
+		$(COMPOSE) exec -it --user root $(HARNESS_CONTAINER_SERVICE) /usr/local/bin/dev-entrypoint.sh opencode; \
 	fi
 
 # Registry list for the single path (python3 stdlib only, no new dependency).
@@ -99,7 +103,7 @@ preset:
 	@echo "make preset is deprecated: Use 'make opencode PRESET=<name>' instead (list names with 'make presets')."; exit 2
 
 dev:
-	$(COMPOSE) exec -it --user dev dev pnpm dev
+	$(COMPOSE) exec -it --user dev $(HARNESS_CONTAINER_SERVICE) pnpm dev
 
 # .opencode is a SEPARATE dependency tree: its manifest is tracked
 # (.opencode/package.json) while node_modules and the lockfile stay local, so
@@ -108,8 +112,8 @@ dev:
 # (DIA-261204-l2kw). `npm install` reconciles against the manifest, so
 # re-running this target is a no-op rather than a rebuild.
 install:
-	$(COMPOSE) exec -it --user dev dev pnpm install
-	$(COMPOSE) exec -it --user dev dev npm --prefix .opencode install
+	$(COMPOSE) exec -it --user dev $(HARNESS_CONTAINER_SERVICE) pnpm install
+	$(COMPOSE) exec -it --user dev $(HARNESS_CONTAINER_SERVICE) npm --prefix .opencode install
 
 db-psql:
 	$(COMPOSE) exec postgres psql -U $${POSTGRES_USER:-poetry} -d $${POSTGRES_DB:-poetry}
@@ -255,12 +259,13 @@ test-infra:
 # externally-managed, so deps go into a project-local venv (.venv) bootstrapped
 # on demand via uv — never the system site-packages. Re-runs reuse the venv.
 test-python:
-	$(COMPOSE) exec -T --user dev dev bash -c 'cd $(HARNESS_CONTAINER_WORKDIR)/$(HARNESS_APP_ROOT)/api-server && { test -x .venv/bin/python || uv venv .venv; } && uv pip install --python .venv/bin/python -e ".[dev]"'
-	$(COMPOSE) exec -T --user dev dev bash -c 'cd $(HARNESS_CONTAINER_WORKDIR)/$(HARNESS_APP_ROOT)/api-server && .venv/bin/python -m pytest'
-	$(COMPOSE) exec -T --user dev dev bash -c 'cd $(HARNESS_CONTAINER_WORKDIR)/$(HARNESS_PKG_ROOT)/analytics-pipeline && { test -x .venv/bin/python || uv venv .venv; } && uv pip install --python .venv/bin/python -e ".[dev]"'
-	$(COMPOSE) exec -T --user dev dev bash -c 'cd $(HARNESS_CONTAINER_WORKDIR)/$(HARNESS_PKG_ROOT)/analytics-pipeline && .venv/bin/python -m pytest'
-	$(COMPOSE) exec -T --user dev dev bash -c 'cd $(HARNESS_CONTAINER_WORKDIR)/$(HARNESS_PKG_ROOT)/phonetics-core && { test -x .venv/bin/python || uv venv .venv; } && uv pip install --python .venv/bin/python -e ".[dev]"'
-	$(COMPOSE) exec -T --user dev dev bash -c 'cd $(HARNESS_CONTAINER_WORKDIR)/$(HARNESS_PKG_ROOT)/phonetics-core && .venv/bin/python -m pytest'
+	@if [ -z "$(HARNESS_APP_ROOT)" ] || [ -z "$(HARNESS_PKG_ROOT)" ] || [ -z "$(HARNESS_CONTAINER_WORKDIR)" ] || [ -z "$(HARNESS_CONTAINER_SERVICE)" ]; then echo "error: harness config resolution failed: product roots/workdir/service are empty" >&2; exit 1; fi
+	$(COMPOSE) exec -T --user dev $(HARNESS_CONTAINER_SERVICE) bash -c 'cd $(HARNESS_CONTAINER_WORKDIR)/$(HARNESS_APP_ROOT)/api-server && { test -x .venv/bin/python || uv venv .venv; } && uv pip install --python .venv/bin/python -e ".[dev]"'
+	$(COMPOSE) exec -T --user dev $(HARNESS_CONTAINER_SERVICE) bash -c 'cd $(HARNESS_CONTAINER_WORKDIR)/$(HARNESS_APP_ROOT)/api-server && .venv/bin/python -m pytest'
+	$(COMPOSE) exec -T --user dev $(HARNESS_CONTAINER_SERVICE) bash -c 'cd $(HARNESS_CONTAINER_WORKDIR)/$(HARNESS_PKG_ROOT)/analytics-pipeline && { test -x .venv/bin/python || uv venv .venv; } && uv pip install --python .venv/bin/python -e ".[dev]"'
+	$(COMPOSE) exec -T --user dev $(HARNESS_CONTAINER_SERVICE) bash -c 'cd $(HARNESS_CONTAINER_WORKDIR)/$(HARNESS_PKG_ROOT)/analytics-pipeline && .venv/bin/python -m pytest'
+	$(COMPOSE) exec -T --user dev $(HARNESS_CONTAINER_SERVICE) bash -c 'cd $(HARNESS_CONTAINER_WORKDIR)/$(HARNESS_PKG_ROOT)/phonetics-core && { test -x .venv/bin/python || uv venv .venv; } && uv pip install --python .venv/bin/python -e ".[dev]"'
+	$(COMPOSE) exec -T --user dev $(HARNESS_CONTAINER_SERVICE) bash -c 'cd $(HARNESS_CONTAINER_WORKDIR)/$(HARNESS_PKG_ROOT)/phonetics-core && .venv/bin/python -m pytest'
 
 # Interview-first spec-authoring enforcement (scripts/test-interview-enforcement.sh,
 # 5 grep/python checks). DIA-009: the script was orphaned — the CHANGELOG claimed
@@ -359,6 +364,7 @@ test-typecheck:
 # if any package has vulnerabilities. Fixing Python vulns is tracked separately;
 # this target only establishes the capability.
 audit-python:
+	@if [ -z "$(HARNESS_APP_ROOT)" ] || [ -z "$(HARNESS_PKG_ROOT)" ]; then echo "error: harness config resolution failed: product roots are empty" >&2; exit 1; fi
 	@rc=0; \
 	for pkg in $(HARNESS_APP_ROOT)/api-server $(HARNESS_PKG_ROOT)/analytics-pipeline; do \
 		f="$$(mktemp)"; \
@@ -380,7 +386,7 @@ context7-docs:
 # leg retired with the C5 corpus (DIA-261112-exon: registry.jsonl is gone, so
 # the replay could only report green by skipping).
 test-harness:
-	$(COMPOSE) exec -T --user dev dev bash -lc 'cd /workspace/.opencode/plugins/__tests__ && bun test'
+	$(COMPOSE) exec -T --user dev $(HARNESS_CONTAINER_SERVICE) bash -lc 'cd /workspace/.opencode/plugins/__tests__ && bun test'
 
 # Post-merge worktree GC: delete merged feature/* branches + sweep orphaned
 # dirs in .worktrees/ + prune stale git worktree admin files. The documented

@@ -8,6 +8,8 @@
 # --range always blocks, skipping with a warn any commit whose tree lacks the manifest.
 # Env: BUDGET_MANIFEST, TICKETS_DIR, BUDGET_PLUGIN_ROOT (fixture seam; unresolvable => fail
 # closed), BUDGET_GATE_MODE=report (hook only: report+warn, never blocks; --range ignores it).
+# When TICKETS_DIR is unset, the harness-config helper supplies it; if the helper is absent
+# (isolated fixture trees), the gate falls back to $ROOT/tickets.
 # Exits: 0 pass/report-allow, 1 blocked, 2 usage (eval_commit also returns 2 internally for
 # the range-only pre-gate-history skip). Every "| grep -q" suspends pipefail around its
 # pipeline (grep -q SIGPIPEs the upstream; only grep may decide the match).

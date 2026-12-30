@@ -326,6 +326,9 @@ function parseYaml(text) {
         throw new Error(`line ${line.lineNo}: empty key`);
       }
       const key = rawKey.replace(/^"(.*)"$/, '$1').replace(/^'(.*)'$/, '$1');
+      if (Object.prototype.hasOwnProperty.call(obj, key)) {
+        throw new Error(`line ${line.lineNo}: duplicate mapping key: ${key}`);
+      }
       const rest = line.content.slice(colon + 1).trim();
       if (rest === '' || rest.startsWith('#')) {
         if (index < lines.length && lines[index].indent > indent) {
@@ -433,7 +436,15 @@ function shQuote(value) {
   return `'${String(value).replace(/'/g, "'\\''")}'`;
 }
 
+function deriveGlobRoot(glob) {
+  if (typeof glob !== 'string') return '';
+  return glob.replace(/\/\*+$/, '');
+}
+
 function exportEnvironment(config) {
+  const productGlobs = config.paths.product_globs;
+  const appRoot = productGlobs.length >= 1 ? deriveGlobRoot(productGlobs[0]) : '';
+  const pkgRoot = productGlobs.length >= 2 ? deriveGlobRoot(productGlobs[1]) : '';
   const lines = [
     ['HARNESS_PROJECT_NAME', config.project.name],
     ['HARNESS_DEFAULT_BRANCH', config.project.default_branch],
@@ -447,7 +458,9 @@ function exportEnvironment(config) {
     ['HARNESS_CHANGELOG', config.paths.changelog],
     ['HARNESS_MEMORY_DIR', config.paths.memory_dir],
     ['HARNESS_KNOWLEDGE_DIR', config.paths.knowledge_dir],
-    ['HARNESS_PRODUCT_GLOBS', config.paths.product_globs.join(' ')],
+    ['HARNESS_PRODUCT_GLOBS', productGlobs.join(' ')],
+    ['HARNESS_APP_ROOT', appRoot],
+    ['HARNESS_PKG_ROOT', pkgRoot],
     ['HARNESS_HARNESS_GLOBS', config.paths.harness_globs.join(' ')],
     ['HARNESS_COMMAND_FORMAT_CHECK', config.commands.format_check],
     ['HARNESS_COMMAND_VERIFY_FAST', config.commands.verify_fast],

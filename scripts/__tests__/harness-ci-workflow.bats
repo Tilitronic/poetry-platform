@@ -224,6 +224,7 @@ PY
   require_workflow
   local trigger paths entry
   local entries=(
+    '.harness.yaml'
     'scripts/**'
     'Makefile'
     'Dockerfile.dev'

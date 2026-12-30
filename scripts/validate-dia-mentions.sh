@@ -21,7 +21,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$ROOT/scripts/lib/harness-config.sh"
-TICKET_PREFIX="${HARNESS_TICKET_PREFIX:-DIA}"
+TICKET_PREFIX="$HARNESS_TICKET_PREFIX"
 
 # Grandfathered bare references, one '<relative path>:<matched id token>' per
 # line, duplicates meaningful (multiset). Kept sorted for reviewability; the

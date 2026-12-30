@@ -271,6 +271,26 @@ YAML
   done
 }
 
+@test "cli: duplicate mapping keys fail validation deterministically" {
+  local dir="$BATS_TEST_TMPDIR/dup-keys" first second
+  mkdir -p "$dir"
+  write_fixture_manifest "$dir/duplicate.yaml"
+  sed -i 's/^  name: sample-a$/  name: sample-a\n  name: sample-a-duplicate/' "$dir/duplicate.yaml"
+  run node "$HARNESS_MJS" --validate --manifest "$dir/duplicate.yaml"
+  first="$status"
+  [ "$first" -ne 0 ] || {
+    echo "expected non-zero for duplicate mapping key" >&2
+    echo "$output" >&2
+    return 1
+  }
+  run node "$HARNESS_MJS" --validate --manifest "$dir/duplicate.yaml"
+  second="$status"
+  [ "$first" = "$second" ] || {
+    echo "non-deterministic exit for duplicate key: $first vs $second" >&2
+    return 1
+  }
+}
+
 @test "cli: --manifest and HARNESS_MANIFEST override values; flag wins over env" {
   local a="$BATS_TEST_TMPDIR/a.yaml" b="$BATS_TEST_TMPDIR/b.yaml"
   write_fixture_manifest "$a" sample-a SMP docs/sample-tickets docs/sample-tickets/README.md branch-a svc-a dev-a
@@ -347,7 +367,8 @@ for v in \
   HARNESS_CONTAINER_NAME HARNESS_CONTAINER_WORKDIR HARNESS_TICKET_PREFIX \
   HARNESS_TICKETS_DIR HARNESS_TICKETS_README HARNESS_RUNTIME_DIR \
   HARNESS_CHANGELOG HARNESS_MEMORY_DIR HARNESS_KNOWLEDGE_DIR \
-  HARNESS_PRODUCT_GLOBS HARNESS_HARNESS_GLOBS \
+  HARNESS_PRODUCT_GLOBS HARNESS_APP_ROOT HARNESS_PKG_ROOT \
+  HARNESS_HARNESS_GLOBS \
   HARNESS_COMMAND_FORMAT_CHECK HARNESS_COMMAND_VERIFY_FAST \
   HARNESS_COMMAND_TEST_CONFIG HARNESS_COMMAND_TEST_SHELL; do
   declare -p "$v" >/dev/null 2>&1 || { echo "unset: $v" >&2; exit 1; }
@@ -384,6 +405,45 @@ printf "%s\n%s\n%s\n" "$HARNESS_TICKETS_README" "$HARNESS_PRODUCT_GLOBS" "$HARNE
   [ "${lines[6]}" = "docs/sample-tickets/README.md" ] || { echo "line6: ${lines[6]}" >&2; return 1; }
   [[ "${lines[7]}" == *"sample-apps"* ]] || { echo "line7: ${lines[7]}" >&2; return 1; }
   [ "${lines[8]}" = "echo format" ] || { echo "line8: ${lines[8]}" >&2; return 1; }
+}
+
+@test "helper: exports app and pkg roots derived from product_globs" {
+  local a="$BATS_TEST_TMPDIR/roots-a.yaml" b="$BATS_TEST_TMPDIR/roots-b.yaml" script
+  write_fixture_manifest "$a" sample-a SMP docs/sample-tickets docs/sample-tickets/README.md branch-a svc-a dev-a
+  write_fixture_manifest "$b" sample-b BPP docs/sample-tickets docs/sample-tickets/README.md branch-b svc-b dev-b
+  sed -i '/- sample-packages\/\*/d' "$b"
+  script='
+set -euo pipefail
+source "$1"
+printf "%s\n%s\n" "$HARNESS_APP_ROOT" "$HARNESS_PKG_ROOT"
+'
+  run env HARNESS_MANIFEST="$a" bash -c "$script" _ "$HARNESS_SH"
+  assert_status 0
+  [ "${lines[0]}" = "sample-apps" ] || { echo "line0: ${lines[0]}" >&2; return 1; }
+  [ "${lines[1]}" = "sample-packages" ] || { echo "line1: ${lines[1]}" >&2; return 1; }
+  run env HARNESS_MANIFEST="$b" bash -c "$script" _ "$HARNESS_SH"
+  assert_status 0
+  [ "${lines[0]}" = "sample-apps" ] || { echo "one-glob line0: ${lines[0]}" >&2; return 1; }
+  [ -z "${lines[1]}" ] || { echo "one-glob line1: ${lines[1]}" >&2; return 1; }
+}
+
+@test "helper: re-sourcing reloads changed HARNESS_MANIFEST in the same shell" {
+  local a="$BATS_TEST_TMPDIR/reload-a.yaml" b="$BATS_TEST_TMPDIR/reload-b.yaml" script
+  write_fixture_manifest "$a" sample-a SMP docs/sample-tickets docs/sample-tickets/README.md branch-a svc-a dev-a
+  write_fixture_manifest "$b" sample-b BPP docs/other-tickets docs/other-tickets/README.md branch-b svc-b dev-b
+  script='
+set -euo pipefail
+export HARNESS_MANIFEST="$2"
+source "$1"
+first="$HARNESS_PROJECT_NAME/$HARNESS_TICKET_PREFIX"
+export HARNESS_MANIFEST="$3"
+source "$1"
+printf "%s\n%s\n" "$first" "$HARNESS_PROJECT_NAME/$HARNESS_TICKET_PREFIX"
+'
+  run bash -c "$script" _ "$HARNESS_SH" "$a" "$b"
+  assert_status 0
+  [ "${lines[0]}" = "sample-a/SMP" ] || { echo "line0: ${lines[0]}" >&2; return 1; }
+  [ "${lines[1]}" = "sample-b/BPP" ] || { echo "line1: ${lines[1]}" >&2; return 1; }
 }
 
 @test "helper: manifest shell metacharacters load literally and never execute" {

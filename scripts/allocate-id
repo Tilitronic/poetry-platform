@@ -18,7 +18,7 @@ SLUG="${2:-}"
 
 if [[ -z "$TYPE" || -z "$SLUG" ]]; then
   echo "Usage: allocate-id <type> <slug>" >&2
-  echo "Types: res, ana, tch, DIA" >&2
+  echo "Types: res, ana, tch, or an uppercase ticket prefix (e.g. DIA)" >&2
   exit 1
 fi
 

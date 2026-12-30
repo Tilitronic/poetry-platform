@@ -117,46 +117,46 @@ wait_healthy poetry-postgres 120
 wait_healthy "$HARNESS_CONTAINER_NAME" 180
 
 echo "-> verifying dev-entrypoint.sh is installed..."
-bash "$ENGINE_ADAPTER" compose exec -T dev test -f /usr/local/bin/dev-entrypoint.sh
+bash "$ENGINE_ADAPTER" compose exec -T "$HARNESS_CONTAINER_SERVICE" test -f /usr/local/bin/dev-entrypoint.sh
 echo "ok: /usr/local/bin/dev-entrypoint.sh present in dev container"
 
 echo "-> verifying runtimes exist and run..."
 # Exact versions are owned by Dockerfile.dev; here we only assert that each
 # runtime is installed and executes (a missing or misbuilt runtime fails loudly).
-bash "$ENGINE_ADAPTER" compose exec -T dev node --version >/dev/null
+bash "$ENGINE_ADAPTER" compose exec -T "$HARNESS_CONTAINER_SERVICE" node --version >/dev/null
 echo "ok: node present in dev container"
-bash "$ENGINE_ADAPTER" compose exec -T dev python3 --version >/dev/null
+bash "$ENGINE_ADAPTER" compose exec -T "$HARNESS_CONTAINER_SERVICE" python3 --version >/dev/null
 echo "ok: python3 present in dev container"
 
 echo "-> verifying browser automation (C1: Playwright + crawl4ai)..."
 # The triple-fault fix (wrong install path, missing system libs, root-only
 # perms) is proven end-to-end: chromium must actually LAUNCH, not just install.
-bash "$ENGINE_ADAPTER" compose exec -T dev python3 -m playwright --version >/dev/null
+bash "$ENGINE_ADAPTER" compose exec -T "$HARNESS_CONTAINER_SERVICE" python3 -m playwright --version >/dev/null
 echo "ok: playwright present in dev container"
-bash "$ENGINE_ADAPTER" compose exec -T dev bash -c 'test -d /opt/ms-playwright' || {
+bash "$ENGINE_ADAPTER" compose exec -T "$HARNESS_CONTAINER_SERVICE" bash -c 'test -d /opt/ms-playwright' || {
   echo "error: /opt/ms-playwright missing; PLAYWRIGHT_BROWSERS_PATH target not created" >&2
   exit 1
 }
 echo "ok: browser cache path /opt/ms-playwright exists"
-owner="$(bash "$ENGINE_ADAPTER" compose exec -T dev bash -c 'stat -c %U /opt/ms-playwright')"
+owner="$(bash "$ENGINE_ADAPTER" compose exec -T "$HARNESS_CONTAINER_SERVICE" bash -c 'stat -c %U /opt/ms-playwright')"
 if [ "$owner" != "dev" ]; then
   echo "error: /opt/ms-playwright owned by '$owner', expected dev" >&2
   exit 1
 fi
 echo "ok: browser cache path owned by dev"
-bash "$ENGINE_ADAPTER" compose exec -T dev python3 -c "from playwright.sync_api import sync_playwright; p=sync_playwright().start(); b=p.chromium.launch(headless=True); b.close(); p.stop()"
+bash "$ENGINE_ADAPTER" compose exec -T "$HARNESS_CONTAINER_SERVICE" python3 -c "from playwright.sync_api import sync_playwright; p=sync_playwright().start(); b=p.chromium.launch(headless=True); b.close(); p.stop()"
 echo "ok: chromium launches headless"
 
 echo "-> verifying OpenSpec version and make (C2/C3)..."
 # openspec is pinned in Dockerfile.dev; assert the exact version because 1.6.0
 # validate --changes returns exit 0 on failure (false-green).
-osver="$(bash "$ENGINE_ADAPTER" compose exec -T dev openspec --version)"
+osver="$(bash "$ENGINE_ADAPTER" compose exec -T "$HARNESS_CONTAINER_SERVICE" openspec --version)"
 if [[ "$osver" != *"1.7.0"* ]]; then
   echo "error: openspec --version is '$osver', expected 1.7.0" >&2
   exit 1
 fi
 echo "ok: openspec ${osver}"
-bash "$ENGINE_ADAPTER" compose exec -T dev make --version >/dev/null
+bash "$ENGINE_ADAPTER" compose exec -T "$HARNESS_CONTAINER_SERVICE" make --version >/dev/null
 echo "ok: make present in dev container"
 
 echo "-> verifying trafilatura (DIA-067: source-capture for analyst conspect)..."
@@ -166,9 +166,9 @@ echo "-> verifying trafilatura (DIA-067: source-capture for analyst conspect)...
 # /root, unreadable by the dev user (see design.md §Risk 1).
 # The probe asserts the binary is on PATH for the dev user and the version
 # matches the pinned ARG. Follows the openspec version probe pattern (lines
-# 118-128): `compose exec -T dev <tool> --version` + version-string
+# 118-128): `compose exec -T "$HARNESS_CONTAINER_SERVICE" <tool> --version` + version-string
 # assertion + `echo "ok: <tool> ${ver}"`.
-traf_ver="$(bash "$ENGINE_ADAPTER" compose exec -T --user dev dev trafilatura --version 2>&1)"
+traf_ver="$(bash "$ENGINE_ADAPTER" compose exec -T --user dev "$HARNESS_CONTAINER_SERVICE" trafilatura --version 2>&1)"
 if [[ "$traf_ver" != *"2.4.0"* ]]; then
   echo "error: trafilatura --version is '$traf_ver', expected 2.4.0" >&2
   exit 1
@@ -182,26 +182,26 @@ echo "-> verifying mise toolchain (replaces Volta; DIA-030 closure)..."
 # build time; these probes assert the binary is present, the mounted
 # /workspace/.mise.toml resolves under MISE_TRUSTED_CONFIG_PATHS, the declared
 # pins match the spec values, and the image sources carry no volta remnants.
-bash "$ENGINE_ADAPTER" compose exec -T dev mise --version >/dev/null
+bash "$ENGINE_ADAPTER" compose exec -T "$HARNESS_CONTAINER_SERVICE" mise --version >/dev/null
 echo "ok: mise present in dev container"
 # The mounted /workspace/.mise.toml must resolve under MISE_TRUSTED_CONFIG_PATHS
 # (mise install downloads the pinned node/pnpm; mise which asserts the
 # mise-managed tool is active — flag-a resolution, design.md §Context).
-bash "$ENGINE_ADAPTER" compose exec -T dev bash -c 'mise install >/dev/null && mise which node >/dev/null && mise which pnpm >/dev/null'
+bash "$ENGINE_ADAPTER" compose exec -T "$HARNESS_CONTAINER_SERVICE" bash -c 'mise install >/dev/null && mise which node >/dev/null && mise which pnpm >/dev/null'
 echo "ok: mise resolved .mise.toml pins (node + pnpm)"
-node_pin="$(bash "$ENGINE_ADAPTER" compose exec -T dev bash -c 'mise current node')"
+node_pin="$(bash "$ENGINE_ADAPTER" compose exec -T "$HARNESS_CONTAINER_SERVICE" bash -c 'mise current node')"
 if [ "$node_pin" != "24.18.0" ]; then
   echo "error: mise current node is '$node_pin', expected 24.18.0" >&2
   exit 1
 fi
 echo "ok: mise current node == 24.18.0"
-pnpm_pin="$(bash "$ENGINE_ADAPTER" compose exec -T dev bash -c 'mise current pnpm')"
+pnpm_pin="$(bash "$ENGINE_ADAPTER" compose exec -T "$HARNESS_CONTAINER_SERVICE" bash -c 'mise current pnpm')"
 if [ "$pnpm_pin" != "10.33.0" ]; then
   echo "error: mise current pnpm is '$pnpm_pin', expected 10.33.0" >&2
   exit 1
 fi
 echo "ok: mise current pnpm == 10.33.0"
-bash "$ENGINE_ADAPTER" compose exec -T dev bash -c '[ -n "${MISE_TRUSTED_CONFIG_PATHS:-}" ]' || {
+bash "$ENGINE_ADAPTER" compose exec -T "$HARNESS_CONTAINER_SERVICE" bash -c '[ -n "${MISE_TRUSTED_CONFIG_PATHS:-}" ]' || {
   echo "error: MISE_TRUSTED_CONFIG_PATHS not set in the dev container" >&2
   exit 1
 }
@@ -229,20 +229,20 @@ echo "-> verifying cutover runtime, pin gates and persisted state (W4-A3)..."
 # Every probe runs as the WORKLOAD user (`--user dev`): `compose exec` defaults
 # to root, whose HOME is /root, so the OMO loaded-cache probe (HOME-relative)
 # and the writability probe would test the wrong identity.
-declared_opencode="$(bash "$ENGINE_ADAPTER" compose exec -T --user dev dev bash -c "sed -nE 's/^[[:space:]]*ARG[[:space:]]+OPENCODE_VERSION=//p' /workspace/Dockerfile.dev" | tr -d '\r')"
-runtime_opencode="$(bash "$ENGINE_ADAPTER" compose exec -T --user dev dev opencode --version | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n 1)"
+declared_opencode="$(bash "$ENGINE_ADAPTER" compose exec -T --user dev "$HARNESS_CONTAINER_SERVICE" bash -c "sed -nE 's/^[[:space:]]*ARG[[:space:]]+OPENCODE_VERSION=//p' /workspace/Dockerfile.dev" | tr -d '\r')"
+runtime_opencode="$(bash "$ENGINE_ADAPTER" compose exec -T --user dev "$HARNESS_CONTAINER_SERVICE" opencode --version | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n 1)"
 if [ -z "$declared_opencode" ] || [ "$runtime_opencode" != "$declared_opencode" ]; then
   echo "error: opencode runtime '$runtime_opencode' does not match Dockerfile.dev ARG '$declared_opencode'" >&2
   exit 1
 fi
 echo "ok: opencode runtime ${runtime_opencode} matches the declared pin"
-bash "$ENGINE_ADAPTER" compose exec -T --user dev dev bash /workspace/scripts/check-pin-sync.sh
+bash "$ENGINE_ADAPTER" compose exec -T --user dev "$HARNESS_CONTAINER_SERVICE" bash /workspace/scripts/check-pin-sync.sh
 echo "ok: check-pin-sync.sh passed in the dev container"
-bash "$ENGINE_ADAPTER" compose exec -T --user dev dev bash /workspace/scripts/check-omo-version-sync.sh
+bash "$ENGINE_ADAPTER" compose exec -T --user dev "$HARNESS_CONTAINER_SERVICE" bash /workspace/scripts/check-omo-version-sync.sh
 echo "ok: check-omo-version-sync.sh passed in the dev container"
-bash "$ENGINE_ADAPTER" compose exec -T --user dev dev bash /workspace/scripts/validate-plugin-loads.sh
+bash "$ENGINE_ADAPTER" compose exec -T --user dev "$HARNESS_CONTAINER_SERVICE" bash /workspace/scripts/validate-plugin-loads.sh
 echo "ok: plugin-load validator passed for all handwritten V2 plugins"
-if ! bash "$ENGINE_ADAPTER" compose exec -T --user dev dev bash -c '
+if ! bash "$ENGINE_ADAPTER" compose exec -T --user dev "$HARNESS_CONTAINER_SERVICE" bash -c '
   set -euo pipefail
   # The RUNTIME-writable directory inside each persisted path, not the volume
   # mount root: the root of a named volume is materialised by the engine
@@ -263,14 +263,14 @@ fi
 echo "-> verifying secrets passthrough (M2/H5)..."
 # H5: compose exec shells do not inherit the entrypoint's exported vars; the
 # /etc/profile.d/secrets.sh hook restores them for interactive shells.
-bash "$ENGINE_ADAPTER" compose exec -T dev test -f /etc/profile.d/secrets.sh
+bash "$ENGINE_ADAPTER" compose exec -T "$HARNESS_CONTAINER_SERVICE" test -f /etc/profile.d/secrets.sh
 echo "ok: /etc/profile.d/secrets.sh present in dev container"
 # Mounted-file probes only when the host file is non-empty: compose requires
 # the file to exist at `up` time (absent => compose fails earlier), but an
 # empty placeholder is a developer responsibility, not a stack defect.
 for secret in anthropic_api_key openai_api_key context7_api_key github_token exa_api_key; do
   if [ -s "secrets/$secret" ]; then
-    bash "$ENGINE_ADAPTER" compose exec -T dev bash -c "test -f /run/secrets/$secret" || {
+    bash "$ENGINE_ADAPTER" compose exec -T "$HARNESS_CONTAINER_SERVICE" bash -c "test -f /run/secrets/$secret" || {
       echo "error: $secret not mounted at /run/secrets" >&2
       exit 1
     }
@@ -284,11 +284,11 @@ echo "-> verifying language servers exist and run..."
 # Language server binaries are installed by Dockerfile.dev (pinned versions in
 # the ARG block). We assert presence + execution, not analysis quality — each
 # LS has its own test suite.
-bash "$ENGINE_ADAPTER" compose exec -T dev typescript-language-server --version >/dev/null
+bash "$ENGINE_ADAPTER" compose exec -T "$HARNESS_CONTAINER_SERVICE" typescript-language-server --version >/dev/null
 echo "ok: typescript-language-server present in dev container"
-bash "$ENGINE_ADAPTER" compose exec -T dev pyright --version >/dev/null
+bash "$ENGINE_ADAPTER" compose exec -T "$HARNESS_CONTAINER_SERVICE" pyright --version >/dev/null
 echo "ok: pyright present in dev container"
-bash "$ENGINE_ADAPTER" compose exec -T dev rust-analyzer --version >/dev/null
+bash "$ENGINE_ADAPTER" compose exec -T "$HARNESS_CONTAINER_SERVICE" rust-analyzer --version >/dev/null
 echo "ok: rust-analyzer present in dev container"
 
 echo "-> verifying postgres is reachable..."
@@ -298,11 +298,11 @@ echo "ok: postgres reachable"
 echo "-> verifying the entrypoint set up Xvfb/DISPLAY..."
 # DISPLAY alone is baked into the image ENV, so the Xvfb lock socket
 # /tmp/.X11-unix/X99 is the real proof the entrypoint started Xvfb.
-bash "$ENGINE_ADAPTER" compose exec -T dev bash -c '[ -n "${DISPLAY:-}" ]' || {
+bash "$ENGINE_ADAPTER" compose exec -T "$HARNESS_CONTAINER_SERVICE" bash -c '[ -n "${DISPLAY:-}" ]' || {
   echo "error: DISPLAY not set in the dev container" >&2
   exit 1
 }
-bash "$ENGINE_ADAPTER" compose exec -T dev test -e /tmp/.X11-unix/X99 || {
+bash "$ENGINE_ADAPTER" compose exec -T "$HARNESS_CONTAINER_SERVICE" test -e /tmp/.X11-unix/X99 || {
   echo "error: Xvfb lock socket /tmp/.X11-unix/X99 missing; entrypoint may not have started Xvfb" >&2
   exit 1
 }
@@ -312,7 +312,7 @@ echo "-> verifying process hygiene (M9: tini PID 1 + Xvfb hardening)..."
 # procps (ps/pgrep) is not guaranteed in debian:slim, so we read /proc
 # directly — /proc/1/comm is the executable name of PID 1. tini must be PID 1
 # for zombie reaping (docker's default PID 1 does not reap children).
-pid1="$(bash "$ENGINE_ADAPTER" compose exec -T dev cat /proc/1/comm)"
+pid1="$(bash "$ENGINE_ADAPTER" compose exec -T "$HARNESS_CONTAINER_SERVICE" cat /proc/1/comm)"
 if [[ "$pid1" != *"tini"* ]]; then
   echo "error: PID 1 is '$pid1', expected tini" >&2
   exit 1
@@ -320,7 +320,7 @@ fi
 echo "ok: tini is PID 1"
 # Scan /proc for the Xvfb cmdline (no procps dependency). Must show the
 # hardened flags: -ac (no access control) and -noreset (keep display alive).
-xvfb_cmdline="$(bash "$ENGINE_ADAPTER" compose exec -T dev bash -c '
+xvfb_cmdline="$(bash "$ENGINE_ADAPTER" compose exec -T "$HARNESS_CONTAINER_SERVICE" bash -c '
   for d in /proc/[0-9]*; do
     [ -r "$d/cmdline" ] || continue
     cmdline=$(tr "\0" " " < "$d/cmdline" 2>/dev/null || true)
@@ -341,7 +341,7 @@ echo "-> probing author-studio on :9000..."
 # fresh (run the probe), 1 = node_modules present but stale/incomplete (FAIL
 # loudly — the old guard silently skipped or crashed with MODULE_NOT_FOUND),
 # 2 = node_modules absent (fresh clone before make install — skip with pointer).
-guard_out="$(bash "$ENGINE_ADAPTER" compose exec -T dev bash /workspace/scripts/author-studio-probe-guard.sh 2>&1)" && guard_rc=0 || guard_rc=$?
+guard_out="$(bash "$ENGINE_ADAPTER" compose exec -T "$HARNESS_CONTAINER_SERVICE" bash /workspace/scripts/author-studio-probe-guard.sh 2>&1)" && guard_rc=0 || guard_rc=$?
 case "$guard_rc" in
   0)
     echo "$guard_out"
@@ -361,7 +361,7 @@ if [ "$guard_rc" = "0" ]; then
   # Start pnpm dev (turbo -> quasar dev on :9000) in the background, poll for
   # HTTP 200, then kill it. timeout guarantees the dev server dies even when
   # the probe fails; everything runs in-container so nothing leaks on the host.
-  bash "$ENGINE_ADAPTER" compose exec -T dev bash -c '
+  bash "$ENGINE_ADAPTER" compose exec -T "$HARNESS_CONTAINER_SERVICE" bash -c '
     set -euo pipefail
     timeout 180 pnpm dev >/tmp/smoke-pnpm-dev.log 2>&1 &
     pid=$!

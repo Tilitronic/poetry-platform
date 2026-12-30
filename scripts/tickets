@@ -69,7 +69,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$ROOT/scripts/lib/harness-config.sh"
-TICKET_PREFIX="${HARNESS_TICKET_PREFIX:-DIA}"
+TICKET_PREFIX="$HARNESS_TICKET_PREFIX"
 PREFIX_DASH="${TICKET_PREFIX}-"
 # TICKETS_DIR env override keeps the script hermetically testable against
 # fixture trees without restructuring the repo; otherwise the manifest value

@@ -23,6 +23,9 @@ LITERALS=(
   "docs/dev-infra-audit/tickets"
 )
 
+# SCAN_ROOTS mirrors .harness.yaml paths.harness_globs (scripts, .husky,
+# .github/workflows, Makefile). The gate is intentionally self-contained so
+# it can scan arbitrary PORTABILITY_ROOT trees without needing the manifest.
 SCAN_ROOTS=()
 [ -d "$ROOT/scripts" ] && SCAN_ROOTS+=("$ROOT/scripts")
 [ -d "$ROOT/.husky" ] && SCAN_ROOTS+=("$ROOT/.husky")

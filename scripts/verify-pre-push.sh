@@ -66,7 +66,7 @@ run_workspace() {
     # delegated gate hermetic; the in-container branch above needs no redirect
     # (stdin is a terminal there).
     # DESIGN: run_workspace never forwards stdin; pipe data via files or args.
-    bash "$ENGINE_ADAPTER" compose -f "$ROOT/docker-compose.yml" exec -T --user dev dev bash -lc "cd \"${WORKSPACE}\" && ${cmd}" < /dev/null
+    bash "$ENGINE_ADAPTER" compose -f "$ROOT/docker-compose.yml" exec -T --user dev "$HARNESS_CONTAINER_SERVICE" bash -lc "cd \"${WORKSPACE}\" && ${cmd}" < /dev/null
   fi
 }
 
@@ -164,11 +164,7 @@ export VERIFY_PRE_PUSH_RUNNING=1
 run_workspace "$HARNESS_COMMAND_FORMAT_CHECK"
 run_workspace "pnpm verify:js"
 run_workspace "pnpm verify:js-tests"
-if [ "$HARNESS_COMMAND_TEST_CONFIG" = "make test-config" ]; then
-  run_workspace "make test-config"
-else
-  run_workspace "$HARNESS_COMMAND_TEST_CONFIG"
-fi
+run_workspace "$HARNESS_COMMAND_TEST_CONFIG"
 run_workspace "pnpm verify:python"
 # PHASE 5 / ADR 11: test-shell is host-runnable bats (Docker mocked) and the
 # compose-overrides suite needs the REAL docker CLI, which the dev image no
