@@ -45,6 +45,15 @@ VERBOSE ?= 0
 export COMPOSE_FILE := $(shell scripts/compose-env.sh)
 COMPOSE := bash scripts/container-engine.sh compose
 
+# Harness manifest values (DIA-261230-2tlq): product package roots, container
+# workdir and project name come from .harness.yaml (fallback defaults when the
+# manifest is absent). Values are resolved once at parse time.
+HARNESS_VALUES := $(shell bash -c 'source scripts/lib/harness-config.sh 2>/dev/null && read -r a p _ <<< "$$HARNESS_PRODUCT_GLOBS" && printf "%s %s %s %s\n" "$${a%/\*}" "$${p%/\*}" "$$HARNESS_CONTAINER_WORKDIR" "$$HARNESS_PROJECT_NAME"' 2>/dev/null)
+HARNESS_APP_ROOT := $(word 1,$(HARNESS_VALUES))
+HARNESS_PKG_ROOT := $(word 2,$(HARNESS_VALUES))
+HARNESS_CONTAINER_WORKDIR := $(word 3,$(HARNESS_VALUES))
+HARNESS_PROJECT_NAME := $(word 4,$(HARNESS_VALUES))
+
 stack:
 	bash scripts/dev-stack.sh
 
@@ -199,7 +208,7 @@ eval-lite:
 	bash scripts/eval-lite.sh
 
 # Regenerate jsconfig.json from the current workspace layout (pnpm-workspace.yaml
-# + packages/*). Output is gitignored; run on every devcontainer create via
+# + workspace globs). Output is gitignored; run on every devcontainer create via
 # postCreateCommand and before test-infra so tests validate a fresh file.
 gen-jsconfig:
 	bash scripts/gen-jsconfig.sh > jsconfig.json
@@ -239,19 +248,19 @@ test-infra:
 	  exit $$orig_rc; \
 	}; }'
 
-# Unit tests for the Python packages (pytest): apps/api-server + the
+# Unit tests for the Python packages (pytest): api-server + the
 # analytics-pipeline (DIA-013 — it was previously outside all Python gates)
 # + phonetics-core (DIA-260827-48iw).
 # Runs inside the dev container. Debian's system python3 is PEP 668
 # externally-managed, so deps go into a project-local venv (.venv) bootstrapped
 # on demand via uv — never the system site-packages. Re-runs reuse the venv.
 test-python:
-	$(COMPOSE) exec -T --user dev dev bash -c 'cd /workspace/apps/api-server && { test -x .venv/bin/python || uv venv .venv; } && uv pip install --python .venv/bin/python -e ".[dev]"'
-	$(COMPOSE) exec -T --user dev dev bash -c 'cd /workspace/apps/api-server && .venv/bin/python -m pytest'
-	$(COMPOSE) exec -T --user dev dev bash -c 'cd /workspace/packages/analytics-pipeline && { test -x .venv/bin/python || uv venv .venv; } && uv pip install --python .venv/bin/python -e ".[dev]"'
-	$(COMPOSE) exec -T --user dev dev bash -c 'cd /workspace/packages/analytics-pipeline && .venv/bin/python -m pytest'
-	$(COMPOSE) exec -T --user dev dev bash -c 'cd /workspace/packages/phonetics-core && { test -x .venv/bin/python || uv venv .venv; } && uv pip install --python .venv/bin/python -e ".[dev]"'
-	$(COMPOSE) exec -T --user dev dev bash -c 'cd /workspace/packages/phonetics-core && .venv/bin/python -m pytest'
+	$(COMPOSE) exec -T --user dev dev bash -c 'cd $(HARNESS_CONTAINER_WORKDIR)/$(HARNESS_APP_ROOT)/api-server && { test -x .venv/bin/python || uv venv .venv; } && uv pip install --python .venv/bin/python -e ".[dev]"'
+	$(COMPOSE) exec -T --user dev dev bash -c 'cd $(HARNESS_CONTAINER_WORKDIR)/$(HARNESS_APP_ROOT)/api-server && .venv/bin/python -m pytest'
+	$(COMPOSE) exec -T --user dev dev bash -c 'cd $(HARNESS_CONTAINER_WORKDIR)/$(HARNESS_PKG_ROOT)/analytics-pipeline && { test -x .venv/bin/python || uv venv .venv; } && uv pip install --python .venv/bin/python -e ".[dev]"'
+	$(COMPOSE) exec -T --user dev dev bash -c 'cd $(HARNESS_CONTAINER_WORKDIR)/$(HARNESS_PKG_ROOT)/analytics-pipeline && .venv/bin/python -m pytest'
+	$(COMPOSE) exec -T --user dev dev bash -c 'cd $(HARNESS_CONTAINER_WORKDIR)/$(HARNESS_PKG_ROOT)/phonetics-core && { test -x .venv/bin/python || uv venv .venv; } && uv pip install --python .venv/bin/python -e ".[dev]"'
+	$(COMPOSE) exec -T --user dev dev bash -c 'cd $(HARNESS_CONTAINER_WORKDIR)/$(HARNESS_PKG_ROOT)/phonetics-core && .venv/bin/python -m pytest'
 
 # Interview-first spec-authoring enforcement (scripts/test-interview-enforcement.sh,
 # 5 grep/python checks). DIA-009: the script was orphaned — the CHANGELOG claimed
@@ -303,6 +312,7 @@ test-config: test-interview test-skills test-typecheck
 	  'bash scripts/validate-memory-shelf.sh' \
 	  'bash scripts/validate-changelog.sh' \
 	  'bash scripts/validate-dia-mentions.sh' \
+	  'bash scripts/check-harness-portability.sh' \
 	  'bash scripts/validate-model-ids.sh' \
 	  'bash scripts/audit-agent-tool-coverage.sh .opencode/opencode.jsonc' \
 	  'node scripts/__tests__/batch-d-infra.test.mjs' \
@@ -350,7 +360,7 @@ test-typecheck:
 # this target only establishes the capability.
 audit-python:
 	@rc=0; \
-	for pkg in apps/api-server packages/analytics-pipeline; do \
+	for pkg in $(HARNESS_APP_ROOT)/api-server $(HARNESS_PKG_ROOT)/analytics-pipeline; do \
 		f="$$(mktemp)"; \
 		uv export --project "$$pkg" --no-dev -o "$$f" && uvx pip-audit@2.10.1 --disable-pip -r "$$f" || rc=1; \
 		rm -f "$$f"; \

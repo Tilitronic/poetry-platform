@@ -56,6 +56,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$ROOT/scripts/lib/harness-config.sh"
 cd "$ROOT"
 
 # Host-side engine contract (DIA-260912-y2uo): every engine operation below
@@ -113,7 +114,7 @@ echo "-> building dev image and starting the stack (first run takes a while)..."
 bash "$ENGINE_ADAPTER" compose up -d --build
 
 wait_healthy poetry-postgres 120
-wait_healthy poetry-dev 180
+wait_healthy "$HARNESS_CONTAINER_NAME" 180
 
 echo "-> verifying dev-entrypoint.sh is installed..."
 bash "$ENGINE_ADAPTER" compose exec -T dev test -f /usr/local/bin/dev-entrypoint.sh

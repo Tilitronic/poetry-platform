@@ -22,10 +22,16 @@ if [[ -z "$TYPE" || -z "$SLUG" ]]; then
   exit 1
 fi
 
-# Validate type
+# Validate type: fixed artifact types plus uppercase ticket prefixes (the
+# manifest can configure a custom prefix such as APP).
 case "$TYPE" in
-  res|ana|tch|DIA) ;;
-  *) echo "Error: invalid type '$TYPE'. Must be: res, ana, tch, DIA" >&2; exit 1 ;;
+  res|ana|tch) ;;
+  *)
+    case "$TYPE" in
+      [A-Z]*) ;;
+      *) echo "Error: invalid type '$TYPE'. Must be: res, ana, tch, or an uppercase ticket prefix" >&2; exit 1 ;;
+    esac
+    ;;
 esac
 
 # Generate datetime component (YYMMDD)

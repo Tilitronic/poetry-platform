@@ -29,9 +29,10 @@ if [ -n "${VERIFY_PRE_PUSH_RUNNING:-}" ]; then
 fi
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$ROOT/scripts/lib/harness-config.sh"
 # Overridable so bats unit tests can point it at an isolated temp tree instead
 # of the real container mount.
-WORKSPACE="${POETRY_WORKSPACE:-/workspace}"
+WORKSPACE="${POETRY_WORKSPACE:-$HARNESS_CONTAINER_WORKDIR}"
 # Directory scanned by the /home/qualt guard; overridable so bats unit tests
 # can point it at an isolated fixture tree instead of the real repo commands
 # dir (mirror of the WORKSPACE/POETRY_WORKSPACE seam above).
@@ -107,7 +108,7 @@ else
     range_rev=""
     case "${push_remote_sha:-}" in
     "$ZERO_SHA"* | "")
-      push_base="$(git merge-base main "$push_local_sha" 2>/dev/null || true)"
+      push_base="$(git merge-base "$HARNESS_DEFAULT_BRANCH" "$push_local_sha" 2>/dev/null || true)"
       if [ -n "$push_base" ]; then
         range_rev="$push_base..$push_local_sha"
       else
@@ -141,13 +142,13 @@ if is_in_dev_container; then
   # In-container: the steps below run locally through run_workspace. No engine
   # probe is attempted here - the engine may be absent from the image and the
   # verification still has to happen.
-  echo "== poetry-platform pre-push: running inside dev container =="
+  echo "== ${HARNESS_PROJECT_NAME} pre-push: running inside dev container =="
 else
   if ! container_running; then
     echo "!! pre-push blocked: dev container not running - start the stack with 'make up', then push again" >&2
     exit 1
   fi
-  echo "== poetry-platform pre-push: delegating to dev container =="
+  echo "== ${HARNESS_PROJECT_NAME} pre-push: delegating to dev container =="
 fi
 
 # Fast-to-fail step ladder (F-1, DIA-179): format, js, js-tests, test-config,
@@ -160,16 +161,20 @@ fi
 # needs-input tier (DIA-261119-ud0v): its only suite no longer exists, so
 # keeping the invocation would hard-fail EVERY push under `set -e`.
 export VERIFY_PRE_PUSH_RUNNING=1
-run_workspace "pnpm verify:format"
+run_workspace "$HARNESS_COMMAND_FORMAT_CHECK"
 run_workspace "pnpm verify:js"
 run_workspace "pnpm verify:js-tests"
-run_workspace "make test-config"
+if [ "$HARNESS_COMMAND_TEST_CONFIG" = "make test-config" ]; then
+  run_workspace "make test-config"
+else
+  run_workspace "$HARNESS_COMMAND_TEST_CONFIG"
+fi
 run_workspace "pnpm verify:python"
 # PHASE 5 / ADR 11: test-shell is host-runnable bats (Docker mocked) and the
 # compose-overrides suite needs the REAL docker CLI, which the dev image no
 # longer carries after PHASE 5. Run it directly on the host (or directly
 # if already in-container) instead of delegating through the container engine.
 echo "==> make test-shell (host-local, PHASE 5 / ADR 11)"
-(cd "$ROOT" && make test-shell)
+(cd "$ROOT" && $HARNESS_COMMAND_TEST_SHELL)
 
-echo "== poetry-platform pre-push: verification passed =="
+echo "== ${HARNESS_PROJECT_NAME} pre-push: verification passed =="

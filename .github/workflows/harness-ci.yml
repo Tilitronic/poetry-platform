@@ -5,6 +5,7 @@ on:
     branches:
       - main
     paths:
+      - '.harness.yaml'
       - 'scripts/**'
       - 'Makefile'
       - 'Dockerfile.dev'
@@ -26,6 +27,7 @@ on:
     branches:
       - main
     paths:
+      - '.harness.yaml'
       - 'scripts/**'
       - 'Makefile'
       - 'Dockerfile.dev'

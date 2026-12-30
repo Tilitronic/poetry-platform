@@ -45,6 +45,7 @@ setup_tree() {
   mkdir -p "$tree/scripts" "$tree/docs/dev-infra-audit/tickets"
   cp "$REPO_ROOT/scripts/tickets" "$tree/scripts/tickets"
   cp "$REPO_ROOT/scripts/allocate-id" "$tree/scripts/allocate-id"
+  copy_harness_config "$tree"
   cp "$REPO_ROOT/docs/dev-infra-audit/tickets/_TEMPLATE.md" \
     "$tree/docs/dev-infra-audit/tickets/_TEMPLATE.md"
   cat > "$tree/docs/dev-infra-audit/tickets/README.md" <<'README'

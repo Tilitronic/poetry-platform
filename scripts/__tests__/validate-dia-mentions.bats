@@ -16,6 +16,7 @@ setup_tree() {
   local tree="$BATS_TEST_TMPDIR/$1"
   mkdir -p "$tree/scripts"
   cp "$DIA_SCRIPT" "$tree/scripts/validate-dia-mentions.sh"
+  copy_harness_config "$tree"
   echo "$tree"
 }
 

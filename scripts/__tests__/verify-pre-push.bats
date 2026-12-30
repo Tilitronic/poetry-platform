@@ -437,6 +437,7 @@ EOF
   cp "$SCRIPTS_DIR/check-budget-gate.sh" "$tree/scripts/check-budget-gate.sh"
   cp "$SCRIPTS_DIR/guards/home-qualt.sh" "$tree/scripts/guards/home-qualt.sh"
   cp "$SCRIPTS_DIR/in-container.sh" "$tree/scripts/in-container.sh"
+  copy_harness_config "$tree"
   seq 1 10 > "$tree/.opencode/plugins/delegation-observer.ts"
   seq 1 10 > "$tree/.opencode/plugins/lib/util.ts"
   cat > "$tree/scripts/budget-baselines.json" <<'EOF'

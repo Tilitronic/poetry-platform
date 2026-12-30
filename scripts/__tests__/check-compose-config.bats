@@ -39,6 +39,7 @@ setup_compose_config_tree() {
   if [ -f "$REPO_ROOT/scripts/in-container.sh" ]; then
     cp "$REPO_ROOT/scripts/in-container.sh" "$tree/scripts/in-container.sh"
   fi
+  copy_harness_config "$tree"
   # Plant a minimal docker-compose.yml so `compose config` has something to validate
   cat > "$tree/docker-compose.yml" <<'EOF'
 services:

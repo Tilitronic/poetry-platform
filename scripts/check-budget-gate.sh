@@ -45,7 +45,17 @@ fi
 MANIFEST="${BUDGET_MANIFEST:-$ROOT/scripts/budget-baselines.json}"
 case "$MANIFEST" in /*) ;; *) MANIFEST="$ROOT/$MANIFEST" ;; esac
 case "$MANIFEST" in "$ROOT"/*) manifest_rel="${MANIFEST#"$ROOT"/}" ;; *) manifest_rel="$MANIFEST" ;; esac # outside-repo override: no tree path, never "absent"
-TICKETS_DIR="${TICKETS_DIR:-$ROOT/docs/dev-infra-audit/tickets}"
+if [ -z "${TICKETS_DIR:-}" ]; then
+  if [ -f "$CWD_ROOT/scripts/lib/harness-config.sh" ]; then
+    source "$CWD_ROOT/scripts/lib/harness-config.sh"
+    case "$HARNESS_TICKETS_DIR" in
+      /*) TICKETS_DIR="$HARNESS_TICKETS_DIR" ;;
+      *) TICKETS_DIR="$ROOT/$HARNESS_TICKETS_DIR" ;;
+    esac
+  else
+    TICKETS_DIR="$ROOT/tickets"
+  fi
+fi
 tickets_dir_abs="${TICKETS_DIR%/}"
 case "$tickets_dir_abs" in /*) ;; *) tickets_dir_abs="$ROOT/$tickets_dir_abs" ;; esac
 case "$tickets_dir_abs" in "$ROOT"/*) tickets_rel="${tickets_dir_abs#"$ROOT"/}" ;; *) tickets_rel="" ;; esac # empty => ledger outside repo => disk fallback

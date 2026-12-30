@@ -18,6 +18,16 @@
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SCRIPTS_DIR="$REPO_ROOT/scripts"
 
+# copy_harness_config <tree>: stage the manifest reader + bash helper in an
+# isolated fixture tree so copied scripts resolve their harness settings
+# (absent manifest falls back to the reader's built-in repo defaults).
+copy_harness_config() {
+  local tree="$1"
+  mkdir -p "$tree/scripts/lib"
+  cp "$REPO_ROOT/scripts/harness-config.mjs" "$tree/scripts/harness-config.mjs"
+  cp "$REPO_ROOT/scripts/lib/harness-config.sh" "$tree/scripts/lib/harness-config.sh"
+}
+
 # ---------------------------------------------------------------------------
 # Minimal assertion helpers (kept local; no bats-assert dependency)
 # ---------------------------------------------------------------------------
@@ -341,6 +351,7 @@ setup_pin_sync_tree() {
   # P-04 (DIA-261119-cbjr): the validator sources the shared in-container
   # detector from its own directory, so every fixture tree carries it.
   cp "$REPO_ROOT/scripts/in-container.sh" "$tree/scripts/in-container.sh"
+  copy_harness_config "$tree"
   if [ "$with_mise" = "1" ]; then
     case "$variant" in
       dup-mise)
