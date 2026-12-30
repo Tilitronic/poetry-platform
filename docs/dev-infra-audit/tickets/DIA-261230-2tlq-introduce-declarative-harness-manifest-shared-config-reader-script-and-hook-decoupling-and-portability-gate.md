@@ -6,7 +6,7 @@ id: DIA-261230-2tlq
 title: "Introduce declarative harness manifest shared config reader script and hook decoupling and portability gate"
 area: scripts
 severity: Major
-status: OPEN
+status: CLOSED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: ""
 gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
@@ -30,7 +30,15 @@ attempts: 0
 lease_expires_at: "" # ISO-8601; set on DISPATCHED, cleared on COMPLETE
 files_touched: []
 artifacts: []
-evidence: []
+evidence:
+
+- commit 08f70de035206696d4574a979189acf55f846153 (initial GREEN implementation)
+- commit dfbdc11a21dfcc53c3180cfd7ddec4cbd50ffe32 (review-fix cycle)
+- bats scripts/**tests**/harness-config.bats scripts/**tests**/check-harness-portability.bats scripts/**tests**/harness-ci-workflow.bats (passing)
+- make verify-fast (exit 0)
+- make test-config (exit 0)
+- make test-shell (exit 0)
+- scripts/tickets rollup --check (exit 0)
 
 ---
 
@@ -68,3 +76,12 @@ Scope summary:
 - Scope confirmed: root `.harness.yaml`, shared zero-dependency config reader,
   decoupling of non-gated scripts/hooks, and portability gate script wired into
   `make test-config`.
+- DIA-175 waivers: workflow path assertions updated for `.harness.yaml`; one
+  resumed GREEN session was permitted to update production scripts/Makefile and
+  Bats assertions in a single review-fix pass.
+- Re-review cycle 2/2 result: 13 findings verified-closed; 1 partial finding
+  (Makefile hardcoded build service) resolved by switching `build` to
+  `$(HARNESS_CONTAINER_SERVICE)`; OBS-1 (global Makefile fail-closed error) and
+  OBS-2 (double node spawn) accepted without changes.
+- Deferred: plugin TypeScript wiring to `.harness.yaml` remains out of scope for
+  this ticket.

@@ -1565,3 +1565,9 @@
 - **Change:** Add path-filtered GitHub Actions harness CI workflow and concise-by-default Make test runners with VERBOSE=1 opt-in
 - **Files:** .github/workflows/harness-ci.yml - Makefile - scripts/run-parallel-validators.sh - scripts/__tests__/bats-wrapper.sh - scripts/__tests__/run-parallel-validators.bats - scripts/__tests__/harness-ci-workflow.bats - scripts/__tests__/runner-concise-output.bats
 - **Verification:** make verify-fast exit 0; make test-config exit 0 (20 passed); VERBOSE=1 make test-config exit 0; make test-shell exit 0 (59 files, 893 tests); workflow YAML valid; review 4/4 verified-closed
+
+## 2026-12-30 - DIA-261230-2tlq: harness-manifest
+
+- **Change:** Add root .harness.yaml declarative manifest, zero-dependency scripts/harness-config.mjs reader and scripts/lib/harness-config.sh loader, decouple scripts/hooks/Makefile from hardcoded project literals, and wire scripts/check-harness-portability.sh into make test-config.
+- **Files:** .harness.yaml - scripts/harness-config.mjs - scripts/lib/harness-config.sh - scripts/check-harness-portability.sh - Makefile - scripts/tickets - scripts/validate-dia-mentions.sh - scripts/verify-pre-push.sh - scripts/verify-pre-commit.sh - README.md - scripts/__tests__/harness-config.bats - scripts/__tests__/check-harness-portability.bats - docs/dev-infra-audit/tickets/DIA-261230-2tlq-introduce-declarative-harness-manifest-shared-config-reader-script-and-hook-decoupling-and-portability-gate.md
+- **Verification:** manual

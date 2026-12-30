@@ -62,7 +62,7 @@ stack:
 	bash scripts/dev-stack.sh
 
 build:
-	$(COMPOSE) build dev
+	$(COMPOSE) build $(HARNESS_CONTAINER_SERVICE)
 
 up:
 	$(COMPOSE) up -d

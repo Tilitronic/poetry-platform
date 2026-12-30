@@ -6205,3 +6205,26 @@
   verification: make verify-fast exit 0; make test-config exit 0 (20 passed); VERBOSE=1
     make test-config exit 0; make test-shell exit 0 (59 files, 893 tests); workflow
     YAML valid; review 4/4 verified-closed
+- date: '2026-12-30'
+  ticket: DIA-261230-2tlq
+  scope: harness-manifest
+  files:
+  - .harness.yaml
+  - scripts/harness-config.mjs
+  - scripts/lib/harness-config.sh
+  - scripts/check-harness-portability.sh
+  - Makefile
+  - scripts/tickets
+  - scripts/validate-dia-mentions.sh
+  - scripts/verify-pre-push.sh
+  - scripts/verify-pre-commit.sh
+  - README.md
+  - scripts/__tests__/harness-config.bats
+  - scripts/__tests__/check-harness-portability.bats
+  - docs/dev-infra-audit/tickets/DIA-261230-2tlq-introduce-declarative-harness-manifest-shared-config-reader-script-and-hook-decoupling-and-portability-gate.md
+  summary: Add root .harness.yaml declarative manifest, zero-dependency scripts/harness-config.mjs
+    reader and scripts/lib/harness-config.sh loader, decouple scripts/hooks/Makefile
+    from hardcoded project literals, and wire scripts/check-harness-portability.sh
+    into make test-config.
+  verification: manual
+  area: scripts
