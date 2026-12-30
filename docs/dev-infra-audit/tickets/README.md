@@ -443,7 +443,7 @@
 | DIA-261220-rt0w | Polish root README for V2 consolidation, container upgrade, and test parallelization | scripts | Medium | CLOSED | [DIA-261220-rt0w-polish-root-readme-for-v2-consolidation-container-upgrade-and-test-parallelization.md](DIA-261220-rt0w-polish-root-readme-for-v2-consolidation-container-upgrade-and-test-parallelization.md) |
 | DIA-261230-jk6q | Add standalone harness telemetry CLI and make telemetry target | scripts | Medium | CLOSED | [DIA-261230-jk6q-add-standalone-harness-telemetry-cli-and-make-telemetry-target.md](DIA-261230-jk6q-add-standalone-harness-telemetry-cli-and-make-telemetry-target.md) |
 | DIA-261230-ql2f | Fix harness telemetry portability on Node 22 and Bun 1.3 | scripts | Medium | CLOSED | [DIA-261230-ql2f-fix-harness-telemetry-portability-on-node-22-and-bun-1-3.md](DIA-261230-ql2f-fix-harness-telemetry-portability-on-node-22-and-bun-1-3.md) |
-| DIA-261230-ul8u | GitHub Actions harness CI workflow and concise-by-default Make test runners (VERBOSE=1 opt-in) | scripts | Medium | OPEN | [DIA-261230-ul8u-github-actions-harness-ci-workflow-and-concise-by-default-make-test-runners-verbose-1-opt-in.md](DIA-261230-ul8u-github-actions-harness-ci-workflow-and-concise-by-default-make-test-runners-verbose-1-opt-in.md) |
+| DIA-261230-ul8u | GitHub Actions harness CI workflow and concise-by-default Make test runners (VERBOSE=1 opt-in) | scripts | Medium | CLOSED | [DIA-261230-ul8u-github-actions-harness-ci-workflow-and-concise-by-default-make-test-runners-verbose-1-opt-in.md](DIA-261230-ul8u-github-actions-harness-ci-workflow-and-concise-by-default-make-test-runners-verbose-1-opt-in.md) |
 
 ## Status summary
 
@@ -460,7 +460,7 @@
 
 | Status      | Count |
 | ----------- | ----- |
-| OPEN        | 47    |
+| OPEN        | 46    |
 | DONE        | 0     |
 | VALIDATE    | 0     |
 | E2E         | 0     |
@@ -469,7 +469,7 @@
 | FIXED       | 2     |
 | IMPLEMENTED | 0     |
 | VERIFIED    | 29    |
-| CLOSED      | 343   |
+| CLOSED      | 344   |
 | BLOCKED     | 0     |
 | DISPATCHED  | 0     |
 | RUNNING     | 0     |
