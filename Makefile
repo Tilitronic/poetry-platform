@@ -27,8 +27,10 @@
 #   make audit-python  pip-audit both Python packages (requires uv + committed uv.lock)
 #   make context7-docs  fetch library docs from Context7 (requires CONTEXT7_API_KEY; dry-run without it)
 #   make test-harness  bun plugin tests inside the dev container (requires a running container engine)
+#   make telemetry     report OpenCode session tokens, cache, tools and quota (TELEMETRY_ARGS forwards flags)
+#   make telemetry-sync  refresh the Go pricing cache from models.dev + opencode.ai console
 
-.PHONY: build up shell opencode preset presets dev stack install db-psql logs down clean check-pin-sync check-omo-version-sync check-compose-config check-tools check-host-jq check-host-lsp gen-jsconfig test-shell test-python test-infra test-config test-typecheck test-interview test-skills eval-lite audit-python context7-docs test-harness worktree-gc verify-fast
+.PHONY: build up shell opencode preset presets dev stack install db-psql logs down clean check-pin-sync check-omo-version-sync check-compose-config check-tools check-host-jq check-host-lsp gen-jsconfig test-shell test-python test-infra test-config test-typecheck test-interview test-skills eval-lite audit-python context7-docs test-harness worktree-gc verify-fast telemetry telemetry-sync
 
 # Engine-aware compose stack (DIA-260826-766f + DIA-260912-y2uo): every bare
 # `docker compose` target below routes through scripts/container-engine.sh,
@@ -375,3 +377,15 @@ test-harness:
 worktree-gc:
 	bash scripts/worktrees.sh cleanup
 	git worktree prune
+
+# Standalone OpenCode session telemetry (DIA-261230-jk6q). Node 24 is the
+# primary runtime; bun is the fallback when node is absent.
+TELEMETRY_RUNNER ?= $(shell command -v node >/dev/null 2>&1 && echo node || echo bun)
+
+# Report token/cache/tool/subagent usage and Go plan quota burn.
+telemetry:
+	@$(TELEMETRY_RUNNER) scripts/harness-telemetry.mjs $(TELEMETRY_ARGS)
+
+# Refresh the Go pricing cache (offline falls back to bundled defaults).
+telemetry-sync:
+	@$(TELEMETRY_RUNNER) scripts/harness-telemetry.mjs --sync $(TELEMETRY_ARGS)
