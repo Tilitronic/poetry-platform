@@ -371,7 +371,7 @@
     // privilege: read/glob/grep/ast_grep_search only (read-only tools); no
     // writes, no shell, no subagents, no network
     // (webfetch/websearch/fetch-source/context7_*/gh_grep_* denied, resolving
-    // DIA-260929-yanz), and no envsitter_* surface. Model seat: step-5 +
+    // DIA-260929-yanz), and no envsitter_* surface. Model seat: glm-5.3 +
     // minimax-m3.1-flash fallback, distinct from coder and ai-specialist.
     "reviewer": {
       "color": "#F59E0B",
