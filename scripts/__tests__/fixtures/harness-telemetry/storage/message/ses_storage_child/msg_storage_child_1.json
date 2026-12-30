@@ -1,0 +1,16 @@
+{
+  "id": "msg_storage_child_1",
+  "sessionID": "ses_storage_child",
+  "role": "assistant",
+  "agent": "coder",
+  "modelID": "deepseek-v4.1-flash",
+  "providerID": "opencode-go",
+  "cost": 0,
+  "tokens": {
+    "input": 200,
+    "output": 50,
+    "reasoning": 10,
+    "cache": { "read": 400, "write": 100 }
+  },
+  "time": { "created": 1798600000600, "completed": 1798600001400 }
+}

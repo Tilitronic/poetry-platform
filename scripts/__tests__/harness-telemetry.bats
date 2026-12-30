@@ -32,7 +32,12 @@
 #     quota:      {plan: "go"|"go-plus"|"go-teams", plan_usd: number,
 #                  estimated_cost_usd: number | "N/A",
 #                  burn_percent: number | "N/A",
+#                  plan_value_x: number | "N/A",
+#                  model_usage: {model_id: {cost_usd, cap_usd, burn_percent}},
 #                  model_caps: {model_id: usd}}
+#     Per-model burn_percent = model cost USD / model monthly cap USD * 100.
+#     quota.burn_percent is the highest per-model burn when every model has a
+#     known cost and cap, else "N/A"; plan_value_x = total cost / plan price.
 #   - cache_hit_rate = cache_read / (cache_read + cache_write + uncached_input)
 #   - low_cache = total input (cache_read + cache_write + uncached_input) > 4096
 #                 AND cache_hit_rate < 0.80
@@ -50,7 +55,6 @@
 #       hy4=0.834/2.501/0.042/0, glm-5.3-flash=0.15/0.5/0.03/0,
 #       hy4-flash=0.07/0.281/0.003/0 (input/output/cache_read/cache_write).
 #     When neither cost metadata nor a known model rate exists, emit "N/A".
-#     burn_percent = estimated_cost_usd / plan_usd * 100.
 #   - Plans and bundled default monthly caps (USD, verified live 2026-12-30):
 #     go ($10/mo):      step-5=15, glm-5.3=200, deepseek-v4.1-flash=100,
 #                       hy4=60, glm-5.3-flash=60, hy4-flash=100
@@ -71,16 +75,23 @@
 #       {version:1, rates:{"opencode-go":{model:{input,output,cache_read,cache_write}},
 #                          "opencode":{...}},
 #        caps:{"go":{...}, "go-plus":{...}, "go-teams":{...}}}
-#     Rate lookup prefers opencode-go then falls back to opencode. On network
-#     failure --sync exits 0, reports an offline/fallback message, and reports
-#     fall back to bundled defaults. Reports read the cache file if present
-#     (and never fetch), using cached rates and caps when available.
+#     Rate lookup prefers opencode-go then falls back to opencode then bundled;
+#     incomplete rate candidates (missing fields, vs explicit zero) are skipped.
+#     --sync validates rates and caps shape/plan/model coverage before atomic
+#     cache replacement; fetch/parse failures keep the previous cache (or fall
+#     back explicitly), while cache write failures report the real error and
+#     exit nonzero. Reports read the cache file if present (and never fetch),
+#     using cached rates and caps when available.
+#   - Storage fallback: when opencode.db is absent/empty, legacy OpenCode JSON
+#     under <data-dir>/storage/{session,message,part} is read instead.
 #   - Human output shows the literal flag "LOW_CACHE <0.80" for flagged groups
 #     and "N/A" when quota burn is unavailable.
 #   - Missing --data-dir or an empty data dir exits 0 with an informative
 #     message ("not found"/"does not exist" and "no sessions").
-#   - Optional live allowance meter (opencode.ai/inference/go/v1/usage) must
-#     only run when OPENCODE_API_KEY is set and must never print the key.
+#   - The live allowance meter (opencode.ai/inference/go/v1/usage) is opt-in
+#     via --allowance, requires OPENCODE_API_KEY, and must never print the key.
+#     Normal reports never fetch it.
+#   - Tests isolate HOME/XDG_CACHE_HOME and force the offline fetch shim.
 
 load test-helper
 
@@ -93,7 +104,12 @@ setup() {
   DATA_DIR="$BATS_TEST_TMPDIR/data"
   SPEC="$BATS_TEST_TMPDIR/spec.json"
   JSON_OUT="$BATS_TEST_TMPDIR/out.json"
-  mkdir -p "$DATA_DIR"
+  mkdir -p "$DATA_DIR" "$BATS_TEST_TMPDIR/home"
+  export HOME="$BATS_TEST_TMPDIR/home"
+  export XDG_CACHE_HOME="$BATS_TEST_TMPDIR/xdg-cache"
+  export XDG_DATA_HOME="$BATS_TEST_TMPDIR/xdg-data"
+  unset OPENCODE_API_KEY HARNESS_TELEMETRY_CAPS HARNESS_TELEMETRY_FETCH_SHIM
+  export HARNESS_TELEMETRY_FETCH_SHIM="$FETCH_SHIM"
 }
 
 build_fixture() {
@@ -401,7 +417,15 @@ JSON
     assert.strictEqual(d.quota.plan, "go");
     assert.strictEqual(d.quota.plan_usd, 10);
     assert.ok(approx(d.quota.estimated_cost_usd, 2.5, 0.0001));
-    assert.ok(approx(d.quota.burn_percent, 25.0), "expected 2.5/10 = 25%");
+    assert.ok(
+      approx(d.quota.burn_percent, 2.5, 0.01),
+      "expected deepseek 2.5 / cap 100 = 2.5%"
+    );
+    assert.ok(approx(d.quota.plan_value_x, 0.25, 0.0001), "2.5 / plan 10 = 0.25x");
+    const usage = d.quota.model_usage["deepseek-v4.1-flash"];
+    assert.ok(approx(usage.cost_usd, 2.5, 0.0001));
+    assert.strictEqual(usage.cap_usd, 100);
+    assert.ok(approx(usage.burn_percent, 2.5, 0.01));
     const c = d.quota.model_caps;
     assert.strictEqual(c["step-5"], 15);
     assert.strictEqual(c["glm-5.3"], 200);
@@ -434,7 +458,11 @@ JSON
   json_expect "$JSON_OUT" '
     assert.strictEqual(d.quota.model_caps["deepseek-v4.1-flash"], 50);
     assert.strictEqual(d.quota.model_caps["step-5"], 15);
-    assert.ok(approx(d.quota.burn_percent, 10.0));
+    assert.ok(approx(d.quota.burn_percent, 2.0, 0.01));
+    assert.ok(
+      approx(d.quota.model_usage["deepseek-v4.1-flash"].burn_percent, 2.0, 0.01)
+    );
+    assert.ok(approx(d.quota.plan_value_x, 0.1, 0.001));
     true;
   '
 }
@@ -557,7 +585,8 @@ JSON
     const expected = 1.0 * 0.15 + (0.5 + 0.5) * 0.6 + 2.0 * 0.003;
     assert.ok(approx(d.quota.estimated_cost_usd, expected, 0.000001),
       "expected " + expected + " got " + d.quota.estimated_cost_usd);
-    assert.ok(approx(d.quota.burn_percent, expected * 10, 0.001));
+    assert.ok(approx(d.quota.burn_percent, (expected / 100) * 100, 0.001));
+    assert.ok(approx(d.quota.plan_value_x, expected / 10, 0.000001));
     true;
   '
   run_cli --data-dir "$DATA_DIR" --json --caps-json '{"deepseek-v4.1-flash":50}'
@@ -566,6 +595,7 @@ JSON
   json_expect "$JSON_OUT" '
     const expected = 1.0 * 0.15 + 1.0 * 0.6 + 2.0 * 0.003;
     assert.ok(approx(d.quota.estimated_cost_usd, expected, 0.000001));
+    assert.ok(approx(d.quota.burn_percent, (expected / 50) * 100, 0.001));
     true;
   '
 }
@@ -628,7 +658,8 @@ JSON
     assert.strictEqual(d.quota.plan, "go-plus");
     assert.strictEqual(d.quota.plan_usd, 40);
     assert.ok(approx(d.quota.estimated_cost_usd, 4.0));
-    assert.ok(approx(d.quota.burn_percent, 10.0));
+    assert.ok(approx(d.quota.burn_percent, (4.0 / 60) * 100, 0.01));
+    assert.ok(approx(d.quota.plan_value_x, 0.1, 0.001));
     const c = d.quota.model_caps;
     assert.strictEqual(c["step-5"], 60);
     assert.strictEqual(c["glm-5.3"], 400);
@@ -644,7 +675,8 @@ JSON
   json_expect "$JSON_OUT" '
     assert.strictEqual(d.quota.plan, "go-teams");
     assert.strictEqual(d.quota.plan_usd, 20);
-    assert.ok(approx(d.quota.burn_percent, 20.0));
+    assert.ok(approx(d.quota.burn_percent, (4.0 / 20) * 100, 0.01));
+    assert.ok(approx(d.quota.plan_value_x, 0.2, 0.001));
     const c = d.quota.model_caps;
     assert.strictEqual(c["step-5"], 20);
     assert.strictEqual(c["glm-5.3"], 205);
@@ -702,6 +734,11 @@ JSON
     assert.strictEqual(d.caps["go-plus"]["hy4-flash"], 205);
     assert.strictEqual(d.caps["go-teams"]["step-5"], 22);
     assert.strictEqual(d.caps["go-teams"]["glm-5.3"], 215);
+    // Plan price banners ($10/mo, $40/mo) are not model caps.
+    assert.ok(!("go" in d.caps.go));
+    assert.ok(!("plan" in d.caps.go));
+    assert.ok(!Object.values(d.caps.go).includes(10));
+    assert.ok(Object.values(d.caps.go).every((v) => typeof v === "number"));
     true;
   '
 }
@@ -748,7 +785,8 @@ JSON
     // cache_write 0.22; 1M input + 0.5M output + 1M read + 1M write = $2.53.
     assert.strictEqual(d.quota.model_caps["step-5"], 17);
     assert.ok(approx(d.quota.estimated_cost_usd, 2.53, 0.0001));
-    assert.ok(approx(d.quota.burn_percent, 25.3, 0.01));
+    assert.ok(approx(d.quota.burn_percent, (2.53 / 17) * 100, 0.01));
+    assert.ok(approx(d.quota.plan_value_x, 0.253, 0.001));
     true;
   '
 
@@ -796,7 +834,11 @@ JSON
   json_expect "$JSON_OUT" '
     // opencode provider rates: 0.2 + 0.8 + 0.01 + 0.02 = $1.03.
     assert.ok(approx(d.quota.estimated_cost_usd, 1.03, 0.0001));
-    assert.ok(approx(d.quota.burn_percent, 10.3, 0.01));
+    // No cap for opencode-only-model: quota burn is unavailable, while the
+    // subscription-price ratio is labeled separately as plan_value_x.
+    assert.strictEqual(d.quota.burn_percent, "N/A");
+    assert.strictEqual(d.quota.model_usage["opencode-only-model"].burn_percent, "N/A");
+    assert.ok(approx(d.quota.plan_value_x, 0.103, 0.001));
     true;
   '
 }
@@ -869,6 +911,183 @@ JSON
   '
 }
 
+@test "sync: invalid console parse retains previous cache and reports fallback" {
+  cache_file="$BATS_TEST_TMPDIR/keep-cache.json"
+  run env SHIM_LOG="$BATS_TEST_TMPDIR/shim.log" \
+    node "$TELEMETRY" --sync --cache-file "$cache_file"
+  assert_status 0
+  assert_file_exists "$cache_file"
+  before="$(cat "$cache_file")"
+  bad_html="$BATS_TEST_TMPDIR/bad-console.html"
+  printf '<html><body><p>$10 per month</p><p>$40 per month</p></body></html>\n' > "$bad_html"
+  run env SHIM_CONSOLE_HTML="$bad_html" SHIM_LOG="$BATS_TEST_TMPDIR/shim.log" \
+    node "$TELEMETRY" --sync --cache-file "$cache_file"
+  assert_status 0
+  printf '%s' "$output" | grep -qiE "parse|fallback|retaining" || {
+    echo "expected parse/fallback message, got: $output" >&2
+    return 1
+  }
+  after="$(cat "$cache_file")"
+  [ "$after" = "$before" ] || {
+    echo "cache file changed despite invalid parse" >&2
+    return 1
+  }
+}
+
+@test "sync: cache write failure reports real error and exits nonzero" {
+  blocked="$BATS_TEST_TMPDIR/blocked-parent"
+  printf 'not a directory\n' > "$blocked"
+  run node "$TELEMETRY" --sync --cache-file "$blocked/opencode/go-pricing-cache.json"
+  [ "$status" -ne 0 ] || {
+    echo "expected nonzero exit for cache write failure, output: $output" >&2
+    return 1
+  }
+  assert_output_contains "Cache write failed"
+}
+
+@test "sync: incomplete rate candidate is skipped in favor of fallback and explicit zero is preserved" {
+  cache_file="$BATS_TEST_TMPDIR/rate-fallback-cache.json"
+  api_file="$BATS_TEST_TMPDIR/models-api.json"
+  cat > "$api_file" <<'JSON'
+{
+  "opencode-go": {
+    "models": {
+      "step-5": {"cost": {"input": 1.1, "output": 2.2, "cache_read": 0.11}},
+      "glm-5.3": {"cost": {"input": 2, "output": 4, "cache_read": 1, "cache_write": 0}}
+    }
+  },
+  "opencode": {
+    "models": {
+      "step-5": {"cost": {"input": 3, "output": 4, "cache_read": 1, "cache_write": 0}},
+      "glm-5.3": {"cost": {"input": 99, "output": 99, "cache_read": 99, "cache_write": 99}}
+    }
+  }
+}
+JSON
+  run env SHIM_MODEL_API="$api_file" SHIM_LOG="$BATS_TEST_TMPDIR/shim.log" \
+    node "$TELEMETRY" --sync --cache-file "$cache_file"
+  assert_status 0
+  json_expect "$cache_file" '
+    const step5 = d.rates["opencode-go"]["step-5"];
+    assert.ok(!("cache_write" in step5), "missing field must not be stored as zero");
+    assert.ok(approx(step5.input, 1.1, 0.0001));
+    assert.strictEqual(d.rates["opencode-go"]["glm-5.3"].cache_write, 0);
+    true;
+  '
+  cat > "$SPEC" <<'JSON'
+{
+  "sessions": [
+    {
+      "id": "ses_fallback",
+      "agent": "coder",
+      "model": "step-5",
+      "cost": 0,
+      "message_cost": null,
+      "tokens": {"input": 1000000, "output": 0, "reasoning": 0, "cache_read": 0, "cache_write": 0}
+    },
+    {
+      "id": "ses_zero",
+      "agent": "reviewer",
+      "model": "glm-5.3",
+      "cost": 0,
+      "message_cost": null,
+      "tokens": {"input": 0, "output": 0, "reasoning": 0, "cache_read": 0, "cache_write": 1000000}
+    }
+  ]
+}
+JSON
+  build_fixture
+  run node "$TELEMETRY" --data-dir "$DATA_DIR" --cache-file "$cache_file" --json
+  assert_status 0
+  printf '%s' "$output" > "$JSON_OUT"
+  json_expect "$JSON_OUT" '
+    // step-5 falls back to complete opencode rate (input $3/1M).
+    assert.ok(approx(d.quota.model_usage["step-5"].cost_usd, 3.0, 0.0001));
+    // glm-5.3 opencode-go has explicit zero cache_write; do not skip to 99.
+    assert.ok(approx(d.quota.model_usage["glm-5.3"].cost_usd, 0, 0.000001));
+    assert.ok(approx(d.quota.estimated_cost_usd, 3.0, 0.0001));
+    true;
+  '
+}
+
+@test "sync: incomplete rates with no complete fallback emit N/A cost" {
+  cache_file="$BATS_TEST_TMPDIR/incomplete-cache.json"
+  api_file="$BATS_TEST_TMPDIR/models-api-partial.json"
+  cat > "$api_file" <<'JSON'
+{
+  "opencode-go": {
+    "models": {
+      "unknown-partial-model": {"cost": {"input": 1.5}}
+    }
+  }
+}
+JSON
+  run env SHIM_MODEL_API="$api_file" SHIM_LOG="$BATS_TEST_TMPDIR/shim.log" \
+    node "$TELEMETRY" --sync --cache-file "$cache_file"
+  assert_status 0
+  cat > "$SPEC" <<'JSON'
+{
+  "sessions": [
+    {
+      "id": "ses_partial",
+      "agent": "coder",
+      "model": "unknown-partial-model",
+      "cost": 0,
+      "message_cost": null,
+      "tokens": {"input": 1000, "output": 100, "cache_read": 0, "cache_write": 0}
+    }
+  ]
+}
+JSON
+  build_fixture
+  run node "$TELEMETRY" --data-dir "$DATA_DIR" --cache-file "$cache_file" --json
+  assert_status 0
+  printf '%s' "$output" > "$JSON_OUT"
+  json_expect "$JSON_OUT" '
+    assert.strictEqual(d.quota.estimated_cost_usd, "N/A");
+    assert.strictEqual(d.quota.burn_percent, "N/A");
+    assert.strictEqual(d.quota.model_usage["unknown-partial-model"].burn_percent, "N/A");
+    true;
+  '
+}
+
+@test "sync: default cache path falls back to HOME/.cache when XDG_CACHE_HOME is unset" {
+  home_only="$BATS_TEST_TMPDIR/home-only"
+  mkdir -p "$home_only"
+  run env -u XDG_CACHE_HOME HOME="$home_only" SHIM_LOG="$BATS_TEST_TMPDIR/shim.log" \
+    HARNESS_TELEMETRY_FETCH_SHIM="$FETCH_SHIM" \
+    node "$TELEMETRY" --sync
+  assert_status 0
+  assert_file_exists "$home_only/.cache/opencode/go-pricing-cache.json"
+}
+
+@test "quota: message cost metadata is used when session cost is zero" {
+  cat > "$SPEC" <<'JSON'
+{
+  "sessions": [
+    {
+      "id": "ses_msg_cost",
+      "agent": "coder",
+      "model": "deepseek-v4.1-flash",
+      "cost": 0,
+      "message_cost": 3.25,
+      "tokens": {"input": 1000, "output": 100, "cache_read": 2000, "cache_write": 0}
+    }
+  ]
+}
+JSON
+  build_fixture
+  run_cli --data-dir "$DATA_DIR" --json
+  assert_status 0
+  printf '%s' "$output" > "$JSON_OUT"
+  json_expect "$JSON_OUT" '
+    assert.ok(approx(d.quota.estimated_cost_usd, 3.25, 0.0001));
+    assert.ok(approx(d.quota.burn_percent, 3.25, 0.01));
+    assert.ok(approx(d.quota.model_usage["deepseek-v4.1-flash"].burn_percent, 3.25, 0.01));
+    true;
+  '
+}
+
 @test "secrets: OPENCODE_API_KEY is never printed and never stored in the cache" {
   secret="placeholder-not-a-real-key-0000"
   cache_file="$BATS_TEST_TMPDIR/secret-cache.json"
@@ -923,9 +1142,44 @@ JSON
 JSON
   build_fixture
   run env SHIM_LOG="$shim_log" HARNESS_TELEMETRY_FETCH_SHIM="$FETCH_SHIM" \
-    node "$TELEMETRY" --data-dir "$DATA_DIR" --json
+    node "$TELEMETRY" --data-dir "$DATA_DIR" --json --allowance
   assert_status 0
   ! grep -q "/inference/go/v1/usage" "$shim_log" 2>/dev/null
+}
+
+@test "allowance: normal reports with OPENCODE_API_KEY make no usage request; --allowance opts in" {
+  secret="placeholder-not-a-real-key-0000"
+  shim_log="$BATS_TEST_TMPDIR/shim.log"
+  cat > "$SPEC" <<'JSON'
+{
+  "sessions": [
+    {
+      "id": "ses_allowance",
+      "agent": "coder",
+      "model": "deepseek-v4.1-flash",
+      "tokens": {"input": 100, "output": 10}
+    }
+  ]
+}
+JSON
+  build_fixture
+  run env OPENCODE_API_KEY="$secret" SHIM_LOG="$shim_log" \
+    node "$TELEMETRY" --data-dir "$DATA_DIR" --json
+  assert_status 0
+  assert_output_not_contains "$secret"
+  ! grep -q "/inference/go/v1/usage" "$shim_log" 2>/dev/null
+
+  run env OPENCODE_API_KEY="$secret" SHIM_LOG="$shim_log" \
+    node "$TELEMETRY" --data-dir "$DATA_DIR" --json --allowance
+  assert_status 0
+  assert_output_not_contains "$secret"
+  grep -q "/inference/go/v1/usage" "$shim_log"
+  printf '%s' "$output" > "$JSON_OUT"
+  json_expect "$JSON_OUT" '
+    assert.ok(d.allowance, "missing allowance block");
+    assert.strictEqual(d.allowance.monthly.percent, 42);
+    true;
+  '
 }
 
 # ---------------------------------------------------------------------------
@@ -985,6 +1239,118 @@ JSON
     assert.strictEqual(d.sessions.length, 3);
     const ids = d.sessions.map(s => s.session_id).sort();
     assert.deepStrictEqual(ids, ["ses_r10","ses_r11","ses_r12"]);
+    true;
+  '
+}
+
+@test "flags: --limit bounds DB work and excludes malformed unselected message rows" {
+  {
+    echo '{"sessions": ['
+    for i in $(seq 1 12); do
+      sep=","
+      [ "$i" -eq 12 ] && sep=""
+      n=$(printf '%02d' "$i")
+      cat <<JSON
+    {"id": "ses_r$n", "agent": "coder", "model": "deepseek-v4.1-flash",
+     "tokens": {"input": 10, "output": 1},
+     "time_created": $((1700000000000 + i * 1000)),
+     "time_updated": $((1700000000000 + i * 1000))}$sep
+JSON
+    done
+    echo ']}'
+  } > "$SPEC"
+  build_fixture
+  python3 - "$DATA_DIR/opencode.db" <<'PY'
+import sqlite3, sys
+con = sqlite3.connect(sys.argv[1])
+con.execute(
+    "UPDATE session_message SET data = 'not valid json' WHERE session_id = 'ses_r01'"
+)
+con.commit()
+con.close()
+PY
+  run_cli --data-dir "$DATA_DIR" --json --limit 3
+  assert_status 0
+  printf '%s' "$output" > "$JSON_OUT"
+  json_expect "$JSON_OUT" '
+    assert.strictEqual(d.sessions.length, 3);
+    const ids = d.sessions.map(s => s.session_id).sort();
+    assert.deepStrictEqual(ids, ["ses_r10","ses_r11","ses_r12"]);
+    true;
+  '
+}
+
+@test "storage: storage-only JSON data dir reports tokens, tools, subagents and cost" {
+  storage_data="$BATS_TEST_TMPDIR/storage-data"
+  mkdir -p "$storage_data"
+  cp -R "$FIXTURE_DIR/storage" "$storage_data/storage"
+  [ ! -e "$storage_data/opencode.db" ] || {
+    echo "storage fixture unexpectedly has opencode.db" >&2
+    return 1
+  }
+  run_cli --data-dir "$storage_data" --json
+  assert_status 0
+  printf '%s' "$output" > "$JSON_OUT"
+  json_expect "$JSON_OUT" '
+    assert.strictEqual(d.sessions.length, 3);
+    const m = d.models.find(x => x.model === "deepseek-v4.1-flash");
+    assert.ok(m, "missing deepseek model group");
+    assert.strictEqual(m.uncached_input, 1200);
+    assert.strictEqual(m.cache_write, 600);
+    assert.strictEqual(m.cache_read, 3400);
+    assert.strictEqual(m.output, 150);
+    assert.strictEqual(m.reasoning, 30);
+    const byId = id => d.sessions.find(s => s.session_id === id);
+    const root = byId("ses_storage_root");
+    assert.ok(root);
+    assert.strictEqual(root.subagent_dispatches, 1);
+    assert.strictEqual(root.tool_calls, 2);
+    assert.strictEqual(root.tool_errors, 1);
+    const child = byId("ses_storage_child");
+    assert.ok(child);
+    assert.strictEqual(child.tool_calls, 1);
+    assert.ok(approx(d.quota.estimated_cost_usd, 0.0020082, 0.0000001));
+    assert.ok(approx(d.quota.burn_percent, 0.000855, 0.000001));
+    true;
+  '
+
+  run_cli --data-dir "$storage_data" --json --session ses_storage_root
+  assert_status 0
+  printf '%s' "$output" > "$JSON_OUT"
+  json_expect "$JSON_OUT" '
+    const ids = d.sessions.map(s => s.session_id).sort();
+    assert.deepStrictEqual(ids, ["ses_storage_child", "ses_storage_root"]);
+    assert.ok(!d.models.find(x => x.model === "glm-5.3"));
+    const m = d.models.find(x => x.model === "deepseek-v4.1-flash");
+    assert.ok(m);
+    assert.strictEqual(m.uncached_input, 1200);
+    true;
+  '
+}
+
+@test "runtime: bun invocation smoke succeeds when bun is installed" {
+  command -v bun >/dev/null 2>&1 || skip "bun not installed"
+  cat > "$SPEC" <<'JSON'
+{
+  "sessions": [
+    {
+      "id": "ses_bun",
+      "agent": "coder",
+      "model": "deepseek-v4.1-flash",
+      "tokens": {"input": 1000, "output": 100, "cache_read": 2000, "cache_write": 0}
+    }
+  ]
+}
+JSON
+  build_fixture
+  run bun "$TELEMETRY" --data-dir "$DATA_DIR" --json
+  assert_status 0
+  printf '%s' "$output" > "$JSON_OUT"
+  json_expect "$JSON_OUT" '
+    const m = d.models.find(x => x.model === "deepseek-v4.1-flash");
+    assert.ok(m);
+    assert.strictEqual(m.uncached_input, 1000);
+    assert.strictEqual(m.cache_read, 2000);
     true;
   '
 }
