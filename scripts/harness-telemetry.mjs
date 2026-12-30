@@ -15,7 +15,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { DatabaseSync } from 'node:sqlite';
 
 const MODELS_API_URL = 'https://models.dev/api.json';
 const CONSOLE_GO_URL = 'https://opencode.ai/console/go';
@@ -520,10 +519,50 @@ function countToolPart(data, stats) {
   if (name === 'subagent' || name === 'task') stats.subagent_parts += 1;
 }
 
-function loadSqliteSource(dbPath, opts) {
+// Bun has no node:sqlite; Node 22 emits an ExperimentalWarning on node:sqlite.
+// Load lazily and normalize both drivers to prepare()/close().
+async function loadSqliteDriver() {
+  if (process.versions.bun !== undefined) {
+    const { Database } = await import('bun:sqlite');
+    return {
+      open(dbPath, { readOnly = false } = {}) {
+        const db = new Database(dbPath, readOnly ? { readonly: true } : { create: true });
+        return {
+          prepare: (sql) => db.query(sql),
+          close: () => db.close(),
+        };
+      },
+    };
+  }
+
+  const originalEmitWarning = process.emitWarning;
+  process.emitWarning = function (warning, ...args) {
+    const type = typeof args[0] === 'string' ? args[0] : (args[0]?.type ?? warning?.name);
+    const message = typeof warning === 'string' ? warning : warning?.message;
+    if (type === 'ExperimentalWarning' && /sqlite/i.test(message || '')) return;
+    return originalEmitWarning.call(this, warning, ...args);
+  };
+  try {
+    const { DatabaseSync } = await import('node:sqlite');
+    return {
+      open(dbPath, { readOnly = false } = {}) {
+        const db = new DatabaseSync(dbPath, readOnly ? { readOnly: true } : {});
+        return {
+          prepare: (sql) => db.prepare(sql),
+          close: () => db.close(),
+        };
+      },
+    };
+  } finally {
+    process.emitWarning = originalEmitWarning;
+  }
+}
+
+async function loadSqliteSource(dbPath, opts) {
   let db;
   try {
-    db = new DatabaseSync(dbPath, { readOnly: true });
+    const driver = await loadSqliteDriver();
+    db = driver.open(dbPath, { readOnly: true });
   } catch (err) {
     return { error: err };
   }
@@ -905,7 +944,7 @@ function loadStorageSource(dataDir, opts) {
   };
 }
 
-function buildReport(opts, cache) {
+async function buildReport(opts, cache) {
   const dataDir = opts.dataDir || defaultDataDir();
   if (!fs.existsSync(dataDir)) {
     console.log(`Data directory not found: ${dataDir}`);
@@ -915,7 +954,7 @@ function buildReport(opts, cache) {
   let source = null;
 
   if (fs.existsSync(dbPath)) {
-    const sqliteSource = loadSqliteSource(dbPath, opts);
+    const sqliteSource = await loadSqliteSource(dbPath, opts);
     if (!sqliteSource.error && sqliteSource.totalSessions > 0) {
       source = sqliteSource;
     } else {
@@ -1163,7 +1202,7 @@ async function main() {
 
   const cacheFile = opts.cacheFile || defaultCacheFile();
   const cache = readCache(cacheFile);
-  const report = buildReport(opts, cache);
+  const report = await buildReport(opts, cache);
   if (!report) return;
 
   let allowance = null;

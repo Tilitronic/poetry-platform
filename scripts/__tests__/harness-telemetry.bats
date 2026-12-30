@@ -1328,7 +1328,38 @@ PY
   '
 }
 
-@test "runtime: bun invocation smoke succeeds when bun is installed" {
+@test "runtime: node --json emits clean stdout and empty stderr" {
+  cat > "$SPEC" <<'JSON'
+{
+  "sessions": [
+    {
+      "id": "ses_node_clean",
+      "agent": "coder",
+      "model": "deepseek-v4.1-flash",
+      "tokens": {"input": 1000, "output": 100, "cache_read": 2000, "cache_write": 0}
+    }
+  ]
+}
+JSON
+  build_fixture
+  stderr_file="$BATS_TEST_TMPDIR/node-stderr.txt"
+  run bash -c 'node "$1" --data-dir "$2" --json > "$3" 2> "$4"' _ \
+    "$TELEMETRY" "$DATA_DIR" "$JSON_OUT" "$stderr_file"
+  assert_status 0
+  [ ! -s "$stderr_file" ] || {
+    echo "expected empty stderr under node, got: $(cat "$stderr_file")" >&2
+    return 1
+  }
+  json_expect "$JSON_OUT" '
+    const m = d.models.find(x => x.model === "deepseek-v4.1-flash");
+    assert.ok(m);
+    assert.strictEqual(m.uncached_input, 1000);
+    assert.strictEqual(m.cache_read, 2000);
+    true;
+  '
+}
+
+@test "runtime: bun invocation uses bun:sqlite and emits clean stdout and empty stderr" {
   command -v bun >/dev/null 2>&1 || skip "bun not installed"
   cat > "$SPEC" <<'JSON'
 {
@@ -1343,9 +1374,14 @@ PY
 }
 JSON
   build_fixture
-  run bun "$TELEMETRY" --data-dir "$DATA_DIR" --json
+  stderr_file="$BATS_TEST_TMPDIR/bun-stderr.txt"
+  run bash -c 'bun "$1" --data-dir "$2" --json > "$3" 2> "$4"' _ \
+    "$TELEMETRY" "$DATA_DIR" "$JSON_OUT" "$stderr_file"
   assert_status 0
-  printf '%s' "$output" > "$JSON_OUT"
+  [ ! -s "$stderr_file" ] || {
+    echo "expected empty stderr under bun, got: $(cat "$stderr_file")" >&2
+    return 1
+  }
   json_expect "$JSON_OUT" '
     const m = d.models.find(x => x.model === "deepseek-v4.1-flash");
     assert.ok(m);
@@ -1353,6 +1389,9 @@ JSON
     assert.strictEqual(m.cache_read, 2000);
     true;
   '
+  # Confirm the Bun branch actually imports bun:sqlite, not node:sqlite.
+  run grep -n "import('bun:sqlite')" "$TELEMETRY"
+  assert_status 0
 }
 
 @test "flags: --session scopes to that session plus its descendants" {
