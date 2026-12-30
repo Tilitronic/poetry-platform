@@ -6146,3 +6146,46 @@
   verification: Prettier check exit 0; make verify-fast exit 0; make test-config exit
     0; make test-shell exit 0 (828 tests); README 145 lines; commit a03f0fe3d211dfe83c7de0d21024fc00916288cf.
   area: docs
+- date: '2026-12-30'
+  ticket: DIA-261230-jk6q
+  scope: scripts
+  files:
+  - scripts/harness-telemetry.mjs
+  - Makefile
+  - scripts/__tests__/harness-telemetry.bats
+  - scripts/__tests__/fixtures/harness-telemetry/build_db.py
+  - scripts/__tests__/fixtures/harness-telemetry/fetch_shim.mjs
+  - scripts/__tests__/fixtures/harness-telemetry/models_dev_api.json
+  - scripts/__tests__/fixtures/harness-telemetry/console_go.html
+  - scripts/__tests__/fixtures/harness-telemetry/storage/
+  - docs/dev-infra-audit/tickets/DIA-261230-jk6q-add-standalone-harness-telemetry-cli-and-make-telemetry-target.md
+  - docs/dev-infra-audit/tickets/README.md
+  summary: 'Add standalone harness telemetry CLI (scripts/harness-telemetry.mjs) with
+    make telemetry and telemetry-sync targets: per-agent/per-model token and cache
+    reporting, LOW_CACHE <0.80 flag, per-session tool/subagent counts, per-model Go
+    quota burn, offline-first validated pricing sync, SQLite bounded queries plus
+    storage/ JSON fallback, explicit --allowance opt-in; 40-test bats suite and review
+    fixes.'
+  verification: 'scripts/__tests__/harness-telemetry.bats 40/40 ok; make verify-fast
+    exit 0; make test-config exit 0; make test-shell exit 0 (868/868); scripts/tickets
+    rollup --check exit 0; live smoke 114 sessions, USD spend $20.7259, max Go quota
+    burn 73.91% (step-5), deepseek-v4.1-flash 3.10%; review cycle 1: 11 accepted findings
+    fixed in aa371a5, targeted re-review cycle 1/2 all 11 verified-closed, 0 open.'
+  area: scripts
+- date: '2026-12-30'
+  ticket: DIA-261230-ql2f
+  scope: scripts
+  files:
+  - scripts/harness-telemetry.mjs
+  - scripts/__tests__/harness-telemetry.bats
+  - docs/dev-infra-audit/tickets/DIA-261230-ql2f-fix-harness-telemetry-portability-on-node-22-and-bun-1-3.md
+  - docs/dev-infra-audit/tickets/README.md
+  summary: 'Fix harness telemetry SQLite loading for Node 22 and Bun 1.3: replace
+    static node:sqlite import with async loader using bun:sqlite on Bun ({readonly:true}/{create:true})
+    and node:sqlite on Node with SQLite-only ExperimentalWarning suppression; add
+    clean stdout/empty stderr runtime tests for Node and Bun.'
+  verification: 'scripts/__tests__/harness-telemetry.bats 41/41 ok; make verify-fast
+    exit 0; make test-config exit 0; scripts/tickets rollup --check exit 0; exercised
+    under Node 24.18.0 and Bun 1.4.5 (no Node 22 binary installed; Node 22 warning
+    suppression reviewed statically).'
+  area: scripts

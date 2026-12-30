@@ -1,0 +1,16 @@
+{
+  "id": "msg_storage_other_1",
+  "sessionID": "ses_storage_other",
+  "role": "assistant",
+  "agent": "reviewer",
+  "modelID": "glm-5.3",
+  "providerID": "opencode-go",
+  "cost": 0,
+  "tokens": {
+    "input": 500,
+    "output": 200,
+    "reasoning": 0,
+    "cache": { "read": 500, "write": 0 }
+  },
+  "time": { "created": 1798600002100, "completed": 1798600002900 }
+}

@@ -1,0 +1,9 @@
+{
+  "id": "prt_child_read",
+  "sessionID": "ses_storage_child",
+  "messageID": "msg_storage_child_1",
+  "type": "tool",
+  "callID": "call_storage_child_1",
+  "tool": "read",
+  "state": { "status": "completed", "input": {}, "content": ["ok"] }
+}
