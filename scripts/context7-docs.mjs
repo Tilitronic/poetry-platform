@@ -92,16 +92,16 @@ function parseWorkspaceGlobs(filePath) {
   // and all fixtures use the supported list form, so this never trips on them.
   if (globs.length === 0) {
     throw new Error(
-      `parseWorkspaceGlobs: found no package globs in ${filePath} — this parser only supports the 'packages:' list form (e.g. "- apps/*"); the YAML may use an unsupported variant`,
+      `parseWorkspaceGlobs: found no package globs in ${filePath} - this parser only supports the 'packages:' list form (e.g. "- <dir>/*"); the YAML may use an unsupported variant`,
     );
   }
   return globs;
 }
 
 /**
- * Expand workspace globs (e.g. "packages/*") into repo-relative directory
+ * Expand workspace globs (e.g. "<dir>/*") into repo-relative directory
  * paths that contain a package.json. Supports `*` (one level) and `**`
- * (recursive); `*` covers the repo's real globs (apps/*, packages/*).
+ * (recursive); `*` covers the repo's real workspace globs.
  */
 function expandGlobs(rootDir, globs) {
   const dirs = [];

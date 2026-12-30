@@ -24,6 +24,8 @@ deterministic checks appropriate to each surface.
 
 **Container tooling:** OpenCode 2.6.1, Bun 1.4.5, Trafilatura 2.4.0, Node 24.18.0, pnpm 10.33.0, Docker or Podman.
 
+**Host hook runtime requirement:** Host hooks and scripts that source `scripts/lib/harness-config.sh` require Node 22+ or Bun 1.3+ available on the host.
+
 ## Engineering Highlights
 
 - **52% of V1 custom plugin code deleted or simplified in V2 (5,353 of 10,321 LOC).**

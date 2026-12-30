@@ -200,7 +200,7 @@ FAKEMAKE
   # variable-routed runner through. The hook's one surviving "bun" mention is
   # prose ("the host-local bun behavioral gate"), which no form here matches.
   local config_line python_line
-  config_line="$(grep -nF 'run_workspace "make test-config"' "$SCRIPTS_DIR/verify-pre-push.sh" | head -n 1 | cut -d: -f1)"
+  config_line="$(grep -nF 'run_workspace "$HARNESS_COMMAND_TEST_CONFIG"' "$SCRIPTS_DIR/verify-pre-push.sh" | head -n 1 | cut -d: -f1)"
   python_line="$(grep -nF 'run_workspace "pnpm verify:python"' "$SCRIPTS_DIR/verify-pre-push.sh" | head -n 1 | cut -d: -f1)"
   [ -n "$config_line" ] && [ -n "$python_line" ]
   [ "$config_line" -lt "$python_line" ]
@@ -384,7 +384,7 @@ EOF
   # host delegation must run every step as dev, not root (DIA-260901-m4xq)
   assert_file_contains "$FAKE_DOCKER_LOG" "--user dev"
   # static guard: the exec line in the script itself must contain --user dev
-  run grep -F 'exec -T --user dev dev' "$SCRIPTS_DIR/verify-pre-push.sh"
+  run grep -F 'exec -T --user dev "$HARNESS_CONTAINER_SERVICE"' "$SCRIPTS_DIR/verify-pre-push.sh"
   assert_status 0
   # no bare `exec -T dev` without --user remains for host delegation
   run grep -Eq 'exec -T dev( |$)' "$SCRIPTS_DIR/verify-pre-push.sh"
@@ -437,6 +437,7 @@ EOF
   cp "$SCRIPTS_DIR/check-budget-gate.sh" "$tree/scripts/check-budget-gate.sh"
   cp "$SCRIPTS_DIR/guards/home-qualt.sh" "$tree/scripts/guards/home-qualt.sh"
   cp "$SCRIPTS_DIR/in-container.sh" "$tree/scripts/in-container.sh"
+  copy_harness_config "$tree"
   seq 1 10 > "$tree/.opencode/plugins/delegation-observer.ts"
   seq 1 10 > "$tree/.opencode/plugins/lib/util.ts"
   cat > "$tree/scripts/budget-baselines.json" <<'EOF'

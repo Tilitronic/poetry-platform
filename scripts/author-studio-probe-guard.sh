@@ -30,9 +30,14 @@
 #      test)
 set -euo pipefail
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+source "$ROOT/scripts/lib/harness-config.sh"
+APP_ROOT="$HARNESS_APP_ROOT"
+
 WS="${1:-/workspace}"
 TURBO_BIN="$WS/node_modules/.bin/turbo"
-QUASAR_APP_VITE="$WS/apps/author-studio/node_modules/@quasar/app-vite"
+QUASAR_APP_VITE="$WS/$APP_ROOT/author-studio/node_modules/@quasar/app-vite"
 
 # Absent tree — fresh clone before `make install`. Deliberate skip: the smoke
 # test is a stack-health gate, not an installer; the pointer tells the
@@ -43,14 +48,14 @@ if [ ! -x "$TURBO_BIN" ]; then
 fi
 
 # Present-but-stale tree — the DIA-048 defect. `test -e` follows the pnpm
-# symlink apps/author-studio/node_modules/@quasar/app-vite -> ../../../../node_modules/.pnpm/...,
+# symlink under the author-studio package -> ../../../../node_modules/.pnpm/...,
 # so it resolves THROUGH the pnpm store named volume: a volume that drifted from
 # the lockfile leaves the symlink dangling and this check fails. Fail loudly
 # instead of exit 0 — a stale tree is a real gate failure, not a skip.
 if [ ! -e "$QUASAR_APP_VITE" ]; then
   echo "error: node_modules is present but @quasar/app-vite is not resolvable in the installed tree (stale pnpm store volume or incomplete install)." >&2
   echo "error: refresh it non-destructively first: make install (pnpm install inside the dev container), or docker compose exec --user dev dev pnpm install --force" >&2
-  echo "error: only if the store volume itself is corrupt, remove the V2 store volume and reinstall: docker volume rm poetry-platform_pnpm_store_v2" >&2
+  echo "error: only if the store volume itself is corrupt, remove the V2 store volume and reinstall: docker volume rm ${HARNESS_PROJECT_NAME}_pnpm_store_v2" >&2
   exit 1
 fi
 

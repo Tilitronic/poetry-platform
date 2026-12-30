@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Runs the Python verification suite for both Python packages
-# (apps/api-server + packages/analytics-pipeline): ruff lint + format
-# check, then pytest. Invoked from the repo root by `pnpm verify:python` —
+# Runs the Python verification suite for the Python packages: ruff lint +
+# format check, then pytest. Invoked from the repo root by `pnpm verify:python` -
 # which the pre-push hook runs inside the dev container. Debian's system
 # python is PEP 668 externally-managed, so deps go into a project-local venv
 # (.venv) bootstrapped on demand via uv — never the system site-packages.
@@ -17,6 +16,9 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$ROOT/scripts/lib/harness-config.sh"
+APP_ROOT="$HARNESS_APP_ROOT"
+PKG_ROOT="$HARNESS_PKG_ROOT"
 # DIA-260827-48iw: handle uv cache permission (root-owned /home/dev/.cache/uv)
 export UV_CACHE_DIR="${UV_CACHE_DIR:-/tmp/uv-cache}"
 mkdir -p "$UV_CACHE_DIR" 2>/dev/null || true
@@ -37,6 +39,6 @@ verify_package() {
   .venv/bin/python -m pytest
 }
 
-verify_package "apps/api-server"
-verify_package "packages/analytics-pipeline"
-verify_package "packages/phonetics-core"
+verify_package "$APP_ROOT/api-server"
+verify_package "$PKG_ROOT/analytics-pipeline"
+verify_package "$PKG_ROOT/phonetics-core"

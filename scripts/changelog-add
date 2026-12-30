@@ -21,10 +21,18 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-CHANGELOG_FILE="${CHANGELOG_FILE:-$SCRIPT_DIR/../.opencode/CHANGELOG.yaml}"
+ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+source "$ROOT/scripts/lib/harness-config.sh"
+TICKET_PREFIX="$HARNESS_TICKET_PREFIX"
+if [ -z "${CHANGELOG_FILE:-}" ]; then
+  case "$HARNESS_CHANGELOG" in
+    /*) CHANGELOG_FILE="$HARNESS_CHANGELOG" ;;
+    *) CHANGELOG_FILE="$ROOT/$HARNESS_CHANGELOG" ;;
+  esac
+fi
 
 usage() {
-  echo 'usage: changelog-add --ticket DIA-NNN --summary "..." [--scope s] [--area a] [--files f1,f2]' >&2
+  echo "usage: changelog-add --ticket $TICKET_PREFIX-NNN --summary \"...\" [--scope s] [--area a] [--files f1,f2]" >&2
   exit 2
 }
 

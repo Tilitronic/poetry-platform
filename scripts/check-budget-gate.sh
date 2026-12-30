@@ -8,6 +8,8 @@
 # --range always blocks, skipping with a warn any commit whose tree lacks the manifest.
 # Env: BUDGET_MANIFEST, TICKETS_DIR, BUDGET_PLUGIN_ROOT (fixture seam; unresolvable => fail
 # closed), BUDGET_GATE_MODE=report (hook only: report+warn, never blocks; --range ignores it).
+# When TICKETS_DIR is unset, the harness-config helper supplies it; if the helper is absent
+# (isolated fixture trees), the gate falls back to $ROOT/tickets.
 # Exits: 0 pass/report-allow, 1 blocked, 2 usage (eval_commit also returns 2 internally for
 # the range-only pre-gate-history skip). Every "| grep -q" suspends pipefail around its
 # pipeline (grep -q SIGPIPEs the upstream; only grep may decide the match).
@@ -45,7 +47,17 @@ fi
 MANIFEST="${BUDGET_MANIFEST:-$ROOT/scripts/budget-baselines.json}"
 case "$MANIFEST" in /*) ;; *) MANIFEST="$ROOT/$MANIFEST" ;; esac
 case "$MANIFEST" in "$ROOT"/*) manifest_rel="${MANIFEST#"$ROOT"/}" ;; *) manifest_rel="$MANIFEST" ;; esac # outside-repo override: no tree path, never "absent"
-TICKETS_DIR="${TICKETS_DIR:-$ROOT/docs/dev-infra-audit/tickets}"
+if [ -z "${TICKETS_DIR:-}" ]; then
+  if [ -f "$CWD_ROOT/scripts/lib/harness-config.sh" ]; then
+    source "$CWD_ROOT/scripts/lib/harness-config.sh"
+    case "$HARNESS_TICKETS_DIR" in
+      /*) TICKETS_DIR="$HARNESS_TICKETS_DIR" ;;
+      *) TICKETS_DIR="$ROOT/$HARNESS_TICKETS_DIR" ;;
+    esac
+  else
+    TICKETS_DIR="$ROOT/tickets"
+  fi
+fi
 tickets_dir_abs="${TICKETS_DIR%/}"
 case "$tickets_dir_abs" in /*) ;; *) tickets_dir_abs="$ROOT/$tickets_dir_abs" ;; esac
 case "$tickets_dir_abs" in "$ROOT"/*) tickets_rel="${tickets_dir_abs#"$ROOT"/}" ;; *) tickets_rel="" ;; esac # empty => ledger outside repo => disk fallback

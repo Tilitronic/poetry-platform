@@ -20,6 +20,8 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$ROOT/scripts/lib/harness-config.sh"
+TICKET_PREFIX="$HARNESS_TICKET_PREFIX"
 
 # Grandfathered bare references, one '<relative path>:<matched id token>' per
 # line, duplicates meaningful (multiset). Kept sorted for reviewability; the
@@ -77,14 +79,14 @@ check_file() {
       '-->'*) continue ;;
       '~~~'*) continue ;;
       '    '*) continue ;;
-      '| DIA-'*) continue ;;
-      'DIA-'*'.md'*) continue ;;
+      "| $TICKET_PREFIX-"*) continue ;;
+      "$TICKET_PREFIX-"*'.md'*) continue ;;
       'schema-version'*) continue ;;
       '#!'*) continue ;;
     esac
-    # Find DIA references
+    # Find ticket-prefix references
     local dia_ids
-    dia_ids="$(printf '%s' "$line" | grep -oE 'DIA-[0-9]+(-[a-z0-9]{4})?' || true)"
+    dia_ids="$(printf '%s' "$line" | grep -oE "${TICKET_PREFIX}-[0-9]+(-[a-z0-9]{4})?" || true)"
     [ -n "$dia_ids" ] || continue
     local dia_id rest
     while IFS= read -r dia_id; do
@@ -125,12 +127,12 @@ if [ -n "$new_refs" ]; then
   while IFS= read -r ref; do
     echo "new: $ref has no allowance left" >&2
   done <<< "$new_refs"
-  echo "DIA mention check: ${#observed[@]} bare reference(s) found, $(wc -l < "$workdir/allowed" | tr -d ' ') grandfathered - $new_count beyond the allowlist (add a slug)" >&2
+  echo "$TICKET_PREFIX mention check: ${#observed[@]} bare reference(s) found, $(wc -l < "$workdir/allowed" | tr -d ' ') grandfathered - $new_count beyond the allowlist (add a slug)" >&2
   exit 1
 fi
 if [ "${#observed[@]}" -gt 0 ]; then
-  echo "DIA mention check: ${#observed[@]} bare reference(s) found (all grandfathered in AGENTS.md)"
+  echo "$TICKET_PREFIX mention check: ${#observed[@]} bare reference(s) found (all grandfathered in AGENTS.md)"
 else
-  echo "ok: all DIA references in AGENTS.md include slugs"
+  echo "ok: all $TICKET_PREFIX references in AGENTS.md include slugs"
 fi
 exit 0

@@ -47,9 +47,11 @@ diag() {
 # In-container detection: this script MUST run inside the dev container.
 # When invoked outside (e.g. on the host), emit STACK_NOT_READY immediately.
 # Sourced, not executed -- provides is_in_dev_container().
-source "$(dirname "${BASH_SOURCE[0]}")/in-container.sh"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$SCRIPT_DIR/lib/harness-config.sh"
+source "$SCRIPT_DIR/in-container.sh"
 if ! is_in_dev_container; then
-  diag "not running inside the dev container (hostname not in allowlist: poetry-dev)"
+  diag "not running inside the dev container (hostname not in allowlist: ${HARNESS_CONTAINER_NAME})"
   emit "STACK_NOT_READY"
   exit 1
 fi

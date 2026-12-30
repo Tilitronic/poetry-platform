@@ -7,7 +7,7 @@
 # severity/status counts by hand, reason about blockers in prose) cost ~55k
 # tokens of bookkeeping per creation. This script codifies the manual writer
 # against the exact contract the delegation-observer ticket gate already
-# parses (scanTickets reads docs/dev-infra-audit/tickets/*.md and derives the
+# parses (scanTickets reads the configured ticket ledger *.md and derives the
 # ticket id from the FILENAME regex /^DIA-(\d+)/ - delegation-observer.ts
 # line 436), so automated creation stays gate-compatible by construction
 # (res021 conspect section 1).
@@ -68,11 +68,28 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$ROOT/scripts/lib/harness-config.sh"
+TICKET_PREFIX="$HARNESS_TICKET_PREFIX"
+PREFIX_DASH="${TICKET_PREFIX}-"
 # TICKETS_DIR env override keeps the script hermetically testable against
-# fixture trees without restructuring the repo; the default is the real
-# ledger path.
-TICKETS_DIR="${TICKETS_DIR:-$ROOT/docs/dev-infra-audit/tickets}"
-README="$TICKETS_DIR/README.md"
+# fixture trees without restructuring the repo; otherwise the manifest value
+# (relative to the repo root) supplies the ledger location and README path.
+if [ -n "${TICKETS_DIR:-}" ]; then
+  README="$TICKETS_DIR/README.md"
+else
+  case "$HARNESS_TICKETS_DIR" in
+    /*) TICKETS_DIR="$HARNESS_TICKETS_DIR" ;;
+    *) TICKETS_DIR="$ROOT/$HARNESS_TICKETS_DIR" ;;
+  esac
+  case "$HARNESS_TICKETS_README" in
+    /*) README="$HARNESS_TICKETS_README" ;;
+    *) README="$ROOT/$HARNESS_TICKETS_README" ;;
+  esac
+fi
+TICKETS_DIR_DISPLAY="$TICKETS_DIR"
+case "$TICKETS_DIR" in
+  "$ROOT"/*) TICKETS_DIR_DISPLAY="${TICKETS_DIR#"$ROOT"/}" ;;
+esac
 TEMPLATE="$TICKETS_DIR/_TEMPLATE.md"
 TODAY="$(date +%F)"
 
@@ -92,7 +109,7 @@ print_usage() {
   cat <<'EOF'
 usage: tickets <command> [options]
 
-DIA ledger CLI (docs/dev-infra-audit/tickets) - number allocator, template
+Ticket ledger CLI (configured tickets directory) - number allocator, template
 generator, README rollup updater, blocker-graph/frontier view (DIA-125
 keep-local automation).
 
@@ -149,13 +166,13 @@ options:
         --since <date>           only tickets created on or after date (YYYY-MM-DD)
         --before <date>          only tickets created before date (YYYY-MM-DD)
         --json                   emit JSON array instead of table
-  show: <id>                     ticket ID (DIA-NNN or DIA-YYMMDD-XXXX)
+  show: <id>                     ticket ID (<prefix>-NNN or <prefix>-YYMMDD-XXXX)
         --json                   emit JSON object instead of text
   frontier: --json               emit JSON object instead of text
         --since <date>           only OPEN tickets created on or after date
         --before <date>          only OPEN tickets created before date
   rollup: --check                report-only; exit 1 when counts are stale
-  update: <id>                   ticket ID (DIA-NNN or DIA-YYMMDD-XXXX)
+  update: <id>                   ticket ID (<prefix>-NNN or <prefix>-YYMMDD-XXXX)
           --status <s>           set the status (one of: $STATUSES)
           --evidence <uri>       append a deduplicated evidence URI (repeatable)
           --fix-file <path>      replace the ## Fix body from a file
@@ -164,7 +181,7 @@ options:
 
 conventions: ASCII-only input and output (DIA-079); slug from the title
 (DIA-110 kebab-case); frontmatter per _TEMPLATE.md; claim at take-time via
-docs/dev-infra-audit/tickets/COORDINATION.md (session_id + lease_expires_at).
+the configured tickets dir COORDINATION.md (session_id + lease_expires_at).
 Embedded double quotes in titles are converted to single quotes to preserve
 YAML structure.
 EOF
@@ -241,7 +258,7 @@ num_of_file() {
   local f="$1" n prefix
   n="$(basename "$f")"
   n="${n%.md}"
-  n="${n#DIA-}"
+  n="${n#$PREFIX_DASH}"
   [ -n "$n" ] || return 0
   # DIA-234: detect datetime format (6 digits + dash + 4 lowercase alphanum).
   case "$n" in
@@ -264,9 +281,9 @@ num_of_file() {
 # this function just generates a fresh candidate.
 next_dia() {
   local slug="${1:-placeholder}" full_id num
-  full_id="$("$ROOT/scripts/allocate-id" DIA "$slug")"
+  full_id="$("$ROOT/scripts/allocate-id" "$TICKET_PREFIX" "$slug")"
   # Strip DIA- prefix and -slug suffix to get YYMMDD-XXXX
-  num="${full_id#DIA-}"
+  num="${full_id#$PREFIX_DASH}"
   num="${num%-$slug}"
   printf '%s' "$num"
 }
@@ -406,7 +423,7 @@ compute_ledger_counts() {
   [ -f "$README" ] || fail "README not found: $README (run from the repo root or set TICKETS_DIR)"
   while IFS= read -r line; do
     case "$line" in
-      '| DIA-'*) ;;
+      "| $TICKET_PREFIX-"*) ;;
       *) continue ;;
     esac
     IFS='|' read -r -a cells <<<"$line"
@@ -490,8 +507,8 @@ find_insert_position() {
   local newnum="$1" line n i=0 pos=-1 last=-1
   while IFS= read -r line; do
     case "$line" in
-      '| DIA-'*)
-        n="${line#*| DIA-}"
+      "| $TICKET_PREFIX-"*)
+        n="${line#*| $TICKET_PREFIX-}"
         n="${n%% *}"
         last=$i
         if [ "$pos" = -1 ]; then
@@ -627,7 +644,7 @@ emit_readme() {
       continue
     fi
     case "$line" in
-      '| DIA-'*) reconcile_index_row "$line" ;;
+      "| $TICKET_PREFIX-"*) reconcile_index_row "$line" ;;
       *) printf '%s\n' "$line" ;;
     esac
     i=$((i + 1))
@@ -645,7 +662,7 @@ rewrite_readme() {
   local sev_range st_range
 
   if [ -n "$newrow" ]; then
-    num="${newrow#*| DIA-}"
+    num="${newrow#*| $TICKET_PREFIX-}"
     num="${num%% *}"
     read -r insert_at last_data <<<"$(find_insert_position "$num")"
     if [ "$insert_at" = -1 ]; then
@@ -723,8 +740,8 @@ rollup_sort_check() {
   local prev="" prev_is_dt=0 line n is_dt=0 bad=0
   while IFS= read -r line; do
     case "$line" in
-      '| DIA-'*)
-        n="${line#*| DIA-}"
+      "| $TICKET_PREFIX-"*)
+        n="${line#*| $TICKET_PREFIX-}"
         n="${n%% *}"
         # Determine format: datetime (contains dash in ID) or sequential
         case "$n" in
@@ -738,7 +755,7 @@ rollup_sort_check() {
         # Cross-format check: datetime must come after all sequential
         if [ "$is_dt" -ne "$prev_is_dt" ] && [ -n "$prev" ]; then
           if [ "$is_dt" -eq 0 ]; then
-            echo "warn: rollup: sequential DIA-$n appears after datetime DIA-$prev (grandfather violation)" >&2
+            echo "warn: rollup: sequential $TICKET_PREFIX-$n appears after datetime $TICKET_PREFIX-$prev (grandfather violation)" >&2
             bad=1
           fi
         fi
@@ -746,13 +763,13 @@ rollup_sort_check() {
         if [ "$is_dt" -eq 0 ] && [ "$prev_is_dt" -eq 0 ]; then
           # Both sequential: numeric ascending
           if [ "$prev" -gt "$n" ] 2>/dev/null; then
-            echo "warn: rollup: README index rows out of order: DIA-$n appears after DIA-$prev" >&2
+            echo "warn: rollup: README index rows out of order: $TICKET_PREFIX-$n appears after $TICKET_PREFIX-$prev" >&2
             bad=1
           fi
         elif [ "$is_dt" -eq 1 ] && [ "$prev_is_dt" -eq 1 ]; then
           # Both datetime: lexicographic ascending (YYMMDD-XXXX sorts correctly)
           if [[ "$n" < "$prev" ]]; then
-            echo "warn: rollup: README index rows out of order: DIA-$n appears after DIA-$prev" >&2
+            echo "warn: rollup: README index rows out of order: $TICKET_PREFIX-$n appears after $TICKET_PREFIX-$prev" >&2
             bad=1
           fi
         fi
@@ -762,7 +779,7 @@ rollup_sort_check() {
     esac
   done < "$README"
   if [ "$bad" = 0 ]; then
-    echo "ok: README index rows are in DIA ascending order"
+    echo "ok: README index rows are in $TICKET_PREFIX ascending order"
   fi
 }
 
@@ -867,18 +884,18 @@ cmd_new() {
       [ -n "$token" ] || continue
       # DIA-234: accept both sequential (DIA-NNN) and datetime (DIA-YYMMDD-XXXX) formats.
       case "$token" in
-        DIA-[0-9]*) ;;
-        DIA-[0-9][0-9][0-9][0-9][0-9][0-9]-[a-z0-9][a-z0-9][a-z0-9][a-z0-9]) ;;
-        *) fail "invalid blocked-by entry '$token' (expected DIA-NNN or DIA-YYMMDD-XXXX)" ;;
+        "$TICKET_PREFIX"-[0-9]*) ;;
+        "$TICKET_PREFIX"-[0-9][0-9][0-9][0-9][0-9][0-9]-[a-z0-9][a-z0-9][a-z0-9][a-z0-9]) ;;
+        *) fail "invalid blocked-by entry '$token' (expected $TICKET_PREFIX-NNN or $TICKET_PREFIX-YYMMDD-XXXX)" ;;
       esac
     done
   fi
   if [ -n "$parent_epic" ]; then
     # DIA-234: accept both sequential (DIA-NNN) and datetime (DIA-YYMMDD-XXXX) formats.
     case "$parent_epic" in
-      DIA-[0-9]*) ;;
-      DIA-[0-9][0-9][0-9][0-9][0-9][0-9]-[a-z0-9][a-z0-9][a-z0-9][a-z0-9]) ;;
-      *) fail "invalid parent-epic '$parent_epic' (expected DIA-NNN or DIA-YYMMDD-XXXX)" ;;
+      "$TICKET_PREFIX"-[0-9]*) ;;
+      "$TICKET_PREFIX"-[0-9][0-9][0-9][0-9][0-9][0-9]-[a-z0-9][a-z0-9][a-z0-9][a-z0-9]) ;;
+      *) fail "invalid parent-epic '$parent_epic' (expected $TICKET_PREFIX-NNN or $TICKET_PREFIX-YYMMDD-XXXX)" ;;
     esac
   fi
 
@@ -898,7 +915,7 @@ cmd_new() {
     slug="$(slugify "$title")"
     [ -n "$slug" ] || fail "title produces an empty slug (needs at least one letter or digit)"
     num="$(next_dia "$slug")"
-    fname="DIA-$num-$slug.md"
+    fname="$TICKET_PREFIX-$num-$slug.md"
     path="$TICKETS_DIR/$fname"
 
     # Collision guard: skip this number if file or README row already exists.
@@ -912,10 +929,10 @@ cmd_new() {
       sleep 0.$(( RANDOM % 3 + 1 ))
       continue
     fi
-    if grep -q "| DIA-$num |" "$README"; then
+    if grep -q "| $TICKET_PREFIX-$num |" "$README"; then
       attempt=$((attempt + 1))
       if [ $attempt -ge $max_retries ]; then
-        fail "collision: README already has a row for DIA-$num after $max_retries retries (concurrent creation conflict)"
+        fail "collision: README already has a row for $TICKET_PREFIX-$num after $max_retries retries (concurrent creation conflict)"
       fi
       sleep 0.$(( RANDOM % 3 + 1 ))
       continue
@@ -924,11 +941,11 @@ cmd_new() {
     # --- write the ticket file (printf %s, never unquoted heredoc: the title
     # may contain $, backticks, &, / etc. and must not be re-expanded) --------
     {
-      printf '# DIA-%s - %s\n' "$num" "$title"
+      printf '# %s-%s - %s\n' "$TICKET_PREFIX" "$num" "$title"
       printf '\n'
       printf -- '---\n'
       printf '\n'
-      printf 'id: DIA-%s\n' "$num"
+      printf 'id: %s-%s\n' "$TICKET_PREFIX" "$num"
       printf 'title: "%s"\n' "$(printf '%s' "$title" | tr '"' "'")"
       printf 'area: %s\n' "$area"
       printf 'severity: %s\n' "$severity"
@@ -942,9 +959,9 @@ cmd_new() {
           [ -n "$cleaned" ] && cleaned="$cleaned, "
           cleaned="$cleaned$t"
         done
-        printf 'blocked_by: [%s] # DIA-NNN refs, or empty\n' "$cleaned"
+        printf 'blocked_by: [%s] # %s-NNN refs, or empty\n' "$cleaned" "$TICKET_PREFIX"
       else
-        printf 'blocked_by: [] # DIA-NNN refs, or empty\n'
+        printf 'blocked_by: [] # %s-NNN refs, or empty\n' "$TICKET_PREFIX"
       fi
       if [ -n "$parent_epic" ]; then
         printf 'parent_epic: %s\n' "$parent_epic"
@@ -1011,7 +1028,7 @@ cmd_new() {
     link="[$fname]($fname)"
     local tmp newrow
     tmp="$(mktemp)"
-    newrow="$(build_index_row "DIA-$num" "$title" "$area" "$severity" OPEN "$link" \
+    newrow="$(build_index_row "$TICKET_PREFIX-$num" "$title" "$area" "$severity" OPEN "$link" \
       "${w1:-7}" "${w2:-40}" "${w3:-15}" "${w4:-9}" "${w5:-8}" "${w6:-60}")"
     compute_ledger_counts_including "$severity" "OPEN"
     rewrite_readme "$tmp" "$newrow"
@@ -1021,8 +1038,8 @@ cmd_new() {
     break  # success — exit the retry loop
   done
 
-  echo "created: docs/dev-infra-audit/tickets/$fname"
-  echo "id: DIA-$num"
+  echo "created: $TICKETS_DIR_DISPLAY/$fname"
+  echo "id: $TICKET_PREFIX-$num"
   echo "area: $area"
   echo "severity: $severity"
   echo "source: $source"
@@ -1115,7 +1132,7 @@ cmd_frontier() {
   # blocked list, or neither (blocked-forever anomalies surface as MISSING
   # blockers), and any live lease is accumulated into lease_lines for the
   # note section - no second directory scan.
-  for f in "$TICKETS_DIR"/DIA-*.md; do
+  for f in "$TICKETS_DIR"/"$TICKET_PREFIX"-*.md; do
     [ -e "$f" ] || continue
     base="$(basename "$f")"
     case "$base" in
@@ -1139,8 +1156,8 @@ cmd_frontier() {
     # DIA-234: format display ID based on ticket type.
     # Sequential: DIA-NNN (zero-padded to 3 digits). Datetime: DIA-YYMMDD-XXXX.
     case "$n" in
-      *[!0-9]*) id="DIA-$n" ;;
-      *) id="$(printf 'DIA-%03d' "$n")" ;;
+      *[!0-9]*) id="$TICKET_PREFIX-$n" ;;
+      *) id="$(printf '%s-%03d' "$TICKET_PREFIX" "$n")" ;;
     esac
     severity="$(fm_field "$f" severity)"
     title="$(sanitize "$(fm_field "$f" title)")"
@@ -1179,7 +1196,7 @@ cmd_frontier() {
       for btok in "${btok_arr[@]}"; do
         btok="$(trim "$btok")"
         [ -n "$btok" ] || continue
-        bnum="${btok#DIA-}"
+        bnum="${btok#$PREFIX_DASH}"
         bfile="$(find_ticket_file "$bnum")"
         if [ -z "$bfile" ]; then
           # A blocker whose file cannot be resolved is treated as BLOCKING:
@@ -1282,7 +1299,7 @@ blockers_of() {
   [ -n "$line" ] || return 0
   val="${line#blocked_by:}"
   val="${val%%#*}"
-  out="$(printf '%s' "$val" | grep -oE 'DIA-[0-9]+(-[a-z0-9]{4})?' | tr '\n' ',' | sed 's/,$//')"
+  out="$(printf '%s' "$val" | grep -oE "${TICKET_PREFIX}-[0-9]+(-[a-z0-9]{4})?" | tr '\n' ',' | sed 's/,$//')"
   printf '%s' "$out"
 }
 
@@ -1291,8 +1308,8 @@ blockers_of() {
 # which are CLOSED/VERIFIED and therefore non-blocking).
 find_ticket_file() {
   local num="$1" f
-  for f in "$TICKETS_DIR"/DIA-"$num"-*.md "$TICKETS_DIR"/DIA-"$num".md \
-    "$TICKETS_DIR"/archive/DIA-"$num"-*.md "$TICKETS_DIR"/archive/DIA-"$num".md; do
+  for f in "$TICKETS_DIR"/"$TICKET_PREFIX"-"$num"-*.md "$TICKETS_DIR"/"$TICKET_PREFIX"-"$num".md \
+    "$TICKETS_DIR"/archive/"$TICKET_PREFIX"-"$num"-*.md "$TICKETS_DIR"/archive/"$TICKET_PREFIX"-"$num".md; do
     if [ -e "$f" ]; then
       printf '%s\n' "$f"
       return 0
@@ -1325,7 +1342,7 @@ cmd_stats() {
   local -a area_counts=()
   local area_idx found i
 
-  for f in "$TICKETS_DIR"/DIA-*.md; do
+  for f in "$TICKETS_DIR"/"$TICKET_PREFIX"-*.md; do
     [ -e "$f" ] || continue
     base="$(basename "$f")"
     case "$base" in
@@ -1457,7 +1474,7 @@ cmd_search() {
   [ -n "$query" ] || fail "search requires a query string"
 
   # Grep all ticket files for the query (case-insensitive).
-  for f in "$TICKETS_DIR"/DIA-*.md; do
+  for f in "$TICKETS_DIR"/"$TICKET_PREFIX"-*.md; do
     [ -e "$f" ] || continue
     base="$(basename "$f")"
     case "$base" in
@@ -1476,8 +1493,8 @@ cmd_search() {
       base="$(basename "$f")"
       n="$(num_of_file "$f")"
       case "$n" in
-        *[!0-9]*) id="DIA-$n" ;;
-        *) id="$(printf 'DIA-%03d' "$n")" ;;
+        *[!0-9]*) id="$TICKET_PREFIX-$n" ;;
+        *) id="$(printf '%s-%03d' "$TICKET_PREFIX" "$n")" ;;
       esac
       title="$(sanitize "$(fm_field "$f" title)")"
       printf '{"id":"%s","title":"%s","file":"%s"}' \
@@ -1491,8 +1508,8 @@ cmd_search() {
       base="$(basename "$f")"
       n="$(num_of_file "$f")"
       case "$n" in
-        *[!0-9]*) id="DIA-$n" ;;
-        *) id="$(printf 'DIA-%03d' "$n")" ;;
+        *[!0-9]*) id="$TICKET_PREFIX-$n" ;;
+        *) id="$(printf '%s-%03d' "$TICKET_PREFIX" "$n")" ;;
       esac
       title="$(sanitize "$(fm_field "$f" title)")"
       printf '%s - %s (%s)\n' "$id" "$title" "$base"
@@ -1514,12 +1531,12 @@ cmd_search() {
 # not found. Searches both active dir and archive.
 find_ticket_by_id() {
   local id="$1" num
-  num="${id#DIA-}"
+  num="${id#$PREFIX_DASH}"
   # Try sequential: DIA-NNN-slug.md, then DIA-NNN.md
   # Try datetime: DIA-YYMMDD-XXXX-slug.md, then DIA-YYMMDD-XXXX.md
   local f
-  for f in "$TICKETS_DIR"/DIA-"$num"-*.md "$TICKETS_DIR"/DIA-"$num".md \
-    "$TICKETS_DIR"/archive/DIA-"$num"-*.md "$TICKETS_DIR"/archive/DIA-"$num".md; do
+  for f in "$TICKETS_DIR"/"$TICKET_PREFIX"-"$num"-*.md "$TICKETS_DIR"/"$TICKET_PREFIX"-"$num".md \
+    "$TICKETS_DIR"/archive/"$TICKET_PREFIX"-"$num"-*.md "$TICKETS_DIR"/archive/"$TICKET_PREFIX"-"$num".md; do
     if [ -e "$f" ]; then
       printf '%s\n' "$f"
       return 0
@@ -1544,12 +1561,12 @@ cmd_show() {
         ;;
     esac
   done
-  [ -n "$ticket_id" ] || fail "show requires a ticket ID (e.g. DIA-130)"
+  [ -n "$ticket_id" ] || fail "show requires a ticket ID (e.g. $TICKET_PREFIX-130)"
 
   # Validate ID format.
   case "$ticket_id" in
-    DIA-[0-9]*) ;;
-    *) fail "invalid ticket ID '$ticket_id' (expected DIA-NNN or DIA-YYMMDD-XXXX)" ;;
+    "$TICKET_PREFIX"-[0-9]*) ;;
+    *) fail "invalid ticket ID '$ticket_id' (expected $TICKET_PREFIX-NNN or $TICKET_PREFIX-YYMMDD-XXXX)" ;;
   esac
 
   local f
@@ -1689,7 +1706,7 @@ cmd_list() {
     printf '%-20s %-45s %-16s %-10s %-12s\n' "--------------------" "---------------------------------------------" "---------------" "---------" "-----------"
   fi
 
-  for f in "$TICKETS_DIR"/DIA-*.md; do
+  for f in "$TICKETS_DIR"/"$TICKET_PREFIX"-*.md; do
     [ -e "$f" ] || continue
     base="$(basename "$f")"
     case "$base" in
@@ -1705,8 +1722,8 @@ cmd_list() {
 
     # DIA-234: format display ID.
     case "$n" in
-      *[!0-9]*) id="DIA-$n" ;;
-      *) id="$(printf 'DIA-%03d' "$n")" ;;
+      *[!0-9]*) id="$TICKET_PREFIX-$n" ;;
+      *) id="$(printf '%s-%03d' "$TICKET_PREFIX" "$n")" ;;
     esac
 
     # Apply filters.
@@ -1936,8 +1953,8 @@ cmd_update() {
   done
   [ -n "$ticket_id" ] || usage
   case "$ticket_id" in
-    DIA-[0-9]*) ;;
-    *) fail "invalid ticket ID '$ticket_id' (expected DIA-NNN or DIA-YYMMDD-XXXX)" ;;
+    "$TICKET_PREFIX"-[0-9]*) ;;
+    *) fail "invalid ticket ID '$ticket_id' (expected $TICKET_PREFIX-NNN or $TICKET_PREFIX-YYMMDD-XXXX)" ;;
   esac
   # no mutation flags -> usage (exit 2)
   if [ -z "$status" ] && [ ${#evidence_list[@]} -eq 0 ] && [ -z "$fix_file" ] && [ -z "$reverify_file" ]; then

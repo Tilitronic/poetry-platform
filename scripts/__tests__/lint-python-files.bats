@@ -43,6 +43,7 @@ setup_wrapper_tree() {
     "$TREE/packages/analytics-pipeline" \
     "$BATS_TEST_TMPDIR/bin"
   cp "$SCRIPTS_DIR/lint-python-files.sh" "$TREE/scripts/lint-python-files.sh"
+  copy_harness_config "$TREE"
 
   cat > "$TREE/apps/api-server/.venv/bin/ruff" <<'FAKERUFF'
 #!/usr/bin/env bash

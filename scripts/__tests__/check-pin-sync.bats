@@ -353,6 +353,7 @@ plant_hostname() {
   # P-04: the validator sources the shared in-container detector from its
   # own directory, so the copied fixture needs the helper too.
   cp "$REPO_ROOT/scripts/in-container.sh" "$tree/scripts/in-container.sh"
+  copy_harness_config "$tree"
   cat > "$tree/.mise.toml" <<'EOF'
 [tools]
 node = "24.18.0"
@@ -399,6 +400,7 @@ EOF
   # P-04: the validator sources the shared in-container detector from its
   # own directory, so the copied fixture needs the helper too.
   cp "$REPO_ROOT/scripts/in-container.sh" "$tree/scripts/in-container.sh"
+  copy_harness_config "$tree"
   cat > "$tree/.mise.toml" <<'EOF'
 [tools]
 node = "24.18.0"
@@ -428,6 +430,7 @@ EOF
   # P-04: the validator sources the shared in-container detector from its
   # own directory, so the copied fixture needs the helper too.
   cp "$REPO_ROOT/scripts/in-container.sh" "$tree/scripts/in-container.sh"
+  copy_harness_config "$tree"
   cat > "$tree/.mise.toml" <<'EOF'
 [tools]
 node = "24.18.0"
@@ -499,6 +502,7 @@ EOF
   # P-04: the validator sources the shared in-container detector from its
   # own directory, so the copied fixture needs the helper too.
   cp "$REPO_ROOT/scripts/in-container.sh" "$tree/scripts/in-container.sh"
+  copy_harness_config "$tree"
   cat > "$tree/.mise.toml" <<'EOF'
 [tools]
 node = "24.18.0"
@@ -580,6 +584,7 @@ EOF
   # P-04: the validator sources the shared in-container detector from its
   # own directory, so the copied fixture needs the helper too.
   cp "$REPO_ROOT/scripts/in-container.sh" "$tree/scripts/in-container.sh"
+  copy_harness_config "$tree"
   cat > "$tree/.mise.toml" <<'EOF'
 [tools]
 node = "24.18.0"

@@ -21,6 +21,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$ROOT/scripts/lib/harness-config.sh"
 # Overridable so bats unit tests can point it at an isolated temp tree instead
 # of the real container mount.
 # DIA-261119-85dy: default is the committing repository's top level, resolved
@@ -30,7 +31,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # index against the wrong tree and aborts every such commit). POETRY_WORKSPACE
 # stays a test seam; the /workspace echo is the last-resort fallback when no
 # git toplevel resolves (same primitive as the home-qualt source below).
-WORKSPACE="${POETRY_WORKSPACE:-$(git rev-parse --show-toplevel 2>/dev/null || echo /workspace)}"
+WORKSPACE="${POETRY_WORKSPACE:-$(git rev-parse --show-toplevel 2>/dev/null || echo "$HARNESS_CONTAINER_WORKDIR")}"
 # Directory scanned by the /home/qualt guard; overridable so bats unit tests
 # can point it at an isolated fixture tree instead of the real repo commands
 # dir (mirror of the WORKSPACE/POETRY_WORKSPACE seam above).
@@ -57,9 +58,9 @@ container_workspace() {
   top="$(git rev-parse --show-toplevel)"
   main_root="$(cd "$(dirname "$(git rev-parse --git-common-dir)")" && pwd)"
   if [ "$top" = "$main_root" ]; then
-    printf '%s\n' "/workspace"
+    printf '%s\n' "$HARNESS_CONTAINER_WORKDIR"
   else
-    printf '%s\n' "/workspace/.worktrees/$(basename "$top")"
+    printf '%s\n' "$HARNESS_CONTAINER_WORKDIR/.worktrees/$(basename "$top")"
   fi
 }
 
@@ -98,7 +99,7 @@ guard_no_home_qualt
 bash "$ROOT/scripts/scan-staged-secrets.sh"
 
 if is_in_dev_container; then
-  echo "== poetry-platform pre-commit: running inside dev container =="
+  echo "== ${HARNESS_PROJECT_NAME} pre-commit: running inside dev container =="
 else
   # Strict 3-stage DIA-094 gate via the engine adapter. On failure the gate's
   # own diagnostic is printed first (it names the selected engine and the
@@ -114,10 +115,10 @@ else
     exit 1
   fi
   echo "$gate_out"
-  echo "== poetry-platform pre-commit: delegating to dev container =="
+  echo "== ${HARNESS_PROJECT_NAME} pre-commit: delegating to dev container =="
 fi
 
 # --allow-empty: a commit with no staged files must not fail the hook (E1).
 run_workspace "npx lint-staged --allow-empty"
 
-echo "== poetry-platform pre-commit: autofix passed =="
+echo "== ${HARNESS_PROJECT_NAME} pre-commit: autofix passed =="
