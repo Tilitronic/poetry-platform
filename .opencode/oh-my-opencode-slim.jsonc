@@ -31,7 +31,7 @@
     //   no secondary fallback on any volume lane.
     // - Cross-family review & architecture:
     //   architector on opencode-go/glm-5.4 (variant high, fallback deepseek-v4.1-flash);
-    //   reviewer on opencode-go/step-5 (NO variant: step-5 declares no variants; fallback
+    //   reviewer on opencode-go/glm-5.3 (NO variant: step-5 declares no variants; fallback
     //   opencode-go/minimax-m3.1-flash) - distinct from coder (DeepSeek) and from
     //   ai-specialist (GLM) per knowledge/model-registry.yaml independence invariant;
     //   reviewer mcps stay empty (repo-truth-only review + ROLE: audit, DIA-260929-yanz).
@@ -110,7 +110,7 @@
       },
       "reviewer": {
         "model": [
-          "opencode-go/step-5",
+          "opencode-go/glm-5.3",
           "opencode-go/minimax-m3.1-flash"
         ],
         "temperature": 0.1,

@@ -1218,7 +1218,7 @@ describe('S10 DIA-261216-lird agent-consolidation Wave B (ai-auditor -> reviewer
     );
   });
 
-  it('OMO config: ai-auditor preset/routing seats are removed and reviewer moves to step-5 with minimax fallback', () => {
+  it('OMO config: ai-auditor preset/routing seats are removed and reviewer moves to glm-5.3 with minimax fallback', () => {
     assert.equal(
       preset['ai-auditor'],
       undefined,
@@ -1232,13 +1232,13 @@ describe('S10 DIA-261216-lird agent-consolidation Wave B (ai-auditor -> reviewer
     assert.ok(preset.reviewer, 'mimo-balanced preset must keep the reviewer seat');
     assert.deepEqual(
       preset.reviewer.model,
-      ['opencode-go/step-5', 'opencode-go/minimax-m3.1-flash'],
-      'reviewer seat must use step-5 primary with minimax-m3.1-flash fallback',
+      ['opencode-go/glm-5.3', 'opencode-go/minimax-m3.1-flash'],
+      'reviewer seat must use glm-5.3 primary with minimax-m3.1-flash fallback',
     );
     assert.equal(
       Object.prototype.hasOwnProperty.call(preset.reviewer, 'variant'),
       false,
-      'reviewer seat must omit the variant key because step-5 declares no variants',
+      'reviewer seat must omit the variant key because glm-5.3 declares no variants',
     );
     assert.deepEqual(preset.reviewer.mcps, [], 'reviewer seat must declare mcps: []');
     assert.ok(
@@ -1293,7 +1293,7 @@ describe('S10 DIA-261216-lird agent-consolidation Wave B (ai-auditor -> reviewer
     assert.match(directory, /\breviewer\s*:/i, 'DELEGATION DIRECTORY must keep the reviewer lane');
   });
 
-  it('model registry: active lane fields drop ai-auditor and step-5 carries the reviewer seat', () => {
+  it('model registry: active lane fields drop ai-auditor and glm-5.3 carries the reviewer seat', () => {
     const laneValues = registry
       .split('\n')
       .map((line) => {
@@ -1314,20 +1314,20 @@ describe('S10 DIA-261216-lird agent-consolidation Wave B (ai-auditor -> reviewer
       laneValues.some((value) => /["']reviewer["']/.test(value)),
       'at least one live lane list must name reviewer',
     );
-    const step5Start = registry.indexOf('model_id: "opencode-go/step-5"');
-    assert.ok(step5Start >= 0, 'model registry must keep the step-5 model entry');
+    const step5Start = registry.indexOf('model_id: "opencode-go/glm-5.3"');
+    assert.ok(step5Start >= 0, 'model registry must keep the glm-5.3 model entry');
     const step5Rest = registry.slice(step5Start);
     const nextModel = step5Rest.slice(1).search(/\n {2}- model_id:/);
     const step5 = nextModel === -1 ? step5Rest : step5Rest.slice(0, nextModel + 1);
     assert.match(
       step5,
       /^\s+lane:\s*\[[^\]]*["']reviewer["'][^\]]*\]/m,
-      'step-5 lane list must include reviewer',
+      'glm-5.3 lane list must include reviewer',
     );
     assert.match(
       step5,
       /^\s+fallback:\s*\[[^\]]*["']opencode-go\/minimax-m3\.1-flash["'][^\]]*\]/m,
-      'step-5 fallback must include opencode-go/minimax-m3.1-flash',
+      'glm-5.3 fallback must include opencode-go/minimax-m3.1-flash',
     );
   });
 
