@@ -233,6 +233,12 @@ PY
     'docs/dev-infra-audit/**'
     'knowledge/model-registry.yaml'
     '.github/workflows/harness-ci.yml'
+    '.husky/**'
+    'dev-entrypoint.sh'
+    '.mise.toml'
+    'package.json'
+    'pnpm-lock.yaml'
+    'pnpm-workspace.yaml'
   )
 
   for trigger in pull_request push; do
@@ -365,6 +371,50 @@ PY
   printf '%s\n' "$installs" | grep -Eiq -- '(ripgrep|\brg\b)' || {
     echo "workflow install lines missing ripgrep" >&2
     printf '%s\n' "$installs" >&2
+    return 1
+  }
+}
+
+@test "workflow pins bats-core to the wrapper vendor version and OpenCode CLI to Dockerfile.dev" {
+  require_workflow
+  local text normalized bats_version opencode_version openspec_version
+  text="$(cat "$WORKFLOW")"
+  normalized="$(printf '%s\n' "$text" | tr -s '[:space:]' ' ')"
+
+  bats_version="$(sed -n 's/.*BATS_VENDOR_VERSION="\([^"]*\)".*/\1/p' "$REPO_ROOT/scripts/__tests__/bats-wrapper.sh" | head -n 1)"
+  [ -n "$bats_version" ] || {
+    echo "could not read BATS_VENDOR_VERSION from bats-wrapper.sh" >&2
+    return 1
+  }
+  printf '%s\n' "$normalized" | grep -Fq -- "bats-core" || {
+    echo "workflow does not install bats-core" >&2
+    return 1
+  }
+  printf '%s\n' "$normalized" | grep -Fq -- "--branch v${bats_version}" || {
+    echo "workflow does not pin bats-core v${bats_version}" >&2
+    printf '%s\n' "$normalized" >&2
+    return 1
+  }
+
+  opencode_version="$(sed -n 's/^ARG OPENCODE_VERSION=//p' "$REPO_ROOT/Dockerfile.dev" | head -n 1 | tr -d '"')"
+  [ -n "$opencode_version" ] || {
+    echo "could not read OPENCODE_VERSION from Dockerfile.dev" >&2
+    return 1
+  }
+  printf '%s\n' "$normalized" | grep -Fq -- "npm install -g @opencode/cli@${opencode_version}" || {
+    echo "workflow does not install @opencode/cli@${opencode_version} with the Dockerfile.dev npm command" >&2
+    printf '%s\n' "$normalized" >&2
+    return 1
+  }
+
+  openspec_version="$(sed -n 's/^ARG OPENSPEC_VERSION=//p' "$REPO_ROOT/Dockerfile.dev" | head -n 1 | tr -d '"')"
+  [ -n "$openspec_version" ] || {
+    echo "could not read OPENSPEC_VERSION from Dockerfile.dev" >&2
+    return 1
+  }
+  printf '%s\n' "$normalized" | grep -Fq -- "npm install -g @fission-ai/openspec@${openspec_version}" || {
+    echo "workflow does not install @fission-ai/openspec@${openspec_version} with the Dockerfile.dev npm command" >&2
+    printf '%s\n' "$normalized" >&2
     return 1
   }
 }

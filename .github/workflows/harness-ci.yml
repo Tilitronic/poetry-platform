@@ -16,6 +16,12 @@ on:
       - '.github/workflows/harness-ci.yml'
       - '.opencode/**'
       - '.opencode/CHANGELOG.yaml'
+      - '.husky/**'
+      - 'dev-entrypoint.sh'
+      - '.mise.toml'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
   push:
     branches:
       - main
@@ -31,6 +37,12 @@ on:
       - '.github/workflows/harness-ci.yml'
       - '.opencode/**'
       - '.opencode/CHANGELOG.yaml'
+      - '.husky/**'
+      - 'dev-entrypoint.sh'
+      - '.mise.toml'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
   workflow_dispatch:
 
 permissions:
@@ -62,7 +74,15 @@ jobs:
       - name: Install system tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y jq parallel bats python3-yaml ripgrep
+          sudo apt-get install -y jq parallel python3-yaml ripgrep
+      - name: Install bats-core
+        run: |
+          git clone --depth 1 --branch v1.14.0 https://github.com/bats-core/bats-core.git /tmp/bats-core
+          sudo /tmp/bats-core/install.sh /usr/local
+      - name: Install CLIs
+        run: |
+          npm install -g @opencode/cli@2.6.1
+          npm install -g @fission-ai/openspec@1.7.0
       - name: Install Node dependencies
         run: |
           pnpm install --frozen-lockfile

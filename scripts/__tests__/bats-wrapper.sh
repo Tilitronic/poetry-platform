@@ -37,6 +37,19 @@
 #   unchanged: it runs the full suite.
 set -euo pipefail
 
+QUIET_TMP_FILES=()
+cleanup_quiet_tmp() {
+  local tmp_file
+  for tmp_file in "${QUIET_TMP_FILES[@]}"; do
+    [ -n "$tmp_file" ] || continue
+    rm -f "$tmp_file" 2>/dev/null || true
+  done
+  QUIET_TMP_FILES=()
+}
+trap cleanup_quiet_tmp EXIT
+trap 'cleanup_quiet_tmp; exit 130' INT
+trap 'cleanup_quiet_tmp; exit 143' TERM
+
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 TESTS_DIR="$ROOT/scripts/__tests__"
 VENDOR_DIR="$TESTS_DIR/vendor/bats-core"
@@ -263,6 +276,7 @@ run_bats_files() {
     fi
     local out_file rc=0
     out_file="$(mktemp)"
+    QUIET_TMP_FILES+=("$out_file")
     "$BATS" --print-output-on-failure "${PARALLEL_ARGS[@]}" "${FORMATTER_ARGS[@]}" "${files[@]}" >"$out_file" 2>&1 || rc=$?
     emit_quiet_output "$out_file" "$total_files" "$start" "$rc"
     rm -f "$out_file"
@@ -289,6 +303,7 @@ run_bats_files() {
   if [ "$QUIET" = "1" ]; then
     local out_file
     out_file="$(mktemp)"
+    QUIET_TMP_FILES+=("$out_file")
     if [ "${#parallel_files[@]}" -gt 0 ]; then
       "$BATS" --print-output-on-failure "${PARALLEL_ARGS[@]}" "${FORMATTER_ARGS[@]}" "${parallel_files[@]}" >>"$out_file" 2>&1 || rc=$?
     fi
