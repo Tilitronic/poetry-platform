@@ -1559,3 +1559,9 @@
 - **Change:** Fix harness telemetry SQLite loading for Node 22 and Bun 1.3: replace static node:sqlite import with async loader using bun:sqlite on Bun ({readonly:true}/{create:true}) and node:sqlite on Node with SQLite-only ExperimentalWarning suppression; add clean stdout/empty stderr runtime tests for Node and Bun.
 - **Files:** scripts/harness-telemetry.mjs - scripts/__tests__/harness-telemetry.bats - docs/dev-infra-audit/tickets/DIA-261230-ql2f-fix-harness-telemetry-portability-on-node-22-and-bun-1-3.md - docs/dev-infra-audit/tickets/README.md
 - **Verification:** scripts/__tests__/harness-telemetry.bats 41/41 ok; make verify-fast exit 0; make test-config exit 0; scripts/tickets rollup --check exit 0; exercised under Node 24.18.0 and Bun 1.4.5 (no Node 22 binary installed; Node 22 warning suppression reviewed statically).
+
+## 2026-12-30 - DIA-261230-ul8u: ci
+
+- **Change:** Add path-filtered GitHub Actions harness CI workflow and concise-by-default Make test runners with VERBOSE=1 opt-in
+- **Files:** .github/workflows/harness-ci.yml - Makefile - scripts/run-parallel-validators.sh - scripts/__tests__/bats-wrapper.sh - scripts/__tests__/run-parallel-validators.bats - scripts/__tests__/harness-ci-workflow.bats - scripts/__tests__/runner-concise-output.bats
+- **Verification:** make verify-fast exit 0; make test-config exit 0 (20 passed); VERBOSE=1 make test-config exit 0; make test-shell exit 0 (59 files, 893 tests); workflow YAML valid; review 4/4 verified-closed

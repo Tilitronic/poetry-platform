@@ -20,6 +20,7 @@
 #   make check-tools  host-runnable tool integrity check (mise vs node/pnpm/opencode/bun pins)
 #   make test-infra   test-shell + full container-engine compose smoke test (heavy)
 #   make test-config  validate OpenCode JSONC config syntax + interview + skills gate + plugin typecheck (needs node_modules)
+#   VERBOSE=1         print full validator and bats output instead of concise summaries
 #   make test-typecheck  typecheck the plugin surface (requires node_modules)
 #   make test-interview  run scripts/test-interview-enforcement.sh (5 checks)
 #   make test-skills  validate .opencode/skills/*/SKILL.md frontmatter (DIA-037)
@@ -31,6 +32,8 @@
 #   make telemetry-sync  refresh the Go pricing cache from models.dev + opencode.ai console
 
 .PHONY: build up shell opencode preset presets dev stack install db-psql logs down clean check-pin-sync check-omo-version-sync check-compose-config check-tools check-host-jq check-host-lsp gen-jsconfig test-shell test-python test-infra test-config test-typecheck test-interview test-skills eval-lite audit-python context7-docs test-harness worktree-gc verify-fast telemetry telemetry-sync
+
+VERBOSE ?= 0
 
 # Engine-aware compose stack (DIA-260826-766f + DIA-260912-y2uo): every bare
 # `docker compose` target below routes through scripts/container-engine.sh,
@@ -182,7 +185,7 @@ check-host-jq:
 # bats unit tests for scripts/dev-stack.sh + dev-entrypoint.sh. Docker is
 # mocked (never started); bats is vendored on first run if not installed.
 test-shell: check-pin-sync check-host-jq check-host-lsp
-	bash scripts/__tests__/bats-wrapper.sh
+	VERBOSE=$(VERBOSE) bash scripts/__tests__/bats-wrapper.sh
 
 # Eval-lite harness (scripts/eval-lite.sh, change dia-086 task 8.1; design.md
 # Decision 7). Runs the 20-task curated sweep from
@@ -289,7 +292,7 @@ test-config: test-interview test-skills test-typecheck
 	@echo "NOTE: compose config validation is host-scoped (PHASE 5, T12.4). It runs host-side via make check-compose-config / verify-pre-push.sh, not here."
 	# DIA-261218-scee: run the read-only validators and node suites concurrently
 	# through the helper, which buffers each output and prints it in argv order.
-	bash scripts/run-parallel-validators.sh \
+	VERBOSE=$(VERBOSE) bash scripts/run-parallel-validators.sh \
 	  'bash .opencode/scripts/validate-opencode-config.sh' \
 	  'bash scripts/check-omo-version-sync.sh' \
 	  'bash scripts/validate-agent-names.sh' \

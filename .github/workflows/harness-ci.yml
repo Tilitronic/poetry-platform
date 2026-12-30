@@ -1,0 +1,95 @@
+name: Harness CI
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'scripts/**'
+      - 'Makefile'
+      - 'Dockerfile.dev'
+      - 'docker-compose*.yml'
+      - 'AGENTS.md'
+      - 'tickets/**'
+      - 'docs/dev-infra-audit/**'
+      - 'knowledge/model-registry.yaml'
+      - '.github/workflows/harness-ci.yml'
+      - '.opencode/**'
+      - '.opencode/CHANGELOG.yaml'
+      - '.husky/**'
+      - 'dev-entrypoint.sh'
+      - '.mise.toml'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+  push:
+    branches:
+      - main
+    paths:
+      - 'scripts/**'
+      - 'Makefile'
+      - 'Dockerfile.dev'
+      - 'docker-compose*.yml'
+      - 'AGENTS.md'
+      - 'tickets/**'
+      - 'docs/dev-infra-audit/**'
+      - 'knowledge/model-registry.yaml'
+      - '.github/workflows/harness-ci.yml'
+      - '.opencode/**'
+      - '.opencode/CHANGELOG.yaml'
+      - '.husky/**'
+      - 'dev-entrypoint.sh'
+      - '.mise.toml'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: harness-ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  harness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24.18.0'
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: '10.33.0'
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
+      - name: Install system tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y jq parallel python3-yaml ripgrep
+      - name: Install bats-core
+        run: |
+          git clone --depth 1 --branch v1.14.0 https://github.com/bats-core/bats-core.git /tmp/bats-core
+          sudo /tmp/bats-core/install.sh /usr/local
+      - name: Install CLIs
+        run: |
+          npm install -g @opencode/cli@2.6.1
+          npm install -g @fission-ai/openspec@1.7.0
+      - name: Install Node dependencies
+        run: |
+          pnpm install --frozen-lockfile
+          npm --prefix .opencode install
+      - name: Validate configuration
+        run: make test-config
+      - name: Run shell unit tests
+        run: make test-shell
+      - name: Run plugin tests
+        run: cd .opencode/plugins/__tests__ && bun test

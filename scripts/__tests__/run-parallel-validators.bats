@@ -37,7 +37,7 @@ assert_tokens_exist() {
   c1='printf "CMD1_OUT\n"; printf "CMD1_ERR\n" >&2; sleep 0.2; printf "CMD1_END\n"'
   c2='printf "CMD2_OUT\n"; printf "CMD2_ERR\n" >&2; sleep 0.1; printf "CMD2_END\n"'
 
-  run bash "$HELPER" "$c1" "$c2"
+  run env VERBOSE=1 bash "$HELPER" "$c1" "$c2"
 
   assert_status 0
   assert_tokens_exist "$output" CMD1_OUT CMD1_ERR CMD1_END CMD2_OUT CMD2_ERR CMD2_END
@@ -102,7 +102,7 @@ EOF
   printf -v c1 'bash %q' "$dw/cmd1.sh"
   printf -v c2 'bash %q' "$dw/cmd2.sh"
 
-  run timeout 5 bash "$HELPER" "$c1" "$c2"
+  run env VERBOSE=1 timeout 5 bash "$HELPER" "$c1" "$c2"
 
   assert_status 0
   assert_output_contains "CMD1_OK"
@@ -114,7 +114,7 @@ EOF
   c1='printf "FAIL7_OUT\n"; printf "FAIL7_ERR\n" >&2; sleep 0.05; exit 7'
   c2='printf "OK_OUT\n"; exit 0'
 
-  run bash "$HELPER" "$c1" "$c2"
+  run env VERBOSE=1 bash "$HELPER" "$c1" "$c2"
 
   assert_status 7
   assert_tokens_exist "$output" FAIL7_OUT FAIL7_ERR OK_OUT
@@ -137,7 +137,7 @@ EOF
 
 @test "helper all-success returns 0 and prints outputs in argv order" {
   local a_line b_line
-  run bash "$HELPER" 'printf "A_OUT\n"' 'printf "B_OUT\n"'
+  run env VERBOSE=1 bash "$HELPER" 'printf "A_OUT\n"' 'printf "B_OUT\n"'
 
   assert_status 0
   assert_output_contains "A_OUT"
@@ -157,7 +157,7 @@ EOF
   c2='printf "M2_START\n"; sleep 0.02; printf "M2_END\n"; exit 9'
   c3='printf "M3_START\n"; sleep 0.08; printf "M3_END\n"; exit 0'
 
-  run bash "$HELPER" "$c1" "$c2" "$c3"
+  run env VERBOSE=1 bash "$HELPER" "$c1" "$c2" "$c3"
 
   assert_status 7
   m1_last="$(token_line "$output" M1_END || true)"
