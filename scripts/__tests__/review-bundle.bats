@@ -269,6 +269,67 @@ find_bun() {
   fi
 }
 
+@test "review-bundle: --ticket with a missing tickets directory fails cleanly" {
+  require_review_bundle
+  make_git_repo "$REPO"
+  rm -rf "$REPO/docs/dev-infra-audit/tickets"
+  local out="$BATS_TEST_TMPDIR/missing-tickets.md"
+
+  run_bundle_clean node "$REVIEW_BUNDLE" "$REPO" "$BATS_TEST_TMPDIR/stdout" "$BATS_TEST_TMPDIR/stderr" \
+    --base "$BASE" --ticket "$TICKET_REL" --out "$out"
+
+  if [ "$status" -eq 0 ]; then
+    echo "expected non-zero exit for missing tickets directory" >&2
+    return 1
+  fi
+  assert_file_matches "review-bundle:" "$BATS_TEST_TMPDIR/stderr"
+  if grep -Eq "^(Error|TypeError|    at )" "$BATS_TEST_TMPDIR/stderr"; then
+    echo "expected clean diagnostic, got stack trace:" >&2
+    cat "$BATS_TEST_TMPDIR/stderr" >&2
+    return 1
+  fi
+  [ ! -e "$out" ]
+}
+
+@test "review-bundle: byte cap slices UTF-8 without splitting a multi-byte char" {
+  require_review_bundle
+  make_git_repo "$REPO"
+  local ticket="$REPO/$TICKET_REL"
+  printf '\nUNICODE_MARKER: ' >> "$ticket"
+  python3 -c "import sys; open(sys.argv[1], 'a', encoding='utf-8').write(chr(0xe9) * 80 + chr(10))" "$ticket"
+  local full="$BATS_TEST_TMPDIR/unicode-full.md"
+  local cut="$BATS_TEST_TMPDIR/unicode-cut.md"
+
+  run_bundle_clean node "$REVIEW_BUNDLE" "$REPO" "$BATS_TEST_TMPDIR/stdout" "$BATS_TEST_TMPDIR/stderr" \
+    --base "$BASE" --ticket "$TICKET_REL" --out "$full"
+  assert_status 0
+
+  local offset
+  offset="$(python3 - "$full" <<'PYEOF'
+import sys
+data = open(sys.argv[1], 'rb').read()
+for index, byte in enumerate(data):
+    if byte >= 0x80:
+        print(index + 1)
+        break
+PYEOF
+)"
+  [ -n "$offset" ] || { echo "no non-ascii byte found in bundle" >&2; return 1; }
+
+  run_bundle_clean node "$REVIEW_BUNDLE" "$REPO" "$BATS_TEST_TMPDIR/stdout" "$BATS_TEST_TMPDIR/stderr" \
+    --base "$BASE" --ticket "$TICKET_REL" --out "$cut" --max-bytes "$offset"
+  assert_status 0
+  assert_clean_stderr "$BATS_TEST_TMPDIR/stderr"
+
+  python3 - "$cut" <<'PYEOF'
+import sys
+raw = open(sys.argv[1], 'rb').read()
+text = raw.decode('utf-8')
+assert chr(0xfffd) not in text, 'replacement character introduced by byte split'
+assert 'truncated bundle' in text, 'byte-cap truncation notice missing'
+PYEOF
+}
+
 @test "review-bundle: bun runtime succeeds with zero stderr when bun is discoverable" {
   require_review_bundle
   local bun_bin

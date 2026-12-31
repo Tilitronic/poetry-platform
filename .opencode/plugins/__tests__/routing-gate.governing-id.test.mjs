@@ -165,4 +165,30 @@ describe("lib/routing-gate - single-id behaviour preserved", () => {
       fx.cleanup()
     }
   })
+
+  it("ticketPrefix reaches governing-id lookup for custom manifest prefixes", () => {
+    const fx = makeFixture()
+    try {
+      writeGateRecord(fx.learningsDir, "APP-001", "app-record.md")
+      const dispatchText =
+        "Governing ticket: APP-001.\nUpdate .opencode/plugins/delegation-observer.ts."
+      const withPrefix = evaluateRoutingGate({
+        subagentType: "coder",
+        dispatchText,
+        learningsDir: fx.learningsDir,
+        learningsIndexPath: fx.learningsIndexPath,
+        ticketPrefix: "APP",
+      })
+      assert.equal(withPrefix.violation, false, withPrefix.reason)
+      const withoutPrefix = evaluateRoutingGate({
+        subagentType: "coder",
+        dispatchText,
+        learningsDir: fx.learningsDir,
+        learningsIndexPath: fx.learningsIndexPath,
+      })
+      assert.equal(withoutPrefix.violation, true, withoutPrefix.reason)
+    } finally {
+      fx.cleanup()
+    }
+  })
 })

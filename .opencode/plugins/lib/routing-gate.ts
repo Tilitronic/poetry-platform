@@ -187,13 +187,14 @@ export function hasPriorAiSpecialistGate(
   learningsDir: string,
   learningsIndexPath: string,
   dispatchText: string,
-  depsOverride?: Partial<FsDeps>
+  depsOverride?: Partial<FsDeps>,
+  ticketPrefix = "DIA"
 ): boolean {
   // DIA-261204-k6mf: look up the GOVERNING id, not the first id in the text -
   // a brief that quotes a sibling ticket before its `Governing ticket:` line
   // used to search (and satisfy) the wrong ticket's record. An ambiguous text
   // has no governing id and therefore no record: fail closed.
-  const ticketId = resolveGoverningTicketId(dispatchText).id
+  const ticketId = resolveGoverningTicketId(dispatchText, ticketPrefix).id
   if (!ticketId) return false
   const deps = resolveDeps(depsOverride)
   let entries: string[]
@@ -230,6 +231,8 @@ export type RoutingGateInput = {
   learningsIndexPath: string
   /** Manifest paths.runtime_dir; omitted preserves the fallback .opencode pattern. */
   runtimeDir?: string
+  /** Manifest tickets.prefix; omitted preserves the fallback DIA prefix. */
+  ticketPrefix?: string
 }
 
 export type RoutingGateResult = {
@@ -264,7 +267,8 @@ export function evaluateRoutingGate(
       input.learningsDir,
       input.learningsIndexPath,
       input.dispatchText,
-      depsOverride
+      depsOverride,
+      input.ticketPrefix
     )
   ) {
     return { violation: false, reason: "ai-specialist gate record found for ticket" }

@@ -16,7 +16,7 @@ import { extname, isAbsolute, relative, resolve } from "node:path"
 // while FormatterDeps.spawnSync keeps node's own signature (no caller cast).
 import type { spawnSync as nodeSpawnSync } from "node:child_process"
 import { errorMessage } from "./errors.ts"
-import { defaultHarnessConfig } from "./harness.ts"
+import { defaultHarnessConfig, loadHarnessConfig } from "./harness.ts"
 
 // ── D2 constants — verbatim values ──────────────────────────────────────────
 
@@ -26,6 +26,9 @@ export const FORMATTER_EXTENSIONS = new Set([
   ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".vue",
   ".css", ".scss", ".html", ".md", ".json", ".jsonc", ".yaml", ".yml",
 ])
+// Default-shaped ignore prefixes for importers/tests. Runtime path checks
+// call formatterIgnorePrefixesFor(workspaceRoot) so a live manifest
+// (HARNESS_MANIFEST or <workspaceRoot>/.harness.yaml) can change the dirs.
 const DEFAULT_HARNESS_PATHS = defaultHarnessConfig()
 export const FORMATTER_IGNORE_PREFIXES = [
   `${DEFAULT_HARNESS_PATHS.paths.runtime_dir}/session/`,
@@ -33,6 +36,21 @@ export const FORMATTER_IGNORE_PREFIXES = [
   `${DEFAULT_HARNESS_PATHS.tickets.dir}/`,
   "openspec/changes/archive/",
 ]
+
+function trimSlashes(value: string): string {
+  return value.replace(/\/+$/, "")
+}
+
+/** Live ignore prefixes derived from the manifest for `workspaceRoot`. */
+export function formatterIgnorePrefixesFor(workspaceRoot: string): string[] {
+  const config = loadHarnessConfig(workspaceRoot)
+  return [
+    `${trimSlashes(config.paths.runtime_dir)}/session/`,
+    `${trimSlashes(config.paths.knowledge_dir)}/`,
+    `${trimSlashes(config.tickets.dir)}/`,
+    "openspec/changes/archive/",
+  ]
+}
 
 // ── isFormatterIgnoredPath — verbatim ───────────────────────────────────────
 
@@ -43,13 +61,13 @@ export const FORMATTER_IGNORE_PREFIXES = [
  */
 export function isFormatterIgnoredPath(
   filePath: string,
-  workspaceRoot: string
+  workspaceRoot: string = process.cwd()
 ): boolean {
   const absolute = isAbsolute(filePath)
     ? filePath
     : resolve(workspaceRoot, filePath)
   const rel = relative(workspaceRoot, absolute)
-  return FORMATTER_IGNORE_PREFIXES.some(
+  return formatterIgnorePrefixesFor(workspaceRoot).some(
     (prefix) => rel === prefix.slice(0, -1) || rel.startsWith(prefix)
   )
 }

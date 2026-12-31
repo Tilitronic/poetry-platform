@@ -19,9 +19,11 @@ import {
 } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 
-// Fallback mirrors scripts/harness-config.mjs marked fallback region; split so
-// the portability gate does not flag this portable script.
-const FALLBACK_TICKETS_DIR = ['docs', 'dev-infra-audit', 'tickets'].join('/');
+// HARNESS-FALLBACK-DEFAULTS-BEGIN
+// Fallback mirrors scripts/harness-config.mjs; this marked region is the only
+// place in this portable script where repo-specific literals may live.
+const FALLBACK_TICKETS_DIR = 'docs/dev-infra-audit/tickets';
+// HARNESS-FALLBACK-DEFAULTS-END
 const DEFAULT_OUT = '.opencode/.tmp/review-bundle.md';
 const DEFAULT_MAX_FILE_LINES = 600;
 const DEFAULT_MAX_BYTES = 5_000_000;
@@ -130,7 +132,15 @@ function readTicketsDir(repoRoot) {
 
 function resolveTicketFile(repoRoot, ticketArg) {
   const ticketsDir = resolve(repoRoot, readTicketsDir(repoRoot));
-  const realTicketsDir = realpathSync(ticketsDir);
+  if (!existsSync(ticketsDir)) {
+    fail(`tickets directory not found: ${relative(repoRoot, ticketsDir) || ticketsDir}`);
+  }
+  let realTicketsDir;
+  try {
+    realTicketsDir = realpathSync(ticketsDir);
+  } catch {
+    fail(`cannot resolve tickets directory: ${relative(repoRoot, ticketsDir) || ticketsDir}`);
+  }
   const insideTickets = (candidate) => {
     const rel = relative(realTicketsDir, candidate);
     return rel !== '' && !rel.startsWith('..') && !isAbsolute(rel);
@@ -164,6 +174,15 @@ function readdirSorted(dir) {
   } catch {
     return [];
   }
+}
+
+// Slice by UTF-8 bytes without splitting a multi-byte code point.
+function utf8Slice(text, maxBytes) {
+  const buf = Buffer.from(text, 'utf8');
+  if (buf.length <= maxBytes) return text;
+  let end = maxBytes;
+  while (end > 0 && (buf[end] & 0xc0) === 0x80) end -= 1;
+  return buf.subarray(0, end).toString('utf8');
 }
 
 function lineCount(text) {
@@ -267,7 +286,7 @@ function main() {
   let body = `${prelude}${tocSection}${diffHeading}${fileSections.join('')}`;
   if (Buffer.byteLength(body, 'utf8') > opts.maxBytes) {
     const notice = `\n[... truncated bundle: exceeded --max-bytes=${opts.maxBytes}; read individual files from git for the remainder]\n`;
-    const sliced = body.slice(0, opts.maxBytes);
+    const sliced = utf8Slice(body, opts.maxBytes);
     body = `${sliced}\n${notice}`;
   }
 

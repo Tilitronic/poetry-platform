@@ -27,10 +27,11 @@ fail_msg() { echo "FAIL: $1"; fail=1; }
 # Gate A — each retained lib's canonical symbols must be referenced outside import, not merely imported
 echo "=== Gate A: production symbol usage outside import ==="
 # Map of lib -> canonical symbols that must be used outside import.
-# DIA-261112-exon Commit A (closes DIA-261023-fuvx): the map is now exactly the
-# SIX live lib modules. lib/capability.ts and lib/circuit-breaker.ts are deleted,
-# so their symbols moved to the Gate B anti-resurrection list below; a manifest
-# entry for a deleted file can only ever pass vacuously.
+# DIA-261112-exon Commit A (closes DIA-261023-fuvx): the map started as the
+# SIX live lib modules; DIA-261231-1x6m added lib/harness.ts as the seventh
+# observer-imported module. lib/capability.ts and lib/circuit-breaker.ts are
+# deleted, so their symbols moved to the Gate B anti-resurrection list below;
+# a manifest entry for a deleted file can only ever pass vacuously.
 # DIA-261204-k6mf: TICKET_ID_FIND_RE left this list. Id semantics consolidated
 # into lib/ticket-gate.ts resolveGoverningTicketId, so the shell keeps the regex
 # ONLY as a re-export for the parser-contract tests (dia-ticket-id-parser) and
@@ -43,10 +44,11 @@ declare -A gateA_symbols=(
   ["envelope-gate"]="evaluateEnvelopeDuplication"
   ["bash-write-gate"]="classifyBashWrite"
   ["formatter"]="runEditTimeFormatter"
+  ["harness"]="loadHarnessConfig"
 )
-retained=(errors ticket-gate routing-gate envelope-gate bash-write-gate formatter)
-# Manifest boundary (DIA-261112-exon E): these six are the lib modules
-# delegation-observer.ts imports. A seventh live file, destination-policy.ts,
+retained=(errors ticket-gate routing-gate envelope-gate bash-write-gate formatter harness)
+# Manifest boundary (DIA-261112-exon E): these seven are the lib modules
+# delegation-observer.ts imports. A separate live file, destination-policy.ts,
 # is imported by .opencode/plugins/fetch-source-tool.ts (the V2 custom-tool
 # plugin; it moved there from .opencode/tools in DIA-261204-l2kw) and is
 # deliberately NOT in this manifest - this gate proves the observer's own

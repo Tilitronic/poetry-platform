@@ -83,8 +83,12 @@ type ConfigCacheEntry = { mtimeMs: number; config: HarnessConfig }
 const configCache = new Map<string, ConfigCacheEntry>()
 const warnedKeys = new Set<string>()
 
+function cloneConfig(config: HarnessConfig): HarnessConfig {
+  return JSON.parse(JSON.stringify(config)) as HarnessConfig
+}
+
 export function defaultHarnessConfig(): HarnessConfig {
-  return JSON.parse(JSON.stringify(FALLBACK_DEFAULTS)) as HarnessConfig
+  return cloneConfig(FALLBACK_DEFAULTS as HarnessConfig)
 }
 
 function warnOnce(key: string, message: string): void {
@@ -297,24 +301,64 @@ function parseYaml(text: string): unknown {
   return root
 }
 
-function mergeValue(base: unknown, override: unknown): unknown {
+function mergeValue(
+  base: unknown,
+  override: unknown,
+  path: string,
+  warnings: string[]
+): unknown {
   if (Array.isArray(base)) {
-    return Array.isArray(override) ? override : base
+    if (!Array.isArray(override)) {
+      warnings.push(`wrong type for ${path}: expected list`)
+      return base
+    }
+    if (
+      base.length > 0 &&
+      typeof base[0] === "string" &&
+      !override.every((item) => typeof item === "string")
+    ) {
+      warnings.push(`wrong type for ${path}: expected list of strings`)
+      return base
+    }
+    return override
   }
   if (isPlainObject(base)) {
-    if (!isPlainObject(override)) return base
+    if (!isPlainObject(override)) {
+      warnings.push(`wrong type for ${path || "<root>"}: expected mapping`)
+      return base
+    }
     const out: Record<string, unknown> = { ...base }
     for (const key of Object.keys(override)) {
-      if (key in base) out[key] = mergeValue(base[key], override[key])
-      else out[key] = override[key]
+      const childPath = path === "" ? key : `${path}.${key}`
+      if (!(key in base)) {
+        warnings.push(`unknown key: ${childPath}`)
+        continue
+      }
+      out[key] = mergeValue(base[key], override[key], childPath, warnings)
     }
     return out
   }
   if (typeof base === "string") {
-    return typeof override === "string" && override !== "" ? override : base
+    if (typeof override !== "string" || override === "") {
+      warnings.push(`wrong type for ${path}: expected non-empty string`)
+      return base
+    }
+    return override
   }
-  if (typeof base === "number") return typeof override === "number" ? override : base
-  if (typeof base === "boolean") return typeof override === "boolean" ? override : base
+  if (typeof base === "number") {
+    if (typeof override !== "number") {
+      warnings.push(`wrong type for ${path}: expected number`)
+      return base
+    }
+    return override
+  }
+  if (typeof base === "boolean") {
+    if (typeof override !== "boolean") {
+      warnings.push(`wrong type for ${path}: expected boolean`)
+      return base
+    }
+    return override
+  }
   return base
 }
 
@@ -340,12 +384,21 @@ export function loadHarnessConfig(baseDir: string): HarnessConfig {
   }
   const cached = configCache.get(manifestPath)
   if (cached !== undefined && cached.mtimeMs === mtimeMs) {
-    return cached.config
+    // Always hand callers a fresh clone so mutation cannot poison the cache.
+    return cloneConfig(cached.config)
   }
   let config: HarnessConfig
   try {
     const parsed = parseYaml(readFileSync(manifestPath, "utf8"))
-    config = mergeValue(FALLBACK_DEFAULTS, parsed) as HarnessConfig
+    const warnings: string[] = []
+    const merged = mergeValue(FALLBACK_DEFAULTS, parsed, "", warnings)
+    config = cloneConfig(merged as HarnessConfig)
+    for (const message of warnings) {
+      warnOnce(
+        `${manifestPath}:${message}`,
+        `manifest ${manifestPath}: ${message}`
+      )
+    }
   } catch (err) {
     config = defaultHarnessConfig()
     const message = err instanceof Error ? err.message : String(err)
@@ -355,5 +408,5 @@ export function loadHarnessConfig(baseDir: string): HarnessConfig {
     )
   }
   configCache.set(manifestPath, { mtimeMs, config })
-  return config
+  return cloneConfig(config)
 }

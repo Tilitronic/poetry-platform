@@ -3,8 +3,10 @@
 # Scans scripts/, .husky/, .github/workflows/ and the root Makefile for
 # hardcoded project literals. Product trees, docs, the hidden agent runtime
 # directory, the root manifest, test suites and this script itself are out of
-# scope. The marked HARNESS-FALLBACK-DEFAULTS region in
-# scripts/harness-config.mjs is the sole allowed location for repo defaults.
+# scope. The marked HARNESS-FALLBACK-DEFAULTS region is the sole allowed
+# location for repo defaults, and only in the sanctioned fallback modules:
+# scripts/harness-config.mjs, scripts/review-bundle.mjs, and
+# .opencode/plugins/lib/harness.ts.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -65,7 +67,7 @@ for file in "${files[@]}"; do
   skip_fallback=0
   is_fallback_module=0
   case "$rel" in
-    scripts/harness-config.mjs | .opencode/plugins/lib/harness.ts) is_fallback_module=1 ;;
+    scripts/harness-config.mjs | scripts/review-bundle.mjs | .opencode/plugins/lib/harness.ts) is_fallback_module=1 ;;
   esac
   lineno=0
   while IFS= read -r line || [ -n "$line" ]; do

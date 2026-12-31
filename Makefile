@@ -382,10 +382,15 @@ context7-docs:
 	node scripts/context7-docs.mjs
 
 # Review context bundle (DIA-261231-1x6m): writes the supplemental reviewer
-# bundle for a fixed point via scripts/review-bundle.mjs (BASE is required).
+# bundle for a fixed point via scripts/review-bundle.mjs (BASE is required,
+# TICKET=<id|path> is optional and forwarded when non-empty).
 review-bundle:
-	@if [ -z "$(BASE)" ]; then echo "error: BASE is required: make review-bundle BASE=<ref>" >&2; exit 1; fi
-	node scripts/review-bundle.mjs --base "$(BASE)"
+	@if [ -z "$(BASE)" ]; then echo "error: BASE is required: make review-bundle BASE=<ref> [TICKET=<id|path>]" >&2; exit 1; fi
+	@if [ -n "$(TICKET)" ]; then \
+	  node scripts/review-bundle.mjs --base "$(BASE)" --ticket "$(TICKET)"; \
+	else \
+	  node scripts/review-bundle.mjs --base "$(BASE)"; \
+	fi
 
 # Plugin test gate: the bun plugin tests run inside the dev container and
 # validate the C1-C4 contracts against the real plugin. The bats scenario-replay

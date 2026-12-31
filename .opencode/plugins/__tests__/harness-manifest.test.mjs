@@ -232,6 +232,117 @@ test("loadHarnessConfig caches by resolved path and mtimeMs", async () => {
   expect(refreshed.tickets.dir).toBe("docs/v2-tickets")
 })
 
+test("loadHarnessConfig returns clones so caller mutation cannot poison the cache", async () => {
+  const { loadHarnessConfig } = await import(HARNESS_MODULE_URL)
+  delete process.env.HARNESS_MANIFEST
+  const baseDir = makeTempDir("harness-plugin-mutation-")
+  writeFileSync(
+    join(baseDir, ".harness.yaml"),
+    completeManifest({ prefix: "MUT", dir: "docs/mut-tickets" })
+  )
+  const first = loadHarnessConfig(baseDir)
+  first.tickets.prefix = "HACK"
+  first.paths.product_globs.push("evil/*")
+  const second = loadHarnessConfig(baseDir)
+  expect(second.tickets.prefix).toBe("MUT")
+  expect(second.paths.product_globs).toEqual(["apps/*", "packages/*"])
+})
+
+test("partial manifest emits no warning for absent keys", async () => {
+  const { loadHarnessConfig } = await import(HARNESS_MODULE_URL)
+  delete process.env.HARNESS_MANIFEST
+  const baseDir = makeTempDir("harness-plugin-silent-")
+  writeFileSync(
+    join(baseDir, ".harness.yaml"),
+    "tickets:\n  prefix: SIL\n  dir: docs/sil-tickets\n"
+  )
+  const warnings = []
+  const originalWarn = console.warn
+  console.warn = (...args) => {
+    warnings.push(args.join(" "))
+  }
+  try {
+    loadHarnessConfig(baseDir)
+  } finally {
+    console.warn = originalWarn
+  }
+  expect(warnings).toEqual([])
+})
+
+test("wrong-typed known keys and unknown keys warn once and keep defaults", async () => {
+  const { loadHarnessConfig } = await import(HARNESS_MODULE_URL)
+  delete process.env.HARNESS_MANIFEST
+  const baseDir = makeTempDir("harness-plugin-warn-")
+  writeFileSync(
+    join(baseDir, ".harness.yaml"),
+    [
+      "tickets:",
+      "  prefix: WRN",
+      "  dir: 123",
+      "paths:",
+      "  runtime_dir:",
+      "    - bad",
+      "  product_globs: not-a-list",
+      "unknown_section:",
+      "  x: 1",
+      "",
+    ].join("\n")
+  )
+  const warnings = []
+  const originalWarn = console.warn
+  console.warn = (...args) => {
+    warnings.push(args.join(" "))
+  }
+  let config
+  try {
+    config = loadHarnessConfig(baseDir)
+  } finally {
+    console.warn = originalWarn
+  }
+  expect(config.tickets.prefix).toBe("WRN")
+  expect(config.tickets.dir).toBe("docs/dev-infra-audit/tickets")
+  expect(config.paths.runtime_dir).toBe(".opencode")
+  expect(config.paths.product_globs).toEqual(["apps/*", "packages/*"])
+  const joined = warnings.join("\n")
+  expect(joined).toContain("wrong type for tickets.dir")
+  expect(joined).toContain("wrong type for paths.runtime_dir")
+  expect(joined).toContain("wrong type for paths.product_globs")
+  expect(joined).toContain("unknown key: unknown_section")
+
+  const countBefore = warnings.length
+  console.warn = (...args) => {
+    warnings.push(args.join(" "))
+  }
+  try {
+    loadHarnessConfig(baseDir)
+  } finally {
+    console.warn = originalWarn
+  }
+  expect(warnings.length).toBe(countBefore)
+})
+
+test("formatter derives ignore prefixes from the live HARNESS_MANIFEST", async () => {
+  const { isFormatterIgnoredPath } = await import(
+    new URL("../lib/formatter.ts", import.meta.url).href
+  )
+  const baseDir = makeTempDir("harness-plugin-formatter-")
+  const manifestPath = join(baseDir, ".harness.yaml")
+  const manifest = completeManifest({
+    prefix: "FMT",
+    dir: "docs/fmt-tickets",
+    runtime: ".fmt-runtime",
+  }).replace("knowledge_dir: knowledge", "knowledge_dir: kb")
+  writeFileSync(manifestPath, manifest)
+  process.env.HARNESS_MANIFEST = manifestPath
+
+  expect(isFormatterIgnoredPath(".fmt-runtime/session/note.md", baseDir)).toBe(true)
+  expect(isFormatterIgnoredPath(".opencode/session/note.md", baseDir)).toBe(false)
+  expect(isFormatterIgnoredPath("docs/fmt-tickets/FMT-001.md", baseDir)).toBe(true)
+  expect(isFormatterIgnoredPath("kb/note.md", baseDir)).toBe(true)
+  expect(isFormatterIgnoredPath("knowledge/note.md", baseDir)).toBe(false)
+  expect(isFormatterIgnoredPath("src/app.ts", baseDir)).toBe(false)
+})
+
 test("lib/harness.ts source contains no child_process spawn/exec usage", () => {
   const source = readFileSync(HARNESS_MODULE_PATH, "utf8")
   // Strip comments so documentation notes cannot trip the usage assertions.

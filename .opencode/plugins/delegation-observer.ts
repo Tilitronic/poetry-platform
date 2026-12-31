@@ -755,6 +755,7 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
               "learnings/index.md"
             ),
             runtimeDir: harnessConfig.paths.runtime_dir,
+            ticketPrefix: harnessConfig.tickets.prefix,
           })
           if (gateResult.violation) {
             throw buildRoutingGateError()

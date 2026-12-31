@@ -9,9 +9,9 @@ severity: Medium
 status: OPEN
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: ""
-gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
-gate_triggers: [] # new-module | cross-boundary | schema-state | new-public-api | cross-cutting | hard-to-reverse | new-ui-component
-gate_waivers: [] # hotfix | incremental-to-grilled-module | spike-poc | refactor-no-behavior-change
+gate_state: "waived" # grilled | waived | bypassed | partial | skipped
+gate_triggers: [new-module, cross-boundary, cross-cutting] # new-module | cross-boundary | schema-state | new-public-api | cross-cutting | hard-to-reverse | new-ui-component
+gate_waivers: [incremental-to-grilled-module] # hotfix | incremental-to-grilled-module | spike-poc | refactor-no-behavior-change
 gate_override: "" # free-text: developer signal + reason; empty = no override
 discovered: 2026-12-31
 source: inventory
@@ -67,16 +67,40 @@ Section 2.5 workflow record:
 
 OpenSpec waiver:
 
-- gate_state waived: developer pre-approved OpenSpec waiver for internal harness optimization and .harness.yaml plugin wiring.
+- gate_state: waived (gate_waivers: incremental-to-grilled-module); developer pre-approved OpenSpec waiver for internal harness optimization and .harness.yaml plugin wiring, an incremental extension of existing harness tooling without a fresh grill.
 
 Alternatives considered (EBDV):
 
 1. Plugin-local lib helper (recommended) vs refactor scripts/harness-config.mjs for side-effect-free import (rejected: wider blast radius, no benefit; importing triggers top-level main/process.exit).
 2. Bundle as supplemental input subordinate to the immutable envelope (recommended) vs replacing the clipboard/file-read workflow (rejected: the immutable envelope stays the pinned git truth).
 
+Deferred / Notes (cycle-1 review dispositions, no code change this cycle):
+
+- Shared parser extraction: .opencode/plugins/lib/harness.ts keeps its own minimal YAML parser instead of extracting a shared parser module; revisit when a third parser consumer exists.
+- Defaults-vs-.harness.yaml drift test: no automated parity test compares FALLBACK_DEFAULTS against .harness.yaml; tracked as a follow-up.
+- bash-write-gate union-param note: classifyBashWrite accepts string | HarnessConfig as its optional third argument; the union seam is documented, revisit if more call shapes appear.
+
 ## Verification
 
-<Acceptance criteria as checkboxes - how to prove the ticket is done.>
+Cycle-1 evidence (commit c533962cd1feb733154adef2616681f5de90dedc):
+
+- [x] bats review-bundle.bats + check-harness-portability.bats -> exit 0, 14/14 passed
+- [x] cd .opencode/plugins/**tests** && bun test -> exit 0, 283 pass / 0 fail
+- [x] npx --no-install tsc --noEmit -p .opencode/plugins/tsconfig.json -> exit 0
+- [x] make verify-fast -> exit 0 (Prettier clean, turbo typecheck 6/6)
+- [x] make test-config -> exit 0 (21 passed, 0 failed)
+- [x] make test-shell -> exit 0 (922 tests passed, 62 files)
+- [x] Dogfood bundle at BASE_MAIN e492e8a7b4f161311eef2783f2aba3d5c9788053 -> exit 0; git status clean
+
+Cycle-2 evidence (accepted review/audit fixes):
+
+- [x] bats scripts/**tests**/review-bundle.bats scripts/**tests**/check-harness-portability.bats -> exit 0, 18/18 passed
+- [x] cd .opencode/plugins/**tests** && bun test -> exit 0, 288 pass / 0 fail (19 files)
+- [x] npx --no-install tsc --noEmit -p .opencode/plugins/tsconfig.json -> exit 0
+- [x] make verify-fast -> exit 0 (Prettier clean, turbo typecheck 6/6)
+- [x] make test-config -> exit 0 (21 passed, 0 failed; includes validate-plugin-structure.sh)
+- [x] make test-shell -> exit 0 (926 tests passed, 62 files)
+- [x] Dogfood bundle refreshed at BASE_MAIN e492e8a7b4f161311eef2783f2aba3d5c9788053 -> exit 0; git status clean
 
 ## Fix
 

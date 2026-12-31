@@ -137,3 +137,33 @@ EOF
   assert_output_contains ".opencode/plugins/lib/harness.ts:4"
   assert_output_contains "docs/dev-infra-audit/tickets"
 }
+
+@test "portability: review-bundle fallback literal inside marked region is allowed" {
+  local root="$BATS_TEST_TMPDIR/review-bundle-inside"
+  mkdir -p "$root/scripts"
+  cat > "$root/scripts/review-bundle.mjs" <<'EOF'
+// HARNESS-FALLBACK-DEFAULTS-BEGIN
+export const fallbackTicketsDir = "docs/dev-infra-audit/tickets"
+// HARNESS-FALLBACK-DEFAULTS-END
+export const ok = "portable"
+EOF
+
+  run env PORTABILITY_ROOT="$root" bash "$PORTABILITY"
+  assert_status 0
+}
+
+@test "portability: review-bundle literal outside marked region fails with file:line" {
+  local root="$BATS_TEST_TMPDIR/review-bundle-outside"
+  mkdir -p "$root/scripts"
+  cat > "$root/scripts/review-bundle.mjs" <<'EOF'
+// HARNESS-FALLBACK-DEFAULTS-BEGIN
+export const fallbackTicketsDir = "docs/dev-infra-audit/tickets"
+// HARNESS-FALLBACK-DEFAULTS-END
+export const leaked = "docs/dev-infra-audit/tickets"
+EOF
+
+  run env PORTABILITY_ROOT="$root" bash "$PORTABILITY"
+  assert_status 1
+  assert_output_contains "scripts/review-bundle.mjs:4"
+  assert_output_contains "docs/dev-infra-audit/tickets"
+}
