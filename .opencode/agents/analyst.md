@@ -66,6 +66,14 @@ section 7) with mechanical network denial. The map is deny-first:
 - `context7_*`: DENY.
 - `gh_grep_*`: DENY.
 - `envsitter_*`: DENY.
+- `codesearch`: DENY.
+- `grep`: DENY.
+- `list`: DENY.
+- `lsp`: DENY.
+- `interview_submit_state`: DENY.
+- `glob`: deny `*` first, then allow `knowledge/*` only - the analyst lane
+  works inside `knowledge/`; codebase-wide glob is denied (deny catch-all
+  then trailing allow, findLast).
 
 You have no network fetch capability. Source capture is the researcher lane's
 job (Phase A); you consume archived local sources for MODE 2 and local

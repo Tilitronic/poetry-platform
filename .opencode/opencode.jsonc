@@ -208,6 +208,9 @@
     { "action": "task_cancel", "resource": "*", "effect": "allow" },
     { "action": "external_directory", "resource": "*", "effect": "deny" },
     { "action": "external_directory", "resource": "/tmp/opencode/*", "effect": "allow" },
+    // DIA-261231-dls1 F2: exact-path companion allow for the bare
+    // /tmp/opencode directory (same precedent as DIA-261204-k6mf).
+    { "action": "external_directory", "resource": "/tmp/opencode", "effect": "allow" },
     { "action": "marketplace_inspect", "resource": "*", "effect": "deny" },
     { "action": "marketplace_manage", "resource": "*", "effect": "deny" },
     // Census wildcard placeholder: covers the runtime census "*" id without
@@ -352,6 +355,9 @@
         { "action": "codesearch", "resource": "*", "effect": "deny" },
         { "action": "list", "resource": "*", "effect": "deny" },
         { "action": "lsp", "resource": "*", "effect": "deny" },
+        // CAVEAT (DIA-261231-dls1 FINDING 6): these MCP denies are declarative
+        // only; runtime enforcement of these action names on the 2.6.x
+        // runtime is unverified (archived action list; DIA-260928-rzty style).
         { "action": "context7_*", "resource": "*", "effect": "deny" },
         { "action": "gh_grep_*", "resource": "*", "effect": "deny" },
         { "action": "interview_submit_state", "resource": "*", "effect": "deny" }

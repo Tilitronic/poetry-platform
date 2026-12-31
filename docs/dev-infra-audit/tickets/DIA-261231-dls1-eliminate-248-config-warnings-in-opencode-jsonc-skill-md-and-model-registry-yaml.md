@@ -28,12 +28,14 @@ model: ""
 parent_session_id: ""
 attempts: 0
 lease_expires_at: "" # ISO-8601; set on DISPATCHED, cleared on COMPLETE
-files_touched: [".opencode/opencode.jsonc", ".opencode/scripts/validate-skills.sh", ".opencode/skills", "knowledge/model-registry.yaml", "scripts/validate-model-ids.sh", "scripts/__tests__/zero-config-warnings.bats", ".opencode/learnings/external-patterns/2026-12-31-dia261231-dls1-zero-config-warnings-gate.md"]
+files_touched: [".opencode/opencode.jsonc", ".opencode/agents/analyst.md", ".opencode/scripts/validate-skills.sh", ".opencode/skills", "knowledge/model-registry.yaml", "scripts/validate-model-ids.sh", "scripts/__tests__/zero-config-warnings.bats", ".opencode/learnings/external-patterns/2026-12-31-dia261231-dls1-zero-config-warnings-gate.md"]
 artifacts: [".opencode/.tmp/review-bundle.md"]
 evidence:
 
-- "zero-config-warnings.bats: 6/6 pass"
-- "validate-skills.bats + validate-model-ids.bats + audit-agent-tool-coverage.bats: 97/97 pass"
+- "zero-config-warnings.bats: 7/7 pass"
+- "validate-model-ids.bats + validate-skills.bats + audit-agent-tool-coverage.bats: 97/97 pass"
+- "all four zero-config/skills/model/coverage Bats suites: 104/104 pass"
+- "test-interview-enforcement.sh: all checks passed"
 - "plugin bun test: 288 pass, 0 fail"
 - "make verify-fast: exit 0"
 - "make test-config: 21 passed, 0 failed (exit 0)"
@@ -57,7 +59,7 @@ Scope boundary: only the three warning sources above. Grandfathered
 
 ## Verification
 
-- [x] New `scripts/__tests__/zero-config-warnings.bats` passes (6/6).
+- [x] New `scripts/__tests__/zero-config-warnings.bats` passes (7/7).
 - [x] Live audit reports 11 agents, 0 gaps, 0 warnings (exit 0).
 - [x] `env -u GLOBAL_SKILLS_ROOT bash .opencode/scripts/validate-skills.sh`
       reports 0 warnings (exit 0); explicit missing `GLOBAL_SKILLS_ROOT`
@@ -98,3 +100,26 @@ in the frontmatter `evidence` list and the review bundle.
   `AGENTS.md` bare DIA mentions and `knowledge/` report headers untouched.
 - Verification evidence: see the frontmatter `evidence` list (all commands
   exited 0; zero warnings on the three live validators).
+
+### Section 2.5 chain tracking
+
+- Step 6 (review + audit): retained. Reviewer `ROLE: review` and config audit
+  `ROLE: audit` cover this config/skill/registry change; accepted findings
+  were applied in the same-session fix pass with a DIA-175 waiver for the F3
+  parser hardening and its new Bats test.
+- Step 7 (changelog registration): pending at closure; add the
+  `.opencode/CHANGELOG.yaml` entry (and derived view) when the ticket closes.
+
+### Accepted review findings applied
+
+- M1: `.opencode/agents/analyst.md` permission map synced with the config
+  change (codesearch, grep, list, lsp, interview_submit_state denies and glob
+  deny `*` then allow `knowledge/*`).
+- M2: `.opencode/opencode.jsonc` orchestrator MCP deny block carries an
+  inline caveat that the rules are declarative only and runtime enforcement
+  of these action names on 2.6.x is unverified.
+- F2: `.opencode/opencode.jsonc` adds the bare `/tmp/opencode` exact-path
+  companion allow after the `/tmp/opencode/*` allow.
+- F3: `scripts/validate-model-ids.sh` detects `documentation_only: true`
+  independent of field order and nested block-style list items; new Bats
+  coverage pins flag-before-id, nested lane list, and unmarked-warning cases.

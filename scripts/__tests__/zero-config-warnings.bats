@@ -228,3 +228,37 @@ YAML
     return 1
   }
 }
+
+@test "zero-warnings: documentation_only detection is field-order independent and nested-list safe" {
+  local tree="$BATS_TEST_TMPDIR/registry-field-order"
+  local fakebin="$BATS_TEST_TMPDIR/fakebin"
+  install_fake_opencode "$fakebin"
+  write_model_fixture "$tree"
+  mkdir -p "$tree/knowledge"
+  cat > "$tree/knowledge/model-registry.yaml" <<'YAML'
+schema_version: "1.0"
+models:
+  - documentation_only: true
+    model_id: "flag-before-id"
+  - model_id: "nested-lane-list"
+    documentation_only: true
+    lane:
+      - coder
+      - reviewer
+  - model_id: "unmarked-with-block-list"
+    lane:
+      - coder
+YAML
+
+  run env PATH="$fakebin:$PATH" MODEL_IDS_ROOT="$tree" bash "$MODEL_VALIDATOR"
+
+  assert_status 0
+  assert_output_not_contains "flag-before-id"
+  assert_output_not_contains "nested-lane-list"
+  [ "$(printf '%s\n' "$output" | grep -c 'warn:.*unmarked-with-block-list')" -ge 1 ] || {
+    echo "expected a warn: line mentioning unmarked-with-block-list" >&2
+    echo "--- output ---" >&2
+    echo "$output" >&2
+    return 1
+  }
+}
