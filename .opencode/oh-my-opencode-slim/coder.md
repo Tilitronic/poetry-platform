@@ -51,6 +51,9 @@ Before handing off to reviewer, confirm ALL applicable:
 - [ ] Lint clean (exit 0) -- attach summary
 - [ ] Typecheck clean (exit 0) -- pnpm typecheck for packages/apps, make test-typecheck for .opencode/plugins -- attach summary
 - [ ] git status shows no unrelated changes -- list only files you intended to change
+- [ ] Review bundle generated before review handoff:
+      `node scripts/review-bundle.mjs --base <FIXED_POINT> --ticket <id|path>` (or
+      `make review-bundle BASE=<FIXED_POINT> TICKET=<id|path>`); confirm `.opencode/.tmp/review-bundle.md` exists
 - [ ] Verification evidence summary attached (exit codes + key output lines)
 
 If any gate fails (or a RED test unexpectedly passes), fix before handoff. If you cannot fix, escalate to orchestrator with the failure evidence.

@@ -37,12 +37,25 @@ import { resolveGoverningTicketId } from "./ticket-gate.ts"
 // the gate keys on paths, and the two kinds are paths.
 // Deliberately excludes .opencode/session/* and .opencode/learnings/*
 // (runtime artifacts, not config).
-export const CONFIG_WORK_PATTERN =
-  /(\.opencode\/[^\s/]+\.jsonc|\.opencode\/plugins\/|\.opencode\/package\.json)/i
+export function buildConfigWorkPattern(runtimeDir = ".opencode"): RegExp {
+  const escaped = runtimeDir
+    .replace(/\/+$/, "")
+    .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+  return new RegExp(
+    `(${escaped}/[^\\s/]+\\.jsonc|${escaped}/plugins/|${escaped}/package\\.json)`,
+    "i"
+  )
+}
+
+export const CONFIG_WORK_PATTERN = buildConfigWorkPattern(".opencode")
 
 /** Detect if a dispatch text contains config-work path indicators. */
-export function isConfigWorkDispatch(dispatchText: string): boolean {
-  return CONFIG_WORK_PATTERN.test(dispatchText)
+export function isConfigWorkDispatch(
+  dispatchText: string,
+  runtimeDir?: string
+): boolean {
+  if (runtimeDir === undefined) return CONFIG_WORK_PATTERN.test(dispatchText)
+  return buildConfigWorkPattern(runtimeDir).test(dispatchText)
 }
 
 // DIA-261021-cs3v: verification-only marker vocabulary (DIA-260826-zvu4),
@@ -174,13 +187,14 @@ export function hasPriorAiSpecialistGate(
   learningsDir: string,
   learningsIndexPath: string,
   dispatchText: string,
-  depsOverride?: Partial<FsDeps>
+  depsOverride?: Partial<FsDeps>,
+  ticketPrefix = "DIA"
 ): boolean {
   // DIA-261204-k6mf: look up the GOVERNING id, not the first id in the text -
   // a brief that quotes a sibling ticket before its `Governing ticket:` line
   // used to search (and satisfy) the wrong ticket's record. An ambiguous text
   // has no governing id and therefore no record: fail closed.
-  const ticketId = resolveGoverningTicketId(dispatchText).id
+  const ticketId = resolveGoverningTicketId(dispatchText, ticketPrefix).id
   if (!ticketId) return false
   const deps = resolveDeps(depsOverride)
   let entries: string[]
@@ -215,6 +229,10 @@ export type RoutingGateInput = {
   dispatchText: string
   learningsDir: string
   learningsIndexPath: string
+  /** Manifest paths.runtime_dir; omitted preserves the fallback .opencode pattern. */
+  runtimeDir?: string
+  /** Manifest tickets.prefix; omitted preserves the fallback DIA prefix. */
+  ticketPrefix?: string
 }
 
 export type RoutingGateResult = {
@@ -241,7 +259,7 @@ export function evaluateRoutingGate(
   if (VERIFICATION_ONLY_PATTERN.test(input.dispatchText)) {
     return { violation: false, reason: "verification-only lane" }
   }
-  if (!isConfigWorkDispatch(input.dispatchText)) {
+  if (!isConfigWorkDispatch(input.dispatchText, input.runtimeDir)) {
     return { violation: false, reason: "no config-work paths detected" }
   }
   if (
@@ -249,7 +267,8 @@ export function evaluateRoutingGate(
       input.learningsDir,
       input.learningsIndexPath,
       input.dispatchText,
-      depsOverride
+      depsOverride,
+      input.ticketPrefix
     )
   ) {
     return { violation: false, reason: "ai-specialist gate record found for ticket" }

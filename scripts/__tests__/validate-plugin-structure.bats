@@ -49,8 +49,9 @@ run_gate_on_fixture() {
 }
 
 # Write a minimal CLEAN shell that passes Gate A + Gate B (used to isolate Gate C fixtures).
-# Imports mirror the live six retained libs: errors, ticket-gate, routing-gate,
-# envelope-gate, bash-write-gate, formatter (DIA-261112-exon Commit A). A fixture
+# Imports mirror the live seven retained libs: errors, ticket-gate, routing-gate,
+# envelope-gate, bash-write-gate, formatter, harness (DIA-261112-exon Commit A +
+# DIA-261231-1x6m). A fixture
 # that imported deleted libs would pass the grep gates while proving nothing
 # about the surface they protect. One symbol per line: Gate A's usage regex
 # expects a `;`/`(`/`=` AFTER the symbol, so a symbol ending its line reads as
@@ -64,6 +65,7 @@ import { evaluateRoutingGate } from "./lib/routing-gate.ts"
 import { evaluateEnvelopeDuplication } from "./lib/envelope-gate.ts"
 import { classifyBashWrite } from "./lib/bash-write-gate.ts"
 import { runEditTimeFormatter } from "./lib/formatter.ts"
+import { loadHarnessConfig } from "./lib/harness.ts"
 const _a = errorMessage;
 const _b = scanTickets;
 const _c = isMetaTaskBypass;
@@ -71,6 +73,7 @@ const _d = evaluateRoutingGate;
 const _e = evaluateEnvelopeDuplication;
 const _f = classifyBashWrite;
 const _g = runEditTimeFormatter;
+const _h = loadHarnessConfig;
 CLEAN
 }
 
@@ -84,10 +87,10 @@ count_symbol_outside_import() {
 # ---------------------------------------------------------------------------
 
 @test "Gate A structural: each retained lib's canonical symbols are referenced outside import (not merely imported)" {
-  # The manifest is exactly the six live lib modules (DIA-261112-exon Commit A):
-  # capability and circuit-breaker are deleted, so their symbols are asserted in
-  # the Gate B anti-resurrection test below instead.
-  for sym in errorMessage scanTickets isMetaTaskBypass evaluateRoutingGate evaluateEnvelopeDuplication classifyBashWrite runEditTimeFormatter; do
+  # The manifest is the seven live lib modules (DIA-261112-exon Commit A +
+  # DIA-261231-1x6m harness): capability and circuit-breaker are deleted, so
+  # their symbols are asserted in the Gate B anti-resurrection test below instead.
+  for sym in errorMessage scanTickets isMetaTaskBypass evaluateRoutingGate evaluateEnvelopeDuplication classifyBashWrite runEditTimeFormatter loadHarnessConfig; do
     echo "# Testing $sym" >&3
     run bash -c "grep -v '^\s*import' '$PLUGIN' | grep -q -E '\b${sym}\b'"
     assert_status 0
@@ -106,12 +109,14 @@ import { evaluateRoutingGate } from "./lib/routing-gate.ts"
 import { evaluateEnvelopeDuplication } from "./lib/envelope-gate.ts"
 import { classifyBashWrite } from "./lib/bash-write-gate.ts"
 import { runEditTimeFormatter } from "./lib/formatter.ts"
+import { loadHarnessConfig } from "./lib/harness.ts"
 const _a = errorMessage;
 const _c = isMetaTaskBypass;
 const _d = evaluateRoutingGate;
 const _e = evaluateEnvelopeDuplication;
 const _f = classifyBashWrite;
 const _g = runEditTimeFormatter;
+const _h = loadHarnessConfig;
 FIXTURE
   }
   run_gate_on_fixture fixture_setup
@@ -137,6 +142,7 @@ import { evaluateRoutingGate } from "./lib/routing-gate.ts"
 import { evaluateEnvelopeDuplication } from "./lib/envelope-gate.ts"
 import { classifyBashWrite } from "./lib/bash-write-gate.ts"
 import { runEditTimeFormatter } from "./lib/formatter.ts"
+import { loadHarnessConfig } from "./lib/harness.ts"
 const _a = errorMessage
 const _b = scanTickets
 const _c = isMetaTaskBypass
@@ -144,6 +150,7 @@ const _d = evaluateRoutingGate
 const _e = evaluateEnvelopeDuplication
 const _f = classifyBashWrite
 const _g = runEditTimeFormatter
+const _h = loadHarnessConfig
 FIXTURE
   }
   run_gate_on_fixture fixture_setup_unused
@@ -184,6 +191,7 @@ import { evaluateRoutingGate } from "./lib/routing-gate.ts"
 import { evaluateEnvelopeDuplication } from "./lib/envelope-gate.ts"
 import { classifyBashWrite } from "./lib/bash-write-gate.ts"
 import { runEditTimeFormatter } from "./lib/formatter.ts"
+import { loadHarnessConfig } from "./lib/harness.ts"
 function getStallMinutes(envName, fallback) {
   const raw = process.env[envName]
   if (!raw) return fallback
@@ -201,6 +209,7 @@ const _f = classifyBashWrite;
 const _g = runEditTimeFormatter;
 const _h = STALL_INTERVAL;
 const _i = MY_STALL_KEY;
+const _j = loadHarnessConfig;
 FIXTURE
   }
   run_gate_on_fixture fixture_setup_renamed_stall
@@ -220,6 +229,7 @@ import { evaluateRoutingGate } from "./lib/routing-gate.ts"
 import { evaluateEnvelopeDuplication } from "./lib/envelope-gate.ts"
 import { classifyBashWrite } from "./lib/bash-write-gate.ts"
 import { runEditTimeFormatter } from "./lib/formatter.ts"
+import { loadHarnessConfig } from "./lib/harness.ts"
 const MY_FORMATTER_LIMIT = 1024 * 1024
 const MY_FORMATTER_TIMEOUT = 30_000
 const MY_IGNORE_LIST = [".opencode/session/", "knowledge/"]
@@ -233,6 +243,7 @@ const _d = evaluateRoutingGate;
 const _e = evaluateEnvelopeDuplication;
 const _f = classifyBashWrite;
 const _g = runEditTimeFormatter;
+const _h = loadHarnessConfig;
 FIXTURE
   }
   run_gate_on_fixture fixture_setup_formatter_dup

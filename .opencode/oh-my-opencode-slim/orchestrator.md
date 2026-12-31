@@ -146,6 +146,7 @@ Templates (copy-pasteable, adjust `<...>`):
     ROLE: review
     Review the diff from base <sha-or-tag>.
     FIXED_POINT: <sha-or-tag>
+    BUNDLE_PATH: .opencode/.tmp/review-bundle.md
     Spec: openspec/changes/<name>/. Cycle <N>/2 if re-review.
 
     # audit (ROLE: audit, AGENTS.md section 2.5 advisory, no FIXED_POINT needed)
@@ -201,3 +202,13 @@ Templates (copy-pasteable, adjust `<...>`):
   `openspec validate` exit 0 when applicable, (e) clean `git status`, and (f) complete
   review disposition; otherwise use `"manual-halt"` with `open_tickets`. Always include
   `session_id` attribution, ticket IDs, and artifact summary in your final response.
+- **Review bundle choreography (DIA-261231-1x6m)**: before every `reviewer` `ROLE: review`
+  dispatch, have the coder regenerate the review bundle against the dispatch `FIXED_POINT`
+  (`node scripts/review-bundle.mjs --base <FIXED_POINT> --ticket <id|path>` or
+  `make review-bundle BASE=<FIXED_POINT> TICKET=<id|path>`), then pass `BUNDLE_PATH: .opencode/.tmp/review-bundle.md`
+  in the reviewer dispatch. The bundle is supplemental and subordinate to the
+  `IMMUTABLE_GIT_ENVELOPE`, which remains the sole git truth.
+- **Ticket closure sequencing (DIA-261231-1x6m Part C)**: when `memory-manager` is needed at
+  ticket closure, dispatch `memory-manager` BEFORE the coder final closure/changelog commit so
+  the coder stages and commits the durable memory updates together with ticket closure, leaving
+  a clean tree.

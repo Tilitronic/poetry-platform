@@ -70,3 +70,100 @@ YAML
   run env PORTABILITY_ROOT="$root" bash "$PORTABILITY"
   assert_status 0
 }
+
+@test "portability: plugin tree flags docs/dev-infra-audit/tickets with file:line" {
+  local root="$BATS_TEST_TMPDIR/plugin-literal-dir"
+  mkdir -p "$root/.opencode/plugins"
+  cat > "$root/.opencode/plugins/sample.ts" <<'EOF'
+// sample plugin fixture
+export const ticketsDir = "docs/dev-infra-audit/tickets"
+EOF
+
+  run env PORTABILITY_ROOT="$root" bash "$PORTABILITY"
+  assert_status 1
+  assert_output_contains ".opencode/plugins/sample.ts:2"
+  assert_output_contains "docs/dev-infra-audit/tickets"
+}
+
+@test "portability: plugin tree flags poetry-platform with file:line" {
+  local root="$BATS_TEST_TMPDIR/plugin-literal-name"
+  mkdir -p "$root/.opencode/plugins"
+  cat > "$root/.opencode/plugins/sample.ts" <<'EOF'
+// sample plugin fixture
+export const projectName = "poetry-platform"
+EOF
+
+  run env PORTABILITY_ROOT="$root" bash "$PORTABILITY"
+  assert_status 1
+  assert_output_contains ".opencode/plugins/sample.ts:2"
+  assert_output_contains "poetry-platform"
+}
+
+@test "portability: plugin tests, scratch dir and marked fallback region are excluded" {
+  local root="$BATS_TEST_TMPDIR/plugin-exclusions"
+  mkdir -p "$root/.opencode/plugins/__tests__" "$root/.opencode/plugins/lib/.scratch"
+  cat > "$root/.opencode/plugins/__tests__/fixture.test.ts" <<'EOF'
+export const a = "poetry-platform"
+export const b = "docs/dev-infra-audit/tickets"
+EOF
+  cat > "$root/.opencode/plugins/lib/.scratch/probe.ts" <<'EOF'
+export const a = "poetry-platform"
+export const b = "docs/dev-infra-audit/tickets"
+EOF
+  cat > "$root/.opencode/plugins/lib/harness.ts" <<'EOF'
+// HARNESS-FALLBACK-DEFAULTS-BEGIN
+export const fallbackProject = "poetry-platform"
+export const fallbackTicketsDir = "docs/dev-infra-audit/tickets"
+// HARNESS-FALLBACK-DEFAULTS-END
+export const runtime = "harness"
+EOF
+
+  run env PORTABILITY_ROOT="$root" bash "$PORTABILITY"
+  assert_status 0
+}
+
+@test "portability: literal outside the marked fallback region in harness.ts fails" {
+  local root="$BATS_TEST_TMPDIR/plugin-marked-outside"
+  mkdir -p "$root/.opencode/plugins/lib"
+  cat > "$root/.opencode/plugins/lib/harness.ts" <<'EOF'
+// HARNESS-FALLBACK-DEFAULTS-BEGIN
+export const fallbackTicketsDir = "docs/dev-infra-audit/tickets"
+// HARNESS-FALLBACK-DEFAULTS-END
+export const leaked = "docs/dev-infra-audit/tickets"
+EOF
+
+  run env PORTABILITY_ROOT="$root" bash "$PORTABILITY"
+  assert_status 1
+  assert_output_contains ".opencode/plugins/lib/harness.ts:4"
+  assert_output_contains "docs/dev-infra-audit/tickets"
+}
+
+@test "portability: review-bundle fallback literal inside marked region is allowed" {
+  local root="$BATS_TEST_TMPDIR/review-bundle-inside"
+  mkdir -p "$root/scripts"
+  cat > "$root/scripts/review-bundle.mjs" <<'EOF'
+// HARNESS-FALLBACK-DEFAULTS-BEGIN
+export const fallbackTicketsDir = "docs/dev-infra-audit/tickets"
+// HARNESS-FALLBACK-DEFAULTS-END
+export const ok = "portable"
+EOF
+
+  run env PORTABILITY_ROOT="$root" bash "$PORTABILITY"
+  assert_status 0
+}
+
+@test "portability: review-bundle literal outside marked region fails with file:line" {
+  local root="$BATS_TEST_TMPDIR/review-bundle-outside"
+  mkdir -p "$root/scripts"
+  cat > "$root/scripts/review-bundle.mjs" <<'EOF'
+// HARNESS-FALLBACK-DEFAULTS-BEGIN
+export const fallbackTicketsDir = "docs/dev-infra-audit/tickets"
+// HARNESS-FALLBACK-DEFAULTS-END
+export const leaked = "docs/dev-infra-audit/tickets"
+EOF
+
+  run env PORTABILITY_ROOT="$root" bash "$PORTABILITY"
+  assert_status 1
+  assert_output_contains "scripts/review-bundle.mjs:4"
+  assert_output_contains "docs/dev-infra-audit/tickets"
+}

@@ -20,13 +20,19 @@
  */
 
 import { basename } from "node:path"
+import { loadHarnessConfig } from "./harness.ts"
+import type { HarnessConfig } from "./harness.ts"
 
 // D5 scope: only the lane that keeps a shell. Any other lane (or an
 // unresolvable one) is returned untouched without inspecting the command.
 const SCOPE_LANES = new Set(["coder"])
 
-// D5 protected set - fixed, not configurable.
-const PROTECTED_LITERALS = [".git/", ".opencode/session/", "docs/dev-infra-audit/tickets/"]
+/** Protected literals derived from the harness manifest (DIA-261231-1x6m). */
+export function protectedPathLiterals(config: HarnessConfig): string[] {
+  const runtimeDir = config.paths.runtime_dir.replace(/\/+$/, "")
+  const ticketsDir = config.tickets.dir.replace(/\/+$/, "")
+  return [".git/", `${runtimeDir}/session/`, `${ticketsDir}/`]
+}
 
 // Tokens that end the current command segment when collecting positionals.
 const SEGMENT_SEPARATORS = new Set(["|", "||", "&&", ";", "&"])
@@ -41,13 +47,19 @@ export type BashWriteVerdict =
  */
 export function classifyBashWrite(
   command: string,
-  lane: string | undefined
+  lane: string | undefined,
+  baseDirOrConfig: string | HarnessConfig = process.cwd()
 ): BashWriteVerdict {
   if (!lane || !SCOPE_LANES.has(lane)) return { blocked: false }
 
+  const config =
+    typeof baseDirOrConfig === "string"
+      ? loadHarnessConfig(baseDirOrConfig)
+      : baseDirOrConfig
+  const protectedLiterals = protectedPathLiterals(config)
   const tokens = tokenize(command)
   for (const write of collectWrites(tokens)) {
-    if (matchProtected(write.target) !== null) {
+    if (matchProtected(write.target, protectedLiterals) !== null) {
       return { blocked: true, target: write.target, rule: write.rule }
     }
   }
@@ -259,9 +271,9 @@ function remoteBasename(url: string): string {
  * but `.github/x` does not). `..` is normalized away first so
  * `knowledge/../.git/x` still resolves under `.git/`.
  */
-function matchProtected(target: string): string | null {
+function matchProtected(target: string, protectedLiterals: string[]): string | null {
   const normalized = normalize(target)
-  for (const literal of PROTECTED_LITERALS) {
+  for (const literal of protectedLiterals) {
     const segment = literal.slice(0, -1)
     let from = 0
     for (;;) {
