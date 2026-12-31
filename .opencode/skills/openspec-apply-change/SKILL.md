@@ -9,6 +9,7 @@ metadata:
   version: "1.0"
   generatedBy: "1.6.0"
 ---
+Use when the user wants to start implementing, continue implementation, or work through tasks in an OpenSpec change.
 
 <!-- LOCAL OVERRIDE — vendored from openspec@1.6.0. Test-first execution per task
 is additionally enforced via openspec/config.yaml → operations.apply.guidance.

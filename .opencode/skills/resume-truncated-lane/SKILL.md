@@ -5,7 +5,9 @@ compatibility: opencode
 metadata:
   audience: agents
   workflow: resume
+license: AGPL-3.0
 ---
+Use when a subagent lane returned an empty, truncated, or partial result and the orchestrator needs to resume the original task safely.
 
 # Resume Truncated Lane (DIA-099, Variant A2)
 

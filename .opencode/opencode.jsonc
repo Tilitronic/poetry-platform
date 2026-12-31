@@ -192,7 +192,27 @@
     // surface as permission asks. Global placement is sufficient: no agent
     // map declares a later read/edit rule for these paths.
     { "action": "read", "resource": ".worktrees/*", "effect": "allow" },
-    { "action": "edit", "resource": ".worktrees/*", "effect": "allow" }
+    { "action": "edit", "resource": ".worktrees/*", "effect": "allow" },
+
+    // DIA-261231-dls1: zero-warning least-privilege spine. Explicit allows
+    // match the runtime default for these tools (behavior-preserving) and
+    // give the coverage audit a declared global rule. external_directory
+    // defaults to ask (auto-approved headless), so deny all then allow only
+    // the approved scratch root. marketplace_* has no lane contract.
+    { "action": "question", "resource": "*", "effect": "allow" },
+    { "action": "skill", "resource": "*", "effect": "allow" },
+    { "action": "todowrite", "resource": "*", "effect": "allow" },
+    { "action": "task_report", "resource": "*", "effect": "allow" },
+    { "action": "task_reply", "resource": "*", "effect": "allow" },
+    { "action": "task_status", "resource": "*", "effect": "allow" },
+    { "action": "task_cancel", "resource": "*", "effect": "allow" },
+    { "action": "external_directory", "resource": "*", "effect": "deny" },
+    { "action": "external_directory", "resource": "/tmp/opencode/*", "effect": "allow" },
+    { "action": "marketplace_inspect", "resource": "*", "effect": "deny" },
+    { "action": "marketplace_manage", "resource": "*", "effect": "deny" },
+    // Census wildcard placeholder: covers the runtime census "*" id without
+    // creating a resource "*" blanket grant (inert under findLast).
+    { "action": "*", "resource": "__dia_census_wildcard__", "effect": "allow" }
   ],
 
   // Enforced dotenv floor (DIA-261112-exon): this root policies/tool.use layer applies AFTER agent rules and saved approvals, so it cannot be out-ranked, and it survives a silent envsitter-guard plugin-load failure (a failed load is only a WARN - no tools, no protection). Ordering is load-bearing: a policy allow lifts only a PRECEDING deny, so every allow MUST follow the denies. The two denies are deliberately narrow: "*.env*" also matched "*.envelope*" files, and "envelope" is a real domain term here (envelope-gate, reviewer-immutable-git-envelope), so it must not be caught. The example/sample/template lifts keep the template family (DIA-261126-imm4) editable in parity with .gitignore and the staged-secrets scanner. The lsp-versions lift carries a leading "*" so a worktree-relative path (.worktrees/<branch>/scripts/lsp-versions.env) is lifted too.
@@ -326,7 +346,15 @@
         { "action": "question", "resource": "*", "effect": "allow" },
         { "action": "todowrite", "resource": "*", "effect": "allow" },
         { "action": "skill", "resource": "*", "effect": "allow" },
-        { "action": "websearch", "resource": "*", "effect": "deny" }
+        { "action": "websearch", "resource": "*", "effect": "deny" },
+        // DIA-261231-dls1: delegation-only orchestrator denies search/list/lsp
+        // and MCP surfaces; the subagent allow-list above is unchanged.
+        { "action": "codesearch", "resource": "*", "effect": "deny" },
+        { "action": "list", "resource": "*", "effect": "deny" },
+        { "action": "lsp", "resource": "*", "effect": "deny" },
+        { "action": "context7_*", "resource": "*", "effect": "deny" },
+        { "action": "gh_grep_*", "resource": "*", "effect": "deny" },
+        { "action": "interview_submit_state", "resource": "*", "effect": "deny" }
       ]
     },
     "architector": {
@@ -334,7 +362,17 @@
       "permissions": [
         { "action": "edit", "resource": "*", "effect": "deny" },
         { "action": "shell", "resource": "*", "effect": "deny" },
-        { "action": "subagent", "resource": "*", "effect": "deny" }
+        { "action": "subagent", "resource": "*", "effect": "deny" },
+        // DIA-261231-dls1: architecture lane reads the codebase (glob/grep/
+        // codesearch/list) and owns interview state; lsp and MCP stay denied.
+        { "action": "glob", "resource": "*", "effect": "allow" },
+        { "action": "grep", "resource": "*", "effect": "allow" },
+        { "action": "codesearch", "resource": "*", "effect": "allow" },
+        { "action": "list", "resource": "*", "effect": "allow" },
+        { "action": "interview_submit_state", "resource": "*", "effect": "allow" },
+        { "action": "lsp", "resource": "*", "effect": "deny" },
+        { "action": "context7_*", "resource": "*", "effect": "deny" },
+        { "action": "gh_grep_*", "resource": "*", "effect": "deny" }
       ]
     },
     // analyst - merged analyzer + conspecter knowledge specialist (Wave A,
@@ -361,7 +399,17 @@
         { "action": "ast_grep_search", "resource": "*", "effect": "deny" },
         { "action": "context7_*", "resource": "*", "effect": "deny" },
         { "action": "gh_grep_*", "resource": "*", "effect": "deny" },
-        { "action": "envsitter_*", "resource": "*", "effect": "deny" }
+        { "action": "envsitter_*", "resource": "*", "effect": "deny" },
+        // DIA-261231-dls1: analyst works inside knowledge/ only; grep, list,
+        // search, lsp and interview state are denied, glob is scoped to
+        // knowledge/* (deny catch-all then trailing allow, findLast).
+        { "action": "codesearch", "resource": "*", "effect": "deny" },
+        { "action": "grep", "resource": "*", "effect": "deny" },
+        { "action": "list", "resource": "*", "effect": "deny" },
+        { "action": "lsp", "resource": "*", "effect": "deny" },
+        { "action": "interview_submit_state", "resource": "*", "effect": "deny" },
+        { "action": "glob", "resource": "*", "effect": "deny" },
+        { "action": "glob", "resource": "knowledge/*", "effect": "allow" }
       ]
     },
     // reviewer - merged code reviewer + section 2.5 config auditor (Wave B,
@@ -389,7 +437,18 @@
         { "action": "read", "resource": "*", "effect": "allow" },
         { "action": "glob", "resource": "*", "effect": "allow" },
         { "action": "grep", "resource": "*", "effect": "allow" },
-        { "action": "ast_grep_search", "resource": "*", "effect": "allow" }
+        { "action": "ast_grep_search", "resource": "*", "effect": "allow" },
+        // DIA-261231-dls1: reviewer allow surface stays pinned to the four
+        // read-only tools above; codesearch/list/lsp/interview state and all
+        // task_* channel tools are denied (final response stays the channel).
+        { "action": "codesearch", "resource": "*", "effect": "deny" },
+        { "action": "list", "resource": "*", "effect": "deny" },
+        { "action": "lsp", "resource": "*", "effect": "deny" },
+        { "action": "interview_submit_state", "resource": "*", "effect": "deny" },
+        { "action": "task_report", "resource": "*", "effect": "deny" },
+        { "action": "task_reply", "resource": "*", "effect": "deny" },
+        { "action": "task_status", "resource": "*", "effect": "deny" },
+        { "action": "task_cancel", "resource": "*", "effect": "deny" }
       ]
     },
     // coder deliberately has minimal permission restrictions (unlike architector/analyst/
@@ -522,11 +581,21 @@
         // be walked out of. findLast puts this deny after them, so a
         // traversal shape (rm .scratch/../tracked) is denied while a
         // plain rm .scratch/foo still matches only the allow.
-        { "action": "shell", "resource": "rm */..*", "effect": "deny" }
+        { "action": "shell", "resource": "rm */..*", "effect": "deny" },
         // DIA-260928-rzty (applied via DIA-261022-5n2v): the two-or-more-
         // argument ask guards that used to live here were FALSIFIED - they
         // never took effect, so they only looked protective. Removed; the
         // single-target .scratch allows above remain (they work).
+        // DIA-261231-dls1: implementer lane keeps codebase search and lsp;
+        // MCP and interview state stay denied.
+        { "action": "glob", "resource": "*", "effect": "allow" },
+        { "action": "grep", "resource": "*", "effect": "allow" },
+        { "action": "codesearch", "resource": "*", "effect": "allow" },
+        { "action": "list", "resource": "*", "effect": "allow" },
+        { "action": "lsp", "resource": "*", "effect": "allow" },
+        { "action": "context7_*", "resource": "*", "effect": "deny" },
+        { "action": "gh_grep_*", "resource": "*", "effect": "deny" },
+        { "action": "interview_submit_state", "resource": "*", "effect": "deny" }
       ]
     },
     "code-navigator": {
@@ -535,7 +604,17 @@
       "permissions": [
         { "action": "edit", "resource": "*", "effect": "deny" },
         { "action": "shell", "resource": "*", "effect": "deny" },
-        { "action": "subagent", "resource": "*", "effect": "deny" }
+        { "action": "subagent", "resource": "*", "effect": "deny" },
+        // DIA-261231-dls1: code-navigator reads code via glob/grep/codesearch/
+        // list/lsp; MCP and interview state stay denied.
+        { "action": "glob", "resource": "*", "effect": "allow" },
+        { "action": "grep", "resource": "*", "effect": "allow" },
+        { "action": "codesearch", "resource": "*", "effect": "allow" },
+        { "action": "list", "resource": "*", "effect": "allow" },
+        { "action": "lsp", "resource": "*", "effect": "allow" },
+        { "action": "context7_*", "resource": "*", "effect": "deny" },
+        { "action": "gh_grep_*", "resource": "*", "effect": "deny" },
+        { "action": "interview_submit_state", "resource": "*", "effect": "deny" }
       ]
     },
     // researcher — external research + Phase A source capture (DIA-135 D5/D6).
@@ -565,7 +644,17 @@
         { "action": "edit", "resource": ".opencode/oh-my-opencode-slim/knowledge/*", "effect": "allow" },
         { "action": "shell", "resource": "*", "effect": "deny" },
         { "action": "subagent", "resource": "*", "effect": "deny" },
-        { "action": "webfetch", "resource": "*", "effect": "deny" }
+        { "action": "webfetch", "resource": "*", "effect": "deny" },
+        // DIA-261231-dls1: researcher owns the MCP network seats; codesearch,
+        // lsp and interview state stay denied.
+        { "action": "glob", "resource": "*", "effect": "allow" },
+        { "action": "grep", "resource": "*", "effect": "allow" },
+        { "action": "list", "resource": "*", "effect": "allow" },
+        { "action": "context7_*", "resource": "*", "effect": "allow" },
+        { "action": "gh_grep_*", "resource": "*", "effect": "allow" },
+        { "action": "codesearch", "resource": "*", "effect": "deny" },
+        { "action": "lsp", "resource": "*", "effect": "deny" },
+        { "action": "interview_submit_state", "resource": "*", "effect": "deny" }
       ]
     },
     "observer": {
@@ -574,7 +663,17 @@
       "permissions": [
         { "action": "edit", "resource": "*", "effect": "deny" },
         { "action": "shell", "resource": "*", "effect": "deny" },
-        { "action": "subagent", "resource": "*", "effect": "deny" }
+        { "action": "subagent", "resource": "*", "effect": "deny" },
+        // DIA-261231-dls1: observer keeps glob/list for media inspection;
+        // grep, search, lsp, MCP and interview state stay denied.
+        { "action": "glob", "resource": "*", "effect": "allow" },
+        { "action": "list", "resource": "*", "effect": "allow" },
+        { "action": "grep", "resource": "*", "effect": "deny" },
+        { "action": "codesearch", "resource": "*", "effect": "deny" },
+        { "action": "lsp", "resource": "*", "effect": "deny" },
+        { "action": "context7_*", "resource": "*", "effect": "deny" },
+        { "action": "gh_grep_*", "resource": "*", "effect": "deny" },
+        { "action": "interview_submit_state", "resource": "*", "effect": "deny" }
       ]
     },
     // DIA-199 (2026-08-16): trailing * glob required - OpenCode edit-permission
@@ -606,7 +705,17 @@
         { "action": "shell", "resource": "git show *", "effect": "allow" },
         { "action": "shell", "resource": "git status *", "effect": "allow" },
         { "action": "shell", "resource": "bash scripts/validate-memory-shelf.sh *", "effect": "allow" },
-        { "action": "subagent", "resource": "*", "effect": "deny" }
+        { "action": "subagent", "resource": "*", "effect": "deny" },
+        // DIA-261231-dls1: memory-manager keeps glob/grep/list for knowledge
+        // lookups; search, lsp, MCP and interview state stay denied.
+        { "action": "glob", "resource": "*", "effect": "allow" },
+        { "action": "grep", "resource": "*", "effect": "allow" },
+        { "action": "list", "resource": "*", "effect": "allow" },
+        { "action": "codesearch", "resource": "*", "effect": "deny" },
+        { "action": "lsp", "resource": "*", "effect": "deny" },
+        { "action": "context7_*", "resource": "*", "effect": "deny" },
+        { "action": "gh_grep_*", "resource": "*", "effect": "deny" },
+        { "action": "interview_submit_state", "resource": "*", "effect": "deny" }
       ]
     },
     // openspec-plan — spec authoring (Socratic interview over OpenSpec CLI).
@@ -622,7 +731,17 @@
         { "action": "edit", "resource": "openspec/*", "effect": "allow" },
         { "action": "shell", "resource": "*", "effect": "deny" },
         { "action": "shell", "resource": "openspec *", "effect": "allow" },
-        { "action": "subagent", "resource": "*", "effect": "deny" }
+        { "action": "subagent", "resource": "*", "effect": "deny" },
+        // DIA-261231-dls1: openspec-plan owns interview state and reads via
+        // glob/grep/list; search, lsp and MCP stay denied.
+        { "action": "glob", "resource": "*", "effect": "allow" },
+        { "action": "grep", "resource": "*", "effect": "allow" },
+        { "action": "list", "resource": "*", "effect": "allow" },
+        { "action": "interview_submit_state", "resource": "*", "effect": "allow" },
+        { "action": "codesearch", "resource": "*", "effect": "deny" },
+        { "action": "lsp", "resource": "*", "effect": "deny" },
+        { "action": "context7_*", "resource": "*", "effect": "deny" },
+        { "action": "gh_grep_*", "resource": "*", "effect": "deny" }
       ]
     },
     "ai-specialist": {
@@ -632,7 +751,18 @@
       "permissions": [
         { "action": "edit", "resource": "*", "effect": "deny" },
         { "action": "shell", "resource": "*", "effect": "deny" },
-        { "action": "subagent", "resource": "*", "effect": "deny" }
+        { "action": "subagent", "resource": "*", "effect": "deny" },
+        // DIA-261231-dls1: ai-specialist reads codebase + MCP docs via
+        // glob/grep/list/context7_*/gh_grep_*; codesearch, lsp and interview
+        // state stay denied.
+        { "action": "glob", "resource": "*", "effect": "allow" },
+        { "action": "grep", "resource": "*", "effect": "allow" },
+        { "action": "list", "resource": "*", "effect": "allow" },
+        { "action": "context7_*", "resource": "*", "effect": "allow" },
+        { "action": "gh_grep_*", "resource": "*", "effect": "allow" },
+        { "action": "codesearch", "resource": "*", "effect": "deny" },
+        { "action": "lsp", "resource": "*", "effect": "deny" },
+        { "action": "interview_submit_state", "resource": "*", "effect": "deny" }
       ]
     }
     // Section 2.5 config/plugin audit authority lives on reviewer under

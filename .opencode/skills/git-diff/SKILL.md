@@ -5,7 +5,9 @@ compatibility: opencode
 metadata:
   audience: developers
   workflow: context-awareness
+license: AGPL-3.0
 ---
+Use when injecting current Git status and uncommitted/staged diff context into the conversation via the #diff or #git tags.
 
 ## What I Do
 

@@ -1,7 +1,9 @@
 ---
 name: research-pipeline
 description: "Use when orchestrator dispatches standalone research that should produce persistent knowledge artifacts - defines the full researcher -> analyst (ROLE: conspect) -> memory shelf pipeline. Do not use for quick lookups that don't need persistence."
+license: AGPL-3.0
 ---
+Use when orchestrator dispatches standalone research that should produce persistent knowledge artifacts.
 
 # Research-to-Persistence Pipeline
 

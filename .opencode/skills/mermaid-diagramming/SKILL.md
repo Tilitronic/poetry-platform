@@ -5,7 +5,9 @@ compatibility: opencode
 metadata:
   audience: developers
   workflow: visualization-and-diagramming
+license: AGPL-3.0
 ---
+Use when creating or improving Mermaid.js architecture, flow, sequence, or analysis diagrams.
 
 # Mermaid Diagramming Best Practices
 

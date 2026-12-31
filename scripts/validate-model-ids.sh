@@ -8,8 +8,10 @@
 # Sources: every "model" key in .opencode/oh-my-opencode-slim.jsonc (preset
 # arrays - ALL elements, since fallbacks also dispatch; agents block; council
 # seats) and in .opencode/opencode.jsonc (agent block) -> HARD validation.
-# knowledge/model-registry.yaml model_id entries are documentation -> WARN
-# only (never read at dispatch; bare-prefix IDs there are known doc drift).
+# knowledge/model-registry.yaml model_id entries are documentation only (never
+# read at dispatch; bare-prefix IDs there are known doc drift). Historical
+# catalog-absent entries may opt in with `documentation_only: true` and pass
+# silently; an unmarked absent entry still WARNs (exit 0), never fails.
 #
 # Severity: ID missing while its provider IS listed -> dead ID, exit 1 (with
 # nearest prefix match). Provider absent from the catalog entirely -> exit 1
@@ -197,15 +199,40 @@ while IFS=$'\t' read -r file line id; do
   failed=$((failed + 1))
 done <<< "$extracted"
 
-# Registry model_id entries: documentation only - WARN, never fail.
+# Registry model_id entries: documentation only - WARN, never fail. Entries
+# explicitly marked `documentation_only: true` are historical records and pass
+# silently even when absent from the live catalog (DIA-261231-dls1).
 if [ -f "$REGISTRY" ]; then
-  while IFS=: read -r line rest; do
-    id="$(sed -n 's/.*model_id:[[:space:]]*"\([^"]*\)".*/\1/p' <<<"$rest")"
+  while IFS=$'\t' read -r line id doc_only; do
     [ -n "$id" ] || continue
     if grep -qxF -- "$id" <<<"$catalog"; then passed=$((passed + 1)); continue; fi
+    if [ "$doc_only" = "1" ]; then passed=$((passed + 1)); continue; fi
     echo "warn: $REGISTRY:$line: registry model_id '$id' not in opencode models (documentation-only)" >&2
     warned=$((warned + 1))
-  done < <(grep -n 'model_id:' "$REGISTRY" || true)
+  done < <(awk '
+    function flush() {
+      if (cur_id != "") {
+        print cur_line "\t" cur_id "\t" cur_doc
+        cur_id = ""; cur_doc = 0
+      }
+    }
+    /^[[:space:]]*-[[:space:]]+model_id:[[:space:]]*"/ {
+      flush()
+      line = $0
+      sub(/^[[:space:]]*-[[:space:]]*model_id:[[:space:]]*"/, "", line)
+      if (match(line, /"/)) line = substr(line, 1, RSTART - 1)
+      cur_line = NR
+      cur_id = line
+      cur_doc = 0
+      next
+    }
+    /^[[:space:]]*-[[:space:]]/ { flush(); next }
+    /^[^[:space:]#]/ { flush(); next }
+    /^[[:space:]]*documentation_only:[[:space:]]*true([[:space:]]|$)/ {
+      if (cur_id != "") cur_doc = 1
+    }
+    END { flush() }
+  ' "$REGISTRY")
 fi
 
 echo "$passed passed, $failed failed, $warned warnings"

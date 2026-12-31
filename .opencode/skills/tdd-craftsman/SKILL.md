@@ -5,7 +5,9 @@ compatibility: opencode
 metadata:
   audience: developers
   workflow: testing
+license: AGPL-3.0
 ---
+Use when implementing features or fixing bugs with the RED-GREEN TDD cycle in vertical slices, or when writing tests.
 
 ## What I Do
 
@@ -160,7 +162,10 @@ substitute mocks for code whose entire job is talking to that
 dependency — that tests nothing. Mark these clearly so they can be run
 separately from fast unit suites:
 - TS/Vitest: `*.integration.test.ts`
-- Python/pytest: `@pytest.mark.integration`
+- Python/pytest:
+  ```
+  @pytest.mark.integration
+  ```
 - Rust: `tests/` directory (separate from `#[cfg(test)]` unit tests)
 - C/C++: separate CTest label or GoogleTest filter (`--gtest_filter=*Integration*`)
 

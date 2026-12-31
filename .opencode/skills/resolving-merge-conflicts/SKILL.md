@@ -6,7 +6,9 @@ metadata:
   audience: developers
   workflow: git-merge
   forkedFrom: mattpocock/skills
+license: MIT
 ---
+Use when you need to resolve an in-progress git merge or rebase conflict.
 
 <!-- Forked from mattpocock/skills (MIT License, https://github.com/mattpocock/skills). Original Copyright (c) Matt Pocock. -->
 <!-- Adapted for poetry-platform: the automated-checks step now runs OUR gates (make lint, make typecheck, turbo run test / pnpm test, make test-shell); Turborepo per-package gate awareness added. -->

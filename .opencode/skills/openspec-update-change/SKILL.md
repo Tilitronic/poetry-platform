@@ -9,6 +9,7 @@ metadata:
   version: "1.0"
   generatedBy: "1.6.0"
 ---
+Use when the user wants to revise an OpenSpec change's planning artifacts or reconcile them after an edit.
 
 Revise a change's existing planning artifacts and keep them coherent. Never edit code.
 

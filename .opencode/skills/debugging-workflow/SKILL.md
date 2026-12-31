@@ -5,7 +5,9 @@ compatibility: opencode
 metadata:
   audience: developers
   workflow: debugging-and-root-cause-analysis
+license: AGPL-3.0
 ---
+Use when a bug report, failing test, regression, or production incident needs systematic investigation across the full debug cycle.
 
 # Debugging Workflow
 

@@ -6,7 +6,9 @@ metadata:
   audience: reviewers
   workflow: code-review
   forkedFrom: mattpocock/skills
+license: MIT
 ---
+Use when reviewing code against the Fowler code-smell baseline on the Standards axis of a two-axis review.
 
 <!-- Forked from mattpocock/skills (MIT License, https://github.com/mattpocock/skills). Original Copyright (c) Matt Pocock. -->
 
