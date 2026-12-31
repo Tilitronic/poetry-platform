@@ -6,7 +6,7 @@ id: DIA-261231-1x6m
 title: "Step 4.1 harness plugins and review bundle: review-context bundler, manifest-driven plugins, memory-manager closure sequencing"
 area: scripts
 severity: Medium
-status: OPEN
+status: CLOSED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: ""
 gate_state: "waived" # grilled | waived | bypassed | partial | skipped
@@ -30,7 +30,13 @@ attempts: 0
 lease_expires_at: "" # ISO-8601; set on DISPATCHED, cleared on COMPLETE
 files_touched: []
 artifacts: []
-evidence: []
+evidence:
+
+- commit c533962cd1feb733154adef2616681f5de90dedc
+- commit 7109458944d08f30b8ac4e1f21fded16f0ce309d
+- .opencode/learnings/external-patterns/2026-12-31-dia261231-1x6m-harness-plugins-and-review-bundle-gate.md
+- .opencode/CHANGELOG.yaml#DIA-261231-1x6m
+- make test-config exit 0 (21 passed); make test-shell exit 0 (926 tests/62 files); bun test 288 pass; make verify-fast exit 0
 
 ---
 
@@ -85,7 +91,7 @@ Deferred / Notes (cycle-1 review dispositions, no code change this cycle):
 Cycle-1 evidence (commit c533962cd1feb733154adef2616681f5de90dedc):
 
 - [x] bats review-bundle.bats + check-harness-portability.bats -> exit 0, 14/14 passed
-- [x] cd .opencode/plugins/**tests** && bun test -> exit 0, 283 pass / 0 fail
+- [x] `cd .opencode/plugins/__tests__ && bun test` -> exit 0, 283 pass / 0 fail
 - [x] npx --no-install tsc --noEmit -p .opencode/plugins/tsconfig.json -> exit 0
 - [x] make verify-fast -> exit 0 (Prettier clean, turbo typecheck 6/6)
 - [x] make test-config -> exit 0 (21 passed, 0 failed)
@@ -94,13 +100,21 @@ Cycle-1 evidence (commit c533962cd1feb733154adef2616681f5de90dedc):
 
 Cycle-2 evidence (accepted review/audit fixes):
 
-- [x] bats scripts/**tests**/review-bundle.bats scripts/**tests**/check-harness-portability.bats -> exit 0, 18/18 passed
-- [x] cd .opencode/plugins/**tests** && bun test -> exit 0, 288 pass / 0 fail (19 files)
+- [x] bats `scripts/__tests__/review-bundle.bats` `scripts/__tests__/check-harness-portability.bats` -> exit 0, 18/18 passed
+- [x] `cd .opencode/plugins/__tests__ && bun test` -> exit 0, 288 pass / 0 fail (19 files)
 - [x] npx --no-install tsc --noEmit -p .opencode/plugins/tsconfig.json -> exit 0
 - [x] make verify-fast -> exit 0 (Prettier clean, turbo typecheck 6/6)
 - [x] make test-config -> exit 0 (21 passed, 0 failed; includes validate-plugin-structure.sh)
 - [x] make test-shell -> exit 0 (926 tests passed, 62 files)
 - [x] Dogfood bundle refreshed at BASE_MAIN e492e8a7b4f161311eef2783f2aba3d5c9788053 -> exit 0; git status clean
+
+Final closure evidence (cycle 3):
+
+- [x] Re-review cycle 1/2: all 9 review/audit findings verified-closed.
+- [x] Final implementation commit: 7109458944d08f30b8ac4e1f21fded16f0ce309d; gate/implementation baseline c533962cd1feb733154adef2616681f5de90dedc.
+- [x] Memory persistence included in closure commit: `.opencode/memory/repo.md`, `.opencode/memory/adr.md`, `.opencode/memory/lessons.md`, `.opencode/memory-shelf.yaml`; `scripts/validate-memory-shelf.sh` -> exit 0 (1 passed, 0 failed).
+- [x] Changelog entry registered via `scripts/changelog-add` and rendered to `.opencode/CHANGELOG.md`; validate-changelog exit 0.
+- [x] `scripts/tickets rollup --check` -> exit 0; final gates re-run after closure commit (see closure report).
 
 ## Fix
 

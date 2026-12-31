@@ -620,3 +620,37 @@ Note: These are navigational facts to help future humans find the infra/test art
   cap, never by the plan price; pricing sync parsing must scope to model rows
   (pricing-banner/plan rows must not leak in). Bundled caps/ranges live in
   scripts/harness-telemetry.mjs + its bats contract.
+
+- Plugin manifest decoupling (DIA-261231-1x6m, 2026-12-31): OpenCode
+  auto-discovers TOP-LEVEL .ts files under .opencode/plugins/ as plugins, so
+  shared plugin helpers MUST live under .opencode/plugins/lib/. Never import
+  scripts/harness-config.mjs from plugin code: it runs main(process.argv) and
+  process.exit at module top level. Plugins call
+  .opencode/plugins/lib/harness.ts loadHarnessConfig(baseDir) instead:
+  statSync mtimeMs cache keyed by resolved manifest path, HARNESS_MANIFEST
+  override resolved against baseDir, cloned fallback defaults, per-key
+  tolerant merge with deduped stderr warnings, no child_process, erasable TS
+  syntax (node:fs/node:path only).
+
+- Portability gate fallback-defaults convention (DIA-261231-1x6m, 2026-12-31):
+  scripts/check-harness-portability.sh scans scripts/, .husky/,
+  .github/workflows/, Makefile AND .opencode/plugins/**/*.ts (excludes plugin
+  tests, .scratch, non-.ts). Exactly three sanctioned marked-region
+  fallback-defaults modules exist: scripts/harness-config.mjs,
+  scripts/review-bundle.mjs, .opencode/plugins/lib/harness.ts
+  (HARNESS-FALLBACK-DEFAULTS-BEGIN/END).
+
+- Review bundle contract (DIA-261231-1x6m, 2026-12-31):
+  scripts/review-bundle.mjs generates .opencode/.tmp/review-bundle.md
+  (gitignored) as SUPPLEMENTAL context subordinate to the hook-injected
+  IMMUTABLE_GIT_ENVELOPE (the sole git truth). --ticket is confined to the
+  manifest tickets.dir. Makefile target: review-bundle BASE=<sha>
+  [TICKET=<id|path>]. The orchestrator passes BUNDLE_PATH; the reviewer reads
+  the bundle first, then targeted read/grep for cross-file invariants and
+  truncated hunks.
+
+- DIA-261231-1x6m process record (2026-12-31): section 2.5 gate record at
+  .opencode/learnings/external-patterns/2026-12-31-dia261231-1x6m-harness-plugins-and-review-bundle-gate.md;
+  review cycle 1 re-review verified 9/9 closed; commits f0cec02
+  (ticket/gate), c533962 (implementation), 7109458 (cycle-1 fixes), base
+  main e492e8a.

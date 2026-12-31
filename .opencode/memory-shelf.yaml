@@ -1187,6 +1187,18 @@ shelf:
     created: 2026-12-18
     task_ref: DIA-261217-j2xj
     status: accepted
+  - name: Plugin manifest decoupling - plugin-local harness helper, never import scripts CLI (DIA-261231-1x6m)
+    description: 'Accepted 2026-12-31. OpenCode auto-discovers top-level .ts files in .opencode/plugins/ as plugins, and scripts/harness-config.mjs runs main+process.exit at module top level, so shared plugin helpers live in .opencode/plugins/lib/ and plugins call lib/harness.ts loadHarnessConfig(baseDir) instead of importing the scripts CLI. Portability gate extends to the plugin .ts tree (excluding tests, .scratch, non-.ts); exactly three sanctioned HARNESS-FALLBACK-DEFAULTS marked-region modules.'
+    path: ".opencode/memory/adr.md"
+    created: 2026-12-31
+    task_ref: DIA-261231-1x6m
+    status: accepted
+  - name: Review bundle is supplemental context subordinate to IMMUTABLE_GIT_ENVELOPE (DIA-261231-1x6m)
+    description: 'Accepted 2026-12-31. scripts/review-bundle.mjs writes .opencode/.tmp/review-bundle.md (gitignored) as supplemental context only, strictly subordinate to the hook-injected IMMUTABLE_GIT_ENVELOPE (sole git truth). --ticket confined to manifest tickets.dir; Makefile review-bundle BASE=<sha> [TICKET=<id|path>]; orchestrator passes BUNDLE_PATH; reviewer reads bundle first then targeted read/grep for cross-file invariants or truncated hunks.'
+    path: ".opencode/memory/adr.md"
+    created: 2026-12-31
+    task_ref: DIA-261231-1x6m
+    status: accepted
   specs:
   - name: workspace-preset-selection
     description: 'Superseded-archived 2026-09-18: durable workspace-keyed preset selection replaced by single-path contract (DIA-260918-vsq8). Prior DIA-260916-gv9i stale 0/6 tasks will-not-do; stale gv9i SHALLs contradicted single-path. Archived to openspec/changes/archive/2026-09-18-workspace-preset-selection/; source of truth docs/dev-infra/preset-single-path.md; archive holds proposal/design/tasks/specs plus ARCHIVE-NOTE.md.'

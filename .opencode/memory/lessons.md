@@ -3891,3 +3891,9 @@ Review findings, each now backed by a test in `scripts/__tests__/scan-staged-sec
 - Hermeticity rule: the harness telemetry CLI test suite (scripts/__tests__/harness-telemetry.bats) must isolate HOME/XDG (HOME, XDG_CACHE_HOME, XDG_DATA_HOME into the test tmpdir), unset credential/env vars (OPENCODE_API_KEY, HARNESS_TELEMETRY_CAPS, HARNESS_TELEMETRY_FETCH_SHIM) and force the offline fetch shim via HARNESS_TELEMETRY_FETCH_SHIM, so no real OpenCode data or network touches a test run.
 - `--sync` failure split: fetch/parse failures fall back (keep previous cache) and report; cache WRITE failures must surface the real error and exit nonzero. Do not collapse both into one "sync failed" path.
 - Why irrecoverable: the hermetic env-var set and the two-failure-class contract are test-design decisions verified this campaign, not self-evident from the script alone (the bats header documents the implementation contract). Cross-reference: scripts/__tests__/harness-telemetry.bats, scripts/harness-telemetry.mjs, repo.md harness telemetry entries.
+
+## L20261231-1x6m-001 - closure sequencing: dispatch memory-manager BEFORE the final closure/changelog commit (DIA-261231-1x6m, 2026-12-31)
+
+- Process rule (Part C): at ticket closure, when memory-manager persistence is needed, dispatch memory-manager BEFORE the coder final closure/changelog commit, so the coder stages and commits durable memory updates together with ticket closure and the working tree ends clean. If memory-manager runs after the closure commit, memory edits are left uncommitted or require an extra commit.
+- Why irrecoverable: the ordering is a workflow decision recorded in the Part C design, not enforced by any gate; git history alone shows only the combined commit, not the dispatch ordering.
+- Cross-reference: DIA-261231-1x6m, AGENTS.md section 2.3 (persist step), .opencode/agents/memory-manager.md.

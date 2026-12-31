@@ -6228,3 +6228,41 @@
     into make test-config.
   verification: manual
   area: scripts
+- date: '2026-12-31'
+  ticket: DIA-261231-1x6m
+  scope: harness-plugins
+  files:
+  - .gitignore
+  - Makefile
+  - scripts/review-bundle.mjs
+  - scripts/check-harness-portability.sh
+  - scripts/validate-plugin-structure.sh
+  - scripts/__tests__/review-bundle.bats
+  - scripts/__tests__/check-harness-portability.bats
+  - scripts/__tests__/validate-plugin-structure.bats
+  - .opencode/plugins/lib/harness.ts
+  - .opencode/plugins/lib/ticket-gate.ts
+  - .opencode/plugins/lib/routing-gate.ts
+  - .opencode/plugins/lib/bash-write-gate.ts
+  - .opencode/plugins/lib/formatter.ts
+  - .opencode/plugins/delegation-observer.ts
+  - .opencode/plugins/__tests__/harness-manifest.test.mjs
+  - .opencode/plugins/__tests__/routing-gate.governing-id.test.mjs
+  - .opencode/oh-my-opencode-slim/orchestrator.md
+  - .opencode/oh-my-opencode-slim/coder.md
+  - .opencode/oh-my-opencode-slim/reviewer.md
+  - .opencode/memory/repo.md
+  - .opencode/memory/adr.md
+  - .opencode/memory/lessons.md
+  - .opencode/memory-shelf.yaml
+  - docs/dev-infra-audit/tickets/DIA-261231-1x6m-step-4-1-harness-plugins-and-review-bundle-review-context-bundler-manifest-driven-plugins-memory-manager-closure-sequencing.md
+  summary: 'Step 4.1: add review-context bundler (scripts/review-bundle.mjs, make
+    review-bundle, prompt wiring), manifest-driven plugin config via .opencode/plugins/lib/harness.ts,
+    plugin-tree portability gate, and memory-manager closure sequencing; cycle-1 review/audit
+    fixes.'
+  verification: scripts/__tests__/review-bundle.bats + check-harness-portability.bats
+    18/18 ok; scripts/__tests__/validate-plugin-structure.bats 11/11 ok; bun test
+    288 pass; tsc exit 0; make verify-fast exit 0; make test-config exit 0 (21 passed);
+    make test-shell exit 0 (926 tests/62 files); review cycle 1/2 all 9 findings verified-closed;
+    commits c533962 + 7109458; git status clean.
+  area: scripts

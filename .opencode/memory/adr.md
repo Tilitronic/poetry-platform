@@ -2840,3 +2840,105 @@ runtime reasoning.
 
 - Created: 2026-12-18
 - Related: DIA-261217-j2xj, DIA-261217-2fgk, .opencode/session/DIA-261217-j2xj-merge-evidence.txt, docs/dev-infra-audit/tickets/DIA-261217-j2xj-container-and-toolchain-upgrade-phase-1.md
+
+## ADR: Plugin manifest decoupling - plugin-local harness helper, never import scripts CLI (DIA-261231-1x6m)
+
+### Status
+
+Accepted - 2026-12-31
+
+### Context
+
+The harness manifest reader scripts/harness-config.mjs runs
+main(process.argv) and calls process.exit at module top level. OpenCode
+auto-discovers TOP-LEVEL .ts files under .opencode/plugins/ as plugins, so a
+top-level helper would be loaded as a plugin (or fail), and importing the
+scripts CLI from a plugin would execute the CLI and exit the host process.
+The section 2.5 gate imposed the decoupling condition before any coder
+dispatch naming config-work paths.
+
+### Decision
+
+1. Shared plugin helpers live under .opencode/plugins/lib/ (top level is
+   plugin auto-discovery; lib/ is not).
+2. Plugins never import scripts/harness-config.mjs; they use
+   .opencode/plugins/lib/harness.ts loadHarnessConfig(baseDir): mtimeMs
+   statSync cache keyed by resolved manifest path, HARNESS_MANIFEST override
+   resolved against baseDir, cloned fallback defaults, per-key tolerant
+   merge with deduped stderr warnings, no child_process, erasable-syntax TS.
+3. The portability gate extends to the plugin .ts tree atomically with the
+   decoupling, under the existing HARNESS-FALLBACK-DEFAULTS marked-region
+   convention.
+
+### Rationale (irrecoverable context)
+
+- The embedded literal defaults must exist for isolated copies / bootstrap,
+  but the portability gate forbids repo literals everywhere else; the
+  marked-region convention is the single sanctioned exception, now covering
+  exactly three modules (scripts/harness-config.mjs and
+  scripts/review-bundle.mjs plus .opencode/plugins/lib/harness.ts).
+- The plugin path must stay tolerant (missing/bad manifest yields cloned
+  defaults) and hot-path cheap (stat mtime cache), because plugins run in the
+  host process and must never throw at call sites.
+
+### Consequences
+
+- Do not add another top-level .ts file to .opencode/plugins/ unless it is a
+  real plugin; put helpers in lib/.
+- Do not import scripts/harness-config.mjs from plugins; keep the marked
+  fallback region as the only place repo literals are allowed.
+
+### Metadata
+
+- Created: 2026-12-31
+- Related: DIA-261231-1x6m, .opencode/plugins/lib/harness.ts,
+  scripts/harness-config.mjs, scripts/check-harness-portability.sh,
+  .opencode/learnings/external-patterns/2026-12-31-dia261231-1x6m-harness-plugins-and-review-bundle-gate.md
+
+## ADR: Review bundle is supplemental context subordinate to IMMUTABLE_GIT_ENVELOPE (DIA-261231-1x6m)
+
+### Status
+
+Accepted - 2026-12-31
+
+### Context
+
+Reviewers needed a deterministic cross-file review context (active ticket
+body, git log, diff --stat, changed-file TOC, unified diff -U12) without
+weakening the hook-injected IMMUTABLE_GIT_ENVELOPE, which is the sole source
+of git truth. A bundle that claimed to be git truth would create a second
+authority and a git-diff security surface (tracked committed content only).
+
+### Decision
+
+scripts/review-bundle.mjs writes .opencode/.tmp/review-bundle.md (gitignored)
+as SUPPLEMENTAL context only, strictly subordinate to the
+IMMUTABLE_GIT_ENVELOPE. --ticket is confined to the manifest tickets.dir.
+The Makefile exposes review-bundle BASE=<sha> [TICKET=<id|path>]; the
+orchestrator passes BUNDLE_PATH and the reviewer reads the bundle first, then
+falls back to targeted read/grep for cross-file invariants or truncated
+hunks.
+
+### Rationale (irrecoverable context)
+
+- The gate's bundle-security condition (git diff covers tracked committed
+  content only, restrict --ticket to the tickets dir, overall byte cap,
+  gitignore .opencode/.tmp/) was a design constraint from the section 2.5
+  gate record, not derivable from the script alone.
+- Reviewer containment was already read-only; the prompt-only remedy avoided
+  any config change.
+
+### Consequences
+
+- A bundle must never claim to be the git source; the envelope remains the
+  sole git truth.
+- Follow-up agents can regenerate the bundle via the Makefile target and
+  find it in .opencode/.tmp/ without committing it.
+
+### Metadata
+
+- Created: 2026-12-31
+- Related: DIA-261231-1x6m, scripts/review-bundle.mjs,
+  .opencode/oh-my-opencode-slim/orchestrator.md,
+  .opencode/oh-my-opencode-slim/reviewer.md,
+  .opencode/learnings/external-patterns/2026-12-31-dia261231-1x6m-harness-plugins-and-review-bundle-gate.md
