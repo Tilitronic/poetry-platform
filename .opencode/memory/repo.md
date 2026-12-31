@@ -654,3 +654,23 @@ Note: These are navigational facts to help future humans find the infra/test art
   review cycle 1 re-review verified 9/9 closed; commits f0cec02
   (ticket/gate), c533962 (implementation), 7109458 (cycle-1 fixes), base
   main e492e8a.
+
+- Zero-config-warnings validator semantics (DIA-261231-dls1, 2026-12-31):
+  audit-agent-tool-coverage.sh coverage is VALUE-BLIND: a tool is covered iff
+  its id appears as an action name in the global UNION, with any allow OR deny
+  effect; the blanket WARN fires only on action "*" AND resource "*", so the
+  census wildcard id "*" is covered by an inert literal placeholder resource
+  row (resource "__dia_census_wildcard__"). validate-skills.sh warns on a
+  missing global skills dir only when GLOBAL_SKILLS_ROOT is explicitly set
+  (default-missing is silent ok); the activation phrase must be the first
+  non-blank body line; fenced code blocks are excluded from @/slash scans.
+  validate-model-ids.sh registry documentation_only: true opt-in is
+  field-order-independent and nested-list-safe; unmarked absent IDs still warn,
+  while config IDs keep hard-fail behaviour. Reviewer's allow surface is
+  test-pinned (batch-d-infra.test.mjs ~1361-1366), so reviewer cannot
+  self-allow and loses task_* tools (consequence accepted);
+  interview_submit_state ownership is inference. Enforcement of
+  codesearch/list/lsp/interview_submit_state/task_* on OpenCode 2.6.x is
+  UNVERIFIED against the archived 2.3.2 action list. Full detail + residual
+  risk: .opencode/learnings/external-patterns/
+  2026-12-31-dia261231-dls1-zero-config-warnings-gate.md.

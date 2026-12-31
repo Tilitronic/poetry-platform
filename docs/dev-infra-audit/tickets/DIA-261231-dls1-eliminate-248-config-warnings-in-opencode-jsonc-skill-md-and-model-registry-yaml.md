@@ -6,7 +6,7 @@ id: DIA-261231-dls1
 title: "Eliminate 248 config warnings in opencode.jsonc, SKILL.md and model-registry.yaml"
 area: scripts
 severity: Medium
-status: OPEN
+status: CLOSED
 blocked_by: [] # DIA-NNN refs, or empty
 parent_epic: ""
 gate_state: "skipped" # grilled | waived | bypassed | partial | skipped
@@ -44,6 +44,7 @@ evidence:
 - "audit-agent-tool-coverage.sh .opencode/opencode.jsonc: 11 agents audited, 0 gaps, 0 warnings"
 - "env -u GLOBAL_SKILLS_ROOT validate-skills.sh: 23 passed, 0 failed, 0 warnings"
 - "validate-model-ids.sh: 45 passed, 0 failed, 0 warnings"
+- "re-review cycle 2/2: all findings verified-closed"
 
 ---
 
@@ -88,8 +89,20 @@ Scope boundary: only the three warning sources above. Grandfathered
 
 ## Re-verify
 
-All gates listed in Verification re-run green on 2026-12-31; full evidence is
-in the frontmatter `evidence` list and the review bundle.
+Final closure (2026-12-31):
+
+- Re-review cycle 2/2: all accepted findings verified-closed (M1, M2, F2, F3);
+  0 open findings.
+- Final verification evidence: zero-config-warnings.bats 7/7;
+  validate-model-ids.bats + validate-skills.bats +
+  audit-agent-tool-coverage.bats 97/97; make verify-fast exit 0;
+  make test-config 21 passed, 0 failed; VERBOSE=1 make test-config exit 0;
+  direct audit 11 agents / 0 gaps / 0 warnings; direct skills 23 passed /
+  0 failed / 0 warnings; direct model-ids 45 passed / 0 failed / 0 warnings;
+  scripts/tickets rollup --check exit 0.
+- OpenSpec waiver: developer-approved for config/skill/registry warning
+  hygiene with behavior-preserving least-privilege permissions; no OpenSpec
+  change required.
 
 ## Update (2026-12-31)
 
@@ -107,8 +120,9 @@ in the frontmatter `evidence` list and the review bundle.
   `ROLE: audit` cover this config/skill/registry change; accepted findings
   were applied in the same-session fix pass with a DIA-175 waiver for the F3
   parser hardening and its new Bats test.
-- Step 7 (changelog registration): pending at closure; add the
-  `.opencode/CHANGELOG.yaml` entry (and derived view) when the ticket closes.
+- Step 7 (changelog registration): completed at closure; `.opencode/CHANGELOG.yaml`
+  entry added via `scripts/changelog-add` and derived `.opencode/CHANGELOG.md`
+  rendered.
 
 ### Accepted review findings applied
 

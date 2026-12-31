@@ -65,7 +65,7 @@ network invariant; analyst network/edit contract; researcher fetch-source
 + knowledge edit; code-navigator/observer shell deny; orchestrator
 subagent allow-list (test-builtin-containment.sh N2); V2-only shapes;
 deny-baseline/doc-drift/v1-keys/policies gates.
-OUTCOME: implemented and verified on branch chore/zero-config-warnings (initial commit ff927889; zero warnings on all three live validators and all config/skills/model gates green). Accepted review fixes applied in the same-session fix pass (DIA-175 waiver): M1 analyst.md permission map sync; M2 orchestrator MCP deny declarative-only/unverified caveat; F2 bare /tmp/opencode exact-path companion allow after /tmp/opencode/*; F3 field-order-independent and nested-list-safe documentation_only parser with Bats coverage. Section 2.5 step 6 review+audit retained; step 7 changelog registration pending at closure.
+OUTCOME: implemented and verified on branch chore/zero-config-warnings (initial commit ff927889; zero warnings on all three live validators and all config/skills/model gates green). Accepted review fixes applied in the same-session fix pass (DIA-175 waiver): M1 analyst.md permission map sync; M2 orchestrator MCP deny declarative-only/unverified caveat; F2 bare /tmp/opencode exact-path companion allow after /tmp/opencode/*; F3 field-order-independent and nested-list-safe documentation_only parser with Bats coverage. Section 2.5 step 6 review+audit retained; step 7 changelog registration completed at closure via scripts/changelog-add plus derived view render.
 
 ## Chosen least-privilege matrix (ai-specialist recommendation)
 
