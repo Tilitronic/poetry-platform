@@ -16,6 +16,7 @@ import { extname, isAbsolute, relative, resolve } from "node:path"
 // while FormatterDeps.spawnSync keeps node's own signature (no caller cast).
 import type { spawnSync as nodeSpawnSync } from "node:child_process"
 import { errorMessage } from "./errors.ts"
+import { defaultHarnessConfig } from "./harness.ts"
 
 // ── D2 constants — verbatim values ──────────────────────────────────────────
 
@@ -25,10 +26,11 @@ export const FORMATTER_EXTENSIONS = new Set([
   ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".vue",
   ".css", ".scss", ".html", ".md", ".json", ".jsonc", ".yaml", ".yml",
 ])
+const DEFAULT_HARNESS_PATHS = defaultHarnessConfig()
 export const FORMATTER_IGNORE_PREFIXES = [
-  ".opencode/session/",
-  "knowledge/",
-  "docs/dev-infra-audit/tickets/",
+  `${DEFAULT_HARNESS_PATHS.paths.runtime_dir}/session/`,
+  `${DEFAULT_HARNESS_PATHS.paths.knowledge_dir}/`,
+  `${DEFAULT_HARNESS_PATHS.tickets.dir}/`,
   "openspec/changes/archive/",
 ]
 

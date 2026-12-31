@@ -82,6 +82,9 @@ secrets/*
 # === OpenCode clipboard/screenshot artifacts (transient) ===
 .opencode/images/
 
+# Review bundles (DIA-261231-1x6m; transient, regenerated per review)
+.opencode/.tmp/
+
 # DIA-135 scratch dir (coders never need /tmp)
 .scratch/
 

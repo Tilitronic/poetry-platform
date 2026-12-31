@@ -47,7 +47,7 @@ import { errorMessage } from "./lib/errors.ts"
 // and the Wy `.server` guards are gone - the V2 loader validates only the
 // default export and never invokes a helper export.
 import {
-  TICKET_ID_RE,
+  ticketIdRegex,
   scanTickets,
   isMetaTaskBypass,
   resolveGoverningTicketId,
@@ -62,19 +62,16 @@ import { evaluateEnvelopeDuplication } from "./lib/envelope-gate.ts"
 // DIA-260827-ft3z D5: pure bash write-tripwire classifier (rules live in lib;
 // this file only resolves the lane and throws). Explicit .ts extension, same
 // loading contract as the other lib imports above.
-import { classifyBashWrite } from "./lib/bash-write-gate.ts"
+import { classifyBashWrite, protectedPathLiterals } from "./lib/bash-write-gate.ts"
+// DIA-261231-1x6m: plugin-local tolerant manifest loader; derives tickets dir,
+// runtime dir and learnings paths from .harness.yaml (defaults = fallback).
+import { loadHarnessConfig } from "./lib/harness.ts"
 
-/** Relative path to the tickets directory (workspace-root-relative). */
-const TICKETS_DIR_REL = "docs/dev-infra-audit/tickets"
-/** Relative paths to the on-disk learnings corpus (DIA-261112-exon gate evidence). */
-const LEARNINGS_DIR_REL = ".opencode/learnings/external-patterns"
-const LEARNINGS_INDEX_REL = ".opencode/learnings/index.md"
-
-// DIA-261204-k6mf: canonical ledger spelling of a DIA id - uppercase prefix,
+// DIA-261204-k6mf: canonical ledger spelling of a ticket id - uppercase prefix,
 // lowercase suffix (DIA-234). resolveGoverningTicketId returns the uppercase
 // form; the materialized field and the grammar check use this form.
-const canonicalTicketId = (id: string): string =>
-  `DIA-${id.slice(4).toLowerCase()}`
+const canonicalTicketId = (prefix: string, id: string): string =>
+  `${prefix}-${id.slice(prefix.length + 1).toLowerCase()}`
 
 // DIA-261204-k6mf: lanes with NO ticket requirement at all - no governing-id
 // resolution, no ticket status lookup, no block, whatever ids the brief quotes
@@ -122,7 +119,7 @@ const TRIPWIRE_FAILCLOSED_LANE = "coder"
 //    path). prettier honors .prettierrc.json (singleQuote, printWidth 100)
 //    and .prettierignore natively.
 //  - Ignore set: paths under FORMATTER_IGNORE_PREFIXES are skipped entirely.
-//    .opencode/session/, knowledge/, docs/dev-infra-audit/tickets/ and
+//    the runtime session dir, knowledge/, the ticket ledger dir and
 //    openspec/changes/archive/ are EXPLICITLY out of scope (session artifacts,
 //    research artifacts, hand-controlled ledger, archived specs). prettier's
 //    own .prettierignore (node_modules/, dist/, .opencode/, tools/, etc.) is
@@ -295,6 +292,7 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
     // ticket, tripwire and routing gates - per-gate wrappers would miss
     // the failEnvelope closure.
     try {
+      const harnessConfig = loadHarnessConfig(ctx.location.directory)
 
       const input = {
         sessionID: event.sessionID,
@@ -599,21 +597,22 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
           // incidental/historical ids are context; competing markers are
           // ambiguous and resolve to no id, which blocks the gated lane.
           const resolution = resolveGoverningTicketId(
-            buildDispatchText(taskArgRecord)
+            buildDispatchText(taskArgRecord),
+            harnessConfig.tickets.prefix
           )
           if (resolution.id) {
             // Canonical spelling: the ledger form, not the resolver's
             // uppercase form. Canonicalization happens HERE, on a value the
             // resolver produced - never on an explicit field value below.
-            ticketId = canonicalTicketId(resolution.id)
+            ticketId = canonicalTicketId(harnessConfig.tickets.prefix, resolution.id)
             taskArgRecord.ticket_id = ticketId
           }
         }
 
         if (!ticketId) {
           throw new Error(
-            "DIA-217 GATE: task() dispatch requires an unambiguous governing DIA ticket ID in its description or prompt.\n" +
-              "Action: include 'Governing ticket: DIA-NNN' or 'campaign ticket DIA-YYMMDD-XXXX' in the task text."
+            `DIA-217 GATE: task() dispatch requires an unambiguous governing ${harnessConfig.tickets.prefix} ticket ID in its description or prompt.\n` +
+              `Action: include 'Governing ticket: ${harnessConfig.tickets.prefix}-NNN' or 'campaign ticket ${harnessConfig.tickets.prefix}-YYMMDD-XXXX' in the task text.`
           )
         }
 
@@ -623,9 +622,9 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
         // ticket_id must match the grammar itself; rewriting it first could
         // turn an arbitrary value into a valid-looking id and pass the gate on
         // a string the caller never wrote.
-        if (!TICKET_ID_RE.test(ticketId)) {
+        if (!ticketIdRegex(harnessConfig.tickets.prefix).test(ticketId)) {
           throw new Error(
-            `DIA-217 GATE: invalid ticket_id format '${ticketId}'. Expected DIA-NNN or DIA-YYMMDD-XXXX.`
+            `DIA-217 GATE: invalid ticket_id format '${ticketId}'. Expected ${harnessConfig.tickets.prefix}-NNN or ${harnessConfig.tickets.prefix}-YYMMDD-XXXX.`
           )
         }
 
@@ -633,11 +632,11 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
         // (scanTickets is the single ticket scanner), then
         // require the resolved ticket to be OPEN. FAIL CLOSED: not found, not
         // OPEN, or scan/read error all hard-block the dispatch.
-        const ticketsDir = join(ctx.location.directory, TICKETS_DIR_REL)
+        const ticketsDir = join(ctx.location.directory, harnessConfig.tickets.dir)
         const normalizedId = ticketId.toUpperCase()
         let ticketStatus: string | null = null
         try {
-          const scanned = scanTickets(ticketsDir)
+          const scanned = scanTickets(ticketsDir, undefined, harnessConfig.tickets.prefix)
           const hit = scanned.find((t) => t.id === normalizedId)
           ticketStatus = hit ? hit.status : null
         } catch {
@@ -648,7 +647,7 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
         if (ticketStatus !== "OPEN") {
           throw new Error(
             `DIA-217 GATE: ticket_id '${ticketId}' ${ticketStatus === null ? "not found in" : "is not OPEN in"} tickets directory. ` +
-              `Engineering work requires an existing OPEN DIA ticket.`
+              `Engineering work requires an existing OPEN ${harnessConfig.tickets.prefix} ticket.`
           )
         }
         }
@@ -692,7 +691,8 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
             childSessionAgent.get(input.sessionID) ?? sessionAgent.get(input.sessionID)
           const verdict = classifyBashWrite(
             command,
-            lane ?? TRIPWIRE_FAILCLOSED_LANE
+            lane ?? TRIPWIRE_FAILCLOSED_LANE,
+            ctx.location.directory
           )
           if (verdict.blocked) {
             const why =
@@ -704,7 +704,7 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
                   "Action: route the write through the project scripts/tools, or re-dispatch " +
                   "so the child session id reaches the plugin."
                 : "Accident protection for coder (DIA-260827-ft3z design D5): " +
-                  "writes resolving under .git/, .opencode/session/, or docs/dev-infra-audit/tickets/ " +
+                  `writes resolving under ${protectedPathLiterals(harnessConfig).join(", ")} ` +
                   "are denied before execution.\n" +
                   "Action: pick a destination outside the protected set."
             throw new Error(
@@ -744,8 +744,17 @@ async function setup(ctx: Plugin.Context): Promise<() => Promise<void>> {
           const gateResult = evaluateRoutingGate({
             subagentType,
             dispatchText,
-            learningsDir: join(ctx.location.directory, LEARNINGS_DIR_REL),
-            learningsIndexPath: join(ctx.location.directory, LEARNINGS_INDEX_REL),
+            learningsDir: join(
+              ctx.location.directory,
+              harnessConfig.paths.runtime_dir,
+              "learnings/external-patterns"
+            ),
+            learningsIndexPath: join(
+              ctx.location.directory,
+              harnessConfig.paths.runtime_dir,
+              "learnings/index.md"
+            ),
+            runtimeDir: harnessConfig.paths.runtime_dir,
           })
           if (gateResult.violation) {
             throw buildRoutingGateError()

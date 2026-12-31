@@ -86,6 +86,50 @@ export const TICKET_ID_FIND_RE = /\bDIA-(\d{6}-[a-z0-9]+|\d+)\b/g
 export const TICKET_ID_FILENAME_RE = /^DIA-(\d{6}-[a-z0-9]+|\d+)/
 // F4: TICKET_ID_FIND_RE carries /g — consume ONLY via String.prototype.match/matchAll
 
+// Prefix-aware grammar builders (DIA-261231-1x6m): the exported constants
+// above stay fixed to the fallback prefix for existing importers/tests; the
+// runtime gate builds its regexes from the manifest tickets.prefix instead.
+export function escapeTicketPrefix(prefix: string): string {
+  return prefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+}
+
+export function ticketIdRegex(prefix = "DIA"): RegExp {
+  return new RegExp(`^${escapeTicketPrefix(prefix)}-(\\d{6}-[a-z0-9]+|\\d+)$`)
+}
+
+export function ticketIdFilenameRegex(prefix = "DIA"): RegExp {
+  return new RegExp(`^${escapeTicketPrefix(prefix)}-(\\d{6}-[a-z0-9]+|\\d+)`)
+}
+
+type TicketPatterns = {
+  findRe: RegExp
+  governingRe: RegExp
+  fallbackRe: RegExp
+}
+
+const patternCache = new Map<string, TicketPatterns>()
+
+function ticketPatterns(prefix: string): TicketPatterns {
+  const key = prefix && prefix.length > 0 ? prefix : "DIA"
+  const cached = patternCache.get(key)
+  if (cached !== undefined) return cached
+  const esc = escapeTicketPrefix(key)
+  const findSource = `\\b${esc}-(\\d{6}-[a-z0-9]+|\\d+)\\b`
+  const patterns: TicketPatterns = {
+    findRe: new RegExp(findSource, "g"),
+    governingRe: new RegExp(
+      `\\bgoverning\\s+ticket\\s*[:=]?\\s*(${findSource})\\b`,
+      "gi"
+    ),
+    fallbackRe: new RegExp(
+      `\\b(?:(?:campaign|governing)\\s+ticket|ticket_id)\\s*[:=]?\\s*(${findSource})\\b`,
+      "gi"
+    ),
+  }
+  patternCache.set(key, patterns)
+  return patterns
+}
+
 // ---------------------------------------------------------------------------
 // 5. resolveGoverningTicketId - ONE owner of "which id governs this dispatch"
 // ---------------------------------------------------------------------------
@@ -96,14 +140,6 @@ export const TICKET_ID_FILENAME_RE = /^DIA-(\d{6}-[a-z0-9]+|\d+)/
 // names its campaign next to its governing ticket is not ambiguous.
 // Two or more DISTINCT governing ids are a real ambiguity (two competing
 // authorities): they resolve to no id and callers decide whether that blocks.
-const GOVERNING_TICKET_MARKER_RE = new RegExp(
-  `\\bgoverning\\s+ticket\\s*[:=]?\\s*(${TICKET_ID_FIND_RE.source})\\b`,
-  "gi"
-)
-const FALLBACK_TICKET_MARKER_RE = new RegExp(
-  `\\b(?:(?:campaign|governing)\\s+ticket|ticket_id)\\s*[:=]?\\s*(${TICKET_ID_FIND_RE.source})\\b`,
-  "gi"
-)
 
 export type GoverningTicketResolution = {
   /** Governing id, uppercased, or null. */
@@ -119,18 +155,20 @@ function markedIds(text: string, markerRe: RegExp): string[] {
 }
 
 export function resolveGoverningTicketId(
-  dispatchText: string
+  dispatchText: string,
+  prefix = "DIA"
 ): GoverningTicketResolution {
   const text = dispatchText ?? ""
-  const governingIds = markedIds(text, GOVERNING_TICKET_MARKER_RE)
+  const patterns = ticketPatterns(prefix)
+  const governingIds = markedIds(text, patterns.governingRe)
   if (governingIds.length === 1) return { id: governingIds[0], ambiguous: false }
   if (governingIds.length > 1) return { id: null, ambiguous: true }
 
-  const fallbackIds = markedIds(text, FALLBACK_TICKET_MARKER_RE)
+  const fallbackIds = markedIds(text, patterns.fallbackRe)
   if (fallbackIds.length === 1) return { id: fallbackIds[0], ambiguous: false }
 
   const literalIds = [
-    ...new Set((text.match(TICKET_ID_FIND_RE) ?? []).map((s) => s.toUpperCase())),
+    ...new Set((text.match(patterns.findRe) ?? []).map((s) => s.toUpperCase())),
   ]
   if (literalIds.length === 1) return { id: literalIds[0], ambiguous: false }
   return { id: null, ambiguous: false }
@@ -155,18 +193,23 @@ function resolveDeps(partial?: Partial<FsDeps>): FsDeps {
   }
 }
 
-function scanTicketsWithDeps(ticketsDir: string, deps: FsDeps): ScannedTicket[] {
+function scanTicketsWithDeps(
+  ticketsDir: string,
+  deps: FsDeps,
+  prefix = "DIA"
+): ScannedTicket[] {
   if (!deps.existsSync(ticketsDir)) {
     throw new Error(`tickets directory missing: ${ticketsDir}`)
   }
   const tickets: ScannedTicket[] = []
+  const filenameRe = ticketIdFilenameRegex(prefix)
   for (const entry of deps.readdirSync(ticketsDir) as string[]) {
     if (!entry.endsWith(".md")) continue
     if (entry === "README.md" || entry === "_TEMPLATE.md") continue
     const ticketPath = join(ticketsDir, entry)
     const st = deps.statSync(ticketPath) as unknown as { isFile: () => boolean }
     if (!st.isFile()) continue
-    const idMatch = TICKET_ID_FILENAME_RE.exec(entry)
+    const idMatch = filenameRe.exec(entry)
     if (!idMatch) continue
     const raw = deps.readFileSync(ticketPath, "utf-8") as unknown as string
     const fm = parseFrontmatterFields(raw)
@@ -186,9 +229,13 @@ function scanTicketsWithDeps(ticketsDir: string, deps: FsDeps): ScannedTicket[] 
  * Scan tickets directory. DI via optional second arg or factory.
  * Throws on missing directory / read error so caller can decide fail-closed vs fail-soft.
  */
-export function scanTickets(ticketsDir: string, depsOverride?: Partial<FsDeps>): ScannedTicket[] {
+export function scanTickets(
+  ticketsDir: string,
+  depsOverride?: Partial<FsDeps>,
+  prefix = "DIA"
+): ScannedTicket[] {
   const deps = resolveDeps(depsOverride as Partial<FsDeps>)
-  return scanTicketsWithDeps(ticketsDir, deps)
+  return scanTicketsWithDeps(ticketsDir, deps, prefix)
 }
 
 // ---------------------------------------------------------------------------
@@ -295,10 +342,10 @@ export function createTicketGate(depsIn: Partial<FsDeps>) {
     TICKET_ID_RE,
     TICKET_ID_FIND_RE,
     TICKET_ID_FILENAME_RE,
-    scanTickets: (dir: string, override?: Partial<FsDeps>) => {
+    scanTickets: (dir: string, override?: Partial<FsDeps>, prefix = "DIA") => {
       // factory-bound scan ignores override unless explicitly passed, but supports override
       const useDeps = override ? resolveDeps({ ...deps, ...override }) : deps
-      return scanTicketsWithDeps(dir, useDeps)
+      return scanTicketsWithDeps(dir, useDeps, prefix)
     },
     isMetaTaskBypass,
     resolveGoverningTicketId,

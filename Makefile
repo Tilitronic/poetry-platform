@@ -31,7 +31,7 @@
 #   make telemetry     report OpenCode session tokens, cache, tools and quota (TELEMETRY_ARGS forwards flags)
 #   make telemetry-sync  refresh the Go pricing cache from models.dev + opencode.ai console
 
-.PHONY: build up shell opencode preset presets dev stack install db-psql logs down clean check-pin-sync check-omo-version-sync check-compose-config check-tools check-host-jq check-host-lsp gen-jsconfig test-shell test-python test-infra test-config test-typecheck test-interview test-skills eval-lite audit-python context7-docs test-harness worktree-gc verify-fast telemetry telemetry-sync
+.PHONY: build up shell opencode preset presets dev stack install db-psql logs down clean check-pin-sync check-omo-version-sync check-compose-config check-tools check-host-jq check-host-lsp gen-jsconfig test-shell test-python test-infra test-config test-typecheck test-interview test-skills eval-lite audit-python context7-docs test-harness worktree-gc verify-fast telemetry telemetry-sync review-bundle
 
 VERBOSE ?= 0
 
@@ -380,6 +380,12 @@ audit-python:
 # CONTEXT7_API_KEY the script runs in dry-run mode (inventory only, exit 0).
 context7-docs:
 	node scripts/context7-docs.mjs
+
+# Review context bundle (DIA-261231-1x6m): writes the supplemental reviewer
+# bundle for a fixed point via scripts/review-bundle.mjs (BASE is required).
+review-bundle:
+	@if [ -z "$(BASE)" ]; then echo "error: BASE is required: make review-bundle BASE=<ref>" >&2; exit 1; fi
+	node scripts/review-bundle.mjs --base "$(BASE)"
 
 # Plugin test gate: the bun plugin tests run inside the dev container and
 # validate the C1-C4 contracts against the real plugin. The bats scenario-replay
