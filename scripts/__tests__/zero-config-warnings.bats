@@ -180,6 +180,9 @@ JSONC
 
   assert_status 0
   assert_output_not_contains "warn:"
+  if ! command -v opencode >/dev/null 2>&1 && [[ "$output" == *"SKIPPED: opencode models unavailable"* ]]; then
+    skip "opencode CLI unavailable outside dev container"
+  fi
   assert_output_contains "0 failed"
 }
 
