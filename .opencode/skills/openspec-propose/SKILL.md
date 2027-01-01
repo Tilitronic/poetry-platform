@@ -9,6 +9,7 @@ metadata:
   version: "2.0"
   generatedBy: "1.6.0"
 ---
+Use when the user wants to propose a new OpenSpec change through an interview-first Socratic interview whose transcript is the sole input for artifact synthesis.
 
 <!-- LOCAL OVERRIDE — vendored from openspec@1.6.0. Artifact content rules
 (Testing Decisions, Seams, vertical-slice tasks) come from

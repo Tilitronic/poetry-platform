@@ -5,6 +5,7 @@ compatibility: opencode
 metadata:
   audience: coder
   workflow: ui-craft
+license: AGPL-3.0
 ---
 
 Use when a coder lane implements or reviews UI: build with deliberate visual

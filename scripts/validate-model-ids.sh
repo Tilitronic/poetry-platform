@@ -8,8 +8,10 @@
 # Sources: every "model" key in .opencode/oh-my-opencode-slim.jsonc (preset
 # arrays - ALL elements, since fallbacks also dispatch; agents block; council
 # seats) and in .opencode/opencode.jsonc (agent block) -> HARD validation.
-# knowledge/model-registry.yaml model_id entries are documentation -> WARN
-# only (never read at dispatch; bare-prefix IDs there are known doc drift).
+# knowledge/model-registry.yaml model_id entries are documentation only (never
+# read at dispatch; bare-prefix IDs there are known doc drift). Historical
+# catalog-absent entries may opt in with `documentation_only: true` and pass
+# silently; an unmarked absent entry still WARNs (exit 0), never fails.
 #
 # Severity: ID missing while its provider IS listed -> dead ID, exit 1 (with
 # nearest prefix match). Provider absent from the catalog entirely -> exit 1
@@ -197,15 +199,86 @@ while IFS=$'\t' read -r file line id; do
   failed=$((failed + 1))
 done <<< "$extracted"
 
-# Registry model_id entries: documentation only - WARN, never fail.
+# Registry model_id entries: documentation only - WARN, never fail. Entries
+# explicitly marked `documentation_only: true` are historical records and pass
+# silently even when absent from the live catalog (DIA-261231-dls1). Detection
+# is field-order independent and keeps nested block-style lists inside their
+# entry, so flag-before-id and nested lane lists parse correctly.
 if [ -f "$REGISTRY" ]; then
-  while IFS=: read -r line rest; do
-    id="$(sed -n 's/.*model_id:[[:space:]]*"\([^"]*\)".*/\1/p' <<<"$rest")"
+  python3 - "$REGISTRY" "$tmpdir/registry.tsv" <<'PYEOF'
+import re
+import sys
+
+registry_path, out_path = sys.argv[1], sys.argv[2]
+entries = []
+cur = None
+models_indent = None
+dash_indent = None
+in_models = False
+
+
+def flush():
+    global cur
+    if cur is not None and cur["id"]:
+        entries.append((cur["line"], cur["id"], 1 if cur["doc"] else 0))
+    cur = None
+
+
+def parse_field(text, lineno, entry):
+    stripped = text.strip()
+    if entry["id"] is None and re.match(r"^model_id\s*:", stripped):
+        value = stripped.split(":", 1)[1].strip()
+        if value.startswith('"'):
+            end = value.find('"', 1)
+            value = value[1:end] if end != -1 else value.strip('"')
+        else:
+            value = value.split("#", 1)[0].strip()
+        entry["id"] = value
+        entry["line"] = lineno
+    if re.match(r"^documentation_only\s*:\s*true(?:\s*(?:#.*)?)?$", stripped):
+        entry["doc"] = True
+
+
+with open(registry_path, encoding="utf-8") as fh:
+    for lineno, raw in enumerate(fh, 1):
+        line = raw.rstrip("\n")
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        indent = len(line) - len(line.lstrip(" "))
+        if not in_models:
+            if re.match(r"^models\s*:\s*(?:#.*)?$", line):
+                in_models = True
+                models_indent = indent
+            continue
+        if indent <= models_indent and not line.lstrip().startswith("-"):
+            flush()
+            in_models = False
+            continue
+        item = re.match(r"^(\s*)-\s+(.*)$", line)
+        if item:
+            item_indent = len(item.group(1))
+            if dash_indent is None:
+                dash_indent = item_indent
+            if item_indent == dash_indent:
+                flush()
+                cur = {"line": None, "id": None, "doc": False}
+                parse_field(item.group(2), lineno, cur)
+            continue
+        if cur is not None:
+            parse_field(line, lineno, cur)
+flush()
+with open(out_path, "w", encoding="utf-8") as out:
+    for line, model_id, doc_only in entries:
+        out.write(f"{line}\t{model_id}\t{doc_only}\n")
+PYEOF
+  while IFS=$'\t' read -r line id doc_only; do
     [ -n "$id" ] || continue
     if grep -qxF -- "$id" <<<"$catalog"; then passed=$((passed + 1)); continue; fi
+    if [ "$doc_only" = "1" ]; then passed=$((passed + 1)); continue; fi
     echo "warn: $REGISTRY:$line: registry model_id '$id' not in opencode models (documentation-only)" >&2
     warned=$((warned + 1))
-  done < <(grep -n 'model_id:' "$REGISTRY" || true)
+  done < "$tmpdir/registry.tsv"
 fi
 
 echo "$passed passed, $failed failed, $warned warnings"

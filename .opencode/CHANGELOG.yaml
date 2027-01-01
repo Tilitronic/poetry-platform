@@ -6266,3 +6266,24 @@
     make test-shell exit 0 (926 tests/62 files); review cycle 1/2 all 9 findings verified-closed;
     commits c533962 + 7109458; git status clean.
   area: scripts
+- date: '2026-12-31'
+  ticket: DIA-261231-dls1
+  scope: opencode-config
+  files:
+  - .opencode/opencode.jsonc
+  - .opencode/agents/analyst.md
+  - .opencode/scripts/validate-skills.sh
+  - .opencode/skills
+  - .opencode/learnings/external-patterns/2026-12-31-dia261231-dls1-zero-config-warnings-gate.md
+  - knowledge/model-registry.yaml
+  - scripts/validate-model-ids.sh
+  - scripts/__tests__/zero-config-warnings.bats
+  - .opencode/memory/repo.md
+  - .opencode/memory/lessons.md
+  - docs/dev-infra-audit/tickets/DIA-261231-dls1-eliminate-248-config-warnings-in-opencode-jsonc-skill-md-and-model-registry-yaml.md
+  - docs/dev-infra-audit/tickets/README.md
+  - .opencode/CHANGELOG.yaml
+  - .opencode/CHANGELOG.md
+  summary: Eliminate 248 config warnings across opencode.jsonc, SKILL.md and model-registry.yaml
+  verification: "zero-config-warnings.bats 7/7; make verify-fast exit 0; make test-config 21 passed, 0 failed; VERBOSE=1 make test-config exit 0; direct audit 11 agents/0 gaps/0 warnings; direct skills 23 passed/0 failed/0 warnings; direct model-ids 45 passed/0 failed/0 warnings; scripts/tickets rollup --check exit 0; re-review cycle 2/2 all findings verified-closed"
+  area: scripts

@@ -3897,3 +3897,10 @@ Review findings, each now backed by a test in `scripts/__tests__/scan-staged-sec
 - Process rule (Part C): at ticket closure, when memory-manager persistence is needed, dispatch memory-manager BEFORE the coder final closure/changelog commit, so the coder stages and commits durable memory updates together with ticket closure and the working tree ends clean. If memory-manager runs after the closure commit, memory edits are left uncommitted or require an extra commit.
 - Why irrecoverable: the ordering is a workflow decision recorded in the Part C design, not enforced by any gate; git history alone shows only the combined commit, not the dispatch ordering.
 - Cross-reference: DIA-261231-1x6m, AGENTS.md section 2.3 (persist step), .opencode/agents/memory-manager.md.
+
+## L20261231-dls1-001 - validator contract gotchas from zero-config-warnings (DIA-261231-dls1, 2026-12-31)
+
+- Tool-coverage audit is value-blind: any allow OR deny action name in the global union counts as coverage, so a global deny can inadvertently satisfy coverage for a tool; only action "*" plus resource "*" triggers the blanket WARN. Silence a coverage warning with explicit placeholder semantics (inert literal resource), not a real grant.
+- Validator opt-ins and scan boundaries are load-bearing: validate-model-ids.sh registry documentation_only: true must stay field-order-independent and nested-list-safe (bats-pinned); validate-skills.sh missing-global-root warning fires only when GLOBAL_SKILLS_ROOT is explicitly set; fenced code blocks are excluded from @/slash activation scans.
+- Runtime enforcement of codesearch/list/lsp/interview_submit_state/task_* on OpenCode 2.6.x is UNVERIFIED against the archived 2.3.2 action list; the rules are schema-valid and audit-counted but their effect is inference, so do not claim enforcement without a live probe.
+- Cross-reference: repo.md DIA-261231-dls1 entry, .opencode/learnings/external-patterns/2026-12-31-dia261231-dls1-zero-config-warnings-gate.md, DIA-261231-dls1.

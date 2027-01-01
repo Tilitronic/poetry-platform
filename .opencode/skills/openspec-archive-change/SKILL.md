@@ -9,6 +9,7 @@ metadata:
   version: "1.0"
   generatedBy: "1.6.0"
 ---
+Use when the user wants to finalize and archive a completed OpenSpec change.
 
 Archive a completed change in the experimental workflow.
 

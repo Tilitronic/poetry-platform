@@ -919,22 +919,33 @@ done
 # fail the build (design.md Q2 ruling).
 #
 # Empty project OR global tree -> dup checks are skipped (falls through to
-# the summary). Missing global dir -> warn + skipped tier (optional tree;
-# contract change 2026-08-12, DIA-071). Missing sha256sum command while the
-# global tree is present -> exit 2 INFRA.
+# the summary). Missing global dir -> warn only when GLOBAL_SKILLS_ROOT was
+# explicitly configured (non-empty env var); an absent default tree is the
+# normal environment (contract change 2026-08-12, DIA-071; DIA-261231-dls1).
+# Missing sha256sum command while the global tree is present -> exit 2 INFRA.
 # ---------------------------------------------------------------------------
-GLOBAL_SKILLS_ROOT="${GLOBAL_SKILLS_ROOT:-${XDG_CONFIG_HOME:-$HOME/.config}/opencode/skills}"
+if [ -n "${GLOBAL_SKILLS_ROOT:-}" ]; then
+  global_skills_root_explicit=1
+else
+  global_skills_root_explicit=0
+  GLOBAL_SKILLS_ROOT="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/skills"
+fi
 
 # The global skills tree is OPTIONAL (contract change 2026-08-12, DIA-071):
 # environments without global skills (the poetry-dev image ships none) skip
-# the duplicate-detection tier with a WARN - absence of the global tree cannot
-# invalidate the project frontmatter checks (DIA-037 core purpose). Only when
-# the dir EXISTS does the tier run, and only then is sha256sum required. The
-# tier's own has_skill_dirs guard below already tolerates a missing root, so
-# this branch only decides warn-vs-run.
+# the duplicate-detection tier - absence of the global tree cannot invalidate
+# the project frontmatter checks (DIA-037 core purpose). Only when the dir
+# EXISTS does the tier run, and only then is sha256sum required. An absent
+# default tree is not a misconfiguration (DIA-261231-dls1): emit an ok line
+# and keep the warning count at zero. An explicitly configured missing path
+# still warns.
 if [ ! -d "$GLOBAL_SKILLS_ROOT" ]; then
-  echo "warn: global skills directory not found: $GLOBAL_SKILLS_ROOT - DIA-052 duplicate-detection tier skipped (global skills tree is optional; project frontmatter checks unaffected)" >&2
-  warnings=$((warnings + 1))
+  if [ "$global_skills_root_explicit" -eq 1 ]; then
+    echo "warn: global skills directory not found: $GLOBAL_SKILLS_ROOT - DIA-052 duplicate-detection tier skipped (global skills tree is optional; project frontmatter checks unaffected)" >&2
+    warnings=$((warnings + 1))
+  else
+    echo "ok: global skills directory not found (default: $GLOBAL_SKILLS_ROOT) - DIA-052 duplicate-detection tier skipped"
+  fi
 else
   if ! command -v sha256sum >/dev/null 2>&1; then
     echo "error: sha256sum is required for duplicate detection." >&2

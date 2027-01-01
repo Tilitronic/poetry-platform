@@ -5,7 +5,9 @@ compatibility: opencode
 metadata:
   audience: agents
   workflow: git-workflow
+license: AGPL-3.0
 ---
+Use when working with git push, force push, destructive git commands, or branch protection and the safe vs destructive command split is relevant.
 
 # Git Permissions - Safe vs Destructive Split (DIA-096)
 

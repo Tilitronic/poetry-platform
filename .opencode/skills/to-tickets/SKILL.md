@@ -6,7 +6,9 @@ metadata:
   audience: developers
   workflow: task-planning
   forkedFrom: mattpocock/skills
+license: MIT
 ---
+Use when a plan, spec, or the current conversation should be broken into tracer-bullet tickets with declared blocking edges in the project ticket ledger.
 
 <!-- Forked from mattpocock/skills (MIT License, https://github.com/mattpocock/skills). Original Copyright (c) Matt Pocock. -->
 <!-- Adapted for poetry-platform: tracker hardcoded to the local-files ledger at docs/dev-infra-audit/tickets/ (DIA-NNN.md format from _TEMPLATE.md); Status uses our vocabulary (OPEN, not ready-for-agent); OpenSpec tasks.md integration added. -->

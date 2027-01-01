@@ -6,7 +6,9 @@ metadata:
   audience: developers
   workflow: design-and-domain-modeling
   forkedFrom: mattpocock/skills
+license: MIT
 ---
+Use when the user wants to design a feature, pin down domain terminology, or stress-test a plan through a one-question-at-a-time Socratic interview.
 
 <!-- Forked from mattpocock/skills (MIT License, https://github.com/mattpocock/skills). Original Copyright (c) Matt Pocock. -->
 <!-- Adapted for poetry-platform: merged the upstream grill-with-docs, grilling, and domain-modeling skills into one three-phase skill. ADR output is redirected from docs/adr/ to .sdd/<module>/architecture.md per project conventions; practice-protected and OpenSpec integration rules added. -->

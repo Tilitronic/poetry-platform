@@ -5,7 +5,9 @@ compatibility: opencode
 metadata:
   audience: developers
   workflow: browser-testing-and-debugging
+license: AGPL-3.0
 ---
+Use when browser automation is needed for acceptance or E2E testing, UI debugging, or verifying browser behavior via the Playwright CLI.
 
 # Playwright Browser Automation
 

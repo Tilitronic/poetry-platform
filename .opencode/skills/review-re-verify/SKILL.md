@@ -5,7 +5,9 @@ compatibility: opencode
 metadata:
   audience: reviewers
   workflow: re-review
+license: AGPL-3.0
 ---
+Use when performing a targeted re-review after fix verification to confirm each prior finding was resolved with evidence.
 
 # Re-Review Protocol — Targeted Findings Verification
 
