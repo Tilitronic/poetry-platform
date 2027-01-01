@@ -1,9 +1,0 @@
-{
-  "id": "prt_root_read",
-  "sessionID": "ses_storage_root",
-  "messageID": "msg_storage_root_1",
-  "type": "tool",
-  "callID": "call_storage_root_2",
-  "tool": "read",
-  "state": { "status": "error", "input": {}, "error": "synthetic error" }
-}

@@ -798,4 +798,28 @@ describe('opusFormattingFilter — transaction semantics (DIA-260831-i9j0)', () 
     expect(tr.annotation(Transaction.userEvent)).toBe('input.paste');
     expect(tr.state.selection.ranges).toHaveLength(2);
   });
+
+  it('changes only the cursor whose text needs filtering', () => {
+    const state = EditorState.create({
+      doc: 'ab ab',
+      selection: EditorSelection.create([EditorSelection.cursor(0), EditorSelection.cursor(3)]),
+      extensions: [opusFormattingFilter(), EditorState.allowMultipleSelections.of(true)],
+    });
+
+    const filteredFirst = state.update({
+      changes: [
+        { from: 0, insert: ',,' },
+        { from: 3, insert: 'x' },
+      ],
+    });
+    const filteredSecond = state.update({
+      changes: [
+        { from: 0, insert: 'x' },
+        { from: 3, insert: ',,' },
+      ],
+    });
+
+    expect(filteredFirst.state.doc.toString()).toBe(',ab xab');
+    expect(filteredSecond.state.doc.toString()).toBe('xab ,ab');
+  });
 });

@@ -13,6 +13,7 @@
  * See architecture.md §5 "Phonetic Atlas — the cross-language data asset"
  */
 
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -263,22 +264,25 @@ describe('PhoneticAtlasIndex — iteration', () => {
   });
 });
 
-describe('PhoneticAtlasIndex — content hash integrity', () => {
-  it('content hash matches .sha256 sidecar file', () => {
-    // C2: The .sha256 sidecar is written alongside the .bin by the generator.
-    // This test verifies the stored hash matches the sidecar, providing
-    // INDEPENDENT verification — the sidecar is a separate file that survives
-    // even if the binary is corrupted. If the .bin is tampered with, the
-    // sidecar hash won't match the stored metadata hash.
-    //
-    // This is MORE robust than recomputing the hash from deserialized data
-    // (which would match even if both data and hash were consistently corrupt).
+describe('PhoneticAtlasIndex — binary checksum integrity', () => {
+  it('sidecar digest matches the raw binary bytes', () => {
     const sidecarPath = resolve(__dirname, 'phonetic_atlas.bin.sha256');
     const sidecarContent = readFileSync(sidecarPath, 'utf-8').trim();
-    // Format: "<hash>  phonetic_atlas.bin" (standard shasum format)
-    const sidecarHash = sidecarContent.split(/\s+/)[0];
+    const [sidecarHash, binaryName] = sidecarContent.split(/\s+/);
     expect(sidecarHash).toMatch(/^[0-9a-f]{64}$/);
-    expect(sidecarHash).toBe(atlas.metadata!.contentHash);
+    expect(binaryName).toBe('phonetic_atlas.bin');
+    const binaryHash = createHash('sha256').update(ATLAS_BYTES).digest('hex');
+    expect(sidecarHash).toBe(binaryHash);
+  });
+
+  it('detects a changed byte in a copy of the binary', () => {
+    const sidecarPath = resolve(__dirname, 'phonetic_atlas.bin.sha256');
+    const [sidecarHash] = readFileSync(sidecarPath, 'utf-8').trim().split(/\s+/);
+    const changedCopy = Buffer.from(ATLAS_BYTES);
+    changedCopy[0] ^= 0xff;
+
+    const changedHash = createHash('sha256').update(changedCopy).digest('hex');
+    expect(changedHash).not.toBe(sidecarHash);
   });
 });
 

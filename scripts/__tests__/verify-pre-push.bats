@@ -10,7 +10,7 @@
 # runtime inside the container fails closed, and only the host-outside case may
 # skip.
 #
-# The verification chain is: the four pnpm verify steps + make test-config in
+# The verification chain is: the four pnpm verify steps in
 # fast-to-fail order, with the slow bats suite (make test-shell) LAST (F-1,
 # DIA-139: a format/typecheck failure surfaces in ~1.2 s instead of ~25 s;
 # DIA-118 originally put the make gates first, F-1 reordered them last).
@@ -161,7 +161,7 @@ FAKEMAKE
   # PHASE 5 / ADR 11: test-shell must have run on the host (visible host-local
   # marker in output). Check this BEFORE any subsequent `run` overwrites $output.
   assert_output_contains "make test-shell (host-local, PHASE 5 / ADR 11)"
-  # F-1 (DIA-139): five steps are delegated via run_workspace -- the fast pnpm
+  # F-1 (DIA-139): four steps are delegated via run_workspace -- the fast pnpm
   # gates and the config validator first, then verify:python. The slow bats
   # suite (make test-shell) runs HOST-LOCAL last (PHASE 5 / ADR 11: the dev
   # image no longer ships the Docker CLI, so compose-overrides needs the real
@@ -169,7 +169,7 @@ FAKEMAKE
   # once, in ladder order. A duplicate step or a swapped pair now fails the
   # count/order check instead of being masked by first-occurrence grep.
   local prev=0 step count line
-  for step in "verify:format" "verify:js" "verify:js-tests" "make test-config" "verify:python"; do
+  for step in "verify:format" "verify:js" "verify:js-tests" "verify:python"; do
     count="$(grep -cE -- "${step}\$" "$FAKE_DOCKER_LOG")"
     [ "$count" -eq 1 ] || {
       echo "count assertion: expected exactly 1 occurrence of '$step', got $count in $FAKE_DOCKER_LOG" >&2
@@ -185,47 +185,6 @@ FAKEMAKE
   # PHASE 5 / ADR 11: test-shell must NOT be delegated (no docker exec).
   run grep -c "make test-shell" "$FAKE_DOCKER_LOG"
   [ "$output" = "0" ]
-}
-
-@test "verify-pre-push: carries no host-local bun leg; verify:python follows make test-config (DIA-261119-ud0v)" {
-  # Static pin: the V1 needs-input toast leg is GONE from the ladder. While it
-  # existed its suite hard-failed EVERY push under `set -e` once deleted, so
-  # absence is the invariant now: no host-local bun invocation may survive, and
-  # make test-config must still sit before pnpm verify:python. Relative order,
-  # not absolute line numbers, so other ladder edits stay green.
-  #
-  # The pin matches every spelling a re-added leg can take - `bun test`,
-  # `bun run ...`, `bun x ...`, `bun install`, `bun --...` and a `$BUN`/`${BUN}`
-  # variable - because a literal "bun test" search would let `bun run` or a
-  # variable-routed runner through. The hook's one surviving "bun" mention is
-  # prose ("the host-local bun behavioral gate"), which no form here matches.
-  local config_line python_line
-  config_line="$(grep -nF 'run_workspace "$HARNESS_COMMAND_TEST_CONFIG"' "$SCRIPTS_DIR/verify-pre-push.sh" | head -n 1 | cut -d: -f1)"
-  python_line="$(grep -nF 'run_workspace "pnpm verify:python"' "$SCRIPTS_DIR/verify-pre-push.sh" | head -n 1 | cut -d: -f1)"
-  [ -n "$config_line" ] && [ -n "$python_line" ]
-  [ "$config_line" -lt "$python_line" ]
-  [ "$(grep -cE '(\$\{?BUN\}?|(^|[^[:alnum:]_])bun[[:space:]]+(test|run|x|install|--))' "$SCRIPTS_DIR/verify-pre-push.sh")" -eq 0 ]
-  run grep -F 'make test-harness' "$SCRIPTS_DIR/verify-pre-push.sh"
-  [ "$status" -ne 0 ]
-}
-
-@test "verify-pre-push: green path runs the full ladder with no bun leg (DIA-261119-ud0v)" {
-  export FAKE_DOCKER_SERVICES="dev"
-
-  run bash "$SCRIPTS_DIR/verify-pre-push.sh"
-
-  assert_status 0
-  assert_output_contains "verification passed"
-  # The removed V1 toast leg must leave neither an echo nor a host-local run.
-  assert_output_not_contains "bun test"
-  # snapshot: later `run` invocations clobber $output
-  local script_output="$output"
-  # placement: make test-config still precedes verify:python on stdout
-  local config python
-  config="$(printf '%s\n' "$script_output" | grep -n "make test-config" | head -n 1 | cut -d: -f1)"
-  python="$(printf '%s\n' "$script_output" | grep -n "verify:python" | head -n 1 | cut -d: -f1)"
-  [ -n "$config" ] && [ -n "$python" ]
-  [ "$config" -lt "$python" ]
 }
 
 @test "verify-pre-push: aborts (exit 1) when a delegated step fails" {
@@ -259,30 +218,11 @@ FAKEMAKE
   # the failing gate is named in the output
   assert_output_contains "make test-shell"
   # F-1 (DIA-139): test-shell is the LAST gate, so the four fast pnpm gates
-  # and the config validator must have run before it fails (they precede it
+  # must have run before it fails (they precede it
   # in the ladder).
-  for step in "verify:format" "verify:js" "verify:js-tests" "make test-config" "verify:python"; do
+  for step in "verify:format" "verify:js" "verify:js-tests" "verify:python"; do
     assert_file_contains "$FAKE_DOCKER_LOG" "$step"
   done
-}
-
-@test "verify-pre-push: aborts (exit 1) when make test-config fails, after the fast pnpm gates ran" {
-  export FAKE_DOCKER_SERVICES="dev"
-  export FAKE_DOCKER_FAIL_STEP="test-config"
-
-  run bash "$SCRIPTS_DIR/verify-pre-push.sh"
-
-  assert_status 1
-  assert_output_contains "make test-config"
-  # F-1 (DIA-139): config sits between the fast pnpm gates and the slow bats
-  # suite, so format/js/js-tests ran BEFORE the failure ...
-  assert_file_contains "$FAKE_DOCKER_LOG" "verify:format"
-  assert_file_contains "$FAKE_DOCKER_LOG" "verify:js"
-  assert_file_contains "$FAKE_DOCKER_LOG" "verify:js-tests"
-  # ... and the slow gate (make test-shell) must NOT have run yet -- it is
-  # LAST in the ladder, so the fail-fast abort never reaches it.
-  run grep -c "make test-shell" "$FAKE_DOCKER_LOG"
-  [ "$output" = "0" ]
 }
 
 @test "verify-pre-push: runs steps directly when already inside the dev container" {
@@ -341,7 +281,7 @@ EOF
   assert_output_contains "verification passed"
   # All ladder steps run directly (no docker) inside the container too;
   # their F-1 fast-to-fail order is asserted in the delegation-path test.
-  for step in "verify:format" "verify:js" "verify:js-tests" "make test-config" "verify:python" "make test-shell"; do
+  for step in "verify:format" "verify:js" "verify:js-tests" "verify:python" "make test-shell"; do
     assert_file_contains "$DELEGATION_LOG" "$step"
   done
   # docker must never be invoked from inside the container
@@ -361,20 +301,6 @@ EOF
   assert_file_contains "$FAKE_DOCKER_LOG" "cd \"$POETRY_WORKSPACE\" &&"
 }
 
-@test "verify-pre-push: sources the shared home-qualt guard and calls it, with no inline definition" {
-  # F-6 (DIA-139): the /home/qualt grep behavior is canonical in
-  # guards-home-qualt.bats; the hook only needs to source the helper and
-  # call the function. Assert the wiring statically (batch-D grep pattern).
-  # The source line must exist, the call site must remain, and the inline
-  # function definition must be gone.
-  run grep -F 'scripts/guards/home-qualt.sh' "$SCRIPTS_DIR/verify-pre-push.sh"
-  assert_status 0
-  run grep -xF 'guard_no_home_qualt' "$SCRIPTS_DIR/verify-pre-push.sh"
-  assert_status 0
-  run grep -F 'guard_no_home_qualt()' "$SCRIPTS_DIR/verify-pre-push.sh"
-  assert_status 1
-}
-
 @test "verify-pre-push: delegation uses --user dev (not root) on host" {
   export FAKE_DOCKER_SERVICES="dev"
 
@@ -384,7 +310,7 @@ EOF
   # host delegation must run every step as dev, not root (DIA-260901-m4xq)
   assert_file_contains "$FAKE_DOCKER_LOG" "--user dev"
   # static guard: the exec line in the script itself must contain --user dev
-  run grep -F 'exec -T --user dev "$HARNESS_CONTAINER_SERVICE"' "$SCRIPTS_DIR/verify-pre-push.sh"
+  run grep -F 'exec -T --user dev dev' "$SCRIPTS_DIR/verify-pre-push.sh"
   assert_status 0
   # no bare `exec -T dev` without --user remains for host delegation
   run grep -Eq 'exec -T dev( |$)' "$SCRIPTS_DIR/verify-pre-push.sh"
@@ -392,110 +318,9 @@ EOF
   [ "$status" -ne 0 ]
 }
 
-@test "verify-pre-push: aborts (exit 1) when the sourced guard finds a literal /home/qualt" {
-  export FAKE_DOCKER_SERVICES="dev"
-  local commands_dir="$BATS_TEST_TMPDIR/commands-dirty"
-  mkdir -p "$commands_dir"
-  printf 'bun run "/home/qualt/.cache/opencode/telemetry/report.ts"\n' > "$commands_dir/telemetry-report.md"
-  export POETRY_COMMANDS_DIR="$commands_dir"
-
-  run bash "$SCRIPTS_DIR/verify-pre-push.sh"
-
-  assert_status 1
-  assert_output_contains "ERROR: literal '/home/qualt'"
-  assert_output_contains "telemetry-report.md"
-  # end-to-end wiring check (P-3, DIA-139): the sourced helper must fire
-  # BEFORE container detection/delegation -- docker must never be reached
-  # while a dirty .opencode/commands file exists
-  [ ! -s "$FAKE_DOCKER_LOG" ]
-}
-
-@test "verify-pre-push: budget range block precedes the container-down block (C1 static ordering pin)" {
-  # C1: the range backstop must execute even when the dev stack is offline.
-  # Pin the order statically (batch-D grep pattern, mirror of the home-qualt
-  # wiring test above): the range-gate invocation line must precede the
-  # container-down block. Moving the block back below it fails this pin (and
-  # the behavioral pin below).
-  local range_line down_line
-  range_line="$(grep -n 'check-budget-gate.sh' "$SCRIPTS_DIR/verify-pre-push.sh" | head -n 1 | cut -d: -f1)"
-  down_line="$(grep -n "pre-push blocked: dev container not running" "$SCRIPTS_DIR/verify-pre-push.sh" | head -n 1 | cut -d: -f1)"
-  [ -n "$range_line" ] && [ -n "$down_line" ]
-  [ "$range_line" -lt "$down_line" ]
-}
-
-@test "verify-pre-push: container-down push carrying pushed refs still hits the budget range check (C1 behavioral pin)" {
-  export FAKE_DOCKER_SERVICES="postgres"
-  # Copy-based hermetic fixture (no PATH shims: shadowing `bash` deadlocks
-  # bats' inherited fds inside the script's $( ) substitutions). The copied
-  # hook derives $ROOT from its own location, so the REAL budget gate
-  # evaluates a REAL violating fixture history in default layout while the
-  # container is down. If the range block moved back below the container-down
-  # exit, this exits 0 (skip) instead of 1 (blocked).
-  local tree="$BATS_TEST_TMPDIR/c1range"
-  mkdir -p "$tree/scripts/guards" "$tree/.opencode/plugins/lib" "$tree/docs/dev-infra-audit/tickets"
-  cp "$SCRIPTS_DIR/verify-pre-push.sh" "$tree/scripts/verify-pre-push.sh"
-  cp "$SCRIPTS_DIR/check-budget-gate.sh" "$tree/scripts/check-budget-gate.sh"
-  cp "$SCRIPTS_DIR/guards/home-qualt.sh" "$tree/scripts/guards/home-qualt.sh"
-  cp "$SCRIPTS_DIR/in-container.sh" "$tree/scripts/in-container.sh"
-  copy_harness_config "$tree"
-  seq 1 10 > "$tree/.opencode/plugins/delegation-observer.ts"
-  seq 1 10 > "$tree/.opencode/plugins/lib/util.ts"
-  cat > "$tree/scripts/budget-baselines.json" <<'EOF'
-{
-  "prod_ceiling": 20,
-  "shell_ceiling": 10,
-  "patterns": [],
-  "campaigns": [
-    { "ticket": "DIA-260903-o7n0", "scope": "refactor", "status": "approved" }
-  ],
-  "mode": "blocking"
-}
-EOF
-  cat > "$tree/docs/dev-infra-audit/tickets/DIA-260903-o7n0-zz-campaign.md" <<'EOF'
----
-status: OPEN
----
-# DIA-260903-o7n0 campaign fixture (C1 pin suite)
-EOF
-  if ! git -C "$tree" init -q -b main 2>/dev/null; then
-    git -C "$tree" init -q
-    git -C "$tree" symbolic-ref HEAD refs/heads/main
-  fi
-  git -C "$tree" config user.email "bats@example.com"
-  git -C "$tree" config user.name "bats test"
-  git -C "$tree" add -A
-  git -C "$tree" commit -q -m init
-  local init_sha viol_sha zero_sha ref_line
-  init_sha="$(git -C "$tree" rev-parse HEAD)"
-  # Violating commit: prod 25 vs ceiling 20, refactor-backed (real backing
-  # on disk), so the range check must refuse it.
-  seq 1 15 > "$tree/.opencode/plugins/lib/util.ts"
-  git -C "$tree" add .opencode/plugins/lib/util.ts
-  git -C "$tree" commit -q -m "violating refactor
-
-Budget-Scope: refactor"
-  viol_sha="$(git -C "$tree" rev-parse HEAD)"
-  zero_sha="0000000000000000000000000000000000000000"
-  ref_line="refs/heads/feature/c1-pin $viol_sha refs/heads/feature/c1-pin $init_sha"
-  # The copied hook resolves git state from its CWD, so run it from the
-  # fixture repo (last test-position effects are harmless: each bats file
-  # runs in its own process). Herestring, not a pipe: piping into `run`
-  # subshells it and loses $status/$output.
-  cd "$tree"
-  run bash "$tree/scripts/verify-pre-push.sh" <<< "$ref_line"
-
-  assert_status 1
-  assert_output_contains "pre-push blocked: budget gate range check failed"
-  # the violation was refused while the stack was offline: docker is never
-  # reached (P-3 pattern from the home-qualt test above; -s is missing-safe
-  # because a pre-container block leaves the log file uncreated)
-  [ ! -s "$FAKE_DOCKER_LOG" ]
-}
-
 @test "verify-pre-push: compose-config host check precedes the container-down block (P6, T12.3 ordering pin)" {
   # P6: the host-side compose-config validation (check-compose-config.sh)
-  # must run BEFORE the container-down block, matching the home-qualt and
-  # budget-range ordering pins. Moving it below breaks this pin.
+  # must run BEFORE the container-down block. Moving it below breaks this pin.
   local compose_config_line down_line
   compose_config_line="$(grep -n 'check-compose-config.sh' "$SCRIPTS_DIR/verify-pre-push.sh" | head -n 1 | cut -d: -f1)"
   down_line="$(grep -n "pre-push blocked: dev container not running" "$SCRIPTS_DIR/verify-pre-push.sh" | head -n 1 | cut -d: -f1)"

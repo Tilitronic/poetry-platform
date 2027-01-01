@@ -1,4 +1,4 @@
-type TokenType = 'word' | 'punctuation' | 'newline' | 'typographical';
+type TokenType = 'word' | 'punctuation' | 'newline';
 
 export interface TextToken {
   type: TokenType;
@@ -20,84 +20,6 @@ const WORD_APOS = escClass(APOSTROPHE_SET.join(''));
 const WORD = `[\\p{L}\\d]+(?:[${WORD_APOS}][\\p{L}\\d]+)*(?:-[\\p{L}\\d]+(?:[${WORD_APOS}][\\p{L}\\d]+)*)*`;
 
 const TOKEN_RE = new RegExp(`(${WORD})|(\\r?\\n)|([^\\p{L}\\d\\s])|\\s+`, 'gu');
-
-export const PUNCTUATION = {
-  eng: [
-    '.',
-    ',',
-    '?',
-    '!',
-    ';',
-    ':',
-    '"',
-    "'",
-    '\u2018',
-    '\u2019',
-    '\u201C',
-    '\u201D',
-    '(',
-    ')',
-    '[',
-    ']',
-    '{',
-    '}',
-    '\u2013',
-    '\u2014',
-    '\u2026',
-    '/',
-    '\\',
-  ],
-  pol: [
-    '.',
-    ',',
-    '?',
-    '!',
-    ';',
-    ':',
-    '"',
-    "'",
-    '\u201E',
-    '\u201D',
-    '\u201A',
-    '\u2019',
-    '\u00AB',
-    '\u00BB',
-    '(',
-    ')',
-    '[',
-    ']',
-    '{',
-    '}',
-    '\u2013',
-    '\u2014',
-    '\u2026',
-    '/',
-  ],
-  ukr: [
-    '.',
-    ',',
-    '?',
-    '!',
-    ';',
-    ':',
-    '"',
-    "'",
-    '\u00AB',
-    '\u00BB',
-    '\u201E',
-    '\u201D',
-    '(',
-    ')',
-    '[',
-    ']',
-    '{',
-    '}',
-    '\u2013',
-    '\u2014',
-    '\u2026',
-    '/',
-  ],
-} as const satisfies Record<string, readonly string[]>;
 
 export function tokenize(text: string): TextToken[] {
   const tokens: TextToken[] = [];

@@ -40,7 +40,6 @@ FAKEPY
     chmod +x "$TREE/$pkg/.venv/bin/python"
   done
   cp "$SCRIPTS_DIR/verify-python.sh" "$TREE/scripts/verify-python.sh"
-  copy_harness_config "$TREE"
 
   cat > "$BATS_TEST_TMPDIR/bin/uv" <<'FAKEUV'
 #!/usr/bin/env bash

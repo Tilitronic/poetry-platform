@@ -14,7 +14,7 @@
 # install-method-agnostic: it checks the binary on PATH and its --version, not
 # how it was installed (rustup or apt).
 #
-# TOLERANT GATE (DIA-071): the dev container (Dockerfile.dev)
+# TOLERANT GATE (DIA-071): the dev container (poetry-dev, Dockerfile.dev)
 # provides all four language servers, so a host WITHOUT them is an unconfigured
 # host, not a broken repo. A MISSING host tool therefore emits `warn:` and
 # does not fail the gate — `make test-shell` / `make test-infra` exit 0 on
@@ -37,7 +37,6 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ENV_FILE="${SCRIPT_DIR}/lsp-versions.env"
-source "${SCRIPT_DIR}/lib/harness-config.sh"
 source "${SCRIPT_DIR}/container-engine.sh"
 
 # --- Guard: the pin source of truth must exist and define all keys -----------
@@ -139,7 +138,7 @@ probe_rust_analyzer_container() {
     return 0
   fi
 
-  echo "ok: rust-analyzer ${pinned} (container ${HARNESS_CONTAINER_NAME}, version matches scripts/lsp-versions.env)"
+  echo "ok: rust-analyzer ${pinned} (container poetry-dev, version matches scripts/lsp-versions.env)"
   ok=$((ok + 1))
   return 0
 }

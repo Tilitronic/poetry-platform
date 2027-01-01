@@ -1,9 +1,0 @@
-{
-  "id": "prt_root_subagent",
-  "sessionID": "ses_storage_root",
-  "messageID": "msg_storage_root_1",
-  "type": "tool",
-  "callID": "call_storage_root_1",
-  "tool": "subagent",
-  "state": { "status": "completed", "input": {}, "content": ["ok"] }
-}

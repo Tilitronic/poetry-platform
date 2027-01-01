@@ -101,9 +101,9 @@ table AtlasMetadata {
   generator_version: string (required); // SemVer of this schema/generator
   generated_at:      string (required); // ISO 8601 UTC timestamp
 
-  // Data integrity — SHA-256 hex digest computed over the serialized
-  // phoneme entries (excluding the metadata fields themselves).
-  // Consumers SHOULD verify this hash when loading the atlas.
+  // Provenance — SHA-256 hex digest of the canonical source data (IPA symbol,
+  // is_base, all feature values), not of this file's bytes: a changed byte in
+  // the binary does not change it. The .sha256 sidecar checks the file itself.
   content_hash: string (required);
 
   // Shape information (scalar defaults to 0)

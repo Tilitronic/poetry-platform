@@ -4,7 +4,7 @@
 # fast tier for shell-edit iteration. The fix adds a --quick flag to the
 # wrapper that runs a syntax tier (bash -n, node --check) plus ONLY the
 # three smallest suites (check-host-jq.bats:3, check-host-lsp.bats:9,
-# validate-skills.bats:23 = 35 tests), per design.md DD4.
+# scan-staged-secrets.bats:23 = 35 tests), per design.md DD4.
 #
 # Seam under test: the wrapper's bats invocation. Instead of executing real
 # suites (slow, and the real 240-test run would recurse into this very
@@ -20,23 +20,16 @@ load test-helper
 WRAPPER="$REPO_ROOT/scripts/__tests__/bats-wrapper.sh"
 
 # make_quick_tree: builds a hermetic tree under $BATS_TEST_TMPDIR containing
-# the real bats-wrapper.sh, the real scripts/context7-docs.mjs (so the
-# wrapper's node --check tier passes), the three curated suite names as tiny
+# the real bats-wrapper.sh, the three curated suite names as tiny
 # stand-ins, and a slow-monolith.bats marker suite that MUST NOT be selected
 # in --quick mode. Echoes the tree root.
 make_quick_tree() {
   local tree="$BATS_TEST_TMPDIR/quick-tree"
   local tests_dir="$tree/scripts/__tests__"
-  mkdir -p "$tests_dir" "$tree/.opencode/scripts"
+  mkdir -p "$tests_dir"
   cp "$WRAPPER" "$tests_dir/bats-wrapper.sh"
-  # Copy the node script to BOTH locations: the current wrapper runs
-  # `node --check $ROOT/scripts/context7-docs.mjs` (hardcoded), while the
-  # DIA-139 --quick syntax tier checks *.mjs under scripts/__tests__/
-  # (tasks.md 4.1). Either implementation must find it.
-  cp "$REPO_ROOT/scripts/context7-docs.mjs" "$tree/scripts/context7-docs.mjs"
-  cp "$REPO_ROOT/scripts/context7-docs.mjs" "$tests_dir/context7-docs.mjs"
 
-  for suite in check-host-jq check-host-lsp validate-skills; do
+  for suite in check-host-jq check-host-lsp scan-staged-secrets; do
     cat > "$tests_dir/$suite.bats" <<'SUITE'
 #!/usr/bin/env bats
 @test "stand-in for the curated suite" { true; }
@@ -80,7 +73,7 @@ FAKEBATS
   # The three smallest suites are the curated subset (design.md DD4).
   assert_file_contains "$FAKE_BATS_LOG" "check-host-jq.bats"
   assert_file_contains "$FAKE_BATS_LOG" "check-host-lsp.bats"
-  assert_file_contains "$FAKE_BATS_LOG" "validate-skills.bats"
+  assert_file_contains "$FAKE_BATS_LOG" "scan-staged-secrets.bats"
   # No other suite may run: the marker suite is absent from the invocation.
   run grep -qF -- "slow-monolith" "$FAKE_BATS_LOG"
   assert_status 1

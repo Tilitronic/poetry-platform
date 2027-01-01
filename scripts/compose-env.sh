@@ -2,7 +2,6 @@
 # compose-env.sh — compute the merged COMPOSE_FILE for the engine-aware dev
 # stack (DIA-260826-766f). Single source of truth shared by the Makefile
 # (export COMPOSE_FILE := $(shell scripts/compose-env.sh)) and
-# scripts/opencode-dev (delegates its detected engine/OS to this helper).
 #
 # DOCKER-FREE AT COMPUTE TIME (design.md D2): this script MUST NEVER invoke the
 # `docker` or `podman` executables. Engine detection uses only `command -v` +
@@ -66,7 +65,7 @@ else
   fi
 fi
 
-# --- Override mapping (replicated from scripts/opencode-dev lines 45-60) -----
+# --- Override mapping -----
 case "$engine" in
   podman) engine_file="docker-compose.podman.yml" ;;
   docker) engine_file="docker-compose.rootless-docker.yml" ;;

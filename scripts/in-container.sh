@@ -5,17 +5,14 @@
 # (check-compose-config.sh, verify-pre-push.sh, verify-pre-commit.sh,
 # check-stack-ready.sh). This helper provides one canonical definition: an
 # explicit exact-match allowlist of the accepted hostnames, never a prefix
-# match (a prefix match would wrongly accept a suffixed lookalike). Any other
+# match (a prefix match would wrongly accept "poetry-dev-evil"). Any other
 # hostname is rejected and the caller's existing not-in-container message
 # applies unchanged.
 #
 # Usage: source "$(dirname "${BASH_SOURCE[0]}")/in-container.sh"
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-source "$SCRIPT_DIR/lib/harness-config.sh"
-
 # Accepted in-container hostnames (exact match, space-separated).
-DEV_CONTAINER_HOSTNAMES="${HARNESS_CONTAINER_NAME:-}"
+DEV_CONTAINER_HOSTNAMES="poetry-dev"
 
 is_in_dev_container() {
   local host

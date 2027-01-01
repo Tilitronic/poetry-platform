@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Generate jsconfig.json for the project monorepo.
+# Generate jsconfig.json for the poetry-platform monorepo.
 #
 # Reads the workspace layout (pnpm-workspace.yaml + each package's
 # package.json) and emits a jsconfig.json to STDOUT mapping every
@@ -24,11 +24,14 @@
 # package.json, a missing name, a declared entry that does not exist on disk,
 # or an empty @poetry package set.
 #
-# Non-package directories (no package.json, e.g. Python-only directories) and
-# non-@poetry-scoped names are SKIPPED with a note on stderr, not failed:
+# Non-package directories (no package.json — e.g. the Python-only
+# apps/api-server and packages/analytics-pipeline) and non-@poetry-scoped
+# names (apps/author-studio) are SKIPPED with a note on stderr, not failed:
 # pnpm itself does not treat them as workspace packages, and a package with no
-# entry point cannot contribute a path mapping. The strict failures above are
-# reserved for drift that should stop CI.
+# entry point cannot contribute a path mapping (historical example:
+# apps/publishing-platform, a deps-only placeholder -- deleted 2026-08-25,
+# re-scaffold when W1 lands). The strict failures above are reserved for drift
+# that should stop CI.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -46,7 +49,7 @@ if [ ! -f "$WORKSPACE_YAML" ]; then
   exit 1
 fi
 
-# Extract the globs under the `packages:` key (e.g. "<dir>/*"),
+# Extract the globs under the `packages:` key (e.g. "apps/*", "packages/*"),
 # stopping at the next top-level key. Handles quoted values.
 mapfile -t GLOBS < <(awk '
   /^packages:/ { in_packages=1; next }

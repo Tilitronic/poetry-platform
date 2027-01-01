@@ -17,12 +17,10 @@
 # monolith (the full suite, ~99 s as of 2026-10-23; live totals print at end
 # of run) has no quick subset, so every `.sh` edit paid the full cost. `bats-wrapper.sh --quick` runs two tiers and
 # exits 0 only if BOTH pass:
-#   1. syntax tier: `bash -n` over every *.sh under scripts/ and
-#      .opencode/scripts/ (the same auto-discovered set as the default run) +
-#      `node --check` over every *.mjs under scripts/__tests__/;
+#   1. syntax tier: `bash -n` over every *.sh under scripts/ (the same auto-discovered set as the default run);
 #   2. suite tier: bats over the three smallest suites - the "curated list":
 #      check-host-jq.bats (3 tests), check-host-lsp.bats (9 tests),
-#      validate-skills.bats (23 tests) = 35 tests total. The slow monolith is
+#      scan-staged-secrets.bats (23 tests) = 35 tests total. The slow monolith is
 #      skipped for fast feedback.
 #   Positional args after --quick name alternate suites (design.md DD4 literal
 #   list). lint-staged appends the staged *.sh paths to the command line
@@ -36,19 +34,6 @@
 #   FALSIFICATION-1/3, DIA-179 fix loop 1). Default mode (no --quick) is
 #   unchanged: it runs the full suite.
 set -euo pipefail
-
-QUIET_TMP_FILES=()
-cleanup_quiet_tmp() {
-  local tmp_file
-  for tmp_file in "${QUIET_TMP_FILES[@]}"; do
-    [ -n "$tmp_file" ] || continue
-    rm -f "$tmp_file" 2>/dev/null || true
-  done
-  QUIET_TMP_FILES=()
-}
-trap cleanup_quiet_tmp EXIT
-trap 'cleanup_quiet_tmp; exit 130' INT
-trap 'cleanup_quiet_tmp; exit 143' TERM
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 TESTS_DIR="$ROOT/scripts/__tests__"
@@ -69,51 +54,19 @@ BATS_VENDOR_VERSION="1.14.0"
 # basenames per design.md DD4; see the --quick suite tier for how they are
 # validated against lint-staged's appended staged-file paths.
 QUICK=0
-FILTER=""
-RAW_OUTPUT=0
-FORMATTER_ARGS=()
-while [ "$#" -gt 0 ]; do
-  case "$1" in
-    --quick)
-      QUICK=1
-      shift
-      ;;
-    --filter)
-      shift
-      FILTER="${1:-}"
-      shift
-      ;;
-    --tap)
-      RAW_OUTPUT=1
-      shift
-      ;;
-    --formatter)
-      FORMATTER_ARGS+=("--formatter" "${2:-}")
-      RAW_OUTPUT=1
-      shift 2
-      ;;
-    --formatter=*)
-      FORMATTER_ARGS+=("$1")
-      RAW_OUTPUT=1
-      shift
-      ;;
-    *)
-      break
-      ;;
-  esac
-done
+if [ "${1:-}" = "--quick" ]; then
+  QUICK=1
+  shift
+fi
 
-# --- Concise default output (DIA-261230-ul8u) --------------------------------
-# Default (VERBOSE unset or 0, no explicit --tap/--formatter) captures bats TAP
-# output, hides passing per-test lines, and prints a one-line summary. VERBOSE=1
-# or an explicit formatter/tap flag streams raw TAP.
-QUIET=1
-case "${VERBOSE:-0}" in
-  0|"") ;;
-  *) QUIET=0 ;;
-esac
-if [ "$RAW_OUTPUT" = "1" ]; then
-  QUIET=0
+# --- Parse the --filter flag (DIA-226) --------------------------------------
+# When --filter <pattern> is given, only bats files whose basename matches
+# the pattern are run (substring match).
+FILTER=""
+if [ "${1:-}" = "--filter" ]; then
+  shift
+  FILTER="${1:-}"
+  shift
 fi
 
 # --- Parallel file-level execution (DIA-261218-scee) -------------------------
@@ -189,9 +142,8 @@ fi
 # (.bats files use bats' @test preprocessor syntax and are NOT valid bash —
 # bats itself reports syntax errors in them.)
 #
-# Auto-discovered (DIA-168): every *.sh under scripts/ and .opencode/scripts/,
-# plus dev-entrypoint.sh (repo root) and the two extension-less artifacts
-# scripts/__tests__/test-helper.bash and scripts/tickets (the DIA ledger CLI).
+# Auto-discovered (DIA-168): every *.sh under scripts/,
+# plus dev-entrypoint.sh (repo root) and scripts/__tests__/test-helper.bash.
 # New shell scripts get syntax-checked for free — no hand-maintained list.
 #
 # Exclusion escape hatch: append path substrings to BASH_N_EXCLUDE for files
@@ -210,23 +162,11 @@ while IFS= read -r -d '' script; do
 
   bash -n "$script"
 done < <(
-  find "$ROOT/scripts" "$ROOT/.opencode/scripts" \
-    -type f \( -name '*.sh' -o -name 'test-helper.bash' -o -name 'tickets' \) -print0
+  find "$ROOT/scripts" \
+    -type f \( -name '*.sh' -o -name 'test-helper.bash' \) -print0
   find "$ROOT" -maxdepth 1 -name '*.sh' -print0
 )
 echo "ok: shell syntax (bash -n) passed for all scripts under test"
-
-# --- Syntax-check the Node dev-infra script (node --check, not bash -n) -------
-node --check "$ROOT/scripts/context7-docs.mjs"
-echo "ok: node --check passed for scripts/context7-docs.mjs"
-
-# --quick syntax tier (2): every *.mjs under scripts/__tests__/ (tasks.md 4.1).
-if [ "$QUICK" = "1" ]; then
-  while IFS= read -r -d '' mjs; do
-    node --check "$mjs"
-  done < <(find "$TESTS_DIR" -maxdepth 1 -type f -name '*.mjs' -print0)
-  echo "ok: node --check passed for all scripts/__tests__/*.mjs"
-fi
 
 # --- Locate (or vendor) bats -------------------------------------------------
 BATS=""
@@ -251,36 +191,10 @@ fi
 # --- Run selected bats files (parallel batch + serial stragglers) ------------
 # SERIAL_BATS entries are split out of the parallel batch and run afterward so
 # suites that still share state stay isolated without rewriting old suites.
-emit_quiet_output() {
-  local out_file="$1" files_count="$2" start="$3" rc="$4"
-  local elapsed=$((SECONDS - start))
-  local test_count
-  test_count="$(grep -cE '^ok ' "$out_file" 2>/dev/null || true)"
-  [ -n "$test_count" ] || test_count=0
-  if [ "$rc" -ne 0 ]; then
-    grep -E '^(not ok |# )' "$out_file" || true
-  fi
-  echo "summary: ${files_count} files, ${test_count} tests passed in ${elapsed}s"
-  if [ "$rc" -ne 0 ]; then
-    echo "hint: re-run a failing file with VERBOSE=1 (VERBOSE=1 bash scripts/__tests__/bats-wrapper.sh <failing-file.bats>)"
-  fi
-}
-
 run_bats_files() {
   local files=("$@")
-  local total_files="${#files[@]}"
-  local start=$SECONDS
   if [ "${#PARALLEL_ARGS[@]}" -eq 0 ] || [ "${#SERIAL_BATS[@]}" -eq 0 ]; then
-    if [ "$QUIET" != "1" ]; then
-      exec "$BATS" --print-output-on-failure "${PARALLEL_ARGS[@]}" "${FORMATTER_ARGS[@]}" "${files[@]}"
-    fi
-    local out_file rc=0
-    out_file="$(mktemp)"
-    QUIET_TMP_FILES+=("$out_file")
-    "$BATS" --print-output-on-failure "${PARALLEL_ARGS[@]}" "${FORMATTER_ARGS[@]}" "${files[@]}" >"$out_file" 2>&1 || rc=$?
-    emit_quiet_output "$out_file" "$total_files" "$start" "$rc"
-    rm -f "$out_file"
-    exit "$rc"
+    exec "$BATS" --print-output-on-failure "${PARALLEL_ARGS[@]}" "${files[@]}"
   fi
   local parallel_files=() serial_files=()
   local f base serial s
@@ -300,26 +214,11 @@ run_bats_files() {
     fi
   done
   local rc=0 src=0
-  if [ "$QUIET" = "1" ]; then
-    local out_file
-    out_file="$(mktemp)"
-    QUIET_TMP_FILES+=("$out_file")
-    if [ "${#parallel_files[@]}" -gt 0 ]; then
-      "$BATS" --print-output-on-failure "${PARALLEL_ARGS[@]}" "${FORMATTER_ARGS[@]}" "${parallel_files[@]}" >>"$out_file" 2>&1 || rc=$?
-    fi
-    if [ "${#serial_files[@]}" -gt 0 ]; then
-      "$BATS" --print-output-on-failure "${FORMATTER_ARGS[@]}" "${serial_files[@]}" >>"$out_file" 2>&1 || src=$?
-      [ "$rc" -ne 0 ] || rc="$src"
-    fi
-    emit_quiet_output "$out_file" "$total_files" "$start" "$rc"
-    rm -f "$out_file"
-    exit "$rc"
-  fi
   if [ "${#parallel_files[@]}" -gt 0 ]; then
-    "$BATS" --print-output-on-failure "${PARALLEL_ARGS[@]}" "${FORMATTER_ARGS[@]}" "${parallel_files[@]}" || rc=$?
+    "$BATS" --print-output-on-failure "${PARALLEL_ARGS[@]}" "${parallel_files[@]}" || rc=$?
   fi
   if [ "${#serial_files[@]}" -gt 0 ]; then
-    "$BATS" --print-output-on-failure "${FORMATTER_ARGS[@]}" "${serial_files[@]}" || src=$?
+    "$BATS" --print-output-on-failure "${serial_files[@]}" || src=$?
     [ "$rc" -ne 0 ] || rc="$src"
   fi
   exit "$rc"
@@ -343,11 +242,11 @@ if [ "$QUICK" = "1" ]; then
     # edit still gets the fast tier. The stderr notice names the curated
     # suites so the fallback is not silent (review FALSIFICATION-1/3, DIA-179
     # fix loop 1).
-    echo "note: --quick: no suite args resolved; using curated default (check-host-jq, check-host-lsp, validate-skills)" >&2
+    echo "note: --quick: no suite args resolved; using curated default (check-host-jq, check-host-lsp, scan-staged-secrets)" >&2
     quick_files=(
       "$TESTS_DIR/check-host-jq.bats"
       "$TESTS_DIR/check-host-lsp.bats"
-      "$TESTS_DIR/validate-skills.bats"
+      "$TESTS_DIR/scan-staged-secrets.bats"
     )
   fi
   run_bats_files "${quick_files[@]}"

@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import hashlib
 import pathlib
+import runpy
+import sys
 import unicodedata
 
 import pytest
@@ -17,11 +20,43 @@ except ImportError:
     )
 
 ATLAS_BIN = pathlib.Path(__file__).parent.parent / "src" / "atlas" / "phonetic_atlas.bin"
+DIST_BIN = pathlib.Path(__file__).parent.parent / "dist" / "phonetic_atlas.bin"
+GENERATOR_PATH = pathlib.Path(__file__).parent.parent / "scripts" / "generate_phonetic_atlas.py"
 FIXTURES = pathlib.Path(__file__).parent / "fixtures"
 
 EXPECTED_SEGMENTS = 6367
 EXPECTED_BASES = 147
 EXPECTED_FEATURES = 24
+
+
+@pytest.fixture
+def write_sha256_file(monkeypatch: pytest.MonkeyPatch):
+    """The generator's checksum writer, loaded while its dataset packages cannot be imported."""
+    for package in ("pandas", "panphon"):
+        monkeypatch.setitem(sys.modules, package, None)
+    return runpy.run_path(str(GENERATOR_PATH))["write_sha256_file"]
+
+
+@pytest.mark.parametrize("binary", [ATLAS_BIN, DIST_BIN], ids=["src", "dist"])
+def test_committed_checksum_is_that_of_the_raw_file(binary: pathlib.Path):
+    digest = hashlib.sha256(binary.read_bytes()).hexdigest()
+    sidecar = binary.with_name(f"{binary.name}.sha256")
+    assert sidecar.read_text(encoding="ascii") == f"{digest}  {binary.name}\n"
+
+
+def test_a_changed_feature_byte_changes_the_checksum(tmp_path: pathlib.Path, write_sha256_file):
+    from PhoneticAtlas import PhoneticAtlas  # on the path once atlas.load_atlas is imported
+
+    atlas_bytes = bytearray(ATLAS_BIN.read_bytes())
+    copy = tmp_path / ATLAS_BIN.name
+    copy.write_bytes(atlas_bytes)
+    checksum_before = pathlib.Path(write_sha256_file(str(copy))).read_text(encoding="ascii")
+
+    features = PhoneticAtlas.GetRootAs(atlas_bytes, 0).Phonemes(0).Features()
+    atlas_bytes[features._tab.Pos] ^= 1  # first byte of the first segment's feature vector
+    copy.write_bytes(atlas_bytes)
+
+    assert pathlib.Path(write_sha256_file(str(copy))).read_text(encoding="ascii") != checksum_before
 
 
 @pytest.fixture(scope="module")

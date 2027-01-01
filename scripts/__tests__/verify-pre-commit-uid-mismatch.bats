@@ -49,7 +49,7 @@ case "${1:-}" in
     if [ "${1:-}" = "exec" ]; then
       shift
       while [ $# -gt 0 ]; do
-        case "$1" in -T|-it|--|dev) shift ;; *) break ;; esac
+        case "$1" in --user) shift 2 ;; -T|-it|--|dev) shift ;; *) break ;; esac
       done
       eval "$@"
       exit $?
@@ -145,4 +145,10 @@ FAKEGOSU
   assert_file_contains "$REPO_ROOT/docker-compose.yml" 'USER_GID: ${USER_GID:-1000}'
   assert_file_contains "$REPO_ROOT/.env.example" 'USER_UID=1000'
   assert_file_contains "$REPO_ROOT/.env.example" 'USER_GID=1000'
+}
+
+# Without --user the container runs lint-staged as root, and every file it
+# rewrites or restores in the bind mount becomes root-owned on the host.
+@test "verify-pre-commit: runs lint-staged in the container as the dev user, as pre-push does" {
+  grep -q 'exec -T --user dev dev bash -lc' "$SCRIPTS_DIR/verify-pre-commit.sh"
 }

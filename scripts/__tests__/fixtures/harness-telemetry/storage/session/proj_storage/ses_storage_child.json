@@ -1,9 +1,0 @@
-{
-  "id": "ses_storage_child",
-  "projectID": "proj_storage",
-  "parentID": "ses_storage_root",
-  "directory": "/tmp/synthetic",
-  "title": "synthetic storage child",
-  "version": "1.18.32",
-  "time": { "created": 1798600000500, "updated": 1798600001500 }
-}

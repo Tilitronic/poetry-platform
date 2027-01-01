@@ -192,9 +192,8 @@ make_wrapper_tree() {
   #
   # The synthetic tree only carries the two wrapper deps the drift block needs;
   # the find-based bash -n loop (DIA-125) only finds those two copied scripts
-  # (both valid bash, passes), then `node --check` fails on the intentionally
-  # missing scripts/context7-docs.mjs (MODULE_NOT_FOUND), so the wrapper exits
-  # 1. That is expected - the assertion is on the drift warning text, not the
+  # (both valid bash, passes), then the tree has no suites to run, so the
+  # wrapper exits non-zero. That is expected - the assertion is on the drift warning text, not the
   # overall exit code (which is why plain `run` is declared, no expected-code
   # constraint).
   local wrapper
@@ -210,8 +209,8 @@ make_wrapper_tree() {
 @test "wrapper wiring end-to-end: consistent vendor emits no drift warning (FAL-2 negative control)" {
   # Counterpart of the positive control: on a consistent vendor state the
   # wrapper's drift block must stay silent (no warning text at all). Same
-  # synthetic-tree caveat as above -> expected non-zero exit from node --check
-  # on the missing context7-docs.mjs, asserted with plain `run`.
+  # synthetic-tree caveat as above -> expected non-zero exit from the
+  # empty suite list, asserted with plain `run`.
   local wrapper
   wrapper="$(make_wrapper_tree "$BASELINE_PIN")"
 

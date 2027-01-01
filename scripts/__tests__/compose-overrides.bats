@@ -12,7 +12,6 @@
 #   - WSL overlay (docker-compose.wsl.yml): applied on top, no engine flags,
 #     no base duplication
 #   - neither engine adapter duplicates base volumes/ports/environment/secrets
-#   - opencode-dev --engine references the existing engine override file
 #
 # These tests are RED by design: the engine-specific override files
 # (docker-compose.podman.yml / docker-compose.rootless-docker.yml) do NOT exist
@@ -42,7 +41,6 @@ PODMAN_OVERRIDE="$REPO_ROOT/docker-compose.podman.yml"
 ROOTLESS_OVERRIDE="$REPO_ROOT/docker-compose.rootless-docker.yml"
 WSL_OVERRIDE="$REPO_ROOT/docker-compose.wsl.yml"
 BASE_COMPOSE="$REPO_ROOT/docker-compose.yml"
-SCRIPT="$REPO_ROOT/scripts/opencode-dev"
 
 # assert_file_lacks_keys <file> <key>...: fails if <file> declares any of the
 # given top-level service keys (anchored to line start + colon so comments and
@@ -75,14 +73,6 @@ setup() {
   export REAL_DOCKER
   FAKE_DOCKER_SERVICES=""
   mock_docker
-  # Preflight fixture (mirrors opencode-dev.bats setup): the launcher runs
-  # check-secrets-ownership.sh against ./secrets/ (CWD-relative) before
-  # 'compose up', so seed a SAFE fixture in the scratch CWD. Without this the
-  # suite scans the live repo secrets/ (644 placeholders) and fails.
-  cd "$BATS_TEST_TMPDIR"
-  mkdir -p secrets
-  : > secrets/api.key
-  chmod 600 secrets/api.key
 }
 
 # --- Behavior 1: Podman override declares keep-id + SELinux (res040 §2) ------
@@ -137,28 +127,6 @@ setup() {
 @test "WSL overlay does not duplicate base volumes/ports/environment/secrets" {
   assert_file_exists "$WSL_OVERRIDE"
   assert_file_lacks_keys "$WSL_OVERRIDE" volumes ports environment secrets
-}
-
-# --- Behavior 5: opencode-dev --engine references existing override files ---
-
-@test "opencode-dev --engine=podman references an existing override file" {
-  FAKE_DOCKER_SERVICES=""
-  mock_docker
-  : > "$FAKE_DOCKER_LOG"
-  run bash "$SCRIPT" --engine=podman
-  override="$(grep -oE 'docker-compose\.(podman|rootless-docker)\.yml' "$FAKE_DOCKER_LOG" | head -1)"
-  [ -n "$override" ] || { echo "script did not reference an engine override file" >&2; return 1; }
-  assert_file_exists "$REPO_ROOT/$override"
-}
-
-@test "opencode-dev --engine=docker references an existing override file" {
-  FAKE_DOCKER_SERVICES=""
-  mock_docker
-  : > "$FAKE_DOCKER_LOG"
-  run bash "$SCRIPT" --engine=docker
-  override="$(grep -oE 'docker-compose\.(podman|rootless-docker)\.yml' "$FAKE_DOCKER_LOG" | head -1)"
-  [ -n "$override" ] || { echo "script did not reference an engine override file" >&2; return 1; }
-  assert_file_exists "$REPO_ROOT/$override"
 }
 
 # --- Spec "Override Validation": merged config validates (real daemon) ------

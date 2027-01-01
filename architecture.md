@@ -3,7 +3,7 @@
 > **Scope:** This file is the authoritative system architecture and ADR record.
 > Test names and interface design should use the vocabulary defined here; test at
 > the seams (public boundaries) described by it. CONTEXT.md is a separate domain
-> glossary (see AGENTS.md section 3).
+> glossary (see AGENTS.md).
 
 ```
 flowchart TB
