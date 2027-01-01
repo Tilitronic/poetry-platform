@@ -62,34 +62,22 @@ if [ "$#" -eq 0 ]; then
   set -- bash
 fi
 
-# --- Root preflight: repair OpenCode state dir ownership (DIA-260824-a3mk) ---
-# The dev_state volume overlays /home/dev/.local/share; Docker/Podman volume
-# init can leave the opencode dir root-owned, so the runtime dev user cannot
-# create log/ and OpenCode aborts with PermissionDenied. The entrypoint now
-# starts as root (USER directive removed from Dockerfile.dev), so chown the
-# narrow state dir, then drop to dev for the workload. If gosu is missing,
-# fall back to runuser/su (still non-root); only if no drop tool exists do we
-# warn and continue as root (degraded, never silent).
+# --- Root preflight: repair writable-path ownership before privilege drop ---
+# The named volumes (pnpm_store -> node_modules, dev_state -> .local/share,
+# dev_cache -> .cache) can be root-owned after a volume re-init. If the
+# container UID != host UID, lint-staged cannot write .git/index (EACCES) and
+# the pre-commit gate fails. Chown the writable paths to dev:dev at boot.
+# `|| true` so a single failure never blocks boot. The entrypoint starts as
+# root (USER directive removed from Dockerfile.dev), then drops to dev via
+# gosu/runuser/su; if no drop tool exists, warn and continue as root
+# (degraded, never silent).
 if [ "$(id -u)" -eq 0 ]; then
-  # Ownership migration (DIA-260821-m7vk): the bind-mounted .git/ is owned by
-  # the host user, and the named volumes (pnpm_store -> node_modules, dev_state
-  # -> .local/share, dev_cache -> .cache, dev_v2_config -> .config/opencode)
-  # can be root-owned after a volume re-init. If the container UID != host UID,
-  # lint-staged cannot write .git/index (EACCES) and the pre-commit gate fails.
-  # Chown the writable paths to dev:dev at boot. `|| true` so a single failure
-  # never blocks boot.
   chown -R dev:dev /workspace/.git 2>/dev/null || true
   chown -R dev:dev /workspace/node_modules 2>/dev/null || true
   chown -R dev:dev /home/dev/.local/share 2>/dev/null || true
   chown -R dev:dev /home/dev/.local/state 2>/dev/null || true
   chown -R dev:dev /home/dev/.cache 2>/dev/null || true
   chown -R dev:dev /home/dev/.npm 2>/dev/null || true
-  # Client config volume (P-03, DIA-261119-cbjr). SEEDING RULE: the image ships
-  # this directory EMPTY by design - the runtime mints ~/.config/opencode/
-  # service.json itself on first use - so this block writes no defaults. If a
-  # default file is ever baked into the image, seed it only when the target is
-  # absent (test -e) and never overwrite a persisted credential.
-  chown -R dev:dev /home/dev/.config/opencode 2>/dev/null || true
   if command -v gosu >/dev/null 2>&1; then
     exec gosu dev "$@"
   elif command -v runuser >/dev/null 2>&1; then

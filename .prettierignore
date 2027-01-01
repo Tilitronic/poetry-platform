@@ -22,8 +22,7 @@ __pycache__/
 # === Generated ===
 **/generated/
 
-# === AI tooling / knowledge / infra — not project code ===
-.opencode/
+# === Tooling / knowledge / infra — not project code ===
 tools/
 secrets/
 knowledge/

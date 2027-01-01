@@ -123,6 +123,10 @@ FAKEGOSU
   assert_file_contains "$FAKE_CHOWN_LOG" "/home/dev/.local/state"
   assert_file_contains "$FAKE_CHOWN_LOG" "/home/dev/.cache"
   assert_file_contains "$FAKE_CHOWN_LOG" "/home/dev/.npm"
+  ! grep -q '/home/dev/.config/opencode' "$FAKE_CHOWN_LOG" || {
+    echo "dev-entrypoint still chowns the removed OpenCode config dir" >&2
+    return 1
+  }
 }
 
 @test "Dockerfile healthcheck probes node (not opencode) -- PHASE 4 contract (ADR 11 line 99)" {

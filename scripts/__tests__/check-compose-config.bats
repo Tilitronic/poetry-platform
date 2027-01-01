@@ -300,18 +300,15 @@ FAKEHOST
   fi
 }
 
-@test "W4-A: the canonical dev service carries the promoted pins, pinned image tag, poetry-dev identity and V2 volumes" {
+@test "W4-A: the canonical dev service carries the pinned image tag, poetry-dev identity and V2 volumes" {
   local compose="$REPO_ROOT/docker-compose.yml"
   local block dev_srcs top_volumes src
   block="$(compose_service_block dev)"
   [ -n "$block" ] || { echo "docker-compose.yml: missing service block 'dev'" >&2; return 1; }
-  # Promoted build args (ADR 17 decision 2): OpenCode 2.6.1, OMO-Slim 3.0.9,
-  # env-overridable under the canonical (non-V2) names.
-  grep -qF 'OPENCODE_VERSION: ${OPENCODE_VERSION:-2.6.1}' <<<"$block" || {
-    echo "dev must pass the OpenCode 2.6.1 build ARG:" >&2; echo "$block" >&2; return 1; }
-  grep -qF 'OMO_VERSION: ${OMO_VERSION:-3.0.9}' <<<"$block" || {
-    echo "dev must pass the OMO-Slim 3.0.9 build ARG:" >&2; echo "$block" >&2; return 1; }
-  # Version-pinned image tag (ADR 17 decision 5): the old `:latest` tag would
+  # No OpenCode / OMO build args or env vars in the canonical dev service.
+  ! grep -qEi 'opencode|omo_version|oh-my-opencode' <<<"$block" || {
+    echo "dev must not carry OpenCode/OMO build args, env vars or mounts:" >&2; echo "$block" >&2; return 1; }
+  # Version-pinned image tag: the old `:latest` tag would
   # let a stale V1 image start without a build.
   grep -qE '^[[:space:]]*image:[[:space:]]+poetry-platform-dev:2\.6\.1[[:space:]]*$' <<<"$block" || {
     echo "dev must pin its image tag to poetry-platform-dev:2.6.1 (never :latest):" >&2; echo "$block" >&2; return 1; }
@@ -324,26 +321,25 @@ FAKEHOST
   grep -qE '^[[:space:]]*hostname:[[:space:]]+poetry-dev[[:space:]]*$' <<<"$block" || {
     echo "dev lost its hostname poetry-dev:" >&2; echo "$block" >&2; return 1; }
   # State continuity by volume reuse (ADR 17 decision 3): the V2 keys are
-  # mounted as-is, plus the NEW client-config volume (P-03), and the V1 keys
-  # are NOT mounted.
+  # mounted as-is, and the V1 keys are NOT mounted.
   dev_srcs="$(compose_volume_sources dev)"
   [ -n "$dev_srcs" ] || { echo "dev: parsed ZERO volume sources (vacuity guard)" >&2; return 1; }
-  [ "$(printf '%s\n' "$dev_srcs" | sort -u | paste -sd' ' -)" = "dev_v2_cache dev_v2_config dev_v2_state pnpm_store_v2" ] || {
-    echo "dev must mount exactly {pnpm_store_v2,dev_v2_state,dev_v2_cache,dev_v2_config}; parsed: $(printf '%s ' $(printf '%s\n' "$dev_srcs" | sort -u))" >&2
+  [ "$(printf '%s\n' "$dev_srcs" | sort -u | paste -sd' ' -)" = "dev_v2_cache dev_v2_state pnpm_store_v2" ] || {
+    echo "dev must mount exactly {pnpm_store_v2,dev_v2_state,dev_v2_cache}; parsed: $(printf '%s ' $(printf '%s\n' "$dev_srcs" | sort -u))" >&2
     return 1; }
   grep -qF 'pnpm_store_v2:/workspace/node_modules' <<<"$block" || {
     echo "dev must mount pnpm_store_v2 at the repo-root node_modules path:" >&2; echo "$block" >&2; return 1; }
-  # P-03: the client config/credential must live in a volume, not the container
-  # layer (the runtime mints service.json there and a recreate would lose it).
-  grep -qF 'dev_v2_config:/home/dev/.config/opencode' <<<"$block" || {
-    echo "dev must mount dev_v2_config over /home/dev/.config/opencode:" >&2; echo "$block" >&2; return 1; }
-  # Top-level volumes: pgdata + the four V2 volumes. The V1 rollback snapshot
+  # Top-level volumes: pgdata + the three V2 volumes. The V1 rollback snapshot
   # volumes are gone; Docker rejects/creates dead volumes from them.
   top_volumes="$(awk '/^volumes:/{f=1;next} /^[A-Za-z]/{f=0} f' "$compose")"
-  for src in pgdata pnpm_store_v2 dev_v2_cache dev_v2_state dev_v2_config; do
+  for src in pgdata pnpm_store_v2 dev_v2_cache dev_v2_state; do
     grep -qE "^  ${src}:" <<<"$top_volumes" || {
       echo "top-level volumes: missing named volume '$src'" >&2; return 1; }
   done
+  if grep -qE '^  dev_v2_config:' <<<"$top_volumes"; then
+    echo "top-level volumes: dev_v2_config (OpenCode client config) must be gone" >&2
+    return 1
+  fi
   for src in pnpm_store dev_state dev_cache; do
     if grep -qE "^  ${src}:[[:space:]]*$" <<<"$top_volumes"; then
       echo "top-level volumes: V1 rollback volume '$src' must be gone" >&2
@@ -432,7 +428,7 @@ FAKEHOST
     echo "docker-compose.yml still carries a profiles: entry (the v2 profile must be gone):" >&2
     return 1
   }
-  ! grep -qE '_PORT_V2|OPENCODE_VERSION_V2|OMO_VERSION_V2' "$compose" || {
+  ! grep -qE '_PORT_V2' "$compose" || {
     echo "docker-compose.yml still carries a _V2 interpolation variable:" >&2
     return 1
   }

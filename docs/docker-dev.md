@@ -8,7 +8,7 @@ OpenWebUI intentionally runs per-developer (locally in WSL Docker) — not here.
 ```
 ┌──────────────────────────────────────────────────────────────┐
 │  dev container (poetry-dev)                                   │
-│  opencode + OMO slim · Node 24 · Python 3 · pnpm · bun · mise│
+│  Node 24 · Python 3 · pnpm · bun · mise                       │
 │   uv · Rust (wasm32) · Playwright · crawl4ai                 │
 │   /workspace = this monorepo (bind mount)                    │
 │   pnpm dev  →  turbo runs author-studio (Quasar dev server)  │
@@ -79,7 +79,7 @@ make up   # or: docker compose up -d
 Built from `Dockerfile.dev` (Debian 13 slim, pinned + SHA256-verified
 installers). It is intentionally **not** distroless and not read-only — dev
 must write (pnpm install, WASM builds, dev-server caches). The entrypoint starts
-as root only to repair the OpenCode state-dir ownership, then drops to the `dev`
+as root only to repair writable directory ownership, then drops to the `dev`
 user (UID/GID 1000) via gosu. A bare `docker compose exec dev bash` bypasses the
 entrypoint and runs as root, so use `make shell`, which enters as `dev`. Playwright + crawl4ai are pre-installed for
 browser automation under a virtual X display (Xvfb).
@@ -88,13 +88,10 @@ browser automation under a virtual X display (Xvfb).
 
 - `node_modules` lives in a named volume (`pnpm_store_v2`), not on the host —
   the host repo stays clean and the container keeps its own dependency tree.
-  The `_v2` key is deliberate (ADR 17): the promoted service reuses the V2
-  host volumes so authenticated state and the session DB carry over untouched.
-- Client state lives in named volumes: `dev_v2_state` (`~/.local/share`: auth,
-  session DB, logs), `dev_v2_cache` (`~/.cache`) and `dev_v2_config`
-  (`~/.config/opencode`: the runtime-minted `service.json` credential). The
-  config dir is NOT baked into the image - the runtime writes the credential on
-  first use - so it needs the volume to survive a recreate.
+  The `_v2` key is deliberate (ADR 17): the promoted service keeps the V2
+  host volume keys.
+- Host-persisted directories live in named volumes: `dev_v2_state`
+  (`~/.local/share`) and `dev_v2_cache` (`~/.cache`).
 - Postgres data lives in named volume `pgdata`.
 - `make clean` runs `compose down -v`, which always destroys the postgres data,
   the V2 state/cache volumes and the V1 rollback snapshot (`pnpm_store`,
@@ -190,19 +187,12 @@ orphan that keeps running. Remove BOTH old containers explicitly, then start:
     bash scripts/container-engine.sh compose up -d --build
 
 Never start the new container while an old one is still up: two containers
-mounting `dev_v2_state` / `dev_v2_cache` at once would run two OpenCode
-processes against the same SQLite session database and cache tree.
+mounting `dev_v2_state` / `dev_v2_cache` at once would race on the same
+persisted state and cache tree.
 
-What carries over: `/home/dev/.local/share` (authenticated state, session DB,
-logs) and `/home/dev/.cache` (OMO package cache, model cache) are the existing
-V2 volumes, so they carry over by key. `/home/dev/.config/opencode` is a NEW
-volume (`dev_v2_config`): it starts empty, so the runtime mints a fresh client
-credential (`service.json`) on first boot - from then on that credential
-survives every recreate. What does NOT carry over: `/home/dev/.local/state`
-(runtime service registration, TUI tab state and prompt history); it is
-container-local and regenerated on boot, so shell prompt history does not
-survive the switchover. `node_modules` lives in `pnpm_store_v2`; run
-`make install` if the store needs a refresh.
+What carries over: `/home/dev/.local/share` and `/home/dev/.cache` are the
+existing V2 volumes, so they carry over by key. `node_modules` lives in
+`pnpm_store_v2`; run `make install` if the store needs a refresh.
 
 ### WSL2 specifics
 

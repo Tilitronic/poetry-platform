@@ -14,7 +14,7 @@
 #                     state/cache and the V1 rollback snapshot)
 #
 #   make test-shell   unit-test dev-infra shell scripts (bats; Docker mocked)
-#   make check-tools  host-runnable tool integrity check (mise vs node/pnpm/opencode/bun pins)
+#   make check-tools  host-runnable tool integrity check (mise vs node/pnpm/bun pins)
 #   make test-infra   test-shell + full container-engine compose smoke test (heavy)
 #   make verify-fast format/typecheck only changed existing files (cached typecheck)
 #   make audit-python  pip-audit both Python packages (requires uv + committed uv.lock)
@@ -76,11 +76,9 @@ clean:
 	$(COMPOSE) down -v
 
 # Standalone source-parity validator (scripts/check-pin-sync.sh). Asserts
-# .mise.toml <-> Dockerfile.dev parity for node/pnpm/bun, plus one opencode
-# declared-vs-runtime verdict (opencode has no .mise.toml parity pin: the
-# declared value is always the Dockerfile.dev ARG; ADR 17). Exit precedence
-# 2>1>0 (INFRA>mismatch>match). 3 comparisons (3 pins x 1 Dockerfile) + 1
-# opencode verdict. See openspec/changes/dev-infra-pin-sync/.
+# .mise.toml <-> Dockerfile.dev parity for node/pnpm/bun (3 comparisons x 1
+# Dockerfile). Exit precedence 2>1>0 (INFRA>mismatch>match).
+# See openspec/changes/dev-infra-pin-sync/.
 check-pin-sync:
 	bash scripts/check-pin-sync.sh
 
@@ -94,9 +92,7 @@ check-compose-config:
 
 # Host-runnable tool integrity check (seam S2; scripts/check-tools.sh). Verifies
 # mise is on PATH, .mise.toml exists, `mise install` resolves the pins, and the
-# mise-managed node/pnpm/bun match the pinned versions; the opencode pin comes
-# from the .mise.toml key when present, else the Dockerfile.dev OPENCODE_VERSION
-# ARG, and only its binary is version-checked. Deliberately NOT
+# mise-managed node/pnpm/bun match the pinned versions. Deliberately NOT
 # wired into test-shell/test-infra (design.md §2.8): it requires mise on PATH —
 # the dev container or a host mise install — so it is a developer convenience,
 # not a CI gate.

@@ -23,6 +23,15 @@ Design drives code. If a module has no design document, say so before implementi
 - The repository is public: no keys, private paths or personal data in code, documents or tasks.
 - The owner writes feature proposals and decides architecture and TDD edge cases: ask guiding questions there.
 
+## Scientific grade and code style
+
+- Make every value in a data product traceable to its source, version and licence.
+- Stop with an error on unexpected input, and keep each rejected record with its reason.
+- Give every linguistic rule and numeric threshold its source, or call it arbitrary.
+- Write code a person can read top to bottom, as the book _Eloquent JavaScript_ teaches, in every language here.
+- Name things in the words of the subject, keep one level of detail per function, and let comments say why.
+- Prefer functions without side effects; read and write files only at the edges of a module.
+
 ## Checks
 
 | What                          | Command                                                        | Where                                                                 |

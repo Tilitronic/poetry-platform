@@ -4,7 +4,7 @@ Install and verify the four language servers (TypeScript, YAML, Python, Rust)
 on **your host**, outside the dev container. This mirrors what `Dockerfile.dev`
 already ships inside the container (see
 `openspec/changes/dev-infra-language-servers`; `yaml-language-server` added in
-DIA-180 A1) so editors running in host mode (VSCode, opencode-on-host) get the
+DIA-180 A1) so editors running in host mode (VSCode or another editor) get the
 same LSP intelligence.
 
 Everything below is owner-run. The scripts are deliberately small, bash-only,
@@ -151,7 +151,7 @@ the script lists every failing tool before exiting.
 ## Verification (T11 — manual UX checklist)
 
 After install + probe pass, confirm the language servers actually work in your
-editor of choice (VSCode, opencode-in-container, or opencode-on-host): go-to
+editor of choice (VSCode or another editor): go-to
 definition, hover type info, and diagnostics on `.ts` / `.rs` / `.py` files.
 
 The checklist lives in the change archive:
@@ -226,17 +226,6 @@ The probe compares the `--version` output of the binary on `PATH` against
   `RUST_ANALYZER_VERSION` to your `rustc --version` release or set
   `SKIP_RUST=1`. `yaml-language-server` follows the same pin/bump flow as
   `typescript-language-server` (DIA-180 A1).
-
-### YAML editing: LSP + the memory-shelf schema gate
-
-`yaml-language-server` gives YAML intelligence (syntax, schema hints) in
-editors, but agents do not consume LSP diagnostics — the machine-enforced
-safety net for agent-written YAML is the repo gate
-`scripts/validate-memory-shelf.sh` (wired into `make test-config`), which
-validates `.opencode/memory-shelf.yaml` against
-`scripts/schemas/memory-shelf.schema.json` (DIA-180 A2). YAML files outside
-the shelf that agents write get a schema per DIA-180 A2 as the analysis
-(Deliverable B) identifies them.
 
 ### rustup not found (install warning)
 

@@ -1,42 +1,40 @@
 #!/usr/bin/env bats
 # Unit tests for scripts/check-tools.sh (seam S2) + .mise.toml integrity (S4).
 #
-# mise/node/pnpm are replaced by fakes on PATH — no real toolchain is involved.
+# mise/node/pnpm/bun are replaced by fakes on PATH — no real toolchain is involved.
 # The script is copied into an isolated temp tree (dev-stack.bats pattern) so
 # its repo-root resolution points at a controlled tree; only the S4 test asserts
-# on the REAL repo .mise.toml (the file this change creates).
+# on the REAL repo .mise.toml.
 
 load test-helper
 
 REPO_ROOT="$(cd "$(dirname "$BATS_TEST_FILENAME")/../.." && pwd)"
 
-# setup_tools_tree <with_mise_toml 0|1> [opencode_arg]: the shared helper tree
-# plus a Dockerfile.dev, because the opencode pin now resolves from ARG
-# OPENCODE_VERSION whenever .mise.toml carries no opencode key - and the repo
-# copy no longer does. An empty [opencode_arg] plants no Dockerfile.dev (the
-# unresolvable-pin fixture). Echoes the tree root.
-setup_tools_tree() {
-  local tree
-  tree="$(setup_check_tools_tree "${1:-1}")"
-  if [ -n "${2-1.18.32}" ]; then
-    printf 'ARG OPENCODE_VERSION=%s\n' "${2-1.18.32}" > "$tree/Dockerfile.dev"
-  fi
-  echo "$tree"
+# A stale host `opencode` binary must never influence check-tools.sh.
+setup() {
+  local dir="$BATS_TEST_TMPDIR/hostbin"
+  mkdir -p "$dir"
+  printf '#!/usr/bin/env bash\nprintf "opencode v9.9.9\\n"\n' > "$dir/opencode"
+  chmod +x "$dir/opencode"
+  PATH="$dir:$PATH"
+  export PATH
 }
 
-@test "check-tools: mise present + pins match -> exit 0 with ok summary" {
+@test "check-tools: mise present + pins match -> exit 0 with ok summary and no OpenCode probe" {
   install_check_tools_fakes "$BATS_TEST_TMPDIR/fakes"
-  tree="$(setup_tools_tree 1)"
+  tree="$(setup_check_tools_tree 1)"
 
   run bash "$tree/scripts/check-tools.sh"
 
   assert_status 0
   assert_output_contains "ok: node 24.18.0 (mise-declared, version matches)"
   assert_output_contains "ok: pnpm 10.33.0 (mise-declared, version matches)"
+  assert_output_contains "ok: bun 1.4.5 (mise-declared, version matches)"
+  assert_output_not_contains "opencode"
 }
 
 @test "check-tools: mise absent -> exit 1 with 'run make build first' pointer" {
-  tree="$(setup_tools_tree 1)"
+  tree="$(setup_check_tools_tree 1)"
 
   # Strip PATH to a known-good base that cannot contain mise.
   run env PATH="/usr/bin:/bin" bash "$tree/scripts/check-tools.sh"
@@ -61,7 +59,7 @@ setup_tools_tree() {
 
 @test "check-tools: mise which fails (shim not active) -> exit 1" {
   install_check_tools_fakes "$BATS_TEST_TMPDIR/fakes"
-  tree="$(setup_tools_tree 1)"
+  tree="$(setup_check_tools_tree 1)"
   export FAKE_MISE_WHICH_FAIL=1
 
   run bash "$tree/scripts/check-tools.sh"
@@ -72,7 +70,7 @@ setup_tools_tree() {
 
 @test "check-tools: mise current mismatch (wrong pin) -> exit 1" {
   install_check_tools_fakes "$BATS_TEST_TMPDIR/fakes"
-  tree="$(setup_tools_tree 1)"
+  tree="$(setup_check_tools_tree 1)"
   export FAKE_MISE_CURRENT_MISMATCH=1
 
   run bash "$tree/scripts/check-tools.sh"
@@ -83,7 +81,7 @@ setup_tools_tree() {
 
 @test "check-tools: real tool mismatch (node --version differs) -> exit 1" {
   install_check_tools_fakes "$BATS_TEST_TMPDIR/fakes"
-  tree="$(setup_tools_tree 1)"
+  tree="$(setup_check_tools_tree 1)"
   export FAKE_NODE_MISMATCH=1
 
   run bash "$tree/scripts/check-tools.sh"
@@ -92,49 +90,16 @@ setup_tools_tree() {
   assert_output_contains "expected 24.18.0"
 }
 
-@test "check-tools: opencode key absent -> pin resolves from the Dockerfile ARG" {
-  install_check_tools_fakes "$BATS_TEST_TMPDIR/fakes"
-  # Real `opencode --version` prints "opencode vX.Y.Z", not a bare version.
-  printf '#!/usr/bin/env bash\nprintf "opencode v1.18.32\\n"\n' > "$BATS_TEST_TMPDIR/fakes/opencode"
-  chmod +x "$BATS_TEST_TMPDIR/fakes/opencode"
-  tree="$(setup_tools_tree 1 1.18.32)"
-
-  run bash "$tree/scripts/check-tools.sh"
-
-  # The repo .mise.toml copy has no opencode key, so the pin must come from the
-  # fixture ARG; a hard error here (exit 2) is the regression this guards.
-  assert_status 0
-  assert_output_contains "ok: opencode 1.18.32 (Dockerfile.dev ARG, version matches)"
-}
-
-@test "check-tools: opencode .mise.toml key present -> wins over the Dockerfile ARG" {
-  install_check_tools_fakes "$BATS_TEST_TMPDIR/fakes"
-  # Deliberately mismatched ARG: using it would fail the opencode probe.
-  tree="$(setup_tools_tree 1 9.9.9)"
-  printf 'opencode = "1.18.32"\n' >> "$tree/.mise.toml"
-
-  run bash "$tree/scripts/check-tools.sh"
-
-  assert_status 0
-  assert_output_contains "ok: opencode 1.18.32 (mise-declared, version matches)"
-}
-
-@test "check-tools: opencode key absent and no Dockerfile ARG -> exit 2" {
-  install_check_tools_fakes "$BATS_TEST_TMPDIR/fakes"
-  tree="$(setup_tools_tree 1 '')"
-
-  run bash "$tree/scripts/check-tools.sh"
-
-  # Neither source carries the pin: still INFRA (exit 2), never a silent pass.
-  assert_status 2
-  assert_output_contains "cannot read opencode pin"
-}
-
 @test "check-tools: .mise.toml structural integrity (S4)" {
   # S4 asserts the single source of truth: header contract comment present,
-  # [tools] section declaring node + pnpm with the spec-pinned versions.
+  # [tools] section declaring node + pnpm + bun with the pinned versions.
   assert_file_contains "$REPO_ROOT/.mise.toml" "[tools]"
   assert_file_contains "$REPO_ROOT/.mise.toml" 'node = "24.18.0"'
   assert_file_contains "$REPO_ROOT/.mise.toml" 'pnpm = "10.33.0"'
+  assert_file_contains "$REPO_ROOT/.mise.toml" 'bun = "1.4.5"'
   assert_file_contains "$REPO_ROOT/.mise.toml" "derived from Dockerfile.dev ARGs"
+  ! grep -qE '^opencode[[:space:]]*=' "$REPO_ROOT/.mise.toml" || {
+    echo "S4: .mise.toml must not pin opencode" >&2
+    return 1
+  }
 }

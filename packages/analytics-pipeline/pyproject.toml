@@ -34,7 +34,6 @@ exclude = [
     ".pytest_cache",
     ".git",
     "node_modules",
-    ".opencode",
     "secrets",
 ]
 

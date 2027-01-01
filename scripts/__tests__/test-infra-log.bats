@@ -6,7 +6,7 @@
 # INNER command's exit code in the trailer line, and exits with that same
 # code. These tests drive the production helper itself - success and failure
 # inner commands, no container engine, temp log only (the real
-# .opencode/session/test-infra.log is never touched) - because a wrapper that
+# .cache/test-infra.log is never touched) - because a wrapper that
 # can log a green 0 over a failed run is worse than no log at all (FIX 1).
 
 load test-helper

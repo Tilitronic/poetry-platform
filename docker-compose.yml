@@ -1,7 +1,7 @@
 # Poetry Platform — Dev Orchestration
 #
 # Architecture (ADR 17): ONE workstation service.
-#   - `dev`       — the dev workstation container (opencode + all runtimes).
+#   - `dev`       — the dev workstation container (all runtimes).
 #                   Monorepo mounted at /workspace; app services run inside
 #                   via `pnpm dev` (turbo). Ports for browser access only.
 #   - `postgres`  — stateful infrastructure service. Data survives restarts
@@ -38,14 +38,9 @@ services:
       args:
         USER_UID: ${USER_UID:-1000}
         USER_GID: ${USER_GID:-1000}
-        # OpenCode + OMO pins promoted from the retired parallel service
-        # (ADR 17 decision 2; DIA-261119-cbjr). The defaults match the
-        # Dockerfile.dev ARGs, so a plain build without overrides is unchanged.
-        OPENCODE_VERSION: ${OPENCODE_VERSION:-2.6.1}
-        OMO_VERSION: ${OMO_VERSION:-3.0.9}
     # Version-pinned tag, deliberately NOT `:latest`: a stale V1 image caching
     # under `:latest` must never be startable by `make up` without a build
-    # (ADR 17). Bump the tag in lockstep with the OPENCODE_VERSION pin above.
+    # (ADR 17).
     image: poetry-platform-dev:2.6.1
     container_name: poetry-dev
     hostname: poetry-dev
@@ -67,12 +62,6 @@ services:
       - pnpm_store_v2:/workspace/node_modules
       - dev_v2_state:/home/dev/.local/share
       - dev_v2_cache:/home/dev/.cache
-      # Client credential/config (P-03, DIA-261119-cbjr): ~/.config/opencode
-      # held the runtime-generated service.json credential in the container's
-      # writable layer, so every recreate minted a new one. NEW volume (no V2
-      # host data to inherit); it is seeded from the image directory, which
-      # ships empty, and the runtime writes its own credential on first use.
-      - dev_v2_config:/home/dev/.config/opencode
     # DEV-ONLY credentials (SEC-DOCKER-003): the `poetry` user/password
     # fallback is for local development only. Outside dev (CI, staging, prod)
     # POSTGRES_USER/POSTGRES_PASSWORD/POSTGRES_DB MUST be set explicitly —
@@ -80,7 +69,6 @@ services:
     # here: `make up` must keep working for fresh checkouts without a .env.
     environment:
       - DATABASE_URL=postgresql://${POSTGRES_USER:-poetry}:${POSTGRES_PASSWORD:-poetry}@postgres:5432/${POSTGRES_DB:-poetry}
-      - OPENCODE_ENABLE_EXA=1
       # Secrets are NOT passed through env (SEC-DOCKER-002): the API keys live
       # in the read-only /run/secrets mounts below and are loaded by the
       # entrypoint (dev-entrypoint.sh). The /etc/profile.d/secrets.sh hook
@@ -143,7 +131,7 @@ volumes:
   pgdata:
   # Named volumes for the canonical `dev` service and postgres. `make clean`
   # refuses to run without CLEAN_CONFIRM=1; the confirmed form runs `down -v`
-  # and destroys ALL project volumes - the state/cache/config volumes and the
+  # and destroys ALL project volumes - the state/cache volumes and the
   # postgres data. To stop containers without destroying anything, use
   # `make down` (plain `compose down`, no volume flag).
   # Mounted by the canonical `dev` service (keys kept from the promoted V2
@@ -151,10 +139,6 @@ volumes:
   pnpm_store_v2:
   dev_v2_state:
   dev_v2_cache:
-  # Client config/credential volume (P-03, DIA-261119-cbjr). Created fresh at
-  # the switchover: the image's ~/.config/opencode is empty, so an empty volume
-  # is the correct starting state.
-  dev_v2_config:
 
 networks:
   poetry-net:
