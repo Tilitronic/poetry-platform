@@ -1,0 +1,29 @@
+[workspace]
+name = "lexicon-data"
+channels = ["conda-forge", "bioconda"]
+platforms = ["linux-64"]
+
+# All dependencies of every pipeline are fixed here before the parsers start (design.md, decision 1).
+[dependencies]
+python = "3.12.*"
+pydantic = ">=2.9,<3"
+pyarrow = "*"
+python-duckdb = "*"
+pyyaml = "*"
+ijson = "*"
+marisa-trie = "*"
+snakemake-minimal = "*"
+pytest = "*"
+ruff = "*"
+
+[activation.env]
+PYTHONPATH = "$PIXI_PROJECT_ROOT/src"
+PYTHONDONTWRITEBYTECODE = "1"
+
+[tasks]
+test = "pytest -q -p no:cacheprovider"
+check-study = "python scripts/check_study.py study"
+check-red = "python scripts/check_study.py red"
+verify-study = "python scripts/check_study.py done"
+verify-slices = "python scripts/verify_slices.py"
+verify-all = "ruff check --no-cache . && pytest -q -p no:cacheprovider"

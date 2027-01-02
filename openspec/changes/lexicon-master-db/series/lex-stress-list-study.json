@@ -7,8 +7,16 @@
   "max_parallel": 2,
   "rounds": 1,
   "protected": [
-    "packages/lexicon-data/scripts/check_study.py",
-    "packages/lexicon-data/src/lexicon_data/contract.py"
+    "packages/lexicon-data/scripts/**",
+    "packages/lexicon-data/src/**",
+    "packages/lexicon-data/tests/conftest.py",
+    "packages/lexicon-data/tests/test_contract.py",
+    "packages/lexicon-data/README.md",
+    "packages/lexicon-data/pixi.toml",
+    "packages/lexicon-data/pixi.lock",
+    "packages/lexicon-data/sources/uk-stress-txt/source.yaml",
+    "packages/lexicon-data/sources/uk-stress-txt/manifest.tsv",
+    "packages/lexicon-data/sources/uk-stress-txt/count.py"
   ],
   "steps": [
     {
@@ -21,9 +29,14 @@
           "packages/lexicon-data/sources/uk-stress-txt/DATA.md"
         ],
         "steps": [
+          "Read packages/lexicon-data/README.md, src/lexicon_data/contract.py and sources/uk-stress-txt/source.yaml first.",
           "Stream the raw file in $LEXICON_DATA_DIR; count records, fields, characters and every tag.",
           "List the odd lines by kind, each with its count and an example.",
-          "Write DATA.md from the script's output, with version, checksum and licence."
+          "Write DATA.md from the script's output, with version, checksum and licence.",
+          "The raw file is downloads/uk-stress-txt/9254422/stress.txt under lexicon_data.paths.data_dir(). Read it line by line; never change it.",
+          "study.py takes the raw file path as its one argument and prints DATA.md to standard output, the same text every run.",
+          "DATA.md has these headings: ## Records, ## Characters and fields, ## Stress marks, ## Odd cases, ## Licence. It gives the SHA-256 from manifest.tsv.",
+          "Write it with: pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml python sources/uk-stress-txt/study.py <raw file> > sources/uk-stress-txt/DATA.md"
         ],
         "accept": [
           "Every number in DATA.md comes from study.py",
@@ -64,8 +77,12 @@
           "packages/lexicon-data/tests/samples/uk-stress-txt/"
         ],
         "steps": [
+          "Read packages/lexicon-data/README.md, src/lexicon_data/contract.py and sources/uk-stress-txt/source.yaml first.",
           "Pick a few real lines for each odd case in DATA.md.",
-          "Write one failing test per code task from its accept lines."
+          "Write one failing test per code task from its accept lines.",
+          "Each test goes through export_of(lines) of tests/conftest.py and the tables named in README.md, except rebuild_line and sample_claims of checks.py.",
+          "Sample files tests/samples/uk-stress-txt/*.txt hold lines copied exactly from the raw file; invented lines go into files named made_up_*.",
+          "Every test runs and fails now with NotImplementedError from the stubs: import only modules that exist, and change nothing under src/."
         ],
         "accept": ["Each odd case has a sample line", "Each accept line of a code task has a test"],
         "check": "pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml check-red uk-stress-txt",
@@ -98,7 +115,12 @@
           "packages/lexicon-data/tests/test_v1_8_score.py",
           "packages/lexicon-data/tests/test_v1_9_provenance.py"
         ],
-        "steps": ["Write one failing test per task from its accept lines."],
+        "steps": [
+          "Read packages/lexicon-data/README.md, src/lexicon_data/contract.py and sources/uk-stress-txt/source.yaml first.",
+          "Write one failing test per task from its accept lines.",
+          "Use the signatures and errors of the stubs in src/lexicon_data (fetch.py, build.py, evaluate.py) and tests/conftest.py; change nothing under src/.",
+          "Every test runs and fails now with NotImplementedError from the stubs: import only modules that exist. No test uses the network."
+        ],
         "accept": ["Each accept line of these tasks has a test"],
         "check": "pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml check-red lex-stress-list",
         "protected": ["packages/lexicon-data/scripts/check_study.py"],

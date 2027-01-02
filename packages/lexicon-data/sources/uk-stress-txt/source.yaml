@@ -1,0 +1,19 @@
+id: uk-stress-txt
+name: 'ukrainian-word-stress-dictionary (lang-uk), stress.txt'
+language: uk
+version: '9254422'
+url: 'https://raw.githubusercontent.com/lang-uk/ukrainian-word-stress-dictionary/92544220a49018dc560d13c82cb8088f511f720b/stress.txt'
+file: 'stress.txt'
+format: 'UTF-8, one word form or phrase per line, U+0301 after each stressed vowel'
+licence: 'none-stated'
+licence_words: 'The repository states no licence (checked 2027-01-02).'
+credit: "lang-uk; formed from 'Словники України' of the Ukrainian Lingua-Information Fund, NAS of Ukraine"
+family: 'ULIF'
+role: source
+release_allowed: false
+# Arbitrary: about 2,900 of the 2.9 million lines. Revised only by Claude after the source study.
+rejection_limit: 0.001
+# Meaning of several marks, from the publisher's README at this version: "Words that have multiple valid options
+# of stressed syllables have multiple accent signs in them (по́ми́лка)". Compounds with a hyphen stress each part
+# (а́встро-іта́ло-францу́зька), so the rule is: marks inside one hyphen part are alternatives; marks of different
+# parts belong to one option together. Every combination is one option, and no option is ranked.
