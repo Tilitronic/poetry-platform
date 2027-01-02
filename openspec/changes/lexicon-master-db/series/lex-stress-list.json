@@ -23,48 +23,6 @@
     {
       "order": {
         "type": "code-change",
-        "id": "v1-8-score",
-        "goal": "Test data cannot enter a build, and a toy benchmark gets its known score",
-        "files": [
-          "packages/lexicon-data/src/lexicon_data/evaluate.py",
-          "packages/lexicon-data/src/lexicon_data/build.py",
-          "packages/lexicon-data/slices/v1-8-score.done"
-        ],
-        "protected": ["packages/lexicon-data/tests/test_v1_8_score.py"],
-        "requirements": [
-          "openspec/changes/lexicon-master-db/specs/source-claims/spec.md",
-          "openspec/changes/lexicon-master-db/specs/source-acquisition/spec.md"
-        ],
-        "steps": [
-          "Read packages/lexicon-data/README.md, src/lexicon_data/contract.py and tests/conftest.py first: they fix the interface. build() loads parse.py from the sources folder it is given, not from the package.",
-          "Read packages/lexicon-data/tests/test_v1_8_score.py and make it pass.",
-          "Stop a build that names held-out data; score stress with a bootstrap over sentences.",
-          "When it passes, add the empty file packages/lexicon-data/slices/v1-8-score.done."
-        ],
-        "accept": [
-          "A build naming test data stops",
-          "The toy set gives the known score and interval"
-        ],
-        "check": "pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml test tests/test_v1_8_score.py",
-        "non_goals": [
-          "No change to the record shapes in packages/lexicon-data/src/lexicon_data/contract.py: report the need instead.",
-          "No download and no real data."
-        ],
-        "privacy_class": "public",
-        "kind": "feature",
-        "verification": "tests-exist",
-        "scope": "s2",
-        "spec": "exact",
-        "risk": "low",
-        "level_override": "normal",
-        "review": "always"
-      },
-      "needs": [],
-      "max_tokens": 200000
-    },
-    {
-      "order": {
-        "type": "code-change",
         "id": "v1-9-provenance",
         "goal": "A build records what made it, and stops before it takes too much memory or disk",
         "files": [
@@ -103,7 +61,7 @@
         "level_override": "normal",
         "review": "always"
       },
-      "needs": ["v1-8-score"],
+      "needs": [],
       "max_tokens": 200000
     }
   ]
