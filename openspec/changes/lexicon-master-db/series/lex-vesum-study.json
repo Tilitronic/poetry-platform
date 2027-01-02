@@ -8,7 +8,18 @@
   "rounds": 1,
   "protected": [
     "packages/lexicon-data/scripts/check_study.py",
-    "packages/lexicon-data/src/lexicon_data/contract.py"
+    "packages/lexicon-data/src/lexicon_data/contract.py",
+    "packages/lexicon-data/README.md",
+    "packages/lexicon-data/scripts/**",
+    "packages/lexicon-data/sources/references.tsv",
+    "packages/lexicon-data/sources/uk-vesum/manifest.tsv",
+    "packages/lexicon-data/sources/uk-vesum/count.py",
+    "packages/lexicon-data/pixi.toml",
+    "packages/lexicon-data/pixi.lock",
+    "packages/lexicon-data/src/**",
+    "packages/lexicon-data/tests/conftest.py",
+    "packages/lexicon-data/tests/test_contract.py",
+    "packages/lexicon-data/sources/uk-vesum/source.yaml"
   ],
   "steps": [
     {
@@ -21,9 +32,16 @@
           "packages/lexicon-data/sources/uk-vesum/DATA.md"
         ],
         "steps": [
+          "Read packages/lexicon-data/README.md, src/lexicon_data/contract.py and sources/uk-vesum/source.yaml first.",
           "Stream the raw file in $LEXICON_DATA_DIR; count records, fields, characters and every tag.",
           "List the odd lines by kind, each with its count and an example.",
-          "Write DATA.md from the script's output, with version, checksum and licence."
+          "Write DATA.md from the script's output, with version, checksum and licence.",
+          "The raw file is downloads/uk-vesum/6.8.6/dict_corp_vis.txt.bz2 under lexicon_data.paths.data_dir(). It is 18 MB packed and 318 MB of text: stream it through bz2, keep counts and a few examples, never the lines.",
+          "study.py takes the raw file path as its one argument and prints DATA.md to standard output, the same text every run.",
+          "DATA.md has these headings: ## Records, ## Characters and fields, ## Stress marks, ## Odd cases, ## Licence. It gives the SHA-256 from manifest.tsv. ## Stress marks says how many lines hold U+0301, even if none does. ## Characters and fields lists every tag of count.py with its count.",
+          "Split records on LF only, as count.py does, and stop if the record total differs from count() of count.py.",
+          "Measure how forms hang under lemmas (indented lines) and what the # comments hold: the parser needs both.",
+          "Write it with: pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml python sources/uk-vesum/study.py <raw file> > sources/uk-vesum/DATA.md"
         ],
         "accept": [
           "Every number in DATA.md comes from study.py",
@@ -53,8 +71,11 @@
         "goal": "Draft the table from the tags of uk-vesum to UD",
         "files": ["packages/lexicon-data/sources/uk-vesum/tag_map.tsv"],
         "steps": [
+          "Read packages/lexicon-data/README.md, src/lexicon_data/contract.py and sources/uk-vesum/source.yaml first.",
           "Give every tag of the inventory a row, with the UD guideline it follows.",
-          "Mark a tag with no UD value as unmapped; never guess."
+          "Mark a tag with no UD value as unmapped; never guess.",
+          "The shape of tag_map.tsv is fixed by 'Reference files and tag tables' in README.md. The tags are tags() of sources/uk-vesum/count.py; DATA.md shows how often each occurs.",
+          "The values UD permits for Ukrainian are in feats.json, named in sources/references.tsv."
         ],
         "accept": ["Every tag of the inventory has a row", "Each mapped row cites its guideline"],
         "check": "pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml check-table uk-vesum",
@@ -87,8 +108,12 @@
           "packages/lexicon-data/tests/samples/uk-vesum/"
         ],
         "steps": [
+          "Read packages/lexicon-data/README.md, src/lexicon_data/contract.py and sources/uk-vesum/source.yaml first.",
           "Pick a few real lines for each odd case in DATA.md.",
-          "Write one failing test per code task from its accept lines."
+          "Write one failing test per code task from its accept lines.",
+          "Each test goes through export_of(lines, \"uk-vesum\") of tests/conftest.py and the tables named in README.md.",
+          "Sample files tests/samples/uk-vesum/*.txt hold lines copied exactly from the raw file, with their leading spaces; invented lines go into files named made_up_*.",
+          "Every test runs and fails now with NotImplementedError from the stubs: import only modules that exist, and change nothing under src/."
         ],
         "accept": ["Each odd case has a sample line", "Each accept line of a code task has a test"],
         "check": "pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml check-red uk-vesum",
@@ -114,7 +139,13 @@
         "id": "s-lex-vesum-tests",
         "goal": "Draft the failing tests of the tasks that read no source",
         "files": ["packages/lexicon-data/tests/test_v2_3_treebank.py"],
-        "steps": ["Write one failing test per task from its accept lines."],
+        "steps": [
+          "Read packages/lexicon-data/README.md, src/lexicon_data/contract.py and sources/uk-vesum/source.yaml first.",
+          "Write one failing test per task from its accept lines.",
+          "Use the signature of compare_with_treebank and Agreement in src/lexicon_data/evaluate.py and export_of(lines, \"uk-vesum\") of tests/conftest.py; change nothing under src/.",
+          "Plant the wrong tag in a small made-up CoNLL-U file in the test's tmp folder; never read the held-out test part.",
+          "Every test runs and fails now with NotImplementedError from the stubs. No test uses the network."
+        ],
         "accept": ["Each accept line of these tasks has a test"],
         "check": "pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml check-red lex-vesum",
         "protected": ["packages/lexicon-data/scripts/check_study.py"],

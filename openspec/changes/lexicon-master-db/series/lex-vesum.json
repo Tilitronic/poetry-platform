@@ -12,7 +12,14 @@
     "packages/lexicon-data/pixi.lock",
     "packages/lexicon-data/src/lexicon_data/contract.py",
     "packages/lexicon-data/sources/uk-vesum/source.yaml",
-    "packages/lexicon-data/sources/uk-vesum/tag_map.tsv"
+    "packages/lexicon-data/sources/uk-vesum/tag_map.tsv",
+    "packages/lexicon-data/README.md",
+    "packages/lexicon-data/scripts/**",
+    "packages/lexicon-data/sources/references.tsv",
+    "packages/lexicon-data/sources/uk-vesum/manifest.tsv",
+    "packages/lexicon-data/sources/uk-vesum/count.py",
+    "packages/lexicon-data/sources/uk-vesum/study.py",
+    "packages/lexicon-data/sources/uk-vesum/DATA.md"
   ],
   "steps": [
     {
@@ -32,6 +39,8 @@
         ],
         "requirements": ["openspec/changes/lexicon-master-db/specs/source-claims/spec.md"],
         "steps": [
+          "Read packages/lexicon-data/README.md, src/lexicon_data/contract.py and tests/conftest.py first: they fix the interface. build() loads parse.py from the sources folder it is given, not from the package.",
+          "Read sources/uk-vesum/DATA.md and tag_map.tsv: they describe the real file and how its tags map.",
           "Read packages/lexicon-data/tests/test_v2_1_one_word.py and make it pass.",
           "Parse one lemma's forms, map its tags by the table, reject unknown UD values, export.",
           "When it passes, add the empty file packages/lexicon-data/slices/v2-1-one-word.done."
@@ -74,6 +83,8 @@
         ],
         "requirements": ["openspec/changes/lexicon-master-db/specs/source-claims/spec.md"],
         "steps": [
+          "Read packages/lexicon-data/README.md, src/lexicon_data/contract.py and tests/conftest.py first: they fix the interface. build() loads parse.py from the sources folder it is given, not from the package.",
+          "Read sources/uk-vesum/DATA.md and tag_map.tsv: they describe the real file and how its tags map.",
           "Read packages/lexicon-data/tests/test_v2_2_all_tags.py and make it pass.",
           "Handle every kind of tag in the full list of the release.",
           "When it passes, add the empty file packages/lexicon-data/slices/v2-2-all-tags.done."
@@ -111,6 +122,7 @@
         "protected": ["packages/lexicon-data/tests/test_v2_3_treebank.py"],
         "requirements": ["openspec/changes/lexicon-master-db/specs/source-claims/spec.md"],
         "steps": [
+          "Read packages/lexicon-data/README.md, src/lexicon_data/contract.py and tests/conftest.py first: they fix the interface. build() loads parse.py from the sources folder it is given, not from the package.",
           "Read packages/lexicon-data/tests/test_v2_3_treebank.py and make it pass.",
           "Compare converted analyses with the treebank train and dev parts; count extra readings.",
           "When it passes, add the empty file packages/lexicon-data/slices/v2-3-treebank.done."
