@@ -1,7 +1,6 @@
 """One build: raw files of the named sources in, one SQLite export out. See ../../README.md for the tables."""
 
 import csv
-import hashlib
 import importlib.util
 import platform
 import resource
@@ -14,6 +13,7 @@ from pathlib import Path
 
 import yaml
 
+from lexicon_data.check_raw import verify_raw_file as check_raw_file
 from lexicon_data.contract import (
     AccountingError,
     HeldOutDataError,
@@ -147,23 +147,7 @@ def verify_raw_file(
     raw_path = (
         data_dir / "downloads" / declaration.id / declaration.version / declaration.file
     )
-    if not raw_path.is_file():
-        raise RawFileError(f"raw file {declaration.file} is missing at {raw_path}")
-    actual_sha256 = sha256_of(raw_path)
-    if actual_sha256 != manifest["sha256"]:
-        raise RawFileError(
-            f"raw file {declaration.file} changed: manifest says {manifest['sha256']}, "
-            f"file has {actual_sha256}"
-        )
-    return raw_path
-
-
-def sha256_of(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as file:
-        for chunk in iter(lambda: file.read(1 << 20), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
+    return check_raw_file(raw_path, declaration, manifest)
 
 
 def load_parser(sources_dir: Path, source_id: str) -> Parser:

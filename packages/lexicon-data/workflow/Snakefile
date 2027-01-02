@@ -1,0 +1,63 @@
+"""One command builds every declared source: fetch each raw file, then write export/master.sqlite."""
+
+from pathlib import Path
+
+import yaml
+
+from lexicon_data.build import build
+from lexicon_data.fetch import fetch
+from lexicon_data.paths import data_dir
+
+PACKAGE = Path(workflow.basedir).parent
+SOURCES = PACKAGE / "sources"
+DATA = data_dir()
+EXPORT = DATA / "export" / "master.sqlite"
+
+
+def declared_source_ids() -> list[str]:
+    """Source folders with a parser and the role source; held-out test sources never enter a build."""
+    ids = []
+    for folder in sorted(SOURCES.iterdir()):
+        declaration_path = folder / "source.yaml"
+        if not declaration_path.is_file() or not (folder / "parse.py").is_file():
+            continue
+        declaration = yaml.safe_load(declaration_path.read_text(encoding="utf-8"))
+        if declaration.get("role", "source") == "source":
+            ids.append(declaration["id"])
+    return ids
+
+
+def raw_path_of(source_id: str) -> str:
+    declaration = yaml.safe_load(
+        (SOURCES / source_id / "source.yaml").read_text(encoding="utf-8")
+    )
+    return str(DATA / "downloads" / source_id / declaration["version"] / declaration["file"])
+
+
+SOURCE_IDS = declared_source_ids()
+RAW_FILES = [raw_path_of(source_id) for source_id in SOURCE_IDS]
+# What the export depends on besides the raw files: a change to any of these builds it again.
+BUILD_CODE = [str(path) for path in sorted((PACKAGE / "src" / "lexicon_data").glob("*.py"))] + [
+    str(SOURCES / source_id / name) for source_id in SOURCE_IDS for name in ("source.yaml", "parse.py", "count.py")
+]
+
+# Every run first puts each raw file in place: a missing one is downloaded, a present one is checked against its
+# record. Snakemake compares only file times, so without this a file changed in place would pass.
+for source_id in SOURCE_IDS:
+    fetch(SOURCES, DATA, source_id)
+
+
+rule all:
+    input:
+        str(EXPORT),
+
+
+rule build_export:
+    input:
+        raw=RAW_FILES,
+        code=BUILD_CODE,
+    output:
+        str(EXPORT),
+    run:
+        Path(output[0]).parent.mkdir(parents=True, exist_ok=True)
+        build(SOURCES, DATA, SOURCE_IDS, Path(output[0]))
