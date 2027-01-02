@@ -26,7 +26,8 @@
         "goal": "Measure uk-stress-txt and describe its structure",
         "files": [
           "packages/lexicon-data/sources/uk-stress-txt/study.py",
-          "packages/lexicon-data/sources/uk-stress-txt/DATA.md"
+          "packages/lexicon-data/sources/uk-stress-txt/DATA.md",
+          "packages/lexicon-data/tests/test_study_uk_stress_txt.py"
         ],
         "steps": [
           "Read packages/lexicon-data/README.md, src/lexicon_data/contract.py and sources/uk-stress-txt/source.yaml first.",
@@ -36,7 +37,8 @@
           "The raw file is downloads/uk-stress-txt/9254422/stress.txt under lexicon_data.paths.data_dir(). Read it line by line; never change it.",
           "study.py takes the raw file path as its one argument and prints DATA.md to standard output, the same text every run.",
           "DATA.md has these headings: ## Records, ## Characters and fields, ## Stress marks, ## Odd cases, ## Licence. It gives the SHA-256 from manifest.tsv.",
-          "Write it with: pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml python sources/uk-stress-txt/study.py <raw file> > sources/uk-stress-txt/DATA.md"
+          "Write it with: pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml python sources/uk-stress-txt/study.py <raw file> > sources/uk-stress-txt/DATA.md",
+          "Print the Python version as major.minor only; pixi.lock holds the exact one."
         ],
         "accept": [
           "Every number in DATA.md comes from study.py",

@@ -18,13 +18,15 @@
         "goal": "Measure uk-stress-trie and describe its structure",
         "files": [
           "packages/lexicon-data/sources/uk-stress-trie/study.py",
-          "packages/lexicon-data/sources/uk-stress-trie/DATA.md"
+          "packages/lexicon-data/sources/uk-stress-trie/DATA.md",
+          "packages/lexicon-data/tests/test_study_uk_stress_trie.py"
         ],
         "steps": [
           "Stream the raw file in $LEXICON_DATA_DIR; count records, fields, characters and every tag.",
           "List the odd lines by kind, each with its count and an example.",
           "Write DATA.md from the script's output, with version, checksum and licence.",
-          "Write DATA.md only with `pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml write-data uk-stress-trie`. Your shell refuses inline code (python -c, node -e): look at the raw file through study.py or another script file."
+          "Write DATA.md only with `pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml write-data uk-stress-trie`. Your shell refuses inline code (python -c, node -e): look at the raw file through study.py or another script file.",
+          "Print the Python version as major.minor only; pixi.lock holds the exact one."
         ],
         "accept": [
           "Every number in DATA.md comes from study.py",
@@ -84,13 +86,15 @@
         "goal": "Measure uk-heteronyms and describe its structure",
         "files": [
           "packages/lexicon-data/sources/uk-heteronyms/study.py",
-          "packages/lexicon-data/sources/uk-heteronyms/DATA.md"
+          "packages/lexicon-data/sources/uk-heteronyms/DATA.md",
+          "packages/lexicon-data/tests/test_study_uk_heteronyms.py"
         ],
         "steps": [
           "Stream the raw file in $LEXICON_DATA_DIR; count records, fields, characters and every tag.",
           "List the odd lines by kind, each with its count and an example.",
           "Write DATA.md from the script's output, with version, checksum and licence.",
-          "Write DATA.md only with `pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml write-data uk-heteronyms`. Your shell refuses inline code (python -c, node -e): look at the raw file through study.py or another script file."
+          "Write DATA.md only with `pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml write-data uk-heteronyms`. Your shell refuses inline code (python -c, node -e): look at the raw file through study.py or another script file.",
+          "Print the Python version as major.minor only; pixi.lock holds the exact one."
         ],
         "accept": [
           "Every number in DATA.md comes from study.py",
@@ -149,13 +153,15 @@
         "goal": "Measure uk-enwiktionary and describe its structure",
         "files": [
           "packages/lexicon-data/sources/uk-enwiktionary/study.py",
-          "packages/lexicon-data/sources/uk-enwiktionary/DATA.md"
+          "packages/lexicon-data/sources/uk-enwiktionary/DATA.md",
+          "packages/lexicon-data/tests/test_study_uk_enwiktionary.py"
         ],
         "steps": [
           "Stream the raw file in $LEXICON_DATA_DIR; count records, fields, characters and every tag.",
           "List the odd lines by kind, each with its count and an example.",
           "Write DATA.md from the script's output, with version, checksum and licence.",
-          "Write DATA.md only with `pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml write-data uk-enwiktionary`. Your shell refuses inline code (python -c, node -e): look at the raw file through study.py or another script file."
+          "Write DATA.md only with `pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml write-data uk-enwiktionary`. Your shell refuses inline code (python -c, node -e): look at the raw file through study.py or another script file.",
+          "Print the Python version as major.minor only; pixi.lock holds the exact one."
         ],
         "accept": [
           "Every number in DATA.md comes from study.py",
@@ -246,13 +252,15 @@
         "goal": "Measure uk-sum11 and describe its structure",
         "files": [
           "packages/lexicon-data/sources/uk-sum11/study.py",
-          "packages/lexicon-data/sources/uk-sum11/DATA.md"
+          "packages/lexicon-data/sources/uk-sum11/DATA.md",
+          "packages/lexicon-data/tests/test_study_uk_sum11.py"
         ],
         "steps": [
           "Stream the raw file in $LEXICON_DATA_DIR; count records, fields, characters and every tag.",
           "List the odd lines by kind, each with its count and an example.",
           "Write DATA.md from the script's output, with version, checksum and licence.",
-          "Write DATA.md only with `pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml write-data uk-sum11`. Your shell refuses inline code (python -c, node -e): look at the raw file through study.py or another script file."
+          "Write DATA.md only with `pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml write-data uk-sum11`. Your shell refuses inline code (python -c, node -e): look at the raw file through study.py or another script file.",
+          "Print the Python version as major.minor only; pixi.lock holds the exact one."
         ],
         "accept": [
           "Every number in DATA.md comes from study.py",
@@ -311,13 +319,15 @@
         "goal": "Measure uk-hrinchenko and describe its structure",
         "files": [
           "packages/lexicon-data/sources/uk-hrinchenko/study.py",
-          "packages/lexicon-data/sources/uk-hrinchenko/DATA.md"
+          "packages/lexicon-data/sources/uk-hrinchenko/DATA.md",
+          "packages/lexicon-data/tests/test_study_uk_hrinchenko.py"
         ],
         "steps": [
           "Stream the raw file in $LEXICON_DATA_DIR; count records, fields, characters and every tag.",
           "List the odd lines by kind, each with its count and an example.",
           "Write DATA.md from the script's output, with version, checksum and licence.",
-          "Write DATA.md only with `pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml write-data uk-hrinchenko`. Your shell refuses inline code (python -c, node -e): look at the raw file through study.py or another script file."
+          "Write DATA.md only with `pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml write-data uk-hrinchenko`. Your shell refuses inline code (python -c, node -e): look at the raw file through study.py or another script file.",
+          "Print the Python version as major.minor only; pixi.lock holds the exact one."
         ],
         "accept": [
           "Every number in DATA.md comes from study.py",

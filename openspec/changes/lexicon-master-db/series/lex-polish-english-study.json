@@ -18,12 +18,14 @@
         "goal": "Measure pl-sgjp and describe its structure",
         "files": [
           "packages/lexicon-data/sources/pl-sgjp/study.py",
-          "packages/lexicon-data/sources/pl-sgjp/DATA.md"
+          "packages/lexicon-data/sources/pl-sgjp/DATA.md",
+          "packages/lexicon-data/tests/test_study_pl_sgjp.py"
         ],
         "steps": [
           "Stream the raw file in $LEXICON_DATA_DIR; count records, fields, characters and every tag.",
           "List the odd lines by kind, each with its count and an example.",
-          "Write DATA.md from the script's output, with version, checksum and licence."
+          "Write DATA.md from the script's output, with version, checksum and licence.",
+          "Print the Python version as major.minor only; pixi.lock holds the exact one."
         ],
         "accept": [
           "Every number in DATA.md comes from study.py",
@@ -112,12 +114,14 @@
         "goal": "Measure pl-plwiktionary and describe its structure",
         "files": [
           "packages/lexicon-data/sources/pl-plwiktionary/study.py",
-          "packages/lexicon-data/sources/pl-plwiktionary/DATA.md"
+          "packages/lexicon-data/sources/pl-plwiktionary/DATA.md",
+          "packages/lexicon-data/tests/test_study_pl_plwiktionary.py"
         ],
         "steps": [
           "Stream the raw file in $LEXICON_DATA_DIR; count records, fields, characters and every tag.",
           "List the odd lines by kind, each with its count and an example.",
-          "Write DATA.md from the script's output, with version, checksum and licence."
+          "Write DATA.md from the script's output, with version, checksum and licence.",
+          "Print the Python version as major.minor only; pixi.lock holds the exact one."
         ],
         "accept": [
           "Every number in DATA.md comes from study.py",
@@ -205,12 +209,14 @@
         "goal": "Measure pl-enwiktionary and describe its structure",
         "files": [
           "packages/lexicon-data/sources/pl-enwiktionary/study.py",
-          "packages/lexicon-data/sources/pl-enwiktionary/DATA.md"
+          "packages/lexicon-data/sources/pl-enwiktionary/DATA.md",
+          "packages/lexicon-data/tests/test_study_pl_enwiktionary.py"
         ],
         "steps": [
           "Stream the raw file in $LEXICON_DATA_DIR; count records, fields, characters and every tag.",
           "List the odd lines by kind, each with its count and an example.",
-          "Write DATA.md from the script's output, with version, checksum and licence."
+          "Write DATA.md from the script's output, with version, checksum and licence.",
+          "Print the Python version as major.minor only; pixi.lock holds the exact one."
         ],
         "accept": [
           "Every number in DATA.md comes from study.py",
@@ -269,12 +275,14 @@
         "goal": "Measure en-cmudict and describe its structure",
         "files": [
           "packages/lexicon-data/sources/en-cmudict/study.py",
-          "packages/lexicon-data/sources/en-cmudict/DATA.md"
+          "packages/lexicon-data/sources/en-cmudict/DATA.md",
+          "packages/lexicon-data/tests/test_study_en_cmudict.py"
         ],
         "steps": [
           "Stream the raw file in $LEXICON_DATA_DIR; count records, fields, characters and every tag.",
           "List the odd lines by kind, each with its count and an example.",
-          "Write DATA.md from the script's output, with version, checksum and licence."
+          "Write DATA.md from the script's output, with version, checksum and licence.",
+          "Print the Python version as major.minor only; pixi.lock holds the exact one."
         ],
         "accept": [
           "Every number in DATA.md comes from study.py",
