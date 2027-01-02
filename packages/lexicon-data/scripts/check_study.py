@@ -18,6 +18,7 @@ from pathlib import Path
 from xml.etree import ElementTree
 
 import yaml
+
 from lexicon_data.paths import data_dir
 
 PACKAGE = Path(__file__).parent.parent

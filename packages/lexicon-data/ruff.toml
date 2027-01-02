@@ -1,0 +1,3 @@
+# lexicon_data is our own package: imports sort the same from the repository root and from here.
+[lint.isort]
+known-first-party = ["lexicon_data"]

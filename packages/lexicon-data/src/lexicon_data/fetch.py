@@ -26,6 +26,8 @@ def fetch(
     data_dir: Path,
     source_id: str,
     open_url: Callable[[str], BinaryIO] = urllib.request.urlopen,
+    *,
+    permitted_bytes: int | None = None,
 ) -> Path:
     """Put the file of source.yaml at data_dir/downloads/<id>/<version>/<file>, read-only, and add its line to
     sources/<id>/manifest.tsv (columns: file, version, url, date, bytes, sha256).
@@ -33,6 +35,8 @@ def fetch(
     The response of `open_url` may announce its size in `headers["Content-Length"]`. When fewer or more bytes
     arrive, raise RawFileError and leave neither a file nor a manifest line.
     """
+    if permitted_bytes is None:
+        permitted_bytes = MAX_DOWNLOAD_BYTES
     declaration = read_declaration(sources_dir, source_id)
     manifest_path = sources_dir / source_id / "manifest.tsv"
     recorded = find_manifest_row(read_manifest(manifest_path), declaration)
@@ -48,10 +52,10 @@ def fetch(
 
     response = open_url(declaration.url)
     announced_bytes = announced_content_length(response)
-    if announced_bytes is not None and announced_bytes > MAX_DOWNLOAD_BYTES:
+    if announced_bytes is not None and announced_bytes > permitted_bytes:
         raise LimitError(
             f"download of {declaration.file} is {announced_bytes} bytes, "
-            f"above limit {MAX_DOWNLOAD_BYTES}"
+            f"above limit {permitted_bytes}"
         )
     free_bytes = free_disk_bytes(raw_path)
     if announced_bytes is not None and announced_bytes > free_bytes:
@@ -60,7 +64,7 @@ def fetch(
             f"only {free_bytes} free"
         )
 
-    write_limit_bytes = min(MAX_DOWNLOAD_BYTES, free_bytes)
+    write_limit_bytes = min(permitted_bytes, free_bytes)
 
     raw_path.parent.mkdir(parents=True, exist_ok=True)
     temporary_path = raw_path.with_name(f".{raw_path.name}.tmp")

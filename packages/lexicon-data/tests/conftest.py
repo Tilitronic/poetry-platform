@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 import yaml
+
 from lexicon_data.build import build
 from lexicon_data.paths import data_dir
 

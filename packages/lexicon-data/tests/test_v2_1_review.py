@@ -1,6 +1,7 @@
 """V2.1 parser review cases for raw VESUM lines and lemma identity."""
 
 import pytest
+
 from lexicon_data.contract import RawFileError
 from lexicon_data.ud import read_tag_map
 from lexicon_data.ukrainian import normalise_form

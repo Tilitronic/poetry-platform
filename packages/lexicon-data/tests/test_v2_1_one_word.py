@@ -8,6 +8,7 @@ Accept lines of the code task (series/lex-vesum.json):
 from pathlib import Path
 
 import pytest
+
 from lexicon_data.contract import RawFileError
 
 SAMPLES = Path(__file__).parent / "samples" / "uk-vesum"

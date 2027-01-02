@@ -1,7 +1,8 @@
 import pytest
+from pydantic import ValidationError
+
 from lexicon_data import write
 from lexicon_data.contract import Claim, Record, Rejected, StressOption
-from pydantic import ValidationError
 
 
 def test_an_unknown_field_is_refused():

@@ -1,12 +1,15 @@
 """One build: raw files of the named sources in, one SQLite export out. See ../../README.md for the tables."""
 
 import csv
+import hashlib
 import importlib.util
+import json
 import platform
 import resource
 import shutil
 import subprocess
-from collections.abc import Sequence
+import sys
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from importlib import metadata
 from pathlib import Path
@@ -18,6 +21,7 @@ from lexicon_data.contract import (
     AccountingError,
     HeldOutDataError,
     LimitError,
+    ParsedRecord,
     Parser,
     RawFileError,
     SourceDeclaration,
@@ -46,10 +50,12 @@ def build(
     sources: list[SourceExport] = []
     try:
         for source_id in source_ids:
-            sources.append(parse_source(sources_dir, data_dir, source_id))
+            sources.append(parse_source(sources_dir, data_dir, source_id, limits))
         temporary_path = export_path.with_name(f".{export_path.name}.tmp")
         try:
-            checksum = export_sqlite(temporary_path, sources, build_rows())
+            checksum = export_sqlite(
+                temporary_path, sources, build_rows(sources_dir, source_ids)
+            )
             check_limits(limits, export_path)
             temporary_path.replace(export_path)
         finally:
@@ -63,16 +69,30 @@ def build(
 
 
 def check_limits(limits: Limits, export_path: Path) -> None:
-    used_memory = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * 1024
-    if used_memory > limits.memory_bytes:
-        raise LimitError(
-            f"run uses {used_memory} bytes of memory, above limit {limits.memory_bytes}"
-        )
+    check_memory_limit(limits)
     free_disk = shutil.disk_usage(existing_directory(export_path)).free
     if free_disk < limits.free_disk_bytes:
         raise LimitError(
             f"export drive has {free_disk} bytes free, below limit {limits.free_disk_bytes}"
         )
+
+
+def check_memory_limit(limits: Limits) -> None:
+    used_memory = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * 1024
+    if used_memory > limits.memory_bytes:
+        raise LimitError(
+            f"run uses {used_memory} bytes of memory, above limit {limits.memory_bytes}"
+        )
+
+
+def records_with_memory_check(
+    records: Iterator[ParsedRecord], limits: Limits
+) -> Iterator[ParsedRecord]:
+    for record in records:
+        # ponytail: one huge allocation between checks is not stopped;
+        # a cgroup limit around the run would stop it.
+        check_memory_limit(limits)
+        yield record
 
 
 def existing_directory(path: Path) -> Path:
@@ -82,7 +102,9 @@ def existing_directory(path: Path) -> Path:
     return directory
 
 
-def parse_source(sources_dir: Path, data_dir: Path, source_id: str) -> SourceExport:
+def parse_source(
+    sources_dir: Path, data_dir: Path, source_id: str, limits: Limits = Limits()
+) -> SourceExport:
     """Check the raw file of one source against its manifest, then write its claim tables."""
     declaration = read_declaration(sources_dir, source_id)
     if declaration.role == "test":
@@ -96,7 +118,7 @@ def parse_source(sources_dir: Path, data_dir: Path, source_id: str) -> SourceExp
         shutil.rmtree(work_dir)
     counts = write_source_tables(
         work_dir,
-        parser(raw_path),
+        records_with_memory_check(parser(raw_path), limits),
         declaration.rejection_limit,
     )
     try:
@@ -173,9 +195,10 @@ def load_function(path: Path, module_name: str, function_name: str):
     return getattr(module, function_name)
 
 
-def build_rows() -> list[tuple[str, str]]:
-    """The commit and tool versions that made this export (`build` table)."""
+def build_rows(sources_dir: Path, source_ids: Sequence[str]) -> list[tuple[str, str]]:
+    """The commit, configuration and tool versions that made this export (`build` table)."""
     rows = [("commit", git_commit()), ("python", platform.python_version())]
+    rows.append(("config_sha256", configuration_sha256(sources_dir, source_ids)))
     for distribution in (
         "pydantic",
         "pyarrow",
@@ -191,11 +214,36 @@ def build_rows() -> list[tuple[str, str]]:
     return rows
 
 
+def configuration_sha256(sources_dir: Path, source_ids: Sequence[str]) -> str:
+    paths = [sources_dir / "references.tsv"]
+    for source_id in source_ids:
+        source_dir = sources_dir / source_id
+        paths.append(source_dir / "source.yaml")
+        tag_map = source_dir / "tag_map.tsv"
+        if tag_map.is_file():
+            paths.append(tag_map)
+    digest = hashlib.sha256()
+    for path in paths:
+        content = path.read_bytes()
+        relative_path = path.relative_to(sources_dir).as_posix()
+        digest.update(relative_path.encode("utf-8"))
+        digest.update(b"\0")
+        digest.update(str(len(content)).encode("ascii"))
+        digest.update(b"\0")
+        digest.update(content)
+    return digest.hexdigest()
+
+
 def distribution_version(name: str) -> str:
+    """The installed version of a tool; a conda package such as ruff carries no Python metadata."""
     try:
         return metadata.version(name)
     except metadata.PackageNotFoundError:
-        return "unknown"  # conda packages such as ruff carry no Python metadata
+        for path in (Path(sys.prefix) / "conda-meta").glob("*.json"):
+            record = json.loads(path.read_text(encoding="utf-8"))
+            if record["name"] == name:
+                return record["version"]
+        raise
 
 
 def git_commit() -> str:

@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import pytest
+
 from lexicon_data.contract import AccountingError
 
 SAMPLES = Path(__file__).parent / "samples" / "uk-stress-txt"

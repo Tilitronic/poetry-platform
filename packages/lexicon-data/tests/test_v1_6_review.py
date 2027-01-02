@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 from conftest import declared_sources
+
 from lexicon_data import fetch as fetch_module
 from lexicon_data.build import build
 from lexicon_data.contract import LimitError, RawFileError

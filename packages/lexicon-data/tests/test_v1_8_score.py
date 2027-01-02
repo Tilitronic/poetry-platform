@@ -3,6 +3,7 @@
 import pytest
 import yaml
 from conftest import declared_sources
+
 from lexicon_data.build import build
 from lexicon_data.contract import HeldOutDataError
 from lexicon_data.evaluate import score
