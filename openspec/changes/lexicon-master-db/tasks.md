@@ -7,7 +7,7 @@ Each task is done when its acceptance lines hold and `pixi run test` passes. `af
 - [x] 0.2 `packages/lexicon-data` skeleton, written by Claude: environment with all dependencies, contract
       models (version 0) and Arrow schema, source declaration and check scripts of pipeline V1. Then the V1
       study series drafts `DATA.md`, samples and tests, and Claude reviews them (`pipelines.md`). after: 0.1
-- [ ] 0.3 Pipeline V1, tasks V1.1 to V1.9: the stress list travels from the raw file to the export, with
+- [x] 0.3 Pipeline V1, tasks V1.1 to V1.9: the stress list travels from the raw file to the export, with
       normalisation, raw-file check, accounting, round trip, score script and build record. after: 0.2 - A changed
       or unrecorded raw file stops the build; counts that do not add up fail the run.
 - [x] 0.4 Lessons of the legacy data work (owner, 2027-01-02): why it failed or struggled, from its code and
