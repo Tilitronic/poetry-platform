@@ -6,11 +6,14 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from lexicon_data.contract import Claim, ParsedRecord, Record, Rejected, StressOption
+from lexicon_data.ukrainian import (
+    HYPHENS,
+    STRESS_MARK,
+    VOWELS,
+    normalise_form,
+    syllable_count,
+)
 
-VOWELS = frozenset("аеєиіїоуюя")
-STRESS_MARK = "\u0301"
-APOSTROPHES = {"\u2019": "'", "\u02bc": "'", "\u2018": "'"}
-HYPHENS = {"\u2010": "-", "\u2011": "-", "\u2013": "-", "\u2014": "-"}
 # What a normalised form may hold: the Ukrainian alphabet, apostrophe and hyphen. A phrase also has spaces and commas.
 WORD_CHARACTERS = frozenset("абвгґдеєжзиіїйклмнопрстуфхцчшщьюя'-")
 PHRASE_CHARACTERS = WORD_CHARACTERS | frozenset(" ,")
@@ -101,7 +104,7 @@ def parse_claim(
     written_parts: list[str] = []
     marked_syllables: list[int] = []
     marks_by_part: dict[int, list[int]] = {}
-    syllable_count = 0
+    syllable_index = 0
     for text, part, marked in clusters:
         written_parts.append(str(text))
         normalised = unicodedata.normalize("NFC", str(text))
@@ -109,12 +112,13 @@ def parse_claim(
         if marked:
             if vowel_count == 0:
                 return rejected_record(record, item_ref, "stress-after-non-vowel")
-            marked_syllables.append(syllable_count)
-            marks_by_part.setdefault(int(part), []).append(syllable_count)
-        syllable_count += vowel_count
+            marked_syllables.append(syllable_index)
+            marks_by_part.setdefault(int(part), []).append(syllable_index)
+        syllable_index += vowel_count
 
     written = "".join(written_parts)
     form = normalise_form(written)
+    total_syllables = syllable_count(form)
     allowed = WORD_CHARACTERS if claim_kind == "inflected_form" else PHRASE_CHARACTERS
     if not set(form) <= allowed:
         return rejected_record(record, item_ref, "unexpected-character")
@@ -131,7 +135,7 @@ def parse_claim(
         written=written,
         form=form,
         capitalised=written[:1].isupper(),
-        syllable_count=syllable_count,
+        syllable_count=total_syllables,
         marked_syllables=tuple(marked_syllables),
         stress_options=stress_options,
         derivation_rule="hyphen-part-alternatives" if stress_options else None,
@@ -150,11 +154,3 @@ def stress_options_from_parts(
         StressOption(option_number=number, primary_syllables=tuple(combination))
         for number, combination in enumerate(itertools.product(*parts), start=1)
     )
-
-
-def normalise_form(written: str) -> str:
-    """Lower case with apostrophes and hyphens in their one normalised form (README.md)."""
-    normalised = unicodedata.normalize("NFC", written)
-    for variant, standard in (APOSTROPHES | HYPHENS).items():
-        normalised = normalised.replace(variant, standard)
-    return normalised.lower()

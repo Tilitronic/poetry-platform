@@ -7,8 +7,7 @@ from collections.abc import Iterator, Sequence
 from contextlib import closing
 from pathlib import Path
 
-VOWELS = frozenset("аеєиіїоуюя")
-STRESS_MARK = "\u0301"
+from lexicon_data.ukrainian import STRESS_MARK, VOWELS
 
 
 def rebuild_line(written: str, marked_syllables: Sequence[int]) -> str:

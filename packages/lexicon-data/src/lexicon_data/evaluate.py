@@ -10,10 +10,14 @@ from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
 
-VOWELS = frozenset("аеєиіїоуюя")
-STRESS_MARK = "\u0301"
-APOSTROPHES = frozenset(("'", "\u2019", "\u02bc", "\u2018"))
-HYPHENS = frozenset(("-", "\u2010", "\u2011", "\u2013", "\u2014"))
+from lexicon_data.ukrainian import (
+    APOSTROPHES,
+    HYPHENS,
+    STRESS_MARK,
+    VOWELS,
+    normalise_form,
+    syllable_count,
+)
 
 
 @dataclass(frozen=True)
@@ -187,7 +191,7 @@ def words_in_sentence(sentence: str) -> list[str]:
 
 def read_test_word(word: str) -> tuple[str, int, tuple[int, ...]]:
     """Return a test word's normalised form, syllable count and marked pattern."""
-    syllable_count = 0
+    syllable_index = 0
     marked_syllables: list[int] = []
     cluster = ""
     for character in unicodedata.normalize("NFC", word):
@@ -195,25 +199,21 @@ def read_test_word(word: str) -> tuple[str, int, tuple[int, ...]]:
             cluster += character
             continue
         if cluster:
-            syllable_count, marked_syllables = read_cluster(
-                cluster, syllable_count, marked_syllables
+            syllable_index, marked_syllables = read_cluster(
+                cluster, syllable_index, marked_syllables
             )
         cluster = character
     if cluster:
-        syllable_count, marked_syllables = read_cluster(
-            cluster, syllable_count, marked_syllables
+        syllable_index, marked_syllables = read_cluster(
+            cluster, syllable_index, marked_syllables
         )
 
-    form = unicodedata.normalize("NFC", word.replace(STRESS_MARK, ""))
-    for variant in APOSTROPHES:
-        form = form.replace(variant, "'")
-    for variant in HYPHENS:
-        form = form.replace(variant, "-")
-    return form.lower(), syllable_count, tuple(marked_syllables)
+    form = normalise_form(word)
+    return form, syllable_count(form), tuple(marked_syllables)
 
 
 def read_cluster(
-    cluster: str, syllable_count: int, marked_syllables: list[int]
+    cluster: str, syllable_index: int, marked_syllables: list[int]
 ) -> tuple[int, list[int]]:
     """Count a letter cluster and record its stress mark, if it is a vowel."""
     without_stress = cluster.replace(STRESS_MARK, "")
@@ -222,10 +222,10 @@ def read_cluster(
     if STRESS_MARK in cluster and not is_vowel:
         raise ValueError(f"stress mark does not follow a vowel in {cluster!r}")
     if not is_vowel:
-        return syllable_count, marked_syllables
+        return syllable_index, marked_syllables
     if STRESS_MARK in cluster:
-        marked_syllables.append(syllable_count)
-    return syllable_count + 1, marked_syllables
+        marked_syllables.append(syllable_index)
+    return syllable_index + 1, marked_syllables
 
 
 def bootstrap_interval(

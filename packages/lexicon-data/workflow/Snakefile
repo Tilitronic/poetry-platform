@@ -38,8 +38,11 @@ SOURCE_IDS = declared_source_ids()
 RAW_FILES = [raw_path_of(source_id) for source_id in SOURCE_IDS]
 # What the export depends on besides the raw files: a change to any of these builds it again.
 BUILD_CODE = [str(path) for path in sorted((PACKAGE / "src" / "lexicon_data").glob("*.py"))] + [
-    str(SOURCES / source_id / name) for source_id in SOURCE_IDS for name in ("source.yaml", "parse.py", "count.py")
-]
+    str(SOURCES / source_id / name)
+    for source_id in SOURCE_IDS
+    for name in ("source.yaml", "parse.py", "count.py", "tag_map.tsv")
+    if (SOURCES / source_id / name).is_file()
+] + [str(SOURCES / "references.tsv")]
 
 # Every run first puts each raw file in place: a missing one is downloaded, a present one is checked against its
 # record. Snakemake compares only file times, so without this a file changed in place would pass.
