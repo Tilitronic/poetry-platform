@@ -137,6 +137,10 @@ heteronym is lexical (а́тлас, атла́с) or grammatical (рі́ки, р
 2020). Ukrainian: one vowel letter is one syllable. Polish and English: taken from the
 pronunciation, because a written vowel is not always a syllable.
 
+VESUM's `#` comments carry stress too: 1,093 lines hold a mark, and some name the meaning of each stress
+(`за́ставка (загородка)`). The export keeps the whole line as the record; whether V4 reads these comments as a
+second source of stress and heteronym claims is decided there.
+
 ### 4. Normalisation and awkward lines
 
 NFC; apostrophe variants to one character; hyphens to one character; lower case for `form`, with `written` and

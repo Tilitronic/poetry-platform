@@ -6,11 +6,11 @@ from lexicon_data.evaluate import Agreement, compare_with_treebank
 
 SOURCE_ID = "uk-vesum"
 
-# The noun мова and two of its forms; мови is both genitive singular and nominative plural.
+# Three lines of the raw file: мови is both genitive singular and nominative plural of мова.
 RAW_LINES = [
-    "мова noun:inanim:femn:sing:v_naz",
-    "  мови noun:inanim:femn:sing:v_rod",
-    "  мови noun:inanim:femn:plur:v_naz",
+    "мова noun:inanim:f:v_naz",
+    "  мови noun:inanim:f:v_rod",
+    "  мови noun:inanim:p:v_naz",
 ]
 
 # (form, upos, features) as the treebank states them.

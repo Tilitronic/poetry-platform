@@ -1,5 +1,6 @@
 """The one door the tests use: sample lines in, the export out."""
 
+import bz2
 import csv
 import hashlib
 import shutil
@@ -22,6 +23,8 @@ def declared_sources(tmp_path: Path, source_id: str, raw_text: bytes) -> tuple[P
     declaration = yaml.safe_load((folder / "source.yaml").read_text(encoding="utf-8"))
     raw = data / "downloads" / source_id / declaration["version"] / declaration["file"]
     raw.parent.mkdir(parents=True)
+    if declaration["file"].endswith(".bz2"):  # the tests give plain lines; the source publishes them compressed
+        raw_text = bz2.compress(raw_text, compresslevel=9)
     raw.write_bytes(raw_text)
     row = [declaration["file"], declaration["version"], declaration["url"], "2027-01-02", str(len(raw_text)),
            hashlib.sha256(raw_text).hexdigest()]
