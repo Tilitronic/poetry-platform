@@ -11,7 +11,7 @@ def test_an_unknown_field_is_refused():
 
 def test_a_number_is_not_read_from_text():
     with pytest.raises(ValidationError):
-        StressOption(option_number="1", primary=(0,))
+        StressOption(option_number="1", primary_syllables=(0,))
 
 
 def test_a_value_the_source_does_not_state_stays_empty():

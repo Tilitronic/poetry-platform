@@ -16,7 +16,7 @@ def sample_lines(name: str) -> list[str]:
 def claim_from_export(export, row) -> Claim:
     """Build the contract model of one claim row and its stress options."""
     stress_rows = export.execute(
-        "SELECT option_number, rank, primary, secondary FROM stress_option "
+        "SELECT option_number, rank, primary_syllables, secondary_syllables FROM stress_option "
         "WHERE source_id = ? AND record_ref = ? AND item_ref = ? ORDER BY option_number",
         (row["source_id"], row["record_ref"], row["item_ref"]),
     ).fetchall()
@@ -24,8 +24,8 @@ def claim_from_export(export, row) -> Claim:
         StressOption(
             option_number=stress["option_number"],
             rank=stress["rank"],
-            primary=tuple(json.loads(stress["primary"])),
-            secondary=tuple(json.loads(stress["secondary"])),
+            primary_syllables=tuple(json.loads(stress["primary_syllables"])),
+            secondary_syllables=tuple(json.loads(stress["secondary_syllables"])),
         )
         for stress in stress_rows
     )
@@ -60,15 +60,15 @@ def test_a_word_lookup_gives_its_stressed_syllable_and_source_line(export_of):
     assert record["raw_text"] == "мо́ва"
 
     stress_rows = export.execute(
-        "SELECT option_number, rank, primary, secondary FROM stress_option "
+        "SELECT option_number, rank, primary_syllables, secondary_syllables FROM stress_option "
         "WHERE source_id = ? AND record_ref = ? AND item_ref = ?",
         (SOURCE_ID, claim["record_ref"], claim["item_ref"]),
     ).fetchall()
     assert len(stress_rows) == 1
     assert stress_rows[0]["option_number"] == 1
     assert stress_rows[0]["rank"] is None
-    assert json.loads(stress_rows[0]["primary"]) == [0]
-    assert json.loads(stress_rows[0]["secondary"]) == []
+    assert json.loads(stress_rows[0]["primary_syllables"]) == [0]
+    assert json.loads(stress_rows[0]["secondary_syllables"]) == []
 
 
 def test_records_enter_through_the_contract_models_only(export_of):
@@ -92,8 +92,8 @@ def test_records_enter_through_the_contract_models_only(export_of):
         "item_ref",
         "option_number",
         "rank",
-        "primary",
-        "secondary",
+        "primary_syllables",
+        "secondary_syllables",
     }
 
     for row in export.execute("SELECT * FROM record"):

@@ -62,11 +62,11 @@
         "scope": "s2",
         "spec": "exact",
         "risk": "low",
-        "level_override": "normal",
+        "level_override": "strong",
         "review": "always"
       },
       "needs": [],
-      "max_tokens": 200000
+      "max_tokens": 350000
     },
     {
       "order": {

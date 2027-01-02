@@ -26,8 +26,8 @@ class StressOption(Contract):
 
     option_number: int = Field(ge=1)
     rank: Literal["recommended", "permitted"] | None = None  # only when the source says so
-    primary: tuple[int, ...] = Field(min_length=1)
-    secondary: tuple[int, ...] = ()
+    primary_syllables: tuple[int, ...] = Field(min_length=1)
+    secondary_syllables: tuple[int, ...] = ()
 
 
 ClaimKind = Literal["headword", "inflected_form", "form_of", "phrase", "variant_list"]

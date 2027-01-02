@@ -13,11 +13,11 @@ def sample_lines(name: str) -> list[str]:
 
 def stress_primaries(export, claim) -> list[list[int]]:
     rows = export.execute(
-        "SELECT primary FROM stress_option "
+        "SELECT primary_syllables FROM stress_option "
         "WHERE source_id = ? AND record_ref = ? AND item_ref = ? ORDER BY option_number",
         (SOURCE_ID, claim["record_ref"], claim["item_ref"]),
     ).fetchall()
-    return [json.loads(row["primary"]) for row in rows]
+    return [json.loads(row["primary_syllables"]) for row in rows]
 
 
 def test_y_and_yi_are_never_read_as_stress_marks(export_of):

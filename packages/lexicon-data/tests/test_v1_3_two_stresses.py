@@ -18,7 +18,7 @@ def stress_options(export, form: str) -> list[dict[str, object]]:
     assert len(claims) == 1
     claim = claims[0]
     rows = export.execute(
-        "SELECT option_number, rank, primary, secondary FROM stress_option "
+        "SELECT option_number, rank, primary_syllables, secondary_syllables FROM stress_option "
         "WHERE source_id = ? AND record_ref = ? AND item_ref = ? ORDER BY option_number",
         (SOURCE_ID, claim["record_ref"], claim["item_ref"]),
     ).fetchall()
@@ -26,8 +26,8 @@ def stress_options(export, form: str) -> list[dict[str, object]]:
         {
             "option_number": row["option_number"],
             "rank": row["rank"],
-            "primary": json.loads(row["primary"]),
-            "secondary": json.loads(row["secondary"]),
+            "primary_syllables": json.loads(row["primary_syllables"]),
+            "secondary_syllables": json.loads(row["secondary_syllables"]),
         }
         for row in rows
     ]
@@ -42,8 +42,8 @@ def test_one_mark_gives_one_option(export_of):
     assert options[0] == {
         "option_number": 1,
         "rank": None,
-        "primary": [0],
-        "secondary": [],
+        "primary_syllables": [0],
+        "secondary_syllables": [],
     }
 
 
@@ -56,7 +56,7 @@ def test_two_marks_in_one_word_give_two_options_and_neither_is_dropped(export_of
     assert json.loads(claim["marked_syllables"]) == [0, 2]
     options = stress_options(export, "абфальтеребах")
     assert len(options) == 2
-    assert sorted(option["primary"] for option in options) == [[0], [2]]
+    assert sorted(option["primary_syllables"] for option in options) == [[0], [2]]
     assert all(option["rank"] is None for option in options)
 
 
@@ -66,7 +66,7 @@ def test_marks_in_different_hyphen_parts_form_one_option(export_of):
     options = stress_options(export, "австро-італо-французька")
 
     assert len(options) == 1
-    assert options[0]["primary"] == [0, 3, 6]
+    assert options[0]["primary_syllables"] == [0, 3, 6]
 
 
 def test_alternatives_in_two_hyphen_parts_give_every_combination(export_of):
@@ -75,7 +75,7 @@ def test_alternatives_in_two_hyphen_parts_give_every_combination(export_of):
     options = stress_options(export, "видимо-невидимо")
 
     assert len(options) == 4
-    assert sorted(option["primary"] for option in options) == [
+    assert sorted(option["primary_syllables"] for option in options) == [
         [0, 4],
         [0, 5],
         [1, 4],
@@ -91,7 +91,7 @@ def test_adjacent_marked_vowels_give_exactly_two_options(export_of):
     options = stress_options(export, "автаркіє")
 
     assert json.loads(claim["marked_syllables"]) == [1, 2]
-    assert sorted(option["primary"] for option in options) == [[1], [2]]
+    assert sorted(option["primary_syllables"] for option in options) == [[1], [2]]
 
 
 def test_two_forms_with_the_same_stresses_both_reach_the_export(export_of):
