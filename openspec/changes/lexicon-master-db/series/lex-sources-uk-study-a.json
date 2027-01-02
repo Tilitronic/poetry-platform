@@ -1,5 +1,5 @@
 {
-  "id": "lex-sources-uk-study-a",
+  "id": "lex-sources-uk-study-a2",
   "project": "../../../..",
   "base": "master-db-assembling",
   "check": "pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml verify-study",
