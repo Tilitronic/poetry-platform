@@ -1,0 +1,3 @@
+мова noun:inanim:f:v_naz
+  мови noun:inanim:f:v_rod
+  мови noun:inanim:p:v_naz
