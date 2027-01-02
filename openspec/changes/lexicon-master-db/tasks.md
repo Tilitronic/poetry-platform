@@ -24,21 +24,22 @@ Each task is done when its acceptance lines hold and `pixi run test` passes. `af
 - [ ] 1.8 Held-out data: both stress benchmarks and UD test parts, with the guard that keeps them out of a build; the new
       unseen sentence set, and a first Polish stress test set from the exception
       classes. after: 0.2
-- [ ] 1.9 Syllable rules and test words for Ukrainian and Polish, each with book and page. after: 0.2
+- 1.9 removed: syllable division is not part of this change (owner, 2027-01-02).
 - [ ] 1.10 `pl-sgjp` with the Polish UD profile, checked against UD PDB; first test how it splits
       `zrobiłbym` and `byliśmy`, which may need a table of word parts. after: 1.7
 - [ ] 1.11 `pl-plwiktionary` and `pl-enwiktionary`. after: 1.10
 - [ ] 1.12 `en-cmudict`. after: 1.7
-- [ ] 1.13 Stress from Погрібний's dictionary: series PB (sandboxed, made-up pages), test pages drawn once,
+- [ ] 1.13 Stress from Погрібний's dictionary: series PB (sandboxed, made-up pages), two local readers that must agree, test pages drawn once,
       one measured run on real pages. after: 1.3 - Passes the precision bar of `design.md`, decision 12, or its
       claims stay out.
+- [ ] 1.14 `uk-hrinchenko`: public domain; check that the Wikisource text keeps stress, then parse. after: 1.3
 - [ ] 1.G Gate 1: independent review of every `DATA.md`, parser and count; the Step 2 design is corrected to
       what the sources really contain, and the owner approves it. after: 1.7-1.12
 
 ## 1L. Publications: heteronyms, free variants and neologisms (level L2, beside Step 1)
 
 - [ ] 1L.1 Source search: new stress, heteronym and neologism sources, and where publications can be collected
-      from. after: nothing
+      from, starting with the new-word material in the local library. after: nothing
 - [ ] 1L.2 Publication register and collection for the sources whose terms allow it. after: 0.2, 1L.1
 - [ ] 1L.3 OCR trial on sample pages typed by hand, with a pass mark set before the run. after: 1L.1
 - [ ] 1L.4 Guideline for reading a heteronym, a free variant and a neologism; practice set; the owner judges the border cases.

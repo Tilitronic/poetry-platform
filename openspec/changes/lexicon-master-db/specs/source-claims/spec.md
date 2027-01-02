@@ -118,7 +118,15 @@ A source SHALL be processed record by record. A run SHALL stay under 2 GB of mem
 ### Requirement: Stress read from a page image is measured before use
 
 A reader of stress marks from page images SHALL be measured on pages drawn once and not used to develop it. Its
-claims SHALL join a build only when the lower 95% bound of precision is at least 98%, overall and for `і`.
+claims SHALL join a build only when no accepted stress on those pages is wrong and at least 150 accepted words
+have a stressed `і`. The reader SHALL run on the local computer and give the same answer for the same page image.
+
+A word from a page image SHALL be accepted only when two readers of different kinds give the same vowel.
+
+#### Scenario: The two readers disagree
+
+- **WHEN** the readers give different vowels, or only one of them answers
+- **THEN** the word is listed for review and gets no stress claim
 
 #### Scenario: A word with no clear mark
 

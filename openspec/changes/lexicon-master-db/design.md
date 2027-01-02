@@ -36,7 +36,8 @@ Checked on 2027-01-01 (addresses, sizes and licence notes; contents not yet stud
 | `pl-enwiktionary` | kaikki.org, Polish words of English Wiktionary    | IPA, grammar                     | CC BY-SA (to confirm)     | enwiktionary | 131 MB      |
 | `pl-sgjp`         | SGJP / PoliMorf tab files                         | lemma and grammar of every form  | BSD 2-clause              | SGJP         | under 50 MB |
 | `en-cmudict`      | cmusphinx/cmudict                                 | pronunciation with stress        | free for any use          | CMU          | 4 MB        |
-| `uk-pogribnyi`    | Погрібний, _Словник наголосів_ (scanned book)     | headword stress, some endings    | in copyright, unchecked   | Погрібний    | local copy  |
+| `uk-pogribnyi`    | Погрібний, _Словник наголосів_ (scanned book)     | headword stress, some endings    | protected until 2064      | Погрібний    | local copy  |
+| `uk-hrinchenko`   | Грінченко, _Словарь_ (1907–1909), Wikisource text | headwords, stress (to check)     | public domain             | Грінченко    | to measure  |
 
 Measuring and checking only, never merged:
 
@@ -79,7 +80,7 @@ packages/lexicon-data/
                   parse.py  tag_map.tsv  tests/
   src/lexicon_data/  contract.py  fetch.py  check_raw.py  write.py  normalise.py  ud.py  checks.py  build.py
                      evaluate.py
-  rules/syllables/<language>.yaml  rules/resolution.yaml
+  rules/resolution.yaml
   THIRD_PARTY_DATA.md
 $LEXICON_DATA_DIR/  downloads/<id>/<version>/  work/<id>/*.parquet  export/master.sqlite
 ```
@@ -177,25 +178,27 @@ would pass the first check. No maintained converter was found for VESUM, SGJP or
 
 Built from the claim files and exported to SQLite, which is an export format only.
 
-| Table                                                            | Holds                                                                            | Key                                            |
-| ---------------------------------------------------------------- | -------------------------------------------------------------------------------- | ---------------------------------------------- |
-| `source`                                                         | id, family, version, address, SHA-256, licence, credit, release allowed          | `id`                                           |
-| `record`, `claim`, `stress_option`                               | every source claim, copied unchanged                                             | unique (`source_id`, `record_ref`, `item_ref`) |
-| `form`                                                           | one normalised written form                                                      | unique (`language`, `form`)                    |
-| `lexeme`                                                         | a dictionary word as one source splits it: lemma, part of speech, homonym, gloss | unique (`source_id`, `source_lexeme_ref`)      |
-| `lexeme_link`                                                    | two lexemes judged to be one word, with the rule and its evidence                | unique pair                                    |
-| `analysis`                                                       | a form read as a lexeme with features                                            | unique (`form_id`, `lexeme_id`, `features`)    |
-| `stress`                                                         | a stress option of a form, or of one analysis                                    | unique (`form_id`, `analysis_id`, pattern)     |
-| `pronunciation`                                                  | IPA for a form or an analysis                                                    |                                                |
-| `analysis_evidence`, `stress_evidence`, `pronunciation_evidence` | which claims support a value                                                     | (value, claim)                                 |
-| `attachment`                                                     | how each claim attached: one match, several, none                                | claim                                          |
-| `conflict`                                                       | a form or analysis with several patterns, and its class                          |                                                |
-| `decision`                                                       | preferred pattern, rule id and version, reason                                   |                                                |
-| `build`                                                          | code commit, config checksum, tool versions                                      |                                                |
+| Table                                                            | Holds                                                                                  | Key                                            |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| `source`                                                         | id, family, version, address, SHA-256, licence, credit, release allowed                | `id`                                           |
+| `record`, `claim`, `stress_option`                               | every source claim, copied unchanged                                                   | unique (`source_id`, `record_ref`, `item_ref`) |
+| `form`                                                           | one normalised written form                                                            | unique (`language`, `form`)                    |
+| `lexeme`                                                         | a dictionary word as one source splits it: lemma, part of speech, homonym, gloss       | unique (`source_id`, `source_lexeme_ref`)      |
+| `lexeme_link`                                                    | how two lexemes relate (same, broader, related), with rule, evidence and status        | unique pair                                    |
+| `analysis`                                                       | a form read as a lexeme with features                                                  | unique (`form_id`, `lexeme_id`, `features`)    |
+| `stress`                                                         | a stress option of a form, or of one analysis                                          | unique (`form_id`, `analysis_id`, pattern)     |
+| `pronunciation`                                                  | IPA for a form or an analysis                                                          |                                                |
+| `analysis_evidence`, `stress_evidence`, `pronunciation_evidence` | which claims support a value                                                           | (value, claim)                                 |
+| `attachment`                                                     | how each claim attached: one match, several, none                                      | claim                                          |
+| `conflict`                                                       | a form or analysis with several patterns, and its class                                |                                                |
+| `decision`                                                       | preferred pattern, rule id and version, checksum of its inputs, rule or person, reason |                                                |
+| `build`                                                          | code commit, config checksum, tool versions                                            |                                                |
 
 Homonym numbers are local to each source, so lexemes are not merged by lemma and part of speech. Leaving two
 unlinked is a valid result. This is the entry, form and evidence split of OntoLex-Lemon, with provenance
-added for this project. Junction tables carry the many-to-many links, so a wrong source can be removed with
+added for this project. Links are records of their own, as in SSSOM mapping sets, and a decision never changes
+the evidence it was made from, as in a Gene Ontology annotation file and in the music tagging system of the
+owner. Junction tables carry the many-to-many links, so a wrong source can be removed with
 one query and a rebuild. Foreign keys and unique keys are declared and switched on, because SQLite does not
 check foreign keys by default. The draft is fixed after Step 1, when the sources are measured.
 
@@ -214,10 +217,8 @@ are split.
 
 ### 8. Syllables
 
-Syllable division is computed by rules, not stored per word. Step 1 collects the rules as data, each with its
-book and page, plus test words copied from the books. Hyphenation (line-break rules) is a different task and
-is not mixed in. Where authorities disagree (Ukrainian consonant groups), the rule file names one as primary
-and keeps the other reading. The number of syllables never depends on this choice; only the borders do.
+Syllable division is not part of this change (owner, 2027-01-02): it needs IPA transcription and more research.
+The database keeps syllable numbers only to place stress, and any division a source prints, as written.
 
 ### 9. Data contract, engine, memory and disk
 
@@ -297,19 +298,29 @@ as stress.
 Measured on test pages drawn once with a seed, apart from the pages used for development: about 60 pages of
 10 words, and more words until 150 have a stressed `і`, then weighted back. Precision is the right vowel among
 all accepted words, recall the right vowel among all words printed with a mark; rejections are reported apart,
-and the bootstrap is over pages. Pass: the lower 95% bound of precision is at least 98% overall and for `і`
-(arbitrary). Low recall is acceptable; wrong stress is not.
+and the bootstrap is over pages. Pass: no wrong stress among the accepted words of the test pages, and at least 150
+accepted words with a stressed `і`. With no error in n words the error rate is below 3/n with 95% confidence (the
+rule of three), so 150 words show precision of at least 98%, and 300 show 99%. A bootstrap cannot give this bound
+when there are no errors. Low recall is acceptable; wrong stress is not.
 
-A trial on one development page (60 words, reference read by eye): no Tesseract model for Ukrainian or
-Russian has the acute in its character set, so OCR alone cannot print stress; with letter positions from
-Tesseract, the slant rule answered 36 of 58 marked words with none wrong and missed all 15 stressed on `і`;
-a local vision model answered 14 right and 10 wrong. So letters are located with OCR character boxes. The book
-marks secondary stress with a grave accent, which the same detector reads into the secondary stress of the
-claim.
+A trial on one development page (58 marked words, reference read by eye): no Tesseract model for Ukrainian or
+Russian has the acute in its character set. With letter positions from Tesseract, the slant rule answered 36 words
+with none wrong and missed all 15 stressed on `і`; a local vision model answered 14 right and 10 wrong; Mistral
+OCR 4.1 answered 40 right and 9 wrong, 11 of the 15 on `і`, mostly erring where a compound also carries a grave
+(secondary) mark. Where the rule and Mistral both answered and agreed (25 words), all were right. On a clean
+made-up page Mistral reported all 20 marks moved to unusual vowels, so it reads the mark and does not recall the
+usual stress. Owner's decision (2027-01-02): the reader is local and gives the same answer for the same page, and the aim is no
+wrong stress and no need for Mistral. So two local readers of different kinds must agree: the shape rule, and the
+small model for each vowel. Before the choice, other local readers are tried on made-up pages and the trial page:
+RapidOCR, PaddleOCR, Surya, Kraken and a fine-tuned Tesseract. Mistral keeps only its role in the trial above.
+Pages and page text stay on this computer.
 
-Pages and page text stay on this computer. Book-derived values are marked "not for release" until the rights
-are settled: single facts are generally free, but taking most of one dictionary may not be (not checked
-against Ukrainian law).
+Rights, from a web research on Law 2811-IX of 2022 (`res-2027-01-02-0031-dictionary-data-law`; not legal advice,
+and no court has tested the point): a single word with its stress is a fact and is not protected; a dictionary's
+text, selection and arrangement are. Грінченко is free. Голоскевич (1929) is unclear. Огієнко (until 2043),
+Погрібний (until 2065), Головащук (until 2084) and СУМ-11 are protected. So a claim from a protected book keeps the
+word and its stress, never the entry text, and stays marked "not for release" until the owner decides; taking
+nearly every fact of one dictionary is the untested part.
 
 ## Evaluation (fixed before the build)
 
@@ -318,7 +329,7 @@ against Ukrainian law).
 | Accounting, each source                                         | a separate counter's records and items = accepted + rejected + skipped; each rejection reason under its limit         |
 | Line-based sources                                              | 100% of accepted records rebuild their source line                                                                    |
 | Random sample of 149 accepted claims per parser                 | no wrong claim; rejected records are sampled apart, by reason; every attempt is recorded                              |
-| Stress read from a scanned book                                 | lower 95% bound of precision at least 98%, overall and for `і` (decision 12)                                          |
+| Stress read from a scanned book                                 | no wrong answer on the test pages; at least 150 accepted `і` words (decision 12)                                      |
 | Values without claim or rule                                    | 0                                                                                                                     |
 | Two builds of the same inputs                                   | same content checksum                                                                                                 |
 | Deliberately damaged fixtures                                   | each check fails on its own damage                                                                                    |
