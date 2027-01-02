@@ -23,7 +23,8 @@
         "steps": [
           "Stream the raw file in $LEXICON_DATA_DIR; count records, fields, characters and every tag.",
           "List the odd lines by kind, each with its count and an example.",
-          "Write DATA.md from the script's output, with version, checksum and licence."
+          "Write DATA.md from the script's output, with version, checksum and licence.",
+          "Write DATA.md only with `pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml write-data uk-stress-trie`. Your shell refuses inline code (python -c, node -e): look at the raw file through study.py or another script file."
         ],
         "accept": [
           "Every number in DATA.md comes from study.py",
@@ -90,7 +91,8 @@
         "steps": [
           "Stream the raw file in $LEXICON_DATA_DIR; count records, fields, characters and every tag.",
           "List the odd lines by kind, each with its count and an example.",
-          "Write DATA.md from the script's output, with version, checksum and licence."
+          "Write DATA.md from the script's output, with version, checksum and licence.",
+          "Write DATA.md only with `pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml write-data uk-heteronyms`. Your shell refuses inline code (python -c, node -e): look at the raw file through study.py or another script file."
         ],
         "accept": [
           "Every number in DATA.md comes from study.py",
@@ -156,7 +158,8 @@
         "steps": [
           "Stream the raw file in $LEXICON_DATA_DIR; count records, fields, characters and every tag.",
           "List the odd lines by kind, each with its count and an example.",
-          "Write DATA.md from the script's output, with version, checksum and licence."
+          "Write DATA.md from the script's output, with version, checksum and licence.",
+          "Write DATA.md only with `pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml write-data uk-enwiktionary`. Your shell refuses inline code (python -c, node -e): look at the raw file through study.py or another script file."
         ],
         "accept": [
           "Every number in DATA.md comes from study.py",
@@ -255,7 +258,8 @@
         "steps": [
           "Stream the raw file in $LEXICON_DATA_DIR; count records, fields, characters and every tag.",
           "List the odd lines by kind, each with its count and an example.",
-          "Write DATA.md from the script's output, with version, checksum and licence."
+          "Write DATA.md from the script's output, with version, checksum and licence.",
+          "Write DATA.md only with `pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml write-data uk-sum11`. Your shell refuses inline code (python -c, node -e): look at the raw file through study.py or another script file."
         ],
         "accept": [
           "Every number in DATA.md comes from study.py",
@@ -321,7 +325,8 @@
         "steps": [
           "Stream the raw file in $LEXICON_DATA_DIR; count records, fields, characters and every tag.",
           "List the odd lines by kind, each with its count and an example.",
-          "Write DATA.md from the script's output, with version, checksum and licence."
+          "Write DATA.md from the script's output, with version, checksum and licence.",
+          "Write DATA.md only with `pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml write-data uk-hrinchenko`. Your shell refuses inline code (python -c, node -e): look at the raw file through study.py or another script file."
         ],
         "accept": [
           "Every number in DATA.md comes from study.py",

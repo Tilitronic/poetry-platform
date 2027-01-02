@@ -1,6 +1,7 @@
 """What judges a study task. A task cannot judge itself, so this file is protected.
 
   study <source>  DATA.md is exactly what study.py prints from the raw file, and it has its sections
+  write <source>  write DATA.md from study.py, so that a task needs no path and no shell redirect
   red <target>    the drafted tests run, all of them fail, and every sample line is in the raw file
   table <source>  tag_map.tsv has one row for each tag of the raw file, with values Universal Dependencies knows
   done            the checks of every study finished so far (the series check)
@@ -60,16 +61,28 @@ def raw_file(source_id: str) -> tuple[Path, str]:
     return path, digest
 
 
-def check_study(source_id: str):
-    folder = PACKAGE / "sources" / source_id
-    raw, sha256 = raw_file(source_id)
-    printed = subprocess.run([sys.executable, str(folder / "study.py"), str(raw)], capture_output=True, text=True, check=False,
+def study_output(source_id: str, raw: Path) -> str:
+    """What sources/<id>/study.py prints about the raw file."""
+    script = PACKAGE / "sources" / source_id / "study.py"
+    printed = subprocess.run([sys.executable, str(script), str(raw)], capture_output=True, text=True, check=False,
                              encoding="utf-8")
     if printed.returncode:
         fail(f"study.py failed:\n{printed.stderr[-2000:]}")
+    return printed.stdout
+
+
+def write_data(source_id: str):
+    output = study_output(source_id, raw_file(source_id)[0])
+    (PACKAGE / "sources" / source_id / "DATA.md").write_text(output, encoding="utf-8")
+
+
+def check_study(source_id: str):
+    folder = PACKAGE / "sources" / source_id
+    raw, sha256 = raw_file(source_id)
+    printed = study_output(source_id, raw)
     written = (folder / "DATA.md").read_text(encoding="utf-8")
-    if written != printed.stdout:
-        fail("DATA.md is not what study.py prints; write it with: python study.py <raw file> > DATA.md")
+    if written != printed:
+        fail(f"DATA.md is not what study.py prints; write it with the task write-data {source_id}")
     missing = [section for section in SECTIONS if f"\n{section}\n" not in written]
     if missing or sha256 not in written:
         fail(f"DATA.md lacks {missing or 'the checksum of the raw file'}")
@@ -166,7 +179,9 @@ def check_finished_studies():
 
 
 def main(command: str, target: str = ""):
-    if command == "study":
+    if command == "write":
+        write_data(target)
+    elif command == "study":
         check_study(target)
     elif command == "red":
         check_tests_fail(target)
