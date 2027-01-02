@@ -36,12 +36,13 @@
           "openspec/changes/lexicon-master-db/specs/source-acquisition/spec.md"
         ],
         "steps": [
-          "Read packages/lexicon-data/README.md, src/lexicon_data/contract.py and tests/conftest.py first: they fix the interface. build() loads parse.py from the sources folder it is given, not from the package.",
-          "Read packages/lexicon-data/tests/test_v1_9_provenance.py and make it pass.",
-          "Record source versions, code commit, config checksum and tool versions in the export.",
-          "Stop a run above 2 GB of memory; stop and ask before a download over 2 GB or one that does not fit.",
-          "When it passes, add the empty file packages/lexicon-data/slices/v1-9-provenance.done.",
-          "Check the memory limit while the tables are written, not only before and after the run."
+          "Read packages/lexicon-data/src/lexicon_data/build.py, fetch.py and tests/test_v1_9_provenance.py. Most of the task already works: add only what is missing. The whole change to src is at most about 40 lines; a person must be able to read it.",
+          "`build` table: add `config_sha256`, one SHA-256 over the files that configure this build, in a fixed order: sources/references.tsv and, for each named source, source.yaml and tag_map.tsv when it has one.",
+          "Tool versions: keep importlib.metadata; for a package without Python metadata read `version` from the one file `<sys.prefix>/conda-meta/<name>-<version>-<build>.json` of that name. A version found in neither place raises: no 'unknown'.",
+          "Memory: also call check_limits' memory check while records are parsed, by wrapping the parser's iterator in a small generator. Add a `ponytail:` comment: one huge allocation between checks is not stopped; a cgroup limit around the run would stop it.",
+          "fetch(): a keyword argument `permitted_bytes: int = MAX_DOWNLOAD_BYTES` is the owner's explicit permission for a larger download. A download that does not fit the free space never starts.",
+          "Do not start processes or threads, use signals, replace attributes of other modules, or run commands to ask versions. Do not reformat lines you do not change.",
+          "When it passes, add the empty file packages/lexicon-data/slices/v1-9-provenance.done."
         ],
         "accept": [
           "The export names its sources, commit and tool versions",
