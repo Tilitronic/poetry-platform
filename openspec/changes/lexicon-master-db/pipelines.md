@@ -495,8 +495,9 @@ flowchart TB
 - One repair round, two tasks at a time at most, no network. A code task reads only sample lines; a study task
   may read the downloaded files. Definitions are cut out of СУМ-11 before a model sees it.
 - A study starts before its pipeline: run its series (`*-study.json`), review it, commit, then run the code series.
-- A second model of another family reviews each task outside the sandbox. A sandboxed task gets no model
-  review, so Claude reads it.
+- A second model of another family reviews each task. A sandboxed task is reviewed inside a sandbox, gets no
+  fix round from that review, and Claude reads it.
+- Before a pipeline's tests are locked, Claude adds the cases `legacy-lessons.md` names for its tasks.
 - Token limit of a task (arbitrary, from past runs of 48k to 378k): cheap 120k, normal 200k, strong 350k.
 - Sample lines in tests are few and short: the repository is public. No СУМ-11 definitions.
 - Full runs on real data are Claude's. Each fault found becomes a sample and a new task.
