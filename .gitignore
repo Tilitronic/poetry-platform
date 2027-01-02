@@ -79,3 +79,6 @@ knowledge/context7-docs/
 
 # Agent artifacts: evidence and drafts
 artifacts/
+
+# Local run records (labctl): they hold machine paths
+lab/
