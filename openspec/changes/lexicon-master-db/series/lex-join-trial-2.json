@@ -1,0 +1,55 @@
+{
+  "id": "lex-join-trial-2",
+  "project": "../../../..",
+  "base": "master-db-assembling",
+  "check": "pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml verify-slices",
+  "final_check": "pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml verify-all",
+  "max_parallel": 2,
+  "rounds": 1,
+  "protected": [
+    "packages/lexicon-data/tests/**",
+    "packages/lexicon-data/pixi.toml",
+    "packages/lexicon-data/pixi.lock",
+    "packages/lexicon-data/src/lexicon_data/contract.py",
+    "packages/lexicon-data/rules/resolution.yaml"
+  ],
+  "steps": [
+    {
+      "order": {
+        "type": "code-change",
+        "id": "v4-2-disagree",
+        "goal": "Disagreements get a class, and copies of one source count once",
+        "files": [
+          "packages/lexicon-data/src/lexicon_data/join.py",
+          "packages/lexicon-data/slices/v4-2-disagree.done"
+        ],
+        "protected": [
+          "packages/lexicon-data/tests/test_v4_2_disagree.py",
+          "packages/lexicon-data/rules/resolution.yaml"
+        ],
+        "requirements": ["openspec/changes/lexicon-master-db/specs/master-lexicon/spec.md"],
+        "steps": [
+          "Read packages/lexicon-data/tests/test_v4_2_disagree.py and make it pass.",
+          "Class each disagreement; count source families.",
+          "When it passes, add the empty file packages/lexicon-data/slices/v4-2-disagree.done."
+        ],
+        "accept": ["One source family counts once"],
+        "check": "pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml test tests/test_v4_2_disagree.py",
+        "non_goals": [
+          "No change to the record shapes in packages/lexicon-data/src/lexicon_data/contract.py: report the need instead.",
+          "No download and no real data."
+        ],
+        "privacy_class": "public",
+        "kind": "feature",
+        "verification": "tests-exist",
+        "scope": "s2",
+        "spec": "bounded",
+        "risk": "high",
+        "level_override": "normal",
+        "review": "always"
+      },
+      "needs": [],
+      "max_tokens": 200000
+    }
+  ]
+}

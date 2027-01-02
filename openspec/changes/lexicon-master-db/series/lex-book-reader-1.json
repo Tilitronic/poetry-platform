@@ -1,0 +1,50 @@
+{
+  "id": "lex-book-reader-1",
+  "project": "../../../../../lexicon-book-reader",
+  "base": "main",
+  "check": "python verify_slices.py",
+  "final_check": "python -m pytest -q -p no:cacheprovider",
+  "max_parallel": 2,
+  "rounds": 1,
+  "protected": ["tests/**", "verify_slices.py", "reader/records.py"],
+  "steps": [
+    {
+      "order": {
+        "type": "code-change",
+        "id": "b-1-one-word",
+        "goal": "A made-up page with one marked word gives one result",
+        "files": [
+          "reader/letters.py",
+          "reader/shape.py",
+          "reader/pages.py",
+          "slices/b-1-one-word.done"
+        ],
+        "protected": ["tests/test_b_1_one_word.py"],
+        "requirements": [],
+        "steps": [
+          "Read tests/test_b_1_one_word.py and make it pass.",
+          "Take letter boxes from Tesseract; find the slanted stroke above a vowel; emit the word and vowel.",
+          "When it passes, add the empty file slices/b-1-one-word.done."
+        ],
+        "accept": ["The marked vowel of the made-up word is reported"],
+        "check": "python -m pytest -q -p no:cacheprovider tests/test_b_1_one_word.py",
+        "non_goals": [
+          "No change to the record shapes in reader/records.py: report the need instead.",
+          "No download and no real data."
+        ],
+        "privacy_class": "public",
+        "kind": "feature",
+        "verification": "tests-exist",
+        "scope": "s2",
+        "spec": "exact",
+        "risk": "low",
+        "level_override": "normal",
+        "review": "never",
+        "box": true
+      },
+      "needs": [],
+      "max_tokens": 200000
+    }
+  ],
+  "box": true
+}

@@ -1,0 +1,291 @@
+{
+  "id": "lex-sources-uk",
+  "project": "../../../..",
+  "base": "master-db-assembling",
+  "check": "pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml verify-slices",
+  "final_check": "pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml verify-all",
+  "max_parallel": 2,
+  "rounds": 1,
+  "protected": [
+    "packages/lexicon-data/tests/**",
+    "packages/lexicon-data/pixi.toml",
+    "packages/lexicon-data/pixi.lock",
+    "packages/lexicon-data/src/lexicon_data/contract.py",
+    "packages/lexicon-data/rules/labels.tsv",
+    "packages/lexicon-data/sources/uk-enwiktionary/source.yaml",
+    "packages/lexicon-data/sources/uk-enwiktionary/tag_map.tsv",
+    "packages/lexicon-data/sources/uk-heteronyms/source.yaml",
+    "packages/lexicon-data/sources/uk-hrinchenko/source.yaml",
+    "packages/lexicon-data/sources/uk-stress-trie/source.yaml",
+    "packages/lexicon-data/sources/uk-sum11/source.yaml"
+  ],
+  "steps": [
+    {
+      "order": {
+        "type": "code-change",
+        "id": "v3-1-trie",
+        "goal": "Stress from the trie reaches the export",
+        "files": [
+          "packages/lexicon-data/sources/uk-stress-trie/parse.py",
+          "packages/lexicon-data/slices/v3-1-trie.done"
+        ],
+        "protected": [
+          "packages/lexicon-data/tests/test_v3_1_trie.py",
+          "packages/lexicon-data/sources/uk-stress-trie/source.yaml"
+        ],
+        "requirements": ["openspec/changes/lexicon-master-db/specs/source-claims/spec.md"],
+        "steps": [
+          "Read packages/lexicon-data/tests/test_v3_1_trie.py and make it pass.",
+          "Parse the trie into claims.",
+          "When it passes, add the empty file packages/lexicon-data/slices/v3-1-trie.done."
+        ],
+        "accept": ["Known words give known stress"],
+        "check": "pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml test tests/test_v3_1_trie.py",
+        "non_goals": [
+          "No change to the record shapes in packages/lexicon-data/src/lexicon_data/contract.py: report the need instead.",
+          "No download and no real data."
+        ],
+        "privacy_class": "public",
+        "kind": "feature",
+        "verification": "tests-exist",
+        "scope": "s1",
+        "spec": "exact",
+        "risk": "low",
+        "level_override": "cheap",
+        "review": "always"
+      },
+      "needs": [],
+      "max_tokens": 120000
+    },
+    {
+      "order": {
+        "type": "code-change",
+        "id": "v3-2-heteronyms",
+        "goal": "Both readings of за́мок and замо́к reach the export",
+        "files": [
+          "packages/lexicon-data/sources/uk-heteronyms/parse.py",
+          "packages/lexicon-data/slices/v3-2-heteronyms.done"
+        ],
+        "protected": [
+          "packages/lexicon-data/tests/test_v3_2_heteronyms.py",
+          "packages/lexicon-data/sources/uk-heteronyms/source.yaml"
+        ],
+        "requirements": ["openspec/changes/lexicon-master-db/specs/source-claims/spec.md"],
+        "steps": [
+          "Read packages/lexicon-data/tests/test_v3_2_heteronyms.py and make it pass.",
+          "Parse the heteronym list into claims.",
+          "When it passes, add the empty file packages/lexicon-data/slices/v3-2-heteronyms.done."
+        ],
+        "accept": ["Both stresses are kept, each with its own record"],
+        "check": "pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml test tests/test_v3_2_heteronyms.py",
+        "non_goals": [
+          "No change to the record shapes in packages/lexicon-data/src/lexicon_data/contract.py: report the need instead.",
+          "No download and no real data."
+        ],
+        "privacy_class": "public",
+        "kind": "feature",
+        "verification": "tests-exist",
+        "scope": "s1",
+        "spec": "exact",
+        "risk": "low",
+        "level_override": "cheap",
+        "review": "always"
+      },
+      "needs": [],
+      "max_tokens": 120000
+    },
+    {
+      "order": {
+        "type": "code-change",
+        "id": "v3-3-wiktionary-forms",
+        "goal": "English Wiktionary gives forms and stress for Ukrainian words",
+        "files": [
+          "packages/lexicon-data/sources/uk-enwiktionary/parse.py",
+          "packages/lexicon-data/src/lexicon_data/wiktionary.py",
+          "packages/lexicon-data/slices/v3-3-wiktionary-forms.done"
+        ],
+        "protected": [
+          "packages/lexicon-data/tests/test_v3_3_wiktionary_forms.py",
+          "packages/lexicon-data/sources/uk-enwiktionary/source.yaml"
+        ],
+        "requirements": ["openspec/changes/lexicon-master-db/specs/source-claims/spec.md"],
+        "steps": [
+          "Read packages/lexicon-data/tests/test_v3_3_wiktionary_forms.py and make it pass.",
+          "Stream the large JSON file; emit headword and inflected-form claims.",
+          "When it passes, add the empty file packages/lexicon-data/slices/v3-3-wiktionary-forms.done."
+        ],
+        "accept": ["Memory does not grow with the file", "Every form of a sample entry is read"],
+        "check": "pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml test tests/test_v3_3_wiktionary_forms.py",
+        "non_goals": [
+          "No change to the record shapes in packages/lexicon-data/src/lexicon_data/contract.py: report the need instead.",
+          "No download and no real data."
+        ],
+        "privacy_class": "public",
+        "kind": "feature",
+        "verification": "tests-exist",
+        "scope": "s2",
+        "spec": "bounded",
+        "risk": "low",
+        "level_override": "strong",
+        "review": "always"
+      },
+      "needs": [],
+      "max_tokens": 350000
+    },
+    {
+      "order": {
+        "type": "code-change",
+        "id": "v3-4-wiktionary-sound",
+        "goal": "Its pronunciation, meanings and grammar tags reach the export",
+        "files": [
+          "packages/lexicon-data/sources/uk-enwiktionary/parse.py",
+          "packages/lexicon-data/src/lexicon_data/wiktionary.py",
+          "packages/lexicon-data/slices/v3-4-wiktionary-sound.done"
+        ],
+        "protected": [
+          "packages/lexicon-data/tests/test_v3_4_wiktionary_sound.py",
+          "packages/lexicon-data/sources/uk-enwiktionary/source.yaml",
+          "packages/lexicon-data/sources/uk-enwiktionary/tag_map.tsv"
+        ],
+        "requirements": ["openspec/changes/lexicon-master-db/specs/source-claims/spec.md"],
+        "steps": [
+          "Read packages/lexicon-data/tests/test_v3_4_wiktionary_sound.py and make it pass.",
+          "Add IPA and sense claims; map its tags by the table.",
+          "When it passes, add the empty file packages/lexicon-data/slices/v3-4-wiktionary-sound.done."
+        ],
+        "accept": ["Only allowed UD values appear"],
+        "check": "pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml test tests/test_v3_4_wiktionary_sound.py",
+        "non_goals": [
+          "No change to the record shapes in packages/lexicon-data/src/lexicon_data/contract.py: report the need instead.",
+          "No download and no real data."
+        ],
+        "privacy_class": "public",
+        "kind": "feature",
+        "verification": "tests-exist",
+        "scope": "s2",
+        "spec": "bounded",
+        "risk": "low",
+        "level_override": "normal",
+        "review": "always"
+      },
+      "needs": ["v3-3-wiktionary-forms"],
+      "max_tokens": 200000
+    },
+    {
+      "order": {
+        "type": "code-change",
+        "id": "v3-5-sum11",
+        "goal": "Headword stress from the 11-volume dictionary reaches the export",
+        "files": [
+          "packages/lexicon-data/sources/uk-sum11/parse.py",
+          "packages/lexicon-data/slices/v3-5-sum11.done"
+        ],
+        "protected": [
+          "packages/lexicon-data/tests/test_v3_5_sum11.py",
+          "packages/lexicon-data/sources/uk-sum11/source.yaml"
+        ],
+        "requirements": ["openspec/changes/lexicon-master-db/specs/source-claims/spec.md"],
+        "steps": [
+          "Read packages/lexicon-data/tests/test_v3_5_sum11.py and make it pass.",
+          "Parse headwords and their stress; keep no definitions in the tests.",
+          "When it passes, add the empty file packages/lexicon-data/slices/v3-5-sum11.done."
+        ],
+        "accept": ["Headword stress is read from the samples"],
+        "check": "pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml test tests/test_v3_5_sum11.py",
+        "non_goals": [
+          "No change to the record shapes in packages/lexicon-data/src/lexicon_data/contract.py: report the need instead.",
+          "No download and no real data."
+        ],
+        "privacy_class": "public",
+        "kind": "feature",
+        "verification": "tests-exist",
+        "scope": "s2",
+        "spec": "bounded",
+        "risk": "low",
+        "level_override": "normal",
+        "review": "always"
+      },
+      "needs": [],
+      "max_tokens": 200000
+    },
+    {
+      "order": {
+        "type": "code-change",
+        "id": "v3-6-hrinchenko",
+        "goal": "Грінченко's public-domain headwords reach the export",
+        "files": [
+          "packages/lexicon-data/sources/uk-hrinchenko/parse.py",
+          "packages/lexicon-data/slices/v3-6-hrinchenko.done"
+        ],
+        "protected": [
+          "packages/lexicon-data/tests/test_v3_6_hrinchenko.py",
+          "packages/lexicon-data/sources/uk-hrinchenko/source.yaml"
+        ],
+        "requirements": ["openspec/changes/lexicon-master-db/specs/source-claims/spec.md"],
+        "steps": [
+          "Read packages/lexicon-data/tests/test_v3_6_hrinchenko.py and make it pass.",
+          "Parse headwords and stress from the Wikisource text.",
+          "When it passes, add the empty file packages/lexicon-data/slices/v3-6-hrinchenko.done."
+        ],
+        "accept": ["Stress is read where the text marks it; nothing is guessed elsewhere"],
+        "check": "pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml test tests/test_v3_6_hrinchenko.py",
+        "non_goals": [
+          "No change to the record shapes in packages/lexicon-data/src/lexicon_data/contract.py: report the need instead.",
+          "No download and no real data."
+        ],
+        "privacy_class": "public",
+        "kind": "feature",
+        "verification": "tests-exist",
+        "scope": "s2",
+        "spec": "bounded",
+        "risk": "low",
+        "level_override": "normal",
+        "review": "always"
+      },
+      "needs": [],
+      "max_tokens": 200000
+    },
+    {
+      "order": {
+        "type": "code-change",
+        "id": "v3-7-labels",
+        "goal": "Usage labels and the ranks recommended and permitted reach the export",
+        "files": [
+          "packages/lexicon-data/sources/uk-enwiktionary/parse.py",
+          "packages/lexicon-data/src/lexicon_data/labels.py",
+          "packages/lexicon-data/slices/v3-7-labels.done"
+        ],
+        "protected": [
+          "packages/lexicon-data/tests/test_v3_7_labels.py",
+          "packages/lexicon-data/sources/uk-enwiktionary/source.yaml",
+          "packages/lexicon-data/rules/labels.tsv"
+        ],
+        "requirements": ["openspec/changes/lexicon-master-db/specs/source-claims/spec.md"],
+        "steps": [
+          "Read packages/lexicon-data/tests/test_v3_7_labels.py and make it pass.",
+          "Map each source label by the table to a LexInfo term or a term of our own list.",
+          "When it passes, add the empty file packages/lexicon-data/slices/v3-7-labels.done."
+        ],
+        "accept": [
+          "An unknown label is kept and listed",
+          "Without a statement in the source no option is ranked"
+        ],
+        "check": "pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml test tests/test_v3_7_labels.py",
+        "non_goals": [
+          "No change to the record shapes in packages/lexicon-data/src/lexicon_data/contract.py: report the need instead.",
+          "No download and no real data."
+        ],
+        "privacy_class": "public",
+        "kind": "feature",
+        "verification": "tests-exist",
+        "scope": "s2",
+        "spec": "bounded",
+        "risk": "low",
+        "level_override": "normal",
+        "review": "always"
+      },
+      "needs": ["v3-4-wiktionary-sound"],
+      "max_tokens": 200000
+    }
+  ]
+}

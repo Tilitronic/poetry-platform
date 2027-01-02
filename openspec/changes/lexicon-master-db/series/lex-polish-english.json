@@ -1,0 +1,247 @@
+{
+  "id": "lex-polish-english",
+  "project": "../../../..",
+  "base": "master-db-assembling",
+  "check": "pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml verify-slices",
+  "final_check": "pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml verify-all",
+  "max_parallel": 2,
+  "rounds": 1,
+  "protected": [
+    "packages/lexicon-data/tests/**",
+    "packages/lexicon-data/pixi.toml",
+    "packages/lexicon-data/pixi.lock",
+    "packages/lexicon-data/src/lexicon_data/contract.py",
+    "packages/lexicon-data/sources/en-cmudict/source.yaml",
+    "packages/lexicon-data/sources/pl-enwiktionary/source.yaml",
+    "packages/lexicon-data/sources/pl-plwiktionary/source.yaml",
+    "packages/lexicon-data/sources/pl-sgjp/source.yaml",
+    "packages/lexicon-data/sources/pl-sgjp/tag_map.tsv"
+  ],
+  "steps": [
+    {
+      "order": {
+        "type": "code-change",
+        "id": "v5-1-sgjp-word",
+        "goal": "All forms of one Polish word reach the export with UD grammar",
+        "files": [
+          "packages/lexicon-data/sources/pl-sgjp/parse.py",
+          "packages/lexicon-data/slices/v5-1-sgjp-word.done"
+        ],
+        "protected": [
+          "packages/lexicon-data/tests/test_v5_1_sgjp_word.py",
+          "packages/lexicon-data/sources/pl-sgjp/source.yaml",
+          "packages/lexicon-data/sources/pl-sgjp/tag_map.tsv"
+        ],
+        "requirements": ["openspec/changes/lexicon-master-db/specs/source-claims/spec.md"],
+        "steps": [
+          "Read packages/lexicon-data/tests/test_v5_1_sgjp_word.py and make it pass.",
+          "Parse one lemma's forms and map its tags by the table.",
+          "When it passes, add the empty file packages/lexicon-data/slices/v5-1-sgjp-word.done."
+        ],
+        "accept": ["Sample forms are read"],
+        "check": "pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml test tests/test_v5_1_sgjp_word.py",
+        "non_goals": [
+          "No change to the record shapes in packages/lexicon-data/src/lexicon_data/contract.py: report the need instead.",
+          "No download and no real data."
+        ],
+        "privacy_class": "public",
+        "kind": "feature",
+        "verification": "tests-exist",
+        "scope": "s2",
+        "spec": "bounded",
+        "risk": "low",
+        "level_override": "normal",
+        "review": "always"
+      },
+      "needs": [],
+      "max_tokens": 200000
+    },
+    {
+      "order": {
+        "type": "code-change",
+        "id": "v5-2-sgjp-tags",
+        "goal": "Every SGJP tag goes through the table; nothing is guessed or lost",
+        "files": [
+          "packages/lexicon-data/sources/pl-sgjp/parse.py",
+          "packages/lexicon-data/slices/v5-2-sgjp-tags.done"
+        ],
+        "protected": [
+          "packages/lexicon-data/tests/test_v5_2_sgjp_tags.py",
+          "packages/lexicon-data/sources/pl-sgjp/source.yaml",
+          "packages/lexicon-data/sources/pl-sgjp/tag_map.tsv"
+        ],
+        "requirements": ["openspec/changes/lexicon-master-db/specs/source-claims/spec.md"],
+        "steps": [
+          "Read packages/lexicon-data/tests/test_v5_2_sgjp_tags.py and make it pass.",
+          "Handle every kind of tag in the full list of the release.",
+          "When it passes, add the empty file packages/lexicon-data/slices/v5-2-sgjp-tags.done."
+        ],
+        "accept": [
+          "A tag with no UD value is kept as the original and listed with its count",
+          "Every form is accepted or rejected with a reason"
+        ],
+        "check": "pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml test tests/test_v5_2_sgjp_tags.py",
+        "non_goals": [
+          "No change to the record shapes in packages/lexicon-data/src/lexicon_data/contract.py: report the need instead.",
+          "No download and no real data."
+        ],
+        "privacy_class": "public",
+        "kind": "feature",
+        "verification": "tests-exist",
+        "scope": "s2",
+        "spec": "exact",
+        "risk": "low",
+        "level_override": "normal",
+        "review": "always"
+      },
+      "needs": ["v5-1-sgjp-word"],
+      "max_tokens": 200000
+    },
+    {
+      "order": {
+        "type": "code-change",
+        "id": "v5-3-pl-treebank",
+        "goal": "A planted wrong Polish tag is caught against the treebank",
+        "files": [
+          "packages/lexicon-data/src/lexicon_data/evaluate.py",
+          "packages/lexicon-data/slices/v5-3-pl-treebank.done"
+        ],
+        "protected": ["packages/lexicon-data/tests/test_v5_3_pl_treebank.py"],
+        "requirements": ["openspec/changes/lexicon-master-db/specs/source-claims/spec.md"],
+        "steps": [
+          "Read packages/lexicon-data/tests/test_v5_3_pl_treebank.py and make it pass.",
+          "Reuse the Ukrainian comparison for Polish.",
+          "When it passes, add the empty file packages/lexicon-data/slices/v5-3-pl-treebank.done."
+        ],
+        "accept": ["The planted wrong tag is found"],
+        "check": "pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml test tests/test_v5_3_pl_treebank.py",
+        "non_goals": [
+          "No change to the record shapes in packages/lexicon-data/src/lexicon_data/contract.py: report the need instead.",
+          "No download and no real data."
+        ],
+        "privacy_class": "public",
+        "kind": "feature",
+        "verification": "tests-exist",
+        "scope": "s2",
+        "spec": "exact",
+        "risk": "low",
+        "level_override": "normal",
+        "review": "always"
+      },
+      "needs": ["v5-2-sgjp-tags"],
+      "max_tokens": 200000
+    },
+    {
+      "order": {
+        "type": "code-change",
+        "id": "v5-4-plwiktionary",
+        "goal": "Polish Wiktionary pronunciation reaches the export",
+        "files": [
+          "packages/lexicon-data/sources/pl-plwiktionary/parse.py",
+          "packages/lexicon-data/slices/v5-4-plwiktionary.done"
+        ],
+        "protected": [
+          "packages/lexicon-data/tests/test_v5_4_plwiktionary.py",
+          "packages/lexicon-data/sources/pl-plwiktionary/source.yaml"
+        ],
+        "requirements": ["openspec/changes/lexicon-master-db/specs/source-claims/spec.md"],
+        "steps": [
+          "Read packages/lexicon-data/tests/test_v5_4_plwiktionary.py and make it pass.",
+          "Parse IPA and grammar.",
+          "When it passes, add the empty file packages/lexicon-data/slices/v5-4-plwiktionary.done."
+        ],
+        "accept": ["IPA of sample words is read"],
+        "check": "pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml test tests/test_v5_4_plwiktionary.py",
+        "non_goals": [
+          "No change to the record shapes in packages/lexicon-data/src/lexicon_data/contract.py: report the need instead.",
+          "No download and no real data."
+        ],
+        "privacy_class": "public",
+        "kind": "feature",
+        "verification": "tests-exist",
+        "scope": "s2",
+        "spec": "bounded",
+        "risk": "low",
+        "level_override": "normal",
+        "review": "always"
+      },
+      "needs": [],
+      "max_tokens": 200000
+    },
+    {
+      "order": {
+        "type": "code-change",
+        "id": "v5-5-enwiktionary-pl",
+        "goal": "English Wiktionary's Polish words reach the export",
+        "files": [
+          "packages/lexicon-data/sources/pl-enwiktionary/parse.py",
+          "packages/lexicon-data/src/lexicon_data/wiktionary.py",
+          "packages/lexicon-data/slices/v5-5-enwiktionary-pl.done"
+        ],
+        "protected": [
+          "packages/lexicon-data/tests/test_v5_5_enwiktionary_pl.py",
+          "packages/lexicon-data/sources/pl-enwiktionary/source.yaml"
+        ],
+        "requirements": ["openspec/changes/lexicon-master-db/specs/source-claims/spec.md"],
+        "steps": [
+          "Read packages/lexicon-data/tests/test_v5_5_enwiktionary_pl.py and make it pass.",
+          "Reuse the Ukrainian Wiktionary reader.",
+          "When it passes, add the empty file packages/lexicon-data/slices/v5-5-enwiktionary-pl.done."
+        ],
+        "accept": ["Sample words are read"],
+        "check": "pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml test tests/test_v5_5_enwiktionary_pl.py",
+        "non_goals": [
+          "No change to the record shapes in packages/lexicon-data/src/lexicon_data/contract.py: report the need instead.",
+          "No download and no real data."
+        ],
+        "privacy_class": "public",
+        "kind": "feature",
+        "verification": "tests-exist",
+        "scope": "s1",
+        "spec": "exact",
+        "risk": "low",
+        "level_override": "cheap",
+        "review": "always"
+      },
+      "needs": [],
+      "max_tokens": 120000
+    },
+    {
+      "order": {
+        "type": "code-change",
+        "id": "v5-6-cmudict",
+        "goal": "English stress from CMUdict reaches the export",
+        "files": [
+          "packages/lexicon-data/sources/en-cmudict/parse.py",
+          "packages/lexicon-data/slices/v5-6-cmudict.done"
+        ],
+        "protected": [
+          "packages/lexicon-data/tests/test_v5_6_cmudict.py",
+          "packages/lexicon-data/sources/en-cmudict/source.yaml"
+        ],
+        "requirements": ["openspec/changes/lexicon-master-db/specs/source-claims/spec.md"],
+        "steps": [
+          "Read packages/lexicon-data/tests/test_v5_6_cmudict.py and make it pass.",
+          "Parse the dictionary lines.",
+          "When it passes, add the empty file packages/lexicon-data/slices/v5-6-cmudict.done."
+        ],
+        "accept": ["Sample words give known stress"],
+        "check": "pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml test tests/test_v5_6_cmudict.py",
+        "non_goals": [
+          "No change to the record shapes in packages/lexicon-data/src/lexicon_data/contract.py: report the need instead.",
+          "No download and no real data."
+        ],
+        "privacy_class": "public",
+        "kind": "feature",
+        "verification": "tests-exist",
+        "scope": "s1",
+        "spec": "exact",
+        "risk": "low",
+        "level_override": "cheap",
+        "review": "always"
+      },
+      "needs": [],
+      "max_tokens": 120000
+    }
+  ]
+}

@@ -5,10 +5,10 @@ Each task is done when its acceptance lines hold and `pixi run test` passes. `af
 - [x] 0.1 Commit the open merge, the image cleanup and this change on `master-db-assembling`: pipeline
       worktrees start from a commit.
 - [ ] 0.2 `packages/lexicon-data` skeleton, written by Claude: environment with all dependencies, contract
-      models (version 0) and Arrow schema, and the tests of series P0 (`pipelines.md`). after: 0.1
-- [ ] 0.3 Series P0: normalisation, fetch and raw-file check, writer and accounting, UD and LexInfo check,
-      dataset checks, workflow that finds sources by folder. after: 0.2 - A changed or unrecorded raw file stops
-      the workflow; counts that do not add up fail the run.
+      models (version 0) and Arrow schema, and the samples and tests of pipeline V1 (`pipelines.md`). after: 0.1
+- [ ] 0.3 Pipeline V1, tasks V1.1 to V1.9: the stress list travels from the raw file to the export, with
+      normalisation, raw-file check, accounting, round trip, score script and build record. after: 0.2 - A changed
+      or unrecorded raw file stops the build; counts that do not add up fail the run.
 
 ## 1. Step 1: sources (level L1)
 
@@ -29,7 +29,7 @@ Each task is done when its acceptance lines hold and `pixi run test` passes. `af
       `zrobiłbym` and `byliśmy`, which may need a table of word parts. after: 1.7
 - [ ] 1.11 `pl-plwiktionary` and `pl-enwiktionary`. after: 1.10
 - [ ] 1.12 `en-cmudict`. after: 1.7
-- [ ] 1.13 Stress from Погрібний's dictionary: series PB (sandboxed, made-up pages), two local readers that must agree, test pages drawn once,
+- [ ] 1.13 Stress from Погрібний's dictionary: pipeline B (sandboxed, made-up pages), two local readers that must agree, test pages drawn once,
       one measured run on real pages. after: 1.3 - Passes the precision bar of `design.md`, decision 12, or its
       claims stay out.
 - [ ] 1.14 `uk-hrinchenko`: public domain; check that the Wikisource text keeps stress, then parse. after: 1.3

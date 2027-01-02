@@ -1,0 +1,137 @@
+{
+  "id": "lex-vesum",
+  "project": "../../../..",
+  "base": "master-db-assembling",
+  "check": "pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml verify-slices",
+  "final_check": "pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml verify-all",
+  "max_parallel": 2,
+  "rounds": 1,
+  "protected": [
+    "packages/lexicon-data/tests/**",
+    "packages/lexicon-data/pixi.toml",
+    "packages/lexicon-data/pixi.lock",
+    "packages/lexicon-data/src/lexicon_data/contract.py",
+    "packages/lexicon-data/sources/uk-vesum/source.yaml",
+    "packages/lexicon-data/sources/uk-vesum/tag_map.tsv"
+  ],
+  "steps": [
+    {
+      "order": {
+        "type": "code-change",
+        "id": "v2-1-one-word",
+        "goal": "All forms of one word reach the export with Universal Dependencies grammar",
+        "files": [
+          "packages/lexicon-data/sources/uk-vesum/parse.py",
+          "packages/lexicon-data/src/lexicon_data/ud.py",
+          "packages/lexicon-data/slices/v2-1-one-word.done"
+        ],
+        "protected": [
+          "packages/lexicon-data/tests/test_v2_1_one_word.py",
+          "packages/lexicon-data/sources/uk-vesum/source.yaml",
+          "packages/lexicon-data/sources/uk-vesum/tag_map.tsv"
+        ],
+        "requirements": ["openspec/changes/lexicon-master-db/specs/source-claims/spec.md"],
+        "steps": [
+          "Read packages/lexicon-data/tests/test_v2_1_one_word.py and make it pass.",
+          "Parse one lemma's forms, map its tags by the table, reject unknown UD values, export.",
+          "When it passes, add the empty file packages/lexicon-data/slices/v2-1-one-word.done."
+        ],
+        "accept": [
+          "Each form has lemma, part of speech and features",
+          "An unknown value stops the run and is named"
+        ],
+        "check": "pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml test tests/test_v2_1_one_word.py",
+        "non_goals": [
+          "No change to the record shapes in packages/lexicon-data/src/lexicon_data/contract.py: report the need instead.",
+          "No download and no real data."
+        ],
+        "privacy_class": "public",
+        "kind": "feature",
+        "verification": "tests-exist",
+        "scope": "s2",
+        "spec": "exact",
+        "risk": "low",
+        "level_override": "normal",
+        "review": "always"
+      },
+      "needs": [],
+      "max_tokens": 200000
+    },
+    {
+      "order": {
+        "type": "code-change",
+        "id": "v2-2-all-tags",
+        "goal": "Every VESUM tag goes through the table; nothing is guessed or lost",
+        "files": [
+          "packages/lexicon-data/sources/uk-vesum/parse.py",
+          "packages/lexicon-data/src/lexicon_data/ud.py",
+          "packages/lexicon-data/slices/v2-2-all-tags.done"
+        ],
+        "protected": [
+          "packages/lexicon-data/tests/test_v2_2_all_tags.py",
+          "packages/lexicon-data/sources/uk-vesum/source.yaml",
+          "packages/lexicon-data/sources/uk-vesum/tag_map.tsv"
+        ],
+        "requirements": ["openspec/changes/lexicon-master-db/specs/source-claims/spec.md"],
+        "steps": [
+          "Read packages/lexicon-data/tests/test_v2_2_all_tags.py and make it pass.",
+          "Handle every kind of tag in the full list of the release.",
+          "When it passes, add the empty file packages/lexicon-data/slices/v2-2-all-tags.done."
+        ],
+        "accept": [
+          "A tag with no UD value is kept as the original and listed with its count",
+          "Every form is accepted or rejected with a reason"
+        ],
+        "check": "pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml test tests/test_v2_2_all_tags.py",
+        "non_goals": [
+          "No change to the record shapes in packages/lexicon-data/src/lexicon_data/contract.py: report the need instead.",
+          "No download and no real data."
+        ],
+        "privacy_class": "public",
+        "kind": "feature",
+        "verification": "tests-exist",
+        "scope": "s2",
+        "spec": "exact",
+        "risk": "low",
+        "level_override": "normal",
+        "review": "always"
+      },
+      "needs": ["v2-1-one-word"],
+      "max_tokens": 200000
+    },
+    {
+      "order": {
+        "type": "code-change",
+        "id": "v2-3-treebank",
+        "goal": "A planted wrong tag is caught against the UD treebank",
+        "files": [
+          "packages/lexicon-data/src/lexicon_data/evaluate.py",
+          "packages/lexicon-data/slices/v2-3-treebank.done"
+        ],
+        "protected": ["packages/lexicon-data/tests/test_v2_3_treebank.py"],
+        "requirements": ["openspec/changes/lexicon-master-db/specs/source-claims/spec.md"],
+        "steps": [
+          "Read packages/lexicon-data/tests/test_v2_3_treebank.py and make it pass.",
+          "Compare converted analyses with the treebank train and dev parts; count extra readings.",
+          "When it passes, add the empty file packages/lexicon-data/slices/v2-3-treebank.done."
+        ],
+        "accept": ["The planted wrong tag is found", "Extra analyses per form are reported"],
+        "check": "pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml test tests/test_v2_3_treebank.py",
+        "non_goals": [
+          "No change to the record shapes in packages/lexicon-data/src/lexicon_data/contract.py: report the need instead.",
+          "No download and no real data."
+        ],
+        "privacy_class": "public",
+        "kind": "feature",
+        "verification": "tests-exist",
+        "scope": "s2",
+        "spec": "exact",
+        "risk": "low",
+        "level_override": "normal",
+        "review": "always"
+      },
+      "needs": ["v2-2-all-tags"],
+      "max_tokens": 200000
+    }
+  ]
+}

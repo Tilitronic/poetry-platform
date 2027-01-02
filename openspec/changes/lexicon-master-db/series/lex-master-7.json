@@ -1,0 +1,51 @@
+{
+  "id": "lex-master-7",
+  "project": "../../../..",
+  "base": "master-db-assembling",
+  "check": "pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml verify-slices",
+  "final_check": "pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml verify-all",
+  "max_parallel": 2,
+  "rounds": 1,
+  "protected": [
+    "packages/lexicon-data/tests/**",
+    "packages/lexicon-data/pixi.toml",
+    "packages/lexicon-data/pixi.lock",
+    "packages/lexicon-data/src/lexicon_data/contract.py"
+  ],
+  "steps": [
+    {
+      "order": {
+        "type": "code-change",
+        "id": "v6-7-damaged",
+        "goal": "A damaged database fails its own checks",
+        "files": [
+          "packages/lexicon-data/src/lexicon_data/checks.py",
+          "packages/lexicon-data/slices/v6-7-damaged.done"
+        ],
+        "protected": ["packages/lexicon-data/tests/test_v6_7_damaged.py"],
+        "requirements": ["openspec/changes/lexicon-master-db/specs/master-lexicon/spec.md"],
+        "steps": [
+          "Read packages/lexicon-data/tests/test_v6_7_damaged.py and make it pass.",
+          "Add the whole-database checks.",
+          "When it passes, add the empty file packages/lexicon-data/slices/v6-7-damaged.done."
+        ],
+        "accept": ["Each planted damage fails its own check"],
+        "check": "pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml test tests/test_v6_7_damaged.py",
+        "non_goals": [
+          "No change to the record shapes in packages/lexicon-data/src/lexicon_data/contract.py: report the need instead.",
+          "No download and no real data."
+        ],
+        "privacy_class": "public",
+        "kind": "feature",
+        "verification": "tests-exist",
+        "scope": "s2",
+        "spec": "exact",
+        "risk": "low",
+        "level_override": "normal",
+        "review": "always"
+      },
+      "needs": [],
+      "max_tokens": 200000
+    }
+  ]
+}

@@ -311,8 +311,10 @@ OCR 4.1 answered 40 right and 9 wrong, 11 of the 15 on `і`, mostly erring where
 made-up page Mistral reported all 20 marks moved to unusual vowels, so it reads the mark and does not recall the
 usual stress. Owner's decision (2027-01-02): the reader is local and gives the same answer for the same page, and the aim is no
 wrong stress and no need for Mistral. So two local readers of different kinds must agree: the shape rule, and the
-small model for each vowel. Before the choice, other local readers are tried on made-up pages and the trial page:
-RapidOCR, PaddleOCR, Surya, Kraken and a fine-tuned Tesseract. Mistral keeps only its role in the trial above.
+small model for each vowel. Before the choice, other local readers are tried on made-up pages and the trial
+page: RapidOCR, PaddleOCR, Surya, Kraken and a fine-tuned Tesseract. The shape rule as tried finds no mark on
+`і`, so no `і` word could pass agreement and the 150 could not be reached: it must learn the shape of that dot,
+or a reader from this trial that sees it takes its place. Mistral keeps only its role in the trial above.
 Pages and page text stay on this computer.
 
 Rights, from a web research on Law 2811-IX of 2022 (`res-2027-01-02-0031-dictionary-data-law`; not legal advice,

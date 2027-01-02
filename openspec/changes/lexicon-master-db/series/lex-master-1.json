@@ -1,0 +1,51 @@
+{
+  "id": "lex-master-1",
+  "project": "../../../..",
+  "base": "master-db-assembling",
+  "check": "pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml verify-slices",
+  "final_check": "pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml verify-all",
+  "max_parallel": 2,
+  "rounds": 1,
+  "protected": [
+    "packages/lexicon-data/tests/**",
+    "packages/lexicon-data/pixi.toml",
+    "packages/lexicon-data/pixi.lock",
+    "packages/lexicon-data/src/lexicon_data/contract.py"
+  ],
+  "steps": [
+    {
+      "order": {
+        "type": "code-change",
+        "id": "v6-1-one-claim",
+        "goal": "One claim becomes one entry, and a lookup shows it with its source",
+        "files": [
+          "packages/lexicon-data/src/lexicon_data/master.py",
+          "packages/lexicon-data/slices/v6-1-one-claim.done"
+        ],
+        "protected": ["packages/lexicon-data/tests/test_v6_1_one_claim.py"],
+        "requirements": ["openspec/changes/lexicon-master-db/specs/master-lexicon/spec.md"],
+        "steps": [
+          "Read packages/lexicon-data/tests/test_v6_1_one_claim.py and make it pass.",
+          "Load claims; build form, lexeme, analysis and stress with evidence; look one word up.",
+          "When it passes, add the empty file packages/lexicon-data/slices/v6-1-one-claim.done."
+        ],
+        "accept": ["No value without a claim"],
+        "check": "pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml test tests/test_v6_1_one_claim.py",
+        "non_goals": [
+          "No change to the record shapes in packages/lexicon-data/src/lexicon_data/contract.py: report the need instead.",
+          "No download and no real data."
+        ],
+        "privacy_class": "public",
+        "kind": "design",
+        "verification": "tests-exist",
+        "scope": "s2",
+        "spec": "bounded",
+        "risk": "high",
+        "level_override": "strong",
+        "review": "always"
+      },
+      "needs": [],
+      "max_tokens": 350000
+    }
+  ]
+}

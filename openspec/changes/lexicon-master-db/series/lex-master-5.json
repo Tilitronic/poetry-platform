@@ -1,0 +1,55 @@
+{
+  "id": "lex-master-5",
+  "project": "../../../..",
+  "base": "master-db-assembling",
+  "check": "pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml verify-slices",
+  "final_check": "pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml verify-all",
+  "max_parallel": 2,
+  "rounds": 1,
+  "protected": [
+    "packages/lexicon-data/tests/**",
+    "packages/lexicon-data/pixi.toml",
+    "packages/lexicon-data/pixi.lock",
+    "packages/lexicon-data/src/lexicon_data/contract.py",
+    "packages/lexicon-data/rules/resolution.yaml"
+  ],
+  "steps": [
+    {
+      "order": {
+        "type": "code-change",
+        "id": "v6-5-decisions",
+        "goal": "A disagreement gets a decision that states its rule, and repeats the same",
+        "files": [
+          "packages/lexicon-data/src/lexicon_data/resolve.py",
+          "packages/lexicon-data/slices/v6-5-decisions.done"
+        ],
+        "protected": [
+          "packages/lexicon-data/tests/test_v6_5_decisions.py",
+          "packages/lexicon-data/rules/resolution.yaml"
+        ],
+        "requirements": ["openspec/changes/lexicon-master-db/specs/master-lexicon/spec.md"],
+        "steps": [
+          "Read packages/lexicon-data/tests/test_v6_5_decisions.py and make it pass.",
+          "Apply the resolution rules; record rule, version and input checksum.",
+          "When it passes, add the empty file packages/lexicon-data/slices/v6-5-decisions.done."
+        ],
+        "accept": ["Same input, same decision", "Evidence is never changed"],
+        "check": "pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml test tests/test_v6_5_decisions.py",
+        "non_goals": [
+          "No change to the record shapes in packages/lexicon-data/src/lexicon_data/contract.py: report the need instead.",
+          "No download and no real data."
+        ],
+        "privacy_class": "public",
+        "kind": "feature",
+        "verification": "tests-exist",
+        "scope": "s2",
+        "spec": "bounded",
+        "risk": "high",
+        "level_override": "strong",
+        "review": "always"
+      },
+      "needs": [],
+      "max_tokens": 350000
+    }
+  ]
+}

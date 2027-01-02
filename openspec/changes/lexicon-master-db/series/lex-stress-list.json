@@ -1,0 +1,406 @@
+{
+  "id": "lex-stress-list",
+  "project": "../../../..",
+  "base": "master-db-assembling",
+  "check": "pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml verify-slices",
+  "final_check": "pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml verify-all",
+  "max_parallel": 2,
+  "rounds": 1,
+  "protected": [
+    "packages/lexicon-data/tests/**",
+    "packages/lexicon-data/pixi.toml",
+    "packages/lexicon-data/pixi.lock",
+    "packages/lexicon-data/src/lexicon_data/contract.py",
+    "packages/lexicon-data/sources/uk-stress-txt/count.py",
+    "packages/lexicon-data/sources/uk-stress-txt/source.yaml"
+  ],
+  "steps": [
+    {
+      "order": {
+        "type": "code-change",
+        "id": "v1-1-skeleton",
+        "goal": "Three plain words travel from the raw file to the export with their line",
+        "files": [
+          "packages/lexicon-data/sources/uk-stress-txt/parse.py",
+          "packages/lexicon-data/src/lexicon_data/write.py",
+          "packages/lexicon-data/src/lexicon_data/build.py",
+          "packages/lexicon-data/slices/v1-1-skeleton.done"
+        ],
+        "protected": [
+          "packages/lexicon-data/tests/test_v1_1_skeleton.py",
+          "packages/lexicon-data/sources/uk-stress-txt/source.yaml"
+        ],
+        "requirements": [
+          "openspec/changes/lexicon-master-db/specs/source-claims/spec.md",
+          "openspec/changes/lexicon-master-db/specs/source-acquisition/spec.md"
+        ],
+        "steps": [
+          "Read packages/lexicon-data/tests/test_v1_1_skeleton.py and make it pass.",
+          "Read the raw file, check its SHA-256, parse one word per line, write claim tables to Parquet, export to SQLite.",
+          "Make a lookup of a word return its stress and the line it came from.",
+          "When it passes, add the empty file packages/lexicon-data/slices/v1-1-skeleton.done."
+        ],
+        "accept": [
+          "A word looked up in the export gives its stressed syllable and source line",
+          "Records enter through the contract models only"
+        ],
+        "check": "pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml test tests/test_v1_1_skeleton.py",
+        "non_goals": [
+          "No change to the record shapes in packages/lexicon-data/src/lexicon_data/contract.py: report the need instead.",
+          "No download and no real data."
+        ],
+        "privacy_class": "public",
+        "kind": "feature",
+        "verification": "tests-exist",
+        "scope": "s2",
+        "spec": "exact",
+        "risk": "low",
+        "level_override": "normal",
+        "review": "always"
+      },
+      "needs": [],
+      "max_tokens": 200000
+    },
+    {
+      "order": {
+        "type": "code-change",
+        "id": "v1-2-spelling",
+        "goal": "Apostrophes, capitals, й and ї never join two different words in the export",
+        "files": [
+          "packages/lexicon-data/sources/uk-stress-txt/parse.py",
+          "packages/lexicon-data/src/lexicon_data/normalise.py",
+          "packages/lexicon-data/slices/v1-2-spelling.done"
+        ],
+        "protected": [
+          "packages/lexicon-data/tests/test_v1_2_spelling.py",
+          "packages/lexicon-data/sources/uk-stress-txt/source.yaml"
+        ],
+        "requirements": [
+          "openspec/changes/lexicon-master-db/specs/source-claims/spec.md",
+          "openspec/changes/lexicon-master-db/specs/source-acquisition/spec.md"
+        ],
+        "steps": [
+          "Read packages/lexicon-data/tests/test_v1_2_spelling.py and make it pass.",
+          "Implement the normalisation rules of design.md decision 4 and call them from the parser.",
+          "When it passes, add the empty file packages/lexicon-data/slices/v1-2-spelling.done."
+        ],
+        "accept": ["й and ї are never read as a stress mark", "A capitalised name is kept apart"],
+        "check": "pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml test tests/test_v1_2_spelling.py",
+        "non_goals": [
+          "No change to the record shapes in packages/lexicon-data/src/lexicon_data/contract.py: report the need instead.",
+          "No download and no real data."
+        ],
+        "privacy_class": "public",
+        "kind": "feature",
+        "verification": "tests-exist",
+        "scope": "s1",
+        "spec": "exact",
+        "risk": "low",
+        "level_override": "normal",
+        "review": "always"
+      },
+      "needs": ["v1-1-skeleton"],
+      "max_tokens": 200000
+    },
+    {
+      "order": {
+        "type": "code-change",
+        "id": "v1-3-two-stresses",
+        "goal": "A word with two accepted stresses keeps both to the export",
+        "files": [
+          "packages/lexicon-data/sources/uk-stress-txt/parse.py",
+          "packages/lexicon-data/src/lexicon_data/write.py",
+          "packages/lexicon-data/slices/v1-3-two-stresses.done"
+        ],
+        "protected": [
+          "packages/lexicon-data/tests/test_v1_3_two_stresses.py",
+          "packages/lexicon-data/sources/uk-stress-txt/source.yaml"
+        ],
+        "requirements": [
+          "openspec/changes/lexicon-master-db/specs/source-claims/spec.md",
+          "openspec/changes/lexicon-master-db/specs/source-acquisition/spec.md"
+        ],
+        "steps": [
+          "Read packages/lexicon-data/tests/test_v1_3_two_stresses.py and make it pass.",
+          "Turn two marks or two listed forms into stress options; carry them to the export.",
+          "When it passes, add the empty file packages/lexicon-data/slices/v1-3-two-stresses.done."
+        ],
+        "accept": ["Both options are stored and neither is dropped", "One mark gives one option"],
+        "check": "pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml test tests/test_v1_3_two_stresses.py",
+        "non_goals": [
+          "No change to the record shapes in packages/lexicon-data/src/lexicon_data/contract.py: report the need instead.",
+          "No download and no real data."
+        ],
+        "privacy_class": "public",
+        "kind": "feature",
+        "verification": "tests-exist",
+        "scope": "s2",
+        "spec": "exact",
+        "risk": "low",
+        "level_override": "normal",
+        "review": "always"
+      },
+      "needs": ["v1-2-spelling"],
+      "max_tokens": 200000
+    },
+    {
+      "order": {
+        "type": "code-change",
+        "id": "v1-4-phrases",
+        "goal": "A line with a phrase gives no stress to its single words",
+        "files": [
+          "packages/lexicon-data/sources/uk-stress-txt/parse.py",
+          "packages/lexicon-data/slices/v1-4-phrases.done"
+        ],
+        "protected": [
+          "packages/lexicon-data/tests/test_v1_4_phrases.py",
+          "packages/lexicon-data/sources/uk-stress-txt/source.yaml"
+        ],
+        "requirements": [
+          "openspec/changes/lexicon-master-db/specs/source-claims/spec.md",
+          "openspec/changes/lexicon-master-db/specs/source-acquisition/spec.md"
+        ],
+        "steps": [
+          "Read packages/lexicon-data/tests/test_v1_4_phrases.py and make it pass.",
+          "Make phrase lines and several-word lines phrase claims.",
+          "When it passes, add the empty file packages/lexicon-data/slices/v1-4-phrases.done."
+        ],
+        "accept": ["No word inside a phrase gets stress from it"],
+        "check": "pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml test tests/test_v1_4_phrases.py",
+        "non_goals": [
+          "No change to the record shapes in packages/lexicon-data/src/lexicon_data/contract.py: report the need instead.",
+          "No download and no real data."
+        ],
+        "privacy_class": "public",
+        "kind": "feature",
+        "verification": "tests-exist",
+        "scope": "s1",
+        "spec": "exact",
+        "risk": "low",
+        "level_override": "cheap",
+        "review": "always"
+      },
+      "needs": ["v1-3-two-stresses"],
+      "max_tokens": 120000
+    },
+    {
+      "order": {
+        "type": "code-change",
+        "id": "v1-5-accounting",
+        "goal": "A bad line is rejected with its reason and every line is accounted for",
+        "files": [
+          "packages/lexicon-data/sources/uk-stress-txt/parse.py",
+          "packages/lexicon-data/src/lexicon_data/checks.py",
+          "packages/lexicon-data/src/lexicon_data/write.py",
+          "packages/lexicon-data/slices/v1-5-accounting.done"
+        ],
+        "protected": [
+          "packages/lexicon-data/tests/test_v1_5_accounting.py",
+          "packages/lexicon-data/sources/uk-stress-txt/source.yaml",
+          "packages/lexicon-data/sources/uk-stress-txt/count.py"
+        ],
+        "requirements": [
+          "openspec/changes/lexicon-master-db/specs/source-claims/spec.md",
+          "openspec/changes/lexicon-master-db/specs/source-acquisition/spec.md"
+        ],
+        "steps": [
+          "Read packages/lexicon-data/tests/test_v1_5_accounting.py and make it pass.",
+          "Reject stray endings, marks after no vowel and * ^ # lines with a reason each.",
+          "Compare with the second counter in count.py; stop when a reason passes its limit.",
+          "When it passes, add the empty file packages/lexicon-data/slices/v1-5-accounting.done."
+        ],
+        "accept": [
+          "Read = accepted + rejected + skipped, as the second counter says",
+          "Too many rejections of one reason stop the run"
+        ],
+        "check": "pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml test tests/test_v1_5_accounting.py",
+        "non_goals": [
+          "No change to the record shapes in packages/lexicon-data/src/lexicon_data/contract.py: report the need instead.",
+          "No download and no real data."
+        ],
+        "privacy_class": "public",
+        "kind": "feature",
+        "verification": "tests-exist",
+        "scope": "s2",
+        "spec": "exact",
+        "risk": "low",
+        "level_override": "normal",
+        "review": "always"
+      },
+      "needs": ["v1-4-phrases"],
+      "max_tokens": 200000
+    },
+    {
+      "order": {
+        "type": "code-change",
+        "id": "v1-6-repeatable",
+        "goal": "A broken or changed download stops the run; the same input gives the same data",
+        "files": [
+          "packages/lexicon-data/src/lexicon_data/fetch.py",
+          "packages/lexicon-data/src/lexicon_data/check_raw.py",
+          "packages/lexicon-data/src/lexicon_data/build.py",
+          "packages/lexicon-data/workflow/Snakefile",
+          "packages/lexicon-data/slices/v1-6-repeatable.done"
+        ],
+        "protected": ["packages/lexicon-data/tests/test_v1_6_repeatable.py"],
+        "requirements": [
+          "openspec/changes/lexicon-master-db/specs/source-claims/spec.md",
+          "openspec/changes/lexicon-master-db/specs/source-acquisition/spec.md"
+        ],
+        "steps": [
+          "Read packages/lexicon-data/tests/test_v1_6_repeatable.py and make it pass.",
+          "Download to a temporary name, check, rename; one command builds everything.",
+          "Checksum the sorted rows; a second run does nothing.",
+          "When it passes, add the empty file packages/lexicon-data/slices/v1-6-repeatable.done."
+        ],
+        "accept": [
+          "A cut download leaves no file",
+          "A changed raw file stops the run",
+          "Two builds give the same content checksum"
+        ],
+        "check": "pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml test tests/test_v1_6_repeatable.py",
+        "non_goals": [
+          "No change to the record shapes in packages/lexicon-data/src/lexicon_data/contract.py: report the need instead.",
+          "No download and no real data."
+        ],
+        "privacy_class": "public",
+        "kind": "feature",
+        "verification": "tests-exist",
+        "scope": "s2",
+        "spec": "exact",
+        "risk": "low",
+        "level_override": "strong",
+        "review": "always"
+      },
+      "needs": ["v1-1-skeleton"],
+      "max_tokens": 350000
+    },
+    {
+      "order": {
+        "type": "code-change",
+        "id": "v1-7-rebuild",
+        "goal": "Every accepted line rebuilds exactly, and 149 claims are drawn for reading",
+        "files": [
+          "packages/lexicon-data/sources/uk-stress-txt/parse.py",
+          "packages/lexicon-data/src/lexicon_data/checks.py",
+          "packages/lexicon-data/slices/v1-7-rebuild.done"
+        ],
+        "protected": [
+          "packages/lexicon-data/tests/test_v1_7_rebuild.py",
+          "packages/lexicon-data/sources/uk-stress-txt/source.yaml"
+        ],
+        "requirements": [
+          "openspec/changes/lexicon-master-db/specs/source-claims/spec.md",
+          "openspec/changes/lexicon-master-db/specs/source-acquisition/spec.md"
+        ],
+        "steps": [
+          "Read packages/lexicon-data/tests/test_v1_7_rebuild.py and make it pass.",
+          "Rebuild each source line from its records; draw the sample with a recorded seed.",
+          "When it passes, add the empty file packages/lexicon-data/slices/v1-7-rebuild.done."
+        ],
+        "accept": [
+          "Every accepted line rebuilds byte for byte",
+          "The same seed draws the same sample"
+        ],
+        "check": "pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml test tests/test_v1_7_rebuild.py",
+        "non_goals": [
+          "No change to the record shapes in packages/lexicon-data/src/lexicon_data/contract.py: report the need instead.",
+          "No download and no real data."
+        ],
+        "privacy_class": "public",
+        "kind": "feature",
+        "verification": "tests-exist",
+        "scope": "s2",
+        "spec": "exact",
+        "risk": "low",
+        "level_override": "normal",
+        "review": "always"
+      },
+      "needs": ["v1-5-accounting"],
+      "max_tokens": 200000
+    },
+    {
+      "order": {
+        "type": "code-change",
+        "id": "v1-8-score",
+        "goal": "Test data cannot enter a build, and a toy benchmark gets its known score",
+        "files": [
+          "packages/lexicon-data/src/lexicon_data/evaluate.py",
+          "packages/lexicon-data/src/lexicon_data/build.py",
+          "packages/lexicon-data/slices/v1-8-score.done"
+        ],
+        "protected": ["packages/lexicon-data/tests/test_v1_8_score.py"],
+        "requirements": [
+          "openspec/changes/lexicon-master-db/specs/source-claims/spec.md",
+          "openspec/changes/lexicon-master-db/specs/source-acquisition/spec.md"
+        ],
+        "steps": [
+          "Read packages/lexicon-data/tests/test_v1_8_score.py and make it pass.",
+          "Stop a build that names held-out data; score stress with a bootstrap over sentences.",
+          "When it passes, add the empty file packages/lexicon-data/slices/v1-8-score.done."
+        ],
+        "accept": [
+          "A build naming test data stops",
+          "The toy set gives the known score and interval"
+        ],
+        "check": "pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml test tests/test_v1_8_score.py",
+        "non_goals": [
+          "No change to the record shapes in packages/lexicon-data/src/lexicon_data/contract.py: report the need instead.",
+          "No download and no real data."
+        ],
+        "privacy_class": "public",
+        "kind": "feature",
+        "verification": "tests-exist",
+        "scope": "s2",
+        "spec": "exact",
+        "risk": "low",
+        "level_override": "normal",
+        "review": "always"
+      },
+      "needs": ["v1-6-repeatable"],
+      "max_tokens": 200000
+    },
+    {
+      "order": {
+        "type": "code-change",
+        "id": "v1-9-provenance",
+        "goal": "A build records what made it, and stops before it takes too much memory or disk",
+        "files": [
+          "packages/lexicon-data/src/lexicon_data/build.py",
+          "packages/lexicon-data/src/lexicon_data/fetch.py",
+          "packages/lexicon-data/slices/v1-9-provenance.done"
+        ],
+        "protected": ["packages/lexicon-data/tests/test_v1_9_provenance.py"],
+        "requirements": [
+          "openspec/changes/lexicon-master-db/specs/source-claims/spec.md",
+          "openspec/changes/lexicon-master-db/specs/source-acquisition/spec.md"
+        ],
+        "steps": [
+          "Read packages/lexicon-data/tests/test_v1_9_provenance.py and make it pass.",
+          "Record source versions, code commit, config checksum and tool versions in the export.",
+          "Stop a run above 2 GB of memory; stop and ask before a download over 2 GB or one that does not fit.",
+          "When it passes, add the empty file packages/lexicon-data/slices/v1-9-provenance.done."
+        ],
+        "accept": [
+          "The export names its sources, commit and tool versions",
+          "Both limits stop the run with a message"
+        ],
+        "check": "pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml test tests/test_v1_9_provenance.py",
+        "non_goals": [
+          "No change to the record shapes in packages/lexicon-data/src/lexicon_data/contract.py: report the need instead.",
+          "No download and no real data."
+        ],
+        "privacy_class": "public",
+        "kind": "feature",
+        "verification": "tests-exist",
+        "scope": "s2",
+        "spec": "exact",
+        "risk": "low",
+        "level_override": "normal",
+        "review": "always"
+      },
+      "needs": ["v1-8-score"],
+      "max_tokens": 200000
+    }
+  ]
+}

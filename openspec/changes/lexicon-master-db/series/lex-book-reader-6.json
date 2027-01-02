@@ -1,0 +1,48 @@
+{
+  "id": "lex-book-reader-6",
+  "project": "../../../../../lexicon-book-reader",
+  "base": "main",
+  "check": "python verify_slices.py",
+  "final_check": "python -m pytest -q -p no:cacheprovider",
+  "max_parallel": 2,
+  "rounds": 1,
+  "protected": ["tests/**", "verify_slices.py", "reader/records.py"],
+  "steps": [
+    {
+      "order": {
+        "type": "code-change",
+        "id": "b-6-two-readers",
+        "goal": "Two readers must agree; the rest is listed for review",
+        "files": ["reader/combine.py", "slices/b-6-two-readers.done"],
+        "protected": ["tests/test_b_6_two_readers.py"],
+        "requirements": [],
+        "steps": [
+          "Read tests/test_b_6_two_readers.py and make it pass.",
+          "Accept a word only when both readers give the same vowel.",
+          "When it passes, add the empty file slices/b-6-two-readers.done."
+        ],
+        "accept": [
+          "A disagreement gives no result and one review line",
+          "A shifted letter box gives no accepted word"
+        ],
+        "check": "python -m pytest -q -p no:cacheprovider tests/test_b_6_two_readers.py",
+        "non_goals": [
+          "No change to the record shapes in reader/records.py: report the need instead.",
+          "No download and no real data."
+        ],
+        "privacy_class": "public",
+        "kind": "feature",
+        "verification": "tests-exist",
+        "scope": "s2",
+        "spec": "exact",
+        "risk": "low",
+        "level_override": "normal",
+        "review": "never",
+        "box": true
+      },
+      "needs": [],
+      "max_tokens": 200000
+    }
+  ],
+  "box": true
+}

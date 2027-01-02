@@ -1,0 +1,45 @@
+{
+  "id": "lex-book-reader-5",
+  "project": "../../../../../lexicon-book-reader",
+  "base": "main",
+  "check": "python verify_slices.py",
+  "final_check": "python -m pytest -q -p no:cacheprovider",
+  "max_parallel": 2,
+  "rounds": 1,
+  "protected": ["tests/**", "verify_slices.py", "reader/records.py"],
+  "steps": [
+    {
+      "order": {
+        "type": "code-change",
+        "id": "b-5-entries",
+        "goal": "A dictionary entry with endings gives results only for printed forms",
+        "files": ["reader/entries.py", "slices/b-5-entries.done"],
+        "protected": ["tests/test_b_5_entries.py"],
+        "requirements": [],
+        "steps": [
+          "Read tests/test_b_5_entries.py and make it pass.",
+          "Split entries; keep an ending with stress as an ending.",
+          "When it passes, add the empty file slices/b-5-entries.done."
+        ],
+        "accept": ["No form is made up from an ending"],
+        "check": "python -m pytest -q -p no:cacheprovider tests/test_b_5_entries.py",
+        "non_goals": [
+          "No change to the record shapes in reader/records.py: report the need instead.",
+          "No download and no real data."
+        ],
+        "privacy_class": "public",
+        "kind": "feature",
+        "verification": "tests-exist",
+        "scope": "s2",
+        "spec": "bounded",
+        "risk": "low",
+        "level_override": "normal",
+        "review": "never",
+        "box": true
+      },
+      "needs": [],
+      "max_tokens": 200000
+    }
+  ],
+  "box": true
+}

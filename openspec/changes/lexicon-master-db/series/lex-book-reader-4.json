@@ -1,0 +1,45 @@
+{
+  "id": "lex-book-reader-4",
+  "project": "../../../../../lexicon-book-reader",
+  "base": "main",
+  "check": "python verify_slices.py",
+  "final_check": "python -m pytest -q -p no:cacheprovider",
+  "max_parallel": 2,
+  "rounds": 1,
+  "protected": ["tests/**", "verify_slices.py", "reader/records.py"],
+  "steps": [
+    {
+      "order": {
+        "type": "code-change",
+        "id": "b-4-letter-i",
+        "goal": "Both readers find the mark that replaces the dot of і",
+        "files": ["reader/shape.py", "reader/vowel_model.py", "slices/b-4-letter-i.done"],
+        "protected": ["tests/test_b_4_letter_i.py"],
+        "requirements": [],
+        "steps": [
+          "Read tests/test_b_4_letter_i.py and make it pass.",
+          "Teach the shape reader the shape of the dot; add the second reader chosen before.",
+          "When it passes, add the empty file slices/b-4-letter-i.done."
+        ],
+        "accept": ["Each reader alone tells a marked і from a dotted one on unseen made-up pages"],
+        "check": "python -m pytest -q -p no:cacheprovider tests/test_b_4_letter_i.py",
+        "non_goals": [
+          "No change to the record shapes in reader/records.py: report the need instead.",
+          "No download and no real data."
+        ],
+        "privacy_class": "public",
+        "kind": "feature",
+        "verification": "tests-exist",
+        "scope": "s2",
+        "spec": "bounded",
+        "risk": "low",
+        "level_override": "strong",
+        "review": "never",
+        "box": true
+      },
+      "needs": [],
+      "max_tokens": 350000
+    }
+  ],
+  "box": true
+}

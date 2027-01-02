@@ -1,0 +1,85 @@
+{
+  "id": "lex-publications",
+  "project": "../../../..",
+  "base": "master-db-assembling",
+  "check": "pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml verify-slices",
+  "final_check": "pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml verify-all",
+  "max_parallel": 2,
+  "rounds": 1,
+  "protected": [
+    "packages/lexicon-data/tests/**",
+    "packages/lexicon-data/pixi.toml",
+    "packages/lexicon-data/pixi.lock",
+    "packages/lexicon-data/src/lexicon_data/contract.py"
+  ],
+  "steps": [
+    {
+      "order": {
+        "type": "code-change",
+        "id": "p-1-one-claim",
+        "goal": "One publication goes from the register to one claim with its quote",
+        "files": [
+          "packages/lexicon-data/src/lexicon_data/publications.py",
+          "packages/lexicon-data/slices/p-1-one-claim.done"
+        ],
+        "protected": ["packages/lexicon-data/tests/test_p_1_one_claim.py"],
+        "requirements": ["openspec/changes/lexicon-master-db/specs/literature-evidence/spec.md"],
+        "steps": [
+          "Read packages/lexicon-data/tests/test_p_1_one_claim.py and make it pass.",
+          "Register a publication, keep its text locally, store one fact with page and quote.",
+          "When it passes, add the empty file packages/lexicon-data/slices/p-1-one-claim.done."
+        ],
+        "accept": ["The claim names the publication, page and quote"],
+        "check": "pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml test tests/test_p_1_one_claim.py",
+        "non_goals": [
+          "No change to the record shapes in packages/lexicon-data/src/lexicon_data/contract.py: report the need instead.",
+          "No download and no real data."
+        ],
+        "privacy_class": "public",
+        "kind": "feature",
+        "verification": "tests-exist",
+        "scope": "s2",
+        "spec": "bounded",
+        "risk": "low",
+        "level_override": "normal",
+        "review": "always"
+      },
+      "needs": [],
+      "max_tokens": 200000
+    },
+    {
+      "order": {
+        "type": "code-change",
+        "id": "p-2-quote-check",
+        "goal": "A fact whose quote is not in the text is rejected",
+        "files": [
+          "packages/lexicon-data/src/lexicon_data/publications.py",
+          "packages/lexicon-data/slices/p-2-quote-check.done"
+        ],
+        "protected": ["packages/lexicon-data/tests/test_p_2_quote_check.py"],
+        "requirements": ["openspec/changes/lexicon-master-db/specs/literature-evidence/spec.md"],
+        "steps": [
+          "Read packages/lexicon-data/tests/test_p_2_quote_check.py and make it pass.",
+          "Check each quote against the stored text.",
+          "When it passes, add the empty file packages/lexicon-data/slices/p-2-quote-check.done."
+        ],
+        "accept": ["A changed quote is rejected"],
+        "check": "pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml test tests/test_p_2_quote_check.py",
+        "non_goals": [
+          "No change to the record shapes in packages/lexicon-data/src/lexicon_data/contract.py: report the need instead.",
+          "No download and no real data."
+        ],
+        "privacy_class": "public",
+        "kind": "feature",
+        "verification": "tests-exist",
+        "scope": "s2",
+        "spec": "exact",
+        "risk": "low",
+        "level_override": "normal",
+        "review": "always"
+      },
+      "needs": ["p-1-one-claim"],
+      "max_tokens": 200000
+    }
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "id": "lex-join-trial-1",
+  "project": "../../../..",
+  "base": "master-db-assembling",
+  "check": "pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml verify-slices",
+  "final_check": "pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml verify-all",
+  "max_parallel": 2,
+  "rounds": 1,
+  "protected": [
+    "packages/lexicon-data/tests/**",
+    "packages/lexicon-data/pixi.toml",
+    "packages/lexicon-data/pixi.lock",
+    "packages/lexicon-data/src/lexicon_data/contract.py"
+  ],
+  "steps": [
+    {
+      "order": {
+        "type": "code-change",
+        "id": "v4-1-attach",
+        "goal": "за́мок and замо́к from two sources stay two words, each with its evidence",
+        "files": [
+          "packages/lexicon-data/src/lexicon_data/join.py",
+          "packages/lexicon-data/slices/v4-1-attach.done"
+        ],
+        "protected": ["packages/lexicon-data/tests/test_v4_1_attach.py"],
+        "requirements": ["openspec/changes/lexicon-master-db/specs/master-lexicon/spec.md"],
+        "steps": [
+          "Read packages/lexicon-data/tests/test_v4_1_attach.py and make it pass.",
+          "Attach claims to words with the four outcomes of the design.",
+          "When it passes, add the empty file packages/lexicon-data/slices/v4-1-attach.done."
+        ],
+        "accept": [
+          "Two words are never merged by spelling",
+          "A name's claim does not pass to a common word",
+          "Each attached value names its claim"
+        ],
+        "check": "pixi run --frozen --manifest-path packages/lexicon-data/pixi.toml test tests/test_v4_1_attach.py",
+        "non_goals": [
+          "No change to the record shapes in packages/lexicon-data/src/lexicon_data/contract.py: report the need instead.",
+          "No download and no real data."
+        ],
+        "privacy_class": "public",
+        "kind": "design",
+        "verification": "tests-exist",
+        "scope": "s2",
+        "spec": "bounded",
+        "risk": "high",
+        "level_override": "strong",
+        "review": "always"
+      },
+      "needs": [],
+      "max_tokens": 350000
+    }
+  ]
+}
