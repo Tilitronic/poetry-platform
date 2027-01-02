@@ -5,7 +5,6 @@ from pathlib import Path
 
 import pytest
 from conftest import declared_sources
-
 from lexicon_data.build import build
 from lexicon_data.contract import AccountingError, RawFileError
 

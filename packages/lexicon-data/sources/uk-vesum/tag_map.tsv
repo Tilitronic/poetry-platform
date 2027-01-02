@@ -5,7 +5,7 @@ tag	upos	features	guideline
 abbr		Abbr=Yes	https://universaldependencies.org/uk/feat/Abbr.html
 actv		Voice=Act	https://universaldependencies.org/uk/feat/Voice.html
 adj	ADJ		https://universaldependencies.org/uk/pos/ADJ.html
-adjp	VERB	VerbForm=Part	https://universaldependencies.org/uk/feat/VerbForm.html
+adjp		VerbForm=Part	https://universaldependencies.org/uk/feat/VerbForm.html
 adv	ADV		https://universaldependencies.org/uk/pos/ADV.html
 advp	VERB	VerbForm=Conv	https://universaldependencies.org/uk/feat/VerbForm.html
 alt			unmapped
@@ -28,7 +28,7 @@ futr		Tense=Fut	https://universaldependencies.org/uk/feat/Tense.html
 gen			unmapped
 geo			unmapped
 imperf		Aspect=Imp	https://universaldependencies.org/uk/feat/Aspect.html
-impers			unmapped
+impers		Person=0	https://universaldependencies.org/uk/feat/Person.html
 impr		Mood=Imp	https://universaldependencies.org/uk/feat/Mood.html
 inanim		Animacy=Inan	https://universaldependencies.org/uk/feat/Animacy.html
 ind		PronType=Ind	https://universaldependencies.org/uk/feat/PronType.html

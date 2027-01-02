@@ -74,6 +74,7 @@
         "files": [
           "packages/lexicon-data/sources/uk-vesum/parse.py",
           "packages/lexicon-data/src/lexicon_data/ud.py",
+          "packages/lexicon-data/src/lexicon_data/write.py",
           "packages/lexicon-data/slices/v2-2-all-tags.done"
         ],
         "protected": [
@@ -87,6 +88,8 @@
           "Read sources/uk-vesum/DATA.md and tag_map.tsv: they describe the real file and how its tags map.",
           "Read packages/lexicon-data/tests/test_v2_2_all_tags.py and make it pass.",
           "Handle every kind of tag in the full list of the release.",
+          "The first tag of a form gives upos. A later tag changes it only so: `pron` turns noun into PRON and adj into DET; `coord` and `subord` turn conj into CCONJ and SCONJ; `prop` gives PROPN. `numr` after adj adds NumType=Ord and keeps ADJ; `adjp` adds VerbForm=Part and keeps ADJ. Keep these rules together in parse.py.",
+          "Write the table unmapped_tag (source_id, tag, claims): every tag of the source that the table marks unmapped and no rule above uses, with its number of claims.",
           "When it passes, add the empty file packages/lexicon-data/slices/v2-2-all-tags.done."
         ],
         "accept": [

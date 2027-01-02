@@ -7,9 +7,6 @@ Accept lines of the code task (series/lex-vesum.json):
 
 from pathlib import Path
 
-import pytest
-from uk_vesum_test_support import install_uk_vesum_parser_stub
-
 SAMPLES = Path(__file__).parent / "samples" / "uk-vesum"
 SOURCE_ID = "uk-vesum"
 
@@ -21,11 +18,6 @@ def sample_lines(name: str) -> list[str]:
 def feature_set(features: str) -> set[str]:
     """The UD features of one claim as a set, so their order in the string does not matter."""
     return set(features.split("|"))
-
-
-@pytest.fixture(autouse=True)
-def uk_vesum_parser_stub(monkeypatch):
-    install_uk_vesum_parser_stub(monkeypatch)
 
 
 def test_a_tag_with_no_ud_value_is_kept_as_the_original_and_listed_with_its_count(export_of):
@@ -60,6 +52,9 @@ def test_a_tag_with_no_ud_value_is_kept_as_the_original_and_listed_with_its_coun
         (SOURCE_ID,),
     ).fetchone()[0]
     assert counted == 2
+
+    listed = export.execute("SELECT tag, claims FROM unmapped_tag WHERE source_id = ?", (SOURCE_ID,))
+    assert {row["tag"]: row["claims"] for row in listed} == {"xp1": 2, "bad": 1}
 
 
 def test_an_orphan_form_is_accepted_or_rejected_with_a_reason(export_of):
@@ -97,3 +92,26 @@ def test_an_orphan_form_is_accepted_or_rejected_with_a_reason(export_of):
         "SELECT COUNT(*) FROM claim WHERE source_id = ?", (SOURCE_ID,)
     ).fetchone()[0]
     assert claims == 0
+
+
+# The first tag of a form gives its part of speech; some later tags change it or add to it, as the UD Ukrainian
+# pages and the UD IU treebank tag these words.
+EXPECTED_OF_COMBINED_TAGS = {
+    "той": ("DET", "Case=Nom|Gender=Masc|Number=Sing|PronType=Dem"),
+    "мій": ("DET", "Case=Nom|Gender=Masc|Number=Sing|Poss=Yes"),
+    "перший": ("ADJ", "Case=Nom|Gender=Masc|NumType=Ord|Number=Sing"),
+    "зроблений": ("ADJ", "Aspect=Perf|Case=Nom|Gender=Masc|Number=Sing|VerbForm=Part|Voice=Pass"),
+    "двоє": ("NUM", "Case=Nom|Number=Plur"),
+    "я": ("PRON", "Animacy=Anim|Case=Nom|Number=Sing|Person=1|PronType=Prs"),
+    "щоб": ("SCONJ", ""),
+}
+
+
+def test_later_tags_change_the_part_of_speech_of_the_first_one(export_of):
+    export = export_of(sample_lines("tags_that_combine.txt"), SOURCE_ID)
+
+    claims = export.execute("SELECT written, upos, features FROM claim WHERE source_id = ?", (SOURCE_ID,))
+    found = {row["written"]: (row["upos"], feature_set(row["features"] or "")) for row in claims}
+    assert found == {
+        written: (upos, feature_set(features)) for written, (upos, features) in EXPECTED_OF_COMBINED_TAGS.items()
+    }

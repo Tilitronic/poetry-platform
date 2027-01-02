@@ -18,12 +18,13 @@ def test_uk_vesum_tag_table_covers_the_inventory_with_ud_guidelines():
     check_table("uk-vesum")
 
 
-def test_participle_tag_states_verb_upos_and_participle_form():
+# UD IU train and dev tag all 1120 participles ADJ. `adjp` only follows `adj`, so it adds no part of speech.
+def test_participle_tag_states_participle_form_and_keeps_the_adjective():
     package = Path(__file__).parent.parent
     table = package / "sources" / "uk-vesum" / "tag_map.tsv"
     with table.open(encoding="utf-8") as file:
         rows = {row["tag"]: row for row in csv.DictReader(file, delimiter="\t")}
 
     assert rows["adj"]["upos"] == "ADJ"
-    assert rows["adjp"]["upos"] == "VERB"
+    assert rows["adjp"]["upos"] == ""
     assert rows["adjp"]["features"] == "VerbForm=Part"

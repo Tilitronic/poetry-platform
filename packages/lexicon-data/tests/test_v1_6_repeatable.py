@@ -9,7 +9,6 @@ from pathlib import Path
 import pytest
 import yaml
 from conftest import declared_sources
-
 from lexicon_data.build import build
 from lexicon_data.contract import RawFileError
 from lexicon_data.fetch import fetch

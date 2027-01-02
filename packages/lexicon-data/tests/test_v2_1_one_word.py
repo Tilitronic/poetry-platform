@@ -8,8 +8,6 @@ Accept lines of the code task (series/lex-vesum.json):
 from pathlib import Path
 
 import pytest
-from uk_vesum_test_support import install_uk_vesum_parser_stub
-
 from lexicon_data.contract import RawFileError
 
 SAMPLES = Path(__file__).parent / "samples" / "uk-vesum"
@@ -23,11 +21,6 @@ def sample_lines(name: str) -> list[str]:
 def feature_set(features: str) -> set[str]:
     """The UD features of one claim as a set, so their order in the string does not matter."""
     return set(features.split("|"))
-
-
-@pytest.fixture(autouse=True)
-def uk_vesum_parser_stub(monkeypatch):
-    install_uk_vesum_parser_stub(monkeypatch)
 
 
 def test_each_form_of_one_word_keeps_its_own_lemma_upos_and_features(export_of):

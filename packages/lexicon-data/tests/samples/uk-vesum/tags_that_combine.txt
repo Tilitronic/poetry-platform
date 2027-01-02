@@ -1,0 +1,7 @@
+той adj:m:v_naz:pron:dem
+мій adj:m:v_naz:pron:pos
+перший adj:m:v_naz:numr
+зроблений adj:m:v_naz:adjp:pasv:perf
+двоє numr:p:v_naz
+я noun:anim:s:v_naz:pron:pers:1
+щоб conj:subord
