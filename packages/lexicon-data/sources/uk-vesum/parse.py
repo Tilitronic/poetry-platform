@@ -1,6 +1,7 @@
 """Parse VESUM lemma lines and their indented forms into claims."""
 
 import bz2
+import re
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -16,8 +17,11 @@ class Lemma:
 
     written: str
     record_ref: str
+    gender: str | None
 
 
+# These rules follow the UD Ukrainian guidelines and the counts in the training part of
+# UD Ukrainian IU r2.19; the test part of the treebank was not read.
 COMBINED_VALUES = {
     frozenset({"int", "rel"}): "Int,Rel",  # both tags express one interrogative-relative type
     frozenset({"dem", "ind"}): "Dem,Ind",  # both tags express one demonstrative-indefinite type
@@ -25,11 +29,16 @@ COMBINED_VALUES = {
     frozenset({"m", "p"}): "Plur",  # a plural tag resolves the singular gender tag
     frozenset({"f", "p"}): "Plur",  # a plural tag resolves the singular gender tag
     frozenset({"m", "f", "p"}): "Plur",  # a plural tag resolves both singular gender tags
+    frozenset({"p", "ns"}): "Ptan",  # ns says the noun has no singular
+    frozenset({"m", "ns"}): "Ptan",  # ns says the noun has no singular
+    frozenset({"f", "ns"}): "Ptan",  # ns says the noun has no singular
+    frozenset({"n", "ns"}): "Ptan",  # ns says the noun has no singular
 }
 
 PART_OF_SPEECH_RULES = {
     ("noun", "pron"): "PRON",  # a noun marked pron is a pronoun
     ("adj", "pron"): "DET",  # an adjective marked pron is a determiner
+    ("numr", "pron"): "DET",  # a pronominal numeral is a determiner
     ("conj", "coord"): "CCONJ",  # a coordinating conjunction is a CCONJ
     ("conj", "subord"): "SCONJ",  # a subordinating conjunction is a SCONJ
 }
@@ -61,7 +70,8 @@ def parse_line(
     if indentation not in (0, 2) or raw_text[:indentation] != " " * indentation:
         raise RawFileError(f"{record.record_ref} has undescribed indentation")
 
-    fields = raw_text[indentation:].split("#", 1)[0].split()
+    before_comment, _, comment = raw_text[indentation:].partition("#")
+    fields = before_comment.split()
     if len(fields) != 2:
         raise RawFileError(
             f"{record.record_ref} has {len(fields)} fields before the comment; expected 2"
@@ -74,18 +84,19 @@ def parse_line(
 
     try:
         upos, features = grammar(source_tags, mappings, COMBINED_VALUES)
+        current_lemma = lemma
+        if indentation == 0:
+            current_lemma = Lemma(written, record.record_ref, lemma_gender(source_tags))
+        elif current_lemma is None:
+            return skipped_orphan(record), None
+
+        form = normalise_form(written)
+        upos, features = apply_tag_rules(
+            source_tags, upos, features, form, comment, current_lemma.gender, mappings
+        )
     except RawFileError as error:
         raise RawFileError(f"{record.record_ref}: {error}") from error
 
-    current_lemma = lemma
-    if indentation == 0:
-        current_lemma = Lemma(written=written, record_ref=record.record_ref)
-    elif current_lemma is None:
-        return skipped_orphan(record), None
-
-    assert current_lemma is not None
-    upos, features = apply_tag_rules(source_tags, upos, features)
-    form = normalise_form(written)
     claim_kind = "headword" if indentation == 0 else "inflected_form"
     claim = Claim(
         record_ref=record.record_ref,
@@ -114,7 +125,9 @@ def parse_line(
 
 
 def apply_tag_rules(
-    source_tags: str, upos: str | None, features: str | None
+    source_tags: str, upos: str | None, features: str | None,
+    form: str, comment: str, lemma_gender: str | None,
+    mappings: dict[str, TagMapping],
 ) -> tuple[str | None, str | None]:
     """Apply VESUM rules whose tags refine the first tag's interpretation."""
     tags = source_tags.split(":")
@@ -125,13 +138,85 @@ def apply_tag_rules(
             upos = rule
     if "prop" in tags:
         upos = "PROPN"
-    if first_tag == "adj" and "numr" in tags[1:]:
-        values = set(features.split("|")) if features else set()
-        values.add("NumType=Ord")
-        features = "|".join(
-            sorted(values, key=lambda feature: feature.partition("=")[0])
-        )
+    for name, value in implied_features(tags, form, comment, lemma_gender, mappings):
+        features = add_feature(features, name, value)
     return upos, features
+
+
+def implied_features(
+    tags: list[str], form: str, comment: str, lemma_gender: str | None,
+    mappings: dict[str, TagMapping],
+) -> Iterator[tuple[str, str]]:
+    """Yield the features implied by the first source tag."""
+    first_tag = tags[0]
+    if first_tag == "adj" and "numr" in tags[1:]:
+        yield "NumType", "Ord"
+    elif first_tag == "numr":
+        yield "NumType", "Card"
+    elif first_tag == "verb":
+        yield from verb_features(tags)
+    elif first_tag == "advp":
+        tense = converb_tense(form)
+        if tense:
+            yield "Tense", tense
+    elif first_tag == "noun":
+        if "p" in tags and "ns" not in tags and "pron" not in tags and lemma_gender:
+            yield "Gender", lemma_gender
+    elif first_tag == "prep":
+        cases = preposition_cases(comment, mappings)
+        if cases:
+            yield "Case", cases
+
+
+def verb_features(tags: list[str]) -> Iterator[tuple[str, str]]:
+    """Yield mood and form implied by verb tags."""
+    if {"pres", "past", "futr", "impers"} & set(tags):
+        yield "Mood", "Ind"
+        yield "VerbForm", "Fin"
+    if "impr" in tags:
+        yield "VerbForm", "Fin"
+
+
+def converb_tense(form: str) -> str | None:
+    """Return the tense implied by a converb ending."""
+    if form.endswith(("чи", "чись", "чися")):
+        return "Pres"
+    if form.endswith(("ши", "шись", "шися")):
+        return "Past"
+    return None
+
+
+def preposition_cases(comment: str, mappings: dict[str, TagMapping]) -> str:
+    """Return the sorted cases required by a preposition comment."""
+    cases = set()
+    for code in re.findall(r"rv_([a-z]+)", comment):
+        if code == "inf":
+            continue
+        mapping = mappings.get(f"v_{code}")
+        if mapping is None:
+            raise RawFileError(f"has unknown preposition case rv_{code}")
+        for feature in mapping.features:
+            if feature.startswith("Case="):
+                cases.add(feature.partition("=")[2])
+    return ",".join(sorted(cases))
+
+
+def add_feature(features: str | None, name: str, value: str) -> str:
+    """Add one feature without replacing a value supplied by a source tag."""
+    values = set(features.split("|")) if features else set()
+    if not any(feature.startswith(f"{name}=") for feature in values):
+        values.add(f"{name}={value}")
+    return "|".join(sorted(values, key=lambda feature: feature.partition("=")[0]))
+
+
+def lemma_gender(source_tags: str) -> str | None:
+    """Return a singular lemma's one source-stated gender."""
+    tags = source_tags.split(":")
+    if "p" in tags:
+        return None
+    genders = {"m": "Masc", "f": "Fem", "n": "Neut"}
+    found = [gender for tag, gender in genders.items() if tag in tags]
+    return found[0] if len(found) == 1 else None
 
 
 def unmapped_tags(

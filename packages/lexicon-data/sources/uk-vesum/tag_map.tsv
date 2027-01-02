@@ -8,7 +8,7 @@ adj	ADJ		https://universaldependencies.org/uk/pos/ADJ.html
 adjp		VerbForm=Part	https://universaldependencies.org/uk/feat/VerbForm.html
 adv	ADV		https://universaldependencies.org/uk/pos/ADV.html
 advp	VERB	VerbForm=Conv	https://universaldependencies.org/uk/feat/VerbForm.html
-alt			unmapped
+alt		Orth=Alt	https://universaldependencies.org/uk/feat/Orth.html
 anim		Animacy=Anim	https://universaldependencies.org/uk/feat/Animacy.html
 arch			unmapped
 bad			unmapped
@@ -22,11 +22,11 @@ dem		PronType=Dem	https://universaldependencies.org/uk/feat/PronType.html
 dimin			unmapped
 emph		PronType=Emp	https://universaldependencies.org/uk/feat/PronType.html
 f		Gender=Fem|Number=Sing	https://universaldependencies.org/uk/feat/Gender.html
-fname			unmapped
+fname		NameType=Giv	https://universaldependencies.org/u/feat/NameType.html
 foreign		Foreign=Yes	https://universaldependencies.org/uk/feat/Foreign.html
 futr		Tense=Fut	https://universaldependencies.org/uk/feat/Tense.html
-gen			unmapped
-geo			unmapped
+gen		PronType=Tot	https://universaldependencies.org/uk/feat/PronType.html
+geo		NameType=Geo	https://universaldependencies.org/u/feat/NameType.html
 imperf		Aspect=Imp	https://universaldependencies.org/uk/feat/Aspect.html
 impers		Person=0	https://universaldependencies.org/uk/feat/Person.html
 impr		Mood=Imp	https://universaldependencies.org/uk/feat/Mood.html
@@ -37,17 +37,17 @@ insert			unmapped
 int		PronType=Int	https://universaldependencies.org/uk/feat/PronType.html
 intj	INTJ		https://universaldependencies.org/uk/pos/INTJ.html
 latin			unmapped
-lname			unmapped
+lname		NameType=Sur	https://universaldependencies.org/u/feat/NameType.html
 long		Variant=Uncontr	https://universaldependencies.org/uk/feat/Variant.html
 m		Gender=Masc|Number=Sing	https://universaldependencies.org/uk/feat/Gender.html
 n		Gender=Neut|Number=Sing	https://universaldependencies.org/uk/feat/Gender.html
 neg		PronType=Neg	https://universaldependencies.org/uk/feat/PronType.html
 noninfl			unmapped
 noun	NOUN		https://universaldependencies.org/uk/pos/NOUN.html
-ns			unmapped
+ns		Number=Ptan	https://universaldependencies.org/uk/feat/Number.html
 number			unmapped
 numr	NUM		https://universaldependencies.org/uk/pos/NUM.html
-nv			unmapped
+nv		Uninflect=Yes	https://universaldependencies.org/uk/feat/Uninflect.html
 obsc			unmapped
 onomat	INTJ		https://universaldependencies.org/u/pos/INTJ.html
 p		Number=Plur	https://universaldependencies.org/uk/feat/Number.html
@@ -56,8 +56,8 @@ past		Tense=Past	https://universaldependencies.org/uk/feat/Tense.html
 pasv		Voice=Pass	https://universaldependencies.org/uk/feat/Voice.html
 perf		Aspect=Perf	https://universaldependencies.org/uk/feat/Aspect.html
 pers		PronType=Prs	https://universaldependencies.org/uk/feat/PronType.html
-pname			unmapped
-pos		Poss=Yes	https://universaldependencies.org/uk/feat/Poss.html
+pname		NameType=Pat	https://universaldependencies.org/u/feat/NameType.html
+pos		Poss=Yes|PronType=Prs	https://universaldependencies.org/uk/feat/Poss.html
 predic			unmapped
 prep	ADP		https://universaldependencies.org/uk/pos/ADP.html
 pres		Tense=Pres	https://universaldependencies.org/uk/feat/Tense.html
@@ -65,7 +65,7 @@ pron			unmapped
 prop	PROPN		https://universaldependencies.org/uk/pos/PROPN.html
 ranim		Animacy=Anim	https://universaldependencies.org/uk/feat/Animacy.html
 rare			unmapped
-refl		Reflex=Yes	https://universaldependencies.org/uk/feat/Reflex.html
+refl		PronType=Prs|Reflex=Yes	https://universaldependencies.org/uk/feat/Reflex.html
 rel		PronType=Rel	https://universaldependencies.org/uk/feat/PronType.html
 rev			unmapped
 rinanim		Animacy=Inan	https://universaldependencies.org/uk/feat/Animacy.html

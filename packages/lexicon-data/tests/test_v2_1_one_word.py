@@ -57,7 +57,7 @@ def test_each_form_of_one_word_keeps_its_own_lemma_upos_and_features(export_of):
         "Animacy=Inan", "Case=Gen", "Gender=Fem", "Number=Sing",
     }
     assert plural["written"] == "мови"
-    assert feature_set(plural["features"]) == {"Animacy=Inan", "Case=Nom", "Number=Plur"}
+    assert feature_set(plural["features"]) == {"Animacy=Inan", "Case=Nom", "Gender=Fem", "Number=Plur"}
 
 
 def test_an_unknown_tag_value_stops_the_run_and_is_named(export_of, tmp_path):

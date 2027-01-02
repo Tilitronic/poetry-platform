@@ -32,7 +32,7 @@ def test_real_vesum_tag_combinations_keep_all_values(export_of):
         ),
         "ВНТ": (
             "NOUN",
-            "Abbr=Yes|Animacy=Inan|Case=Nom|Gender=Masc|Number=Plur",
+            "Abbr=Yes|Animacy=Inan|Case=Nom|Gender=Masc|Number=Plur|Uninflect=Yes",
         ),
         "сволочуга": (
             "NOUN",

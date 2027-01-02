@@ -98,10 +98,10 @@ def test_an_orphan_form_is_accepted_or_rejected_with_a_reason(export_of):
 # pages and the UD IU treebank tag these words.
 EXPECTED_OF_COMBINED_TAGS = {
     "той": ("DET", "Case=Nom|Gender=Masc|Number=Sing|PronType=Dem"),
-    "мій": ("DET", "Case=Nom|Gender=Masc|Number=Sing|Poss=Yes"),
+    "мій": ("DET", "Case=Nom|Gender=Masc|Number=Sing|Poss=Yes|PronType=Prs"),
     "перший": ("ADJ", "Case=Nom|Gender=Masc|NumType=Ord|Number=Sing"),
     "зроблений": ("ADJ", "Aspect=Perf|Case=Nom|Gender=Masc|Number=Sing|VerbForm=Part|Voice=Pass"),
-    "двоє": ("NUM", "Case=Nom|Number=Plur"),
+    "двоє": ("NUM", "Case=Nom|NumType=Card|Number=Plur"),
     "я": ("PRON", "Animacy=Anim|Case=Nom|Number=Sing|Person=1|PronType=Prs"),
     "щоб": ("SCONJ", ""),
 }
