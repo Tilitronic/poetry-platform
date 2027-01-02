@@ -9,6 +9,7 @@ import resource
 import shutil
 import subprocess
 import sys
+import tempfile
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from importlib import metadata
@@ -51,21 +52,31 @@ def build(
     try:
         for source_id in source_ids:
             sources.append(parse_source(sources_dir, data_dir, source_id, limits))
-        temporary_path = export_path.with_name(f".{export_path.name}.tmp")
-        try:
-            checksum = export_sqlite(
-                temporary_path, sources, build_rows(sources_dir, source_ids)
-            )
-            check_limits(limits, export_path)
-            temporary_path.replace(export_path)
-        finally:
-            if temporary_path.exists():
-                temporary_path.unlink()
-        return checksum
+        return write_export(export_path, sources, build_rows(sources_dir, source_ids), limits)
     except BaseException:
         for source in sources:
             shutil.rmtree(source.work_dir, ignore_errors=True)
         raise
+
+
+def write_export(
+    export_path: Path, sources: Sequence[SourceExport], rows: Sequence[tuple[str, str]], limits: Limits
+) -> str:
+    """Build the database on the Linux disk, then put it at export_path in one step.
+
+    design.md, decision 9: indexing and lookups are many times slower on the mounted data drive.
+    """
+    temporary_path = export_path.with_name(f".{export_path.name}.tmp")
+    with tempfile.TemporaryDirectory(prefix="lexicon-build-") as linux_disk:
+        built = Path(linux_disk) / export_path.name
+        checksum = export_sqlite(built, sources, rows)
+        check_limits(limits, export_path)
+        try:
+            shutil.copyfile(built, temporary_path)
+            temporary_path.replace(export_path)
+        finally:
+            temporary_path.unlink(missing_ok=True)
+    return checksum
 
 
 def check_limits(limits: Limits, export_path: Path) -> None:

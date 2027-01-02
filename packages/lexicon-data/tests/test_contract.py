@@ -26,3 +26,11 @@ def test_the_arrow_schemas_name_the_fields_of_the_models():
     assert write.CLAIM_SCHEMA.names == [name for name in Claim.model_fields if name != "stress_options"]
     assert write.STRESS_OPTION_SCHEMA.names == ["record_ref", "item_ref", *StressOption.model_fields]
     assert write.REJECTED_SCHEMA.names == list(Rejected.model_fields)
+
+
+def test_a_lookup_by_form_uses_an_index(export_of):
+    export = export_of(["мо\u0301ва"])
+
+    plan = export.execute("EXPLAIN QUERY PLAN SELECT * FROM claim WHERE form = ?", ("мова",)).fetchone()
+
+    assert "claim_form" in plan["detail"]

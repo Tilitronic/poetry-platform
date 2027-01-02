@@ -286,6 +286,7 @@ def export_sqlite(
                     schema,
                     source.source_id,
                 )
+        connection.execute('CREATE INDEX "claim_form" ON "claim" ("form")')  # every lookup goes by form
         checksum = content_checksum(connection)
         connection.commit()
         return checksum
