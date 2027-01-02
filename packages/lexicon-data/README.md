@@ -31,6 +31,7 @@ Run from this folder: `pixi run --frozen test`.
 | `claim`         | `source_id`, then every field of `contract.Claim` except `stress_options`                                  |
 | `stress_option` | `source_id`, `record_ref`, `item_ref`, `option_number`, `rank`, `primary_syllables`, `secondary_syllables` |
 | `rejected`      | `source_id`, every field of `contract.Rejected`                                                            |
+| `unmapped_tag`  | `source_id`, `tag`, `claims`                                                                               |
 | `account`       | `source_id`, `unit` (`record` or `item`), `read`, `accepted`, `rejected`, `skipped`                        |
 | `build`         | `key`, `value`: `commit`, and one row for the version of Python and of each library                        |
 

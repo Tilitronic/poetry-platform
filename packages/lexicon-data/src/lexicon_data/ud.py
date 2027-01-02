@@ -3,7 +3,7 @@
 import csv
 import hashlib
 import json
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -119,28 +119,37 @@ def read_ud_features(path: Path) -> frozenset[str]:
 
 
 def grammar(
-    source_tags: str, mappings: dict[str, TagMapping]
+    source_tags: str,
+    mappings: dict[str, TagMapping],
+    combined: Mapping[frozenset[str], str],
 ) -> tuple[str | None, str | None]:
-    """Combine one line's tags into its UPOS and alphabetically ordered features."""
-    upos: str | None = None
-    seen: dict[str, tuple[str, str]] = {}
-    for tag in source_tags.split(":"):
+    """Combine one line's tags into the part of speech of the first tag that names one, and the sorted features."""
+    tags = source_tags.split(":")
+    values_by_name: dict[str, dict[str, str]] = {}
+    for tag in tags:
         mapping = mappings.get(tag)
         if mapping is None:
             raise RawFileError(f"unknown source tag {tag!r}")
-        if mapping.upos is not None:
-            upos = mapping.upos
         for feature in mapping.features:
-            name = feature.partition("=")[0]
-            previous = seen.get(name)
-            if previous is not None:
-                previous_feature, previous_tag = previous
-                if previous_feature == feature:
-                    continue
-                raise RawFileError(
-                    f"conflicting Universal Dependencies values "
-                    f"{previous_feature!r} from tag {previous_tag!r} and "
-                    f"{feature!r} from tag {tag!r}"
+            name, _, value = feature.partition("=")
+            values_by_name.setdefault(name, {})[tag] = value
+
+    rendered: list[str] = []
+    for name in sorted(values_by_name):
+        values_by_tag = values_by_name[name]
+        values = set(values_by_tag.values())
+        if len(values) == 1:
+            value = next(iter(values))
+        else:
+            value = combined.get(frozenset(values_by_tag))
+            if value is None:
+                details = ", ".join(
+                    f"{item!r} from tag {tag!r}"
+                    for tag, item in sorted(values_by_tag.items())
                 )
-            seen[name] = (feature, tag)
-    return upos, "|".join(seen[name][0] for name in sorted(seen)) or None
+                raise RawFileError(
+                    f"conflicting Universal Dependencies values: {details}"
+                )
+        rendered.append(f"{name}={value}")
+    upos = next((mappings[tag].upos for tag in tags if mappings[tag].upos), None)
+    return upos, "|".join(rendered) or None

@@ -79,6 +79,13 @@ REJECTED_SCHEMA = pa.schema(
     ]
 )
 
+UNMAPPED_TAG_SCHEMA = pa.schema(
+    [
+        pa.field("tag", pa.string()),
+        pa.field("claims", pa.int64()),
+    ]
+)
+
 ACCOUNT_SCHEMA = pa.schema(
     [
         pa.field("unit", pa.string()),
@@ -94,6 +101,7 @@ SOURCE_TABLES = (
     ("claim", CLAIM_SCHEMA),
     ("stress_option", STRESS_OPTION_SCHEMA),
     ("rejected", REJECTED_SCHEMA),
+    ("unmapped_tag", UNMAPPED_TAG_SCHEMA),
     ("account", ACCOUNT_SCHEMA),
 )
 
@@ -143,7 +151,7 @@ def write_source_tables(
     parsed_records: Iterator[ParsedRecord],
     rejection_limit: float,
 ) -> dict[str, dict[str, int]]:
-    """Write the record, claim, stress_option, rejected and account tables of one source as Parquet.
+    """Write one source's tables as Parquet, including its unmapped tags.
 
     Tables are built in a temporary folder and renamed into place only after validation passes;
     a failed run leaves no Parquet output behind.
@@ -161,6 +169,7 @@ def write_source_tables(
         "item": {"read": 0, "accepted": 0, "rejected": 0, "skipped": 0},
     }
     rejections_by_reason: dict[str, int] = {}
+    unmapped_tag_claims: dict[str, int] = {}
     succeeded = False
     try:
         for parsed in parsed_records:
@@ -176,6 +185,8 @@ def write_source_tables(
             else:
                 counts["record"]["skipped"] += 1
 
+            for tag in parsed.unmapped_tags:
+                unmapped_tag_claims[tag] = unmapped_tag_claims.get(tag, 0) + 1
             for claim in parsed.claims:
                 writers["claim"].write(claim_row(claim))
                 counts["item"]["read"] += 1
@@ -202,6 +213,9 @@ def write_source_tables(
                     rejections_by_reason[rejected.reason] = (
                         rejections_by_reason.get(rejected.reason, 0) + 1
                     )
+
+        for tag, claims in sorted(unmapped_tag_claims.items()):
+            writers["unmapped_tag"].write({"tag": tag, "claims": claims})
 
         check_rejection_limit(
             rejections_by_reason, counts["item"]["read"], rejection_limit

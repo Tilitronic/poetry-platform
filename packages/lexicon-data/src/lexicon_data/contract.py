@@ -73,6 +73,7 @@ class ParsedRecord(Contract):
     record: Record
     claims: tuple[Claim, ...] = ()
     rejected: tuple[Rejected, ...] = ()
+    unmapped_tags: tuple[str, ...] = ()
 
 
 class Parser(Protocol):

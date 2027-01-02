@@ -57,12 +57,104 @@ class Agreement:
     found: int  # of those, the ones among the export's analyses of the form
     readings_per_form: float  # average analyses the export gives such a form: many readings would pass alone
     missing: tuple[tuple[str, str, str], ...]  # (form, upos, features) the export does not give, sorted
+    unknown_forms: int = 0  # distinct treebank forms absent from the export
 
 
-def compare_with_treebank(export_path: Path, conllu_files: Sequence[Path]) -> Agreement:
-    """An analysis is found when a claim of the form has its UPOS and every feature the treebank states that the
-    language's profile uses. Forms are normalised as in the export (README.md)."""
-    raise NotImplementedError
+def compare_with_treebank(
+    export_path: Path, conllu_files: Sequence[Path]
+) -> Agreement:
+    """Find treebank analyses when an export matches every feature the treebank states."""
+    treebank = _treebank_analyses(conllu_files)
+    by_form: dict[str, set[tuple[str, str]]] = {}
+    for form, upos, features in treebank:
+        by_form.setdefault(form, set()).add((upos, features))
+
+    exported = _export_analyses(export_path, set(by_form))
+    known_forms = sorted(form for form in by_form if form in exported)
+    missing: list[tuple[str, str, str]] = []
+    found = 0
+    for form in known_forms:
+        for upos, features in by_form[form]:
+            if any(
+                _analysis_matches(analysis, (upos, features))
+                for analysis in exported[form]
+            ):
+                found += 1
+            else:
+                missing.append((form, upos, features))
+
+    forms = sum(len(by_form[form]) for form in known_forms)
+    readings_per_form = (
+        statistics.fmean(len(exported[form]) for form in known_forms)
+        if known_forms
+        else 0.0
+    )
+    return Agreement(
+        forms=forms,
+        found=found,
+        readings_per_form=readings_per_form,
+        missing=tuple(sorted(missing)),
+        unknown_forms=len(by_form) - len(known_forms),
+    )
+
+
+def _treebank_analyses(
+    conllu_files: Sequence[Path],
+) -> set[tuple[str, str, str]]:
+    """Read the distinct ordinary-token analyses from CoNLL-U files."""
+    analyses: set[tuple[str, str, str]] = set()
+    for conllu_file in conllu_files:
+        with conllu_file.open(encoding="utf-8") as file:
+            for line_number, line in enumerate(file, start=1):
+                line = line.rstrip("\r\n")
+                if not line.strip() or line.startswith("#"):
+                    continue
+                columns = line.split("\t")
+                if len(columns) != 10:
+                    raise ValueError(
+                        f"{conllu_file}:{line_number} has {len(columns)} columns; "
+                        "expected exactly 10"
+                    )
+                token_id = columns[0]
+                if "-" in token_id or "." in token_id:
+                    continue
+                features = "" if columns[5] == "_" else columns[5]
+                analyses.add((normalise_form(columns[1]), columns[3], features))
+    return analyses
+
+
+def _export_analyses(
+    export_path: Path, treebank_forms: set[str]
+) -> dict[str, set[tuple[str, str]]]:
+    """Read the export's distinct analyses for treebank forms in one query."""
+    analyses: dict[str, set[tuple[str, str]]] = {}
+    with closing(sqlite3.connect(export_path)) as connection:
+        rows = connection.execute(
+            "SELECT form, upos, features FROM claim WHERE upos IS NOT NULL"
+        )
+        for form, upos, features in rows:
+            if form in treebank_forms:
+                analyses.setdefault(form, set()).add((upos, features or ""))
+    return analyses
+
+
+def _analysis_matches(
+    exported: tuple[str, str], expected: tuple[str, str]
+) -> bool:
+    """Check UPOS and whether the export contains every stated treebank value."""
+    exported_upos, exported_features = exported
+    expected_upos, expected_features = expected
+    if exported_upos != expected_upos:
+        return False
+    export_values: dict[str, set[str]] = {}
+    for feature in exported_features.split("|") if exported_features else ():
+        name, _, values = feature.partition("=")
+        export_values[name] = set(values.split(","))
+    for feature in expected_features.split("|") if expected_features else ():
+        name, _, values = feature.partition("=")
+        if not set(values.split(",")).issubset(export_values.get(name, set())):
+            return False
+    return True
 
 
 def score(export_path: Path, test_set: Path, resamples: int = 10_000, seed: int = 0) -> Score:
