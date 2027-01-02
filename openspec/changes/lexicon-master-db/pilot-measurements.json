@@ -1,0 +1,70 @@
+{
+  "sources": {
+    "uk-stress-txt": {
+      "records": 2931548,
+      "claims": 2931156,
+      "seconds": 59.101757993,
+      "records_per_second": 49601.70559304195,
+      "validation_seconds": 13.922237287,
+      "validation_claims_per_second": 210537.71312581998,
+      "build_seconds": 96.96891121,
+      "parquet_bytes": {
+        "account.parquet": 1634,
+        "claim.parquet": 90751887,
+        "record.parquet": 43720525,
+        "rejected.parquet": 4280,
+        "stress_option.parquet": 20646325,
+        "unmapped_tag.parquet": 361
+      }
+    },
+    "uk-vesum": {
+      "records": 6970759,
+      "claims": 6970759,
+      "seconds": 133.400663469,
+      "records_per_second": 52254.30532899773,
+      "validation_seconds": 27.229364262,
+      "validation_claims_per_second": 256001.5332318301,
+      "build_seconds": 204.238394141,
+      "parquet_bytes": {
+        "account.parquet": 1634,
+        "claim.parquet": 181376006,
+        "record.parquet": 120555426,
+        "rejected.parquet": 537,
+        "stress_option.parquet": 973,
+        "unmapped_tag.parquet": 1039
+      }
+    }
+  },
+  "largest_join": "no merge step exists yet",
+  "write_export_seconds": 355.500708472,
+  "copy_seconds": 42.035672694,
+  "dbstat_bytes": {
+    "account": 4096,
+    "build": 4096,
+    "claim": 2319118336,
+    "claim_form": 317190144,
+    "record": 708124672,
+    "rejected": 28672,
+    "source": 4096,
+    "sqlite_schema": 4096,
+    "stress_option": 133722112,
+    "unmapped_tag": 4096
+  },
+  "bytes_per_claim": 234.2090732954181,
+  "bytes_per_raw_record": 71.51108039772954,
+  "content_checksum": {
+    "new_export": "c4cdc88971102fdc553ee8acf22f294ef23b6219b06bd1d0838c083fbd4b63b9",
+    "existing_export": "c4cdc88971102fdc553ee8acf22f294ef23b6219b06bd1d0838c083fbd4b63b9",
+    "equal": true
+  },
+  "export_size_bytes": 3478208512,
+  "peak_memory_bytes": 906006528,
+  "versions": {
+    "python": "3.12.16",
+    "sqlite": "3.55.0",
+    "pyarrow": "26.0.1",
+    "pydantic": "2.14.4"
+  },
+  "git_commit": "0ab6ce45349981ec4fe3018086f666f47f2619ea",
+  "utc_datetime": "2027-01-02T09:14:57.306955+00:00"
+}

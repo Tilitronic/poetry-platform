@@ -1,4 +1,4 @@
-"""The shapes every record takes between a source file and the export (version 0).
+"""The shapes every record takes between a source file and the export (version 1).
 
 A *record* is one line or entry of a raw file. An *item* is one thing in it that can become a claim: a form, a
 sound or a headword. A *claim* is what one source says about one written form. Nothing is ever guessed: a value
@@ -10,6 +10,8 @@ from pathlib import Path
 from typing import Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field
+
+CONTRACT_VERSION = "1"  # frozen: a field is added or removed only with a default value
 
 
 class Contract(BaseModel):

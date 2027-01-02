@@ -16,10 +16,10 @@ Each task is done when its acceptance lines hold and `pixi run test` passes. `af
 
 ## 1. Step 1: sources (level L1)
 
-- [ ] 1.1 Pilot `uk-stress-txt` end to end: download, `DATA.md`, parser, round-trip check, sample check.
+- [x] 1.1 Pilot `uk-stress-txt` end to end: download, `DATA.md`, parser, round-trip check, sample check.
       after: 0.3 - Also measured: the list in `design.md`, decision 9.
-- [ ] 1.2 `uk-vesum` with its UD tag table, checked against UD IU (train, dev). after: 1.1
-- [ ] 1.3 Freeze contract version 1 and the Ukrainian UD profile. after: 1.2
+- [x] 1.2 `uk-vesum` with its UD tag table, checked against UD IU (train, dev). after: 1.1
+- [x] 1.3 Freeze contract version 1 and the Ukrainian UD profile. after: 1.2
 - [ ] 1.4 `uk-stress-trie` and `uk-heteronyms`. after: 1.3
 - [ ] 1.5 `uk-enwiktionary` with its UD tag table. after: 1.3
 - [ ] 1.6 `uk-sum11`. after: 1.3

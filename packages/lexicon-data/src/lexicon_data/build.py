@@ -19,6 +19,7 @@ import yaml
 
 from lexicon_data.check_raw import verify_raw_file as check_raw_file
 from lexicon_data.contract import (
+    CONTRACT_VERSION,
     AccountingError,
     HeldOutDataError,
     LimitError,
@@ -210,6 +211,7 @@ def build_rows(sources_dir: Path, source_ids: Sequence[str]) -> list[tuple[str, 
     """The commit, configuration and tool versions that made this export (`build` table)."""
     rows = [("commit", git_commit()), ("python", platform.python_version())]
     rows.append(("config_sha256", configuration_sha256(sources_dir, source_ids)))
+    rows.append(("contract_version", CONTRACT_VERSION))
     for distribution in (
         "pydantic",
         "pyarrow",

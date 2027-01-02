@@ -248,6 +248,23 @@ memory; bytes per claim and per raw record; time and spill of the largest join; 
 copy time; equal content checksums from two builds. The design changes only if validation takes more than
 half of a run longer than 15 minutes, or memory passes 2 GB (both arbitrary).
 
+Measured on the two Ukrainian sources at commit `0ab6ce4`, one run, full numbers in `pilot-measurements.json`
+(`packages/lexicon-data/scripts/measure_build.py`):
+
+| What                                  | Result                                                 |
+| ------------------------------------- | ------------------------------------------------------ |
+| Claims                                | 9,901,915 from 9,902,307 raw records                   |
+| Parsing, without writing              | about 50,000 records per second                        |
+| Validating a claim again              | 210,000 to 256,000 per second, 41 s for all claims     |
+| Parsing, validating, writing Parquet  | 301 s                                                  |
+| SQLite built on Linux disk and copied | 356 s; 3.48 GB; a copy alone takes 42 s                |
+| Peak memory                           | 0.91 GB                                                |
+| Size per claim; per raw record        | 234 bytes; 72 bytes (table only; the form index 32 B)  |
+| Largest join                          | not measured: no merge step exists yet (measure at V4) |
+| Two builds of the same inputs         | same content checksum                                  |
+
+The build takes 11 minutes and validation is a small part of it, so neither limit is reached and the design stays.
+
 After version 1 is frozen, a field is added or removed only with a default value, so older claim files stay
 readable (Kleppmann, on schema evolution).
 
