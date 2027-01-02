@@ -363,7 +363,8 @@ independent. Before UD IU counts as an independent grammar check, its link to VE
 
 - [The main Ukrainian stress list has no licence] → use it inside the project, mark every value that depends
   only on it, and build a release export without it until the rights are settled.
-- [VESUM and two treebanks forbid commercial use] → the same marking; the platform's own plans decide.
+- [VESUM and two treebanks forbid commercial use] → the platform is non-commercial (owner, 2027-01-02), so
+  they may be used; attribution and share-alike still apply to anything released.
 - [OpenCode models may train on what they read] → book steps run sandboxed on made-up pages only; no real page
   text goes into an order, a test or a failure message.
 - [The system drive has 33 GB free] → check free space before each database export.
