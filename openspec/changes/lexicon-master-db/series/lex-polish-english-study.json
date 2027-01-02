@@ -40,7 +40,6 @@
         "scope": "s2",
         "spec": "bounded",
         "risk": "low",
-        "level_override": "strong",
         "review": "always"
       },
       "needs": [],
@@ -70,7 +69,6 @@
         "scope": "s2",
         "spec": "bounded",
         "risk": "high",
-        "level_override": "strong",
         "review": "always"
       },
       "needs": ["s-pl-sgjp-measure"],
@@ -102,7 +100,6 @@
         "scope": "s2",
         "spec": "bounded",
         "risk": "low",
-        "level_override": "strong",
         "review": "always"
       },
       "needs": ["s-pl-sgjp-measure", "s-pl-sgjp-table"],
@@ -137,7 +134,6 @@
         "scope": "s2",
         "spec": "bounded",
         "risk": "low",
-        "level_override": "strong",
         "review": "always"
       },
       "needs": [],
@@ -167,7 +163,6 @@
         "scope": "s2",
         "spec": "bounded",
         "risk": "high",
-        "level_override": "strong",
         "review": "always"
       },
       "needs": ["s-pl-plwiktionary-measure"],
@@ -198,7 +193,6 @@
         "scope": "s2",
         "spec": "bounded",
         "risk": "low",
-        "level_override": "strong",
         "review": "always"
       },
       "needs": ["s-pl-plwiktionary-measure", "s-pl-plwiktionary-table"],
@@ -233,7 +227,6 @@
         "scope": "s2",
         "spec": "bounded",
         "risk": "low",
-        "level_override": "strong",
         "review": "always"
       },
       "needs": [],
@@ -264,7 +257,6 @@
         "scope": "s2",
         "spec": "bounded",
         "risk": "low",
-        "level_override": "strong",
         "review": "always"
       },
       "needs": ["s-pl-enwiktionary-measure"],
@@ -299,7 +291,6 @@
         "scope": "s2",
         "spec": "bounded",
         "risk": "low",
-        "level_override": "strong",
         "review": "always"
       },
       "needs": [],
@@ -330,7 +321,6 @@
         "scope": "s2",
         "spec": "bounded",
         "risk": "low",
-        "level_override": "strong",
         "review": "always"
       },
       "needs": ["s-en-cmudict-measure"],
@@ -355,7 +345,6 @@
         "scope": "s2",
         "spec": "bounded",
         "risk": "low",
-        "level_override": "strong",
         "review": "always"
       },
       "needs": [],

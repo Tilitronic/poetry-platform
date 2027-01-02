@@ -41,7 +41,6 @@
         "scope": "s2",
         "spec": "bounded",
         "risk": "high",
-        "level_override": "strong",
         "review": "always"
       },
       "needs": [],

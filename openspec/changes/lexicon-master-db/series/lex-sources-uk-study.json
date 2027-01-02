@@ -41,7 +41,6 @@
         "scope": "s2",
         "spec": "bounded",
         "risk": "low",
-        "level_override": "strong",
         "review": "always"
       },
       "needs": [],
@@ -73,7 +72,6 @@
         "scope": "s2",
         "spec": "bounded",
         "risk": "low",
-        "level_override": "strong",
         "review": "always"
       },
       "needs": ["s-uk-stress-trie-measure"],
@@ -109,7 +107,6 @@
         "scope": "s2",
         "spec": "bounded",
         "risk": "low",
-        "level_override": "strong",
         "review": "always"
       },
       "needs": [],
@@ -140,7 +137,6 @@
         "scope": "s2",
         "spec": "bounded",
         "risk": "low",
-        "level_override": "strong",
         "review": "always"
       },
       "needs": ["s-uk-heteronyms-measure"],
@@ -176,7 +172,6 @@
         "scope": "s2",
         "spec": "bounded",
         "risk": "low",
-        "level_override": "strong",
         "review": "always"
       },
       "needs": [],
@@ -207,7 +202,6 @@
         "scope": "s2",
         "spec": "bounded",
         "risk": "high",
-        "level_override": "strong",
         "review": "always"
       },
       "needs": ["s-uk-enwiktionary-measure"],
@@ -240,7 +234,6 @@
         "scope": "s2",
         "spec": "bounded",
         "risk": "low",
-        "level_override": "strong",
         "review": "always"
       },
       "needs": ["s-uk-enwiktionary-measure", "s-uk-enwiktionary-table"],
@@ -276,7 +269,6 @@
         "scope": "s2",
         "spec": "bounded",
         "risk": "low",
-        "level_override": "strong",
         "review": "always"
       },
       "needs": [],
@@ -307,7 +299,6 @@
         "scope": "s2",
         "spec": "bounded",
         "risk": "low",
-        "level_override": "strong",
         "review": "always"
       },
       "needs": ["s-uk-sum11-measure"],
@@ -343,7 +334,6 @@
         "scope": "s2",
         "spec": "bounded",
         "risk": "low",
-        "level_override": "strong",
         "review": "always"
       },
       "needs": [],
@@ -374,7 +364,6 @@
         "scope": "s2",
         "spec": "bounded",
         "risk": "low",
-        "level_override": "strong",
         "review": "always"
       },
       "needs": ["s-uk-hrinchenko-measure"],
