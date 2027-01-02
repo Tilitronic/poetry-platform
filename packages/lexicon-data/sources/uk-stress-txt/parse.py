@@ -87,6 +87,10 @@ def parse_claim(
             previous_character = character
             continue
         if unicodedata.combining(character) and clusters:
+            # A claim has no place to keep the order of marks on one vowel, so reject this line:
+            # rebuild_line always puts U+0301 after the other combining marks of the cluster.
+            if previous_character == STRESS_MARK:
+                return rejected_record(record, item_ref, "stress-before-combining-mark")
             clusters[-1][0] = f"{clusters[-1][0]}{character}"
         else:
             clusters.append([character, part_index, False])
