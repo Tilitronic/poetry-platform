@@ -1,5 +1,6 @@
 """The one door the tests use: sample lines in, the export out."""
 
+import csv
 import hashlib
 import shutil
 import sqlite3
@@ -9,6 +10,7 @@ import pytest
 import yaml
 
 from lexicon_data.build import build
+from lexicon_data.paths import data_dir
 
 PACKAGE = Path(__file__).parent.parent
 
@@ -24,7 +26,18 @@ def declared_sources(tmp_path: Path, source_id: str, raw_text: bytes) -> tuple[P
     row = [declaration["file"], declaration["version"], declaration["url"], "2027-01-02", str(len(raw_text)),
            hashlib.sha256(raw_text).hexdigest()]
     (folder / "manifest.tsv").write_text("file\tversion\turl\tdate\tbytes\tsha256\n" + "\t".join(row) + "\n")
+    copy_references(sources, data)
     return sources, data
+
+
+def copy_references(sources: Path, data: Path) -> None:
+    """The real reference files named in sources/references.tsv, so a test build reads the same ones as a real run."""
+    shutil.copy(PACKAGE / "sources" / "references.tsv", sources / "references.tsv")
+    with open(sources / "references.tsv", encoding="utf-8") as file:
+        for row in csv.DictReader(file, delimiter="\t"):
+            place = Path("downloads") / row["id"] / row["version"] / row["file"]
+            (data / place).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(data_dir() / place, data / place)
 
 
 @pytest.fixture

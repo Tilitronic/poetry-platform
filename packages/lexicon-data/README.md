@@ -34,5 +34,17 @@ Run from this folder: `pixi run --frozen test`.
 | `account`       | `source_id`, `unit` (`record` or `item`), `read`, `accepted`, `rejected`, `skipped`    |
 | `build`         | `key`, `value`: `commit`, and one row for the version of Python and of each library    |
 
+## Reference files and tag tables
+
+`sources/references.tsv` names the files a build or a check reads but never turns into claims, such as the list
+of features Universal Dependencies permits (`feats.json`) and a treebank. They lie in
+`$LEXICON_DATA_DIR/downloads/<id>/<version>/` and their checksums are confirmed before use.
+
+`sources/<id>/tag_map.tsv` turns the tags of a source into Universal Dependencies. Header: `tag`, `upos`,
+`features`, `guideline`, tab-separated, one row for each tag of the raw file. A tag is one part between colons.
+`features` is the UD string form (`Case=Gen|Number=Sing`); `guideline` is the address of the UD page that says
+so. A tag with no UD value has `upos` and `features` empty and `unmapped` as its guideline. A claim keeps the
+source's own tags in `source_tags`. `pixi run --frozen check-table <id>` checks the table.
+
 Lists of syllables are stored as JSON text, such as `[0, 2]`. `capitalised` and `release_allowed` are 0 or 1.
 A record is accepted when it has a claim, rejected when it has none and an item was rejected, else skipped.

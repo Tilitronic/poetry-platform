@@ -1,0 +1,17 @@
+id: uk-vesum
+name: 'dict_uk (VESUM), brown-uk, release file dict_corp_vis.txt.bz2'
+language: uk
+version: '6.8.6'
+url: 'https://github.com/brown-uk/dict_uk/releases/download/v6.8.6/dict_corp_vis.txt.bz2'
+file: 'dict_corp_vis.txt.bz2'
+format: 'bz2 of UTF-8 text; one form per line with its tags, sometimes a # comment; forms of a lemma are indented'
+licence: 'CC-BY-NC-SA-4.0'
+licence_words: 'Dictionary data are distributed under "Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International License" (README of brown-uk/dict_uk, read 2027-01-02).'
+credit: 'brown-uk/dict_uk (ВЕСУМ, the large electronic dictionary of Ukrainian)'
+family: 'VESUM'
+role: source
+release_allowed: false
+# Arbitrary: about 7,000 of the 7.0 million lines. Revised only by Claude after the source study.
+rejection_limit: 0.001
+# The releases 6.7.5, 6.8.0, 6.8.5 and 6.8.6 publish a byte-identical file (same SHA-256), so its content is as old
+# as release 6.7.5 (2026-02-16) or older.

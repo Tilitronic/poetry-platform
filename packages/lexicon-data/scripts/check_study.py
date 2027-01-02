@@ -2,26 +2,41 @@
 
   study <source>  DATA.md is exactly what study.py prints from the raw file, and it has its sections
   red <target>    the drafted tests run, all of them fail, and every sample line is in the raw file
+  table <source>  tag_map.tsv has one row for each tag of the raw file, with values Universal Dependencies knows
   done            the checks of every study finished so far (the series check)
 """
 
+import bz2
+import csv
 import hashlib
+import json
+import runpy
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 from xml.etree import ElementTree
 
+import yaml
+
 from lexicon_data.paths import data_dir
 
 PACKAGE = Path(__file__).parent.parent
 SECTIONS = ["## Records", "## Characters and fields", "## Stress marks", "## Odd cases", "## Licence"]
 PYTEST = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider"]
-# The test files each drafting task writes. ponytail: V1 only; each later pipeline adds its targets.
+# The 17 part-of-speech tags, https://universaldependencies.org/u/pos/
+UPOS = frozenset({
+    "ADJ", "ADP", "ADV", "AUX", "CCONJ", "DET", "INTJ", "NOUN", "NUM",
+    "PART", "PRON", "PROPN", "PUNCT", "SCONJ", "SYM", "VERB", "X",
+})
+GUIDELINES = "https://universaldependencies.org/"
+# The test files each drafting task writes. ponytail: V1 and V2; each later pipeline adds its targets.
 TESTS = {
     "uk-stress-txt": ["v1_1_skeleton", "v1_2_spelling", "v1_3_two_stresses", "v1_4_phrases", "v1_5_accounting",
                       "v1_7_rebuild"],
     "lex-stress-list": ["v1_6_repeatable", "v1_8_score", "v1_9_provenance"],
+    "uk-vesum": ["v2_1_one_word", "v2_2_all_tags"],
+    "lex-vesum": ["v2_3_treebank"],
 }
 
 
@@ -77,11 +92,59 @@ def check_samples(source_id: str):
     wanted = {line for file in files for line in file.read_text(encoding="utf-8").split("\n") if line}
     if not wanted:
         fail(f"tests/samples/{source_id}/ holds no real sample lines")
-    with open(raw_file(source_id)[0], encoding="utf-8", newline="\n") as raw:
+    path = raw_file(source_id)[0]
+    opener = bz2.open if path.suffix == ".bz2" else open
+    with opener(path, "rt", encoding="utf-8", newline="\n") as raw:
         for line in raw:
             wanted.discard(line.rstrip("\n"))
     if wanted:
         fail(f"{len(wanted)} sample lines are not in the raw file, for example {sorted(wanted)[:3]}")
+
+
+def known_features(language: str) -> set[str]:
+    """Every "Feature=Value" that Universal Dependencies permits for the language, from the recorded feats.json."""
+    with open(PACKAGE / "sources" / "references.tsv", encoding="utf-8") as file:
+        record = next(row for row in csv.DictReader(file, delimiter="\t") if row["id"] == "ud-tools")
+    path = data_dir() / "downloads" / record["id"] / record["version"] / record["file"]
+    content = path.read_bytes()
+    if hashlib.sha256(content).hexdigest() != record["sha256"]:
+        fail(f"{path.name} differs from sources/references.tsv")
+    features = json.loads(content)["features"][language]
+    return {f"{name}={value}" for name, entry in features.items() for value in entry["uvalues"] + entry["lvalues"]}
+
+
+def row_fault(row: dict, known: set[str]) -> str:
+    """Why a row of tag_map.tsv is wrong, or "" when it is right."""
+    upos, features = row["upos"], row["features"]
+    if row["guideline"] == "unmapped":
+        return "an unmapped tag states a value" if upos or features else ""
+    if not row["guideline"].startswith(GUIDELINES):
+        return f"the guideline is neither a page under {GUIDELINES} nor the word unmapped"
+    if not (upos or features):
+        return "a mapped tag states no value"
+    if upos and upos not in UPOS:
+        return f"{upos} is not a Universal Dependencies part of speech"
+    unknown = [feature for feature in features.split("|") if feature and feature not in known]
+    return f"unknown features {unknown}" if unknown else ""
+
+
+def check_table(source_id: str):
+    folder = PACKAGE / "sources" / source_id
+    inventory = runpy.run_path(str(folder / "count.py"))["tags"](raw_file(source_id)[0])
+    with open(folder / "tag_map.tsv", encoding="utf-8") as file:
+        reader = csv.DictReader(file, delimiter="\t")
+        if reader.fieldnames != ["tag", "upos", "features", "guideline"]:
+            fail(f"the header of tag_map.tsv is {reader.fieldnames}, not tag, upos, features, guideline")
+        rows = list(reader)
+    listed = [row["tag"] for row in rows]
+    if len(listed) != len(set(listed)) or set(listed) != set(inventory):
+        fail(f"tags without a row: {sorted(set(inventory) - set(listed))}; rows for no tag: "
+             f"{sorted(set(listed) - set(inventory))}; rows given twice: {len(listed) - len(set(listed))}")
+    language = yaml.safe_load((folder / "source.yaml").read_text(encoding="utf-8"))["language"]
+    known = known_features(language)
+    faults = [f"{row['tag']}: {fault}" for row in rows if (fault := row_fault(row, known))]
+    if faults:
+        fail("\n".join(faults))
 
 
 def check_finished_studies():
@@ -97,6 +160,8 @@ def main(command: str, target: str = ""):
         check_tests_fail(target)
         if (PACKAGE / "sources" / target).is_dir():
             check_samples(target)
+    elif command == "table":
+        check_table(target)
     elif command == "done":
         check_finished_studies()
     else:

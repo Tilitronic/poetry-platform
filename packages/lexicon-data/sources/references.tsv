@@ -1,0 +1,4 @@
+id	version	file	url	bytes	sha256	licence
+ud-tools	e1148e22ea038937767eb19033d3ff646f08d9e3	feats.json	https://raw.githubusercontent.com/UniversalDependencies/tools/e1148e22ea038937767eb19033d3ff646f08d9e3/data/feats.json	1881226	16d67cbed2bacfa042385733a01bb0bfc325256c137a17edb9785d0848c7ac8a	GPL-2.0
+ud-uk-iu	r2.19	uk_iu-ud-train.conllu	https://raw.githubusercontent.com/UniversalDependencies/UD_Ukrainian-IU/bcb3e6bd53a68cf1c680528ee86f0f6102d5085e/uk_iu-ud-train.conllu	13165577	ded6560c066765e3d8b7aad5f3e5bfd63494b6fb26f521c0019cae56bbecdab4	CC-BY-NC-SA-4.0
+ud-uk-iu	r2.19	uk_iu-ud-dev.conllu	https://raw.githubusercontent.com/UniversalDependencies/UD_Ukrainian-IU/bcb3e6bd53a68cf1c680528ee86f0f6102d5085e/uk_iu-ud-dev.conllu	1815776	fc68644aeb86766935f1c3aa0e8baf42cc6325690803631e81e17ed8db79f436	CC-BY-NC-SA-4.0

@@ -12,7 +12,12 @@
     "packages/lexicon-data/pixi.lock",
     "packages/lexicon-data/src/lexicon_data/contract.py",
     "packages/lexicon-data/sources/uk-stress-txt/count.py",
-    "packages/lexicon-data/sources/uk-stress-txt/source.yaml"
+    "packages/lexicon-data/sources/uk-stress-txt/source.yaml",
+    "packages/lexicon-data/README.md",
+    "packages/lexicon-data/scripts/**",
+    "packages/lexicon-data/sources/uk-stress-txt/manifest.tsv",
+    "packages/lexicon-data/sources/uk-stress-txt/study.py",
+    "packages/lexicon-data/sources/uk-stress-txt/DATA.md"
   ],
   "steps": [
     {
@@ -35,6 +40,8 @@
           "openspec/changes/lexicon-master-db/specs/source-acquisition/spec.md"
         ],
         "steps": [
+          "Read packages/lexicon-data/README.md, src/lexicon_data/contract.py and tests/conftest.py first: they fix the interface. build() loads parse.py from the sources folder it is given, not from the package.",
+          "Read sources/uk-stress-txt/DATA.md: it describes what the real file holds.",
           "Read packages/lexicon-data/tests/test_v1_1_skeleton.py and make it pass.",
           "Read the raw file, check its SHA-256, parse one word per line, write claim tables to Parquet, export to SQLite.",
           "Make a lookup of a word return its stress and the line it came from.",
@@ -80,6 +87,8 @@
           "openspec/changes/lexicon-master-db/specs/source-acquisition/spec.md"
         ],
         "steps": [
+          "Read packages/lexicon-data/README.md, src/lexicon_data/contract.py and tests/conftest.py first: they fix the interface. build() loads parse.py from the sources folder it is given, not from the package.",
+          "Read sources/uk-stress-txt/DATA.md: it describes what the real file holds.",
           "Read packages/lexicon-data/tests/test_v1_2_spelling.py and make it pass.",
           "Implement the normalisation rules of design.md decision 4 and call them from the parser.",
           "When it passes, add the empty file packages/lexicon-data/slices/v1-2-spelling.done."
@@ -121,6 +130,8 @@
           "openspec/changes/lexicon-master-db/specs/source-acquisition/spec.md"
         ],
         "steps": [
+          "Read packages/lexicon-data/README.md, src/lexicon_data/contract.py and tests/conftest.py first: they fix the interface. build() loads parse.py from the sources folder it is given, not from the package.",
+          "Read sources/uk-stress-txt/DATA.md: it describes what the real file holds.",
           "Read packages/lexicon-data/tests/test_v1_3_two_stresses.py and make it pass.",
           "Turn two marks or two listed forms into stress options; carry them to the export.",
           "When it passes, add the empty file packages/lexicon-data/slices/v1-3-two-stresses.done."
@@ -161,6 +172,8 @@
           "openspec/changes/lexicon-master-db/specs/source-acquisition/spec.md"
         ],
         "steps": [
+          "Read packages/lexicon-data/README.md, src/lexicon_data/contract.py and tests/conftest.py first: they fix the interface. build() loads parse.py from the sources folder it is given, not from the package.",
+          "Read sources/uk-stress-txt/DATA.md: it describes what the real file holds.",
           "Read packages/lexicon-data/tests/test_v1_4_phrases.py and make it pass.",
           "Make phrase lines and several-word lines phrase claims.",
           "When it passes, add the empty file packages/lexicon-data/slices/v1-4-phrases.done."
@@ -204,6 +217,8 @@
           "openspec/changes/lexicon-master-db/specs/source-acquisition/spec.md"
         ],
         "steps": [
+          "Read packages/lexicon-data/README.md, src/lexicon_data/contract.py and tests/conftest.py first: they fix the interface. build() loads parse.py from the sources folder it is given, not from the package.",
+          "Read sources/uk-stress-txt/DATA.md: it describes what the real file holds.",
           "Read packages/lexicon-data/tests/test_v1_5_accounting.py and make it pass.",
           "Reject stray endings, marks after no vowel and * ^ # lines with a reason each.",
           "Compare with the second counter in count.py; stop when a reason passes its limit.",
@@ -248,6 +263,7 @@
           "openspec/changes/lexicon-master-db/specs/source-acquisition/spec.md"
         ],
         "steps": [
+          "Read packages/lexicon-data/README.md, src/lexicon_data/contract.py and tests/conftest.py first: they fix the interface. build() loads parse.py from the sources folder it is given, not from the package.",
           "Read packages/lexicon-data/tests/test_v1_6_repeatable.py and make it pass.",
           "Download to a temporary name, check, rename; one command builds everything.",
           "Checksum the sorted rows; a second run does nothing.",
@@ -294,6 +310,8 @@
           "openspec/changes/lexicon-master-db/specs/source-acquisition/spec.md"
         ],
         "steps": [
+          "Read packages/lexicon-data/README.md, src/lexicon_data/contract.py and tests/conftest.py first: they fix the interface. build() loads parse.py from the sources folder it is given, not from the package.",
+          "Read sources/uk-stress-txt/DATA.md: it describes what the real file holds.",
           "Read packages/lexicon-data/tests/test_v1_7_rebuild.py and make it pass.",
           "Rebuild each source line from its records; draw the sample with a recorded seed.",
           "When it passes, add the empty file packages/lexicon-data/slices/v1-7-rebuild.done."
@@ -335,6 +353,7 @@
           "openspec/changes/lexicon-master-db/specs/source-acquisition/spec.md"
         ],
         "steps": [
+          "Read packages/lexicon-data/README.md, src/lexicon_data/contract.py and tests/conftest.py first: they fix the interface. build() loads parse.py from the sources folder it is given, not from the package.",
           "Read packages/lexicon-data/tests/test_v1_8_score.py and make it pass.",
           "Stop a build that names held-out data; score stress with a bootstrap over sentences.",
           "When it passes, add the empty file packages/lexicon-data/slices/v1-8-score.done."
@@ -376,6 +395,7 @@
           "openspec/changes/lexicon-master-db/specs/source-acquisition/spec.md"
         ],
         "steps": [
+          "Read packages/lexicon-data/README.md, src/lexicon_data/contract.py and tests/conftest.py first: they fix the interface. build() loads parse.py from the sources folder it is given, not from the package.",
           "Read packages/lexicon-data/tests/test_v1_9_provenance.py and make it pass.",
           "Record source versions, code commit, config checksum and tool versions in the export.",
           "Stop a run above 2 GB of memory; stop and ask before a download over 2 GB or one that does not fit.",
