@@ -1,0 +1,92 @@
+tag	upos	features	guideline
+1		Person=1	https://universaldependencies.org/uk/feat/Person.html
+2		Person=2	https://universaldependencies.org/uk/feat/Person.html
+3		Person=3	https://universaldependencies.org/uk/feat/Person.html
+abbr		Abbr=Yes	https://universaldependencies.org/uk/feat/Abbr.html
+actv		Voice=Act	https://universaldependencies.org/uk/feat/Voice.html
+adj	ADJ		https://universaldependencies.org/uk/pos/ADJ.html
+adjp	VERB	VerbForm=Part	https://universaldependencies.org/uk/feat/VerbForm.html
+adv	ADV		https://universaldependencies.org/uk/pos/ADV.html
+advp	VERB	VerbForm=Conv	https://universaldependencies.org/uk/feat/VerbForm.html
+alt			unmapped
+anim		Animacy=Anim	https://universaldependencies.org/uk/feat/Animacy.html
+arch			unmapped
+bad			unmapped
+compb		Degree=Pos	https://universaldependencies.org/uk/feat/Degree.html
+compc		Degree=Cmp	https://universaldependencies.org/uk/feat/Degree.html
+comps		Degree=Sup	https://universaldependencies.org/uk/feat/Degree.html
+conj			unmapped
+coord	CCONJ		https://universaldependencies.org/uk/pos/CCONJ.html
+def			unmapped
+dem		PronType=Dem	https://universaldependencies.org/uk/feat/PronType.html
+dimin			unmapped
+emph		PronType=Emp	https://universaldependencies.org/uk/feat/PronType.html
+f		Gender=Fem|Number=Sing	https://universaldependencies.org/uk/feat/Gender.html
+fname			unmapped
+foreign		Foreign=Yes	https://universaldependencies.org/uk/feat/Foreign.html
+futr		Tense=Fut	https://universaldependencies.org/uk/feat/Tense.html
+gen			unmapped
+geo			unmapped
+imperf		Aspect=Imp	https://universaldependencies.org/uk/feat/Aspect.html
+impers			unmapped
+impr		Mood=Imp	https://universaldependencies.org/uk/feat/Mood.html
+inanim		Animacy=Inan	https://universaldependencies.org/uk/feat/Animacy.html
+ind		PronType=Ind	https://universaldependencies.org/uk/feat/PronType.html
+inf		VerbForm=Inf	https://universaldependencies.org/uk/feat/VerbForm.html
+insert			unmapped
+int		PronType=Int	https://universaldependencies.org/uk/feat/PronType.html
+intj	INTJ		https://universaldependencies.org/uk/pos/INTJ.html
+latin			unmapped
+lname			unmapped
+long		Variant=Uncontr	https://universaldependencies.org/uk/feat/Variant.html
+m		Gender=Masc|Number=Sing	https://universaldependencies.org/uk/feat/Gender.html
+n		Gender=Neut|Number=Sing	https://universaldependencies.org/uk/feat/Gender.html
+neg		PronType=Neg	https://universaldependencies.org/uk/feat/PronType.html
+noninfl			unmapped
+noun	NOUN		https://universaldependencies.org/uk/pos/NOUN.html
+ns			unmapped
+number			unmapped
+numr	NUM		https://universaldependencies.org/uk/pos/NUM.html
+nv			unmapped
+obsc			unmapped
+onomat	INTJ		https://universaldependencies.org/u/pos/INTJ.html
+p		Number=Plur	https://universaldependencies.org/uk/feat/Number.html
+part	PART		https://universaldependencies.org/uk/pos/PART.html
+past		Tense=Past	https://universaldependencies.org/uk/feat/Tense.html
+pasv		Voice=Pass	https://universaldependencies.org/uk/feat/Voice.html
+perf		Aspect=Perf	https://universaldependencies.org/uk/feat/Aspect.html
+pers		PronType=Prs	https://universaldependencies.org/uk/feat/PronType.html
+pname			unmapped
+pos		Poss=Yes	https://universaldependencies.org/uk/feat/Poss.html
+predic			unmapped
+prep	ADP		https://universaldependencies.org/uk/pos/ADP.html
+pres		Tense=Pres	https://universaldependencies.org/uk/feat/Tense.html
+pron			unmapped
+prop	PROPN		https://universaldependencies.org/uk/pos/PROPN.html
+ranim		Animacy=Anim	https://universaldependencies.org/uk/feat/Animacy.html
+rare			unmapped
+refl		Reflex=Yes	https://universaldependencies.org/uk/feat/Reflex.html
+rel		PronType=Rel	https://universaldependencies.org/uk/feat/PronType.html
+rev			unmapped
+rinanim		Animacy=Inan	https://universaldependencies.org/uk/feat/Animacy.html
+s		Number=Sing	https://universaldependencies.org/uk/feat/Number.html
+short		Variant=Short	https://universaldependencies.org/uk/feat/Variant.html
+slang			unmapped
+subord	SCONJ		https://universaldependencies.org/uk/pos/SCONJ.html
+subst			unmapped
+unanim			unmapped
+up19			unmapped
+up92			unmapped
+v_dav		Case=Dat	https://universaldependencies.org/uk/feat/Case.html
+v_kly		Case=Voc	https://universaldependencies.org/uk/feat/Case.html
+v_mis		Case=Loc	https://universaldependencies.org/uk/feat/Case.html
+v_naz		Case=Nom	https://universaldependencies.org/uk/feat/Case.html
+v_oru		Case=Ins	https://universaldependencies.org/uk/feat/Case.html
+v_rod		Case=Gen	https://universaldependencies.org/uk/feat/Case.html
+v_zna		Case=Acc	https://universaldependencies.org/uk/feat/Case.html
+var			unmapped
+verb	VERB		https://universaldependencies.org/uk/pos/VERB.html
+vulg			unmapped
+xp1			unmapped
+xp2			unmapped
+xp3			unmapped
