@@ -1,0 +1,15 @@
+id: uk-enwiktionary
+name: 'kaikki.org, Ukrainian words of English Wiktionary'
+language: uk
+version: '2026-10-30'
+url: 'https://kaikki.org/dictionary/Ukrainian/kaikki.org-dictionary-Ukrainian.jsonl'
+file: 'kaikki.org-dictionary-Ukrainian.jsonl'
+format: 'JSON lines; one entry per line; extracted 2026-10-30 from the dump of 2026-10-01'
+licence: 'CC-BY-SA-4.0'
+licence_words: 'The original texts of Wiktionary entries are dual-licensed to the public under both the Creative Commons Attribution-ShareAlike 4.0 International License (CC-BY-SA) and the GNU Free Documentation License (GFDL). (en.wiktionary.org/wiki/Wiktionary:Copyrights, read 2027-01-02)'
+credit: 'English Wiktionary contributors, extracted by kaikki.org (wiktextract)'
+family: 'enwiktionary'
+role: source
+release_allowed: true
+# Arbitrary until the source study; revised only by Claude.
+rejection_limit: 0.001

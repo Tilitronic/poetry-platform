@@ -56,6 +56,7 @@
           "packages/lexicon-data/tests/samples/uk-stress-trie/"
         ],
         "steps": [
+          "The raw file is a marisa_trie.BytesTrie. A sample line is the key, a tab and one value in hex; the parser keeps the same text as raw_text. scripts/check_study.py raw_lines shows it.",
           "Pick a few real lines for each odd case in DATA.md.",
           "Write one failing test per code task from its accept lines."
         ],
@@ -185,6 +186,7 @@
         "goal": "Draft the table from the tags of uk-enwiktionary to UD",
         "files": ["packages/lexicon-data/sources/uk-enwiktionary/tag_map.tsv"],
         "steps": [
+          "The inventory is what sources/uk-enwiktionary/count.py `tags` returns.",
           "Give every tag of the inventory a row, with the UD guideline it follows.",
           "Mark a tag with no UD value as unmapped; never guess."
         ],

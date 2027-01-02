@@ -1,0 +1,15 @@
+id: uk-heteronyms
+name: 'lang-uk/ukrainian-heteronyms-dictionary'
+language: uk
+version: '88f6a917a989b140332b8a573443de1918499acd'
+url: 'https://raw.githubusercontent.com/lang-uk/ukrainian-heteronyms-dictionary/88f6a917a989b140332b8a573443de1918499acd/heteronyms.tsv'
+file: 'heteronyms.tsv'
+format: 'UTF-8 text; headword, a tab, its stressed readings separated by commas'
+licence: 'none-stated'
+licence_words: 'No licence file and no licence statement; the README says the list was built from the ULIF dictionaries (read 2027-01-02).'
+credit: 'lang-uk/ukrainian-heteronyms-dictionary, compiled by Олексій Сивоконь'
+family: 'ULIF'
+role: source
+release_allowed: false
+# Arbitrary until the source study; revised only by Claude.
+rejection_limit: 0.001

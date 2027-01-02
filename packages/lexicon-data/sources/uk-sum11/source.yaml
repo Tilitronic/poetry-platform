@@ -1,0 +1,15 @@
+id: uk-sum11
+name: 'СУМ-11, the 11-volume dictionary, as digitised in bakustarver/ukr-dictionaries-list-opensource'
+language: uk
+version: 'ukr-ukr_SUM-11_or_1'
+url: 'https://github.com/bakustarver/ukr-dictionaries-list-opensource/releases/download/ukr-ukr_SUM-11_or_1/DiktJson-ukr-ukr_SUM-11_or_1.zip'
+file: 'DiktJson-ukr-ukr_SUM-11_or_1.zip'
+format: 'zip with one JSON object: headword to an HTML entry'
+licence: 'none-stated'
+licence_words: 'The repository states AGPL-3.0 for itself and nothing about the rights in the dictionary, which is protected (design.md of lexicon-master-db; read 2027-01-02).'
+credit: 'Словник української мови в 11 томах (Наукова думка, 1970-1980); digitised copy by bakustarver'
+family: 'SUM-11'
+role: source
+release_allowed: false
+# Arbitrary until the source study; revised only by Claude.
+rejection_limit: 0.001

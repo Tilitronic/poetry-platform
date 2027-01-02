@@ -1,0 +1,15 @@
+id: uk-stress-trie
+name: 'lang-uk/ukrainian-word-stress, the bundled stress.trie'
+language: uk
+version: '541d33edf89042913006c50968f91fd48a2b71db'
+url: 'https://raw.githubusercontent.com/lang-uk/ukrainian-word-stress/541d33edf89042913006c50968f91fd48a2b71db/ukrainian_word_stress/data/stress.trie'
+file: 'stress.trie'
+format: 'marisa-trie (BytesTrie): word form to stress positions and grammar tags'
+licence: 'none-stated'
+licence_words: 'The repository states the MIT licence for its code and no separate licence for the data (read 2027-01-02).'
+credit: 'lang-uk/ukrainian-word-stress'
+family: 'ULIF'
+role: source
+release_allowed: false
+# Arbitrary until the source study; revised only by Claude.
+rejection_limit: 0.001

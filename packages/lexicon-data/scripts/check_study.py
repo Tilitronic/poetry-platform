@@ -17,6 +17,7 @@ import tempfile
 from pathlib import Path
 from xml.etree import ElementTree
 
+import marisa_trie
 import yaml
 
 from lexicon_data.paths import data_dir
@@ -30,13 +31,16 @@ UPOS = frozenset({
     "PART", "PRON", "PROPN", "PUNCT", "SCONJ", "SYM", "VERB", "X",
 })
 GUIDELINES = "https://universaldependencies.org/"
-# The test files each drafting task writes. ponytail: V1 and V2; each later pipeline adds its targets.
+# The test files each drafting task writes. ponytail: V1 to V3; each later pipeline adds its targets.
 TESTS = {
     "uk-stress-txt": ["v1_1_skeleton", "v1_2_spelling", "v1_3_two_stresses", "v1_4_phrases", "v1_5_accounting",
                       "v1_7_rebuild"],
     "lex-stress-list": ["v1_6_repeatable", "v1_8_score", "v1_9_provenance"],
     "uk-vesum": ["v2_1_one_word", "v2_2_all_tags"],
     "lex-vesum": ["v2_3_treebank"],
+    "uk-stress-trie": ["v3_1_trie"],
+    "uk-heteronyms": ["v3_2_heteronyms"],
+    "uk-enwiktionary": ["v3_3_wiktionary_forms", "v3_4_wiktionary_sound", "v3_7_labels"],
 }
 
 
@@ -92,13 +96,21 @@ def check_samples(source_id: str):
     wanted = {line for file in files for line in file.read_text(encoding="utf-8").split("\n") if line}
     if not wanted:
         fail(f"tests/samples/{source_id}/ holds no real sample lines")
-    path = raw_file(source_id)[0]
-    opener = bz2.open if path.suffix == ".bz2" else open
-    with opener(path, "rt", encoding="utf-8", newline="\n") as raw:
-        for line in raw:
-            wanted.discard(line.rstrip("\n"))
+    for line in raw_lines(raw_file(source_id)[0]):
+        wanted.discard(line)
     if wanted:
         fail(f"{len(wanted)} sample lines are not in the raw file, for example {sorted(wanted)[:3]}")
+
+
+def raw_lines(path: Path):
+    """The lines of a raw file. A trie has none, so each entry is one line: the key, a tab, the value in hex."""
+    if path.suffix == ".trie":
+        trie = marisa_trie.BytesTrie().load(str(path))
+        yield from (f"{key}\t{value.hex()}" for key, value in trie.iteritems())
+        return
+    opener = bz2.open if path.suffix == ".bz2" else open
+    with opener(path, "rt", encoding="utf-8", newline="\n") as raw:
+        yield from (line.rstrip("\n") for line in raw)
 
 
 def known_features(language: str) -> set[str]:
