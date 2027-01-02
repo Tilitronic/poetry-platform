@@ -22,6 +22,8 @@ __pycache__/
 
 # === Generated ===
 **/generated/
+# Printed by each source's study.py, and compared byte for byte by check_study.py
+packages/lexicon-data/sources/*/DATA.md
 
 # === Tooling / knowledge / infra — not project code ===
 tools/
